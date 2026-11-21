@@ -135,6 +135,36 @@ def test_the_verbose_event_list_form_is_read_too(fake):
     assert backend.usage[0]["model"] == "claude-haiku-5-5"
 
 
+def test_each_call_records_its_tokens_and_the_seven_day_window(fake):
+    """add-paper-5 2.2: every token count the CLI reports, cache reads and writes kept
+    apart, and the seven-day window after the call."""
+    usage = {
+        "input_tokens": 12,
+        "output_tokens": 7,
+        "cache_creation_input_tokens": 900,
+        "cache_read_input_tokens": 5000,
+    }
+    backend, _ = fake([_rate(0.2, 0.41), _result("ok", usage=usage, total_cost_usd=0.01)])
+    backend.generate(REQUEST)
+    assert backend.usage == [
+        {
+            "model": "claude-haiku-5-5",
+            "duration_ms": 1200,
+            **usage,
+            "notional_cost_usd": 0.01,
+            "seven_day": 0.41,
+        }
+    ]
+
+
+def test_a_count_the_cli_omits_is_recorded_as_none(fake):
+    backend, _ = fake(_result("ok"))
+    backend.generate(REQUEST)
+    u = backend.usage[0]
+    assert u["output_tokens"] == 7
+    assert u["input_tokens"] is None and u["seven_day"] is None
+
+
 def test_a_request_offering_tools_is_refused_without_a_call(fake):
     backend, log = fake(_result())
     with pytest.raises(ModelCallError, match="inference only"):

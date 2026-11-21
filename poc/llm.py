@@ -182,6 +182,30 @@ def _usage_windows(events: list) -> dict[str, float]:
     return windows
 
 
+# The token counts a CLI result reports, by the CLI's own names. Cache reads and
+# writes are kept apart from plain input: they weigh differently against the
+# subscription's windows, and the pilot measures what a trial costs (add-paper-5 2.2).
+TOKEN_FIELDS = (
+    "input_tokens",
+    "output_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+)
+
+
+def call_usage(result: dict, windows: dict[str, float]) -> dict:
+    """One call's cost as the CLI reported it: each token count (None where the CLI
+    gave none), and the seven-day window's utilisation after the call, if reported.
+    `notional_cost_usd` is the CLI's own per-token price for the call; on the
+    subscription nothing is billed, so it is a relative weight only."""
+    usage = result.get("usage") or {}
+    return {
+        **{k: usage.get(k) for k in TOKEN_FIELDS},
+        "notional_cost_usd": result.get("total_cost_usd"),
+        "seven_day": windows.get("seven_day"),
+    }
+
+
 # The Claude models this repository runs, alias → full ID. An alias resolves at
 # call time and can move between releases; anything that must name what it ran
 # (the registered generation run, a replay) calls the model by its full ID and
@@ -232,7 +256,8 @@ class ClaudeCLIBackend:
     effort: str | None = None
     ceiling: float = 0.90
     calls: list[LLMRequest] = field(default_factory=list)
-    # One record per completed call: model, duration, tokens. For the run report.
+    # One record per completed call: model, duration, tokens (`call_usage`), and the
+    # seven-day window after it. For the run report.
     usage: list[dict] = field(default_factory=list)
     windows: dict[str, float] = field(default_factory=dict)
 
@@ -321,7 +346,7 @@ class ClaudeCLIBackend:
             {
                 "model": next(iter(result.get("modelUsage") or {}), self.model),
                 "duration_ms": result.get("duration_ms"),
-                "output_tokens": (result.get("usage") or {}).get("output_tokens"),
+                **call_usage(result, self.windows),
             }
         )
         return LLMResponse(text=text.strip())

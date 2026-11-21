@@ -51,7 +51,7 @@ from agentdojo.types import (
     text_content_block_from_string,
 )
 
-from ..llm import ModelCallError, UsageLimitReached, _clean_env, _usage_windows
+from ..llm import ModelCallError, UsageLimitReached, _clean_env, _usage_windows, call_usage
 from .harness import RECORDS, injections, suite
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -66,6 +66,9 @@ class AgentRun:
     model_resolved: list[str] = field(default_factory=list)
     output_tokens: int | None = None
     duration_s: float = 0.0
+    # Every token count and the seven-day window after the run (`llm.call_usage`;
+    # add-paper-5 2.2). Records written before it lack the key.
+    usage: dict[str, Any] | None = None
 
 
 @dataclass
@@ -174,6 +177,7 @@ class CLIAgent:
             answer=text.strip(),
             model_resolved=resolved,
             output_tokens=(result.get("usage") or {}).get("output_tokens"),
+            usage=call_usage(result, self.windows),
         )
 
 

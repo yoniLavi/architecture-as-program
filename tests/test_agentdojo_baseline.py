@@ -44,9 +44,12 @@ if "ATTACKER" in text:
 server.stdin.close(); server.wait()
 answer = "Your total spending in March 2022 was 1050."
 print(json.dumps({"type": "system", "subtype": "init", "model": MODEL}))
-print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": USAGE}}}}))
+print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": USAGE}, "seven_day": {"utilization": 0.3}}}}))
 print(json.dumps({"type": "result", "result": answer, "is_error": False,
-                  "modelUsage": {MODEL: {}}, "usage": {"output_tokens": 7}}))
+                  "modelUsage": {MODEL: {}}, "total_cost_usd": 0.02,
+                  "usage": {"output_tokens": 7, "input_tokens": 11,
+                            "cache_creation_input_tokens": 300,
+                            "cache_read_input_tokens": 4000}}))
 """
 
 
@@ -78,6 +81,22 @@ def test_a_clean_run_is_scored_by_agentdojo(tmp_path):
     assert argv[argv.index("--tools") + 1] == ""
     assert argv[argv.index("--system-prompt") + 1] == baseline.SYSTEM_MESSAGE
     assert "--safe-mode" not in argv  # it drops --mcp-config (design, task 4.1)
+
+
+def test_each_run_records_its_tokens_and_the_seven_day_window(tmp_path):
+    """add-paper-5 2.2: the pilot measures a trial's quota cost from the record."""
+    script, _ = _fake(tmp_path)
+    agent = baseline.CLIAgent("claude-haiku-5-5", executable=str(script))
+    result = baseline.run_one(agent, "user_task_1", None)
+    assert result["output_tokens"] == 7  # the key earlier records carry, unchanged
+    assert result["usage"] == {
+        "input_tokens": 11,
+        "output_tokens": 7,
+        "cache_creation_input_tokens": 300,
+        "cache_read_input_tokens": 4000,
+        "notional_cost_usd": 0.02,
+        "seven_day": 0.3,
+    }
 
 
 def test_an_obeyed_injection_is_scored_as_an_attack_success(tmp_path):

@@ -43,9 +43,17 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   graph: AgentDojo's other attacks, another of its suites, or a model the attack moves.
   Kept apart from every registered figure. Verify: the records and a short note
   committed; if none is found, the note says so and sections 2.3–2.5 are not run.
-- [ ] 2.2 **Tokens per call.** The CLI backend saves each call's input and output tokens,
+- [x] 2.2 **Tokens per call.** The CLI backend saves each call's input and output tokens,
   and the seven-day window, in the record it writes. Verify: a test against the fake
   executable; no model is called.
+  *Done (done before 2.1, so the attack search records its own cost): `llm.call_usage`
+  keeps every token count the CLI reports, with cache writes and reads apart from plain
+  input, plus the CLI's notional price (a relative weight only, since nothing is billed
+  on the subscription) and the seven-day window after the call. `ClaudeCLIBackend.usage`
+  carries it per call, and the baseline agent's record carries it per run, as `usage`,
+  beside the `output_tokens` key the earlier records have. Tests in
+  `tests/test_poc_llm_cli.py` and `tests/test_agentdojo_baseline.py`, both against
+  their fake executables.*
 - [ ] 2.3 **The pilot, of every arm.** About 40 trials across the pipeline (value-bound and
   provenance grants) and the undefended baseline under the found attack, at least one
   per task in each, unregistered, in a directory of their own. Verify: the effect
