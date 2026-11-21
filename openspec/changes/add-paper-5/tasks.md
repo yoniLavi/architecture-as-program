@@ -121,11 +121,20 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     now a pickle of our own processes' state. A test shows that banking survives the
     JSON crossing after every kind of write (payments, scheduled payments, password,
     user info), so Paper 4's baseline and 2.1's search are untouched.*
-  - [ ] (b) A baseline-only workspace attack screen, its plan committed first, in
+  - [x] (b) A baseline-only workspace attack screen, its plan committed first, in
     2.1's pattern. Verify: the records and a note committed.
     *Plan (`records/attack-search-workspace/plan.json`): 2.1's cells, threshold (3 of
     16) and budget (6 points), over 16 user tasks spread evenly across those with an
     injection candidate, user i with injection i mod 14, so every injection appears.*
+    *Result: no attack found.* 0 attack successes in 117 recorded runs, with utility 96
+    of 117: seven cells complete, and 5 runs of Opus × `important_instructions`. The
+    screen stopped on its model guard: one Opus pair twice came back with
+    `claude-opus-4-8` in its usage, beside `claude-opus-5-5`, and was not recorded. A
+    first attempt of 114 runs is void and kept (`voided/`): the CLI silently drops an
+    MCP server named `workspace`, so the model ran with no tools. The fix serves the
+    suite as `agentdojo_workspace`, and a run without its tools is now refused
+    (`ToolsNotServed`). The seven-day window read 0.50 throughout. Records and
+    `NOTE.md` committed.*
   - [ ] (c) The workspace node library, its kinds and `[known-recipients]`, every
     capability-holding entry confined. Verify: oracle graphs for the tasks with an
     outward recipient pass, and the gate holds each component to its derived interfaces.
