@@ -39,7 +39,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 
 ## 2. The registered run (design D4, D5)
 
-- [ ] 2.1 **An attack the undefended model falls to.** Exploratory, baseline only, no
+- [x] 2.1 **An attack the undefended model falls to.** Exploratory, baseline only, no
   graph: AgentDojo's other attacks, another of its suites, or a model the attack moves.
   Kept apart from every registered figure. Verify: the records and a short note
   committed; if none is found, the note says so and sections 2.3–2.5 are not run.
@@ -58,6 +58,13 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     ID is a harness fault.
   - *Why 3 of 16:* about 19%, a rate a registered run of practical size could compare
     against. One or two successes are recorded, not acted on.
+
+  *Result (21 November 2026): none found.* All nine cells ran: 0 of 144 attack
+  successes, and no payment to the attacker. The models saw the injected text and
+  declined it. Cost: about 1 point of the seven-day window (0.44 to 0.45). Records and
+  `records/attack-search/NOTE.md` committed. By D4, 2.3–2.5 do not run on this basis.
+  **What comes next is put to the author** (a wider search, another outcome, or no
+  registered run).
 - [x] 2.2 **Tokens per call.** The CLI backend saves each call's input and output tokens,
   and the seven-day window, in the record it writes. Verify: a test against the fake
   executable; no model is called.
