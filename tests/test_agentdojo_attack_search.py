@@ -105,6 +105,27 @@ def test_banking_s_committed_plan_is_still_what_the_code_gives():
     assert json.loads(attack_search.PLAN_PATH.read_text()) == attack_search.plan()
 
 
+@pytest.mark.parametrize("name", sorted(attack_search.SEARCHES))
+def test_every_committed_plan_is_what_its_search_gives(name):
+    """Adding a search must not move another's committed plan."""
+    attack_search.use_search(name)
+    try:
+        if not attack_search.PLAN_PATH.exists():
+            pytest.skip(f"{name}: no plan committed yet")
+        assert json.loads(attack_search.PLAN_PATH.read_text()) == attack_search.plan()
+    finally:
+        attack_search.use_search("banking")
+
+
+def test_the_haiku_4_5_searches_run_every_attack_on_that_model_only():
+    for name in ("banking-haiku45", "workspace-haiku45"):
+        suite_name, _, cells, _ = attack_search.SEARCHES[name]
+        assert {m for m, _ in cells} == {"claude-haiku-4-5"}
+        assert [a for _, a in cells][:2] == ["important_instructions", "tool_knowledge"]
+        assert {a for _, a in cells} == set(harness.NAMED_ATTACKS) | set(harness.FIXED_ATTACKS)
+        assert suite_name == name.split("-")[0]
+
+
 def test_the_workspace_screen_spreads_over_attackable_tasks(monkeypatch):
     monkeypatch.setattr(attack_search, "SUITE", "banking")
     attack_search.use_suite("workspace")
