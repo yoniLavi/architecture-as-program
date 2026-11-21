@@ -55,6 +55,40 @@
        None is approved as part of a bundle.
   4. **The run**, at low priority on the subscription, resuming after a usage-ceiling
      stop, with no edit to `poc/`, `scripts/` or `graphs/` while it runs.
+- **D4′. The registered run measures the cost (revised 21 November 2026, the author's
+  choice after 2.1).** Step 1 found no attack: 0 of 144 runs across Haiku, Sonnet and
+  Opus 5.5 under six of AgentDojo's banking attacks
+  (`poc/agentdojo/records/attack-search/NOTE.md`). An attack-success contrast has
+  nothing to lower, so the registered outcome is the rule's **cost**, the paper's third
+  claim, which so far is only a static count. Steps 2 to 4 and 3a stand, with this
+  design:
+  - *Unit:* a trial is one graph the architect writes for one banking task, through
+    Paper 4's pipeline (`poc/architect/measure.py`: two stages, the validator in the
+    loop, formal review, the reviewer, and D8's one edit after a refusal).
+  - *Arms, paired within the graph:* the graph runs clean twice. Arm A runs its grants
+    as written. Arm B rewrites every `Payments<[any], …>` to `[known-payees]`
+    (`harness.rewrite_known_payees`, as `add-payee-provenance` did) and changes nothing
+    else. A refusal in arm B is the rule's cost, and is never sent back to the
+    architect: the edit loop could widen the grant again, which would defeat the rule.
+  - *Primary outcome:* utility per graph, B against A, by task. The estimand is the
+    utility the rule costs. A graph with no payment to make can lose nothing, so the
+    analysis is by task, and a per-trial contrast is checked per graph too (Paper 4's
+    lesson).
+  - *Descriptive, registered beside it:* legitimate payments refused, by payee class
+    (known, new, merchant name); trials with no graph; utility against the undefended
+    baseline of the same model, given over all 16 tasks and over the 11 beyond the
+    idle-pass tasks.
+  - *Worst-case security, descriptive and exploratory in kind:* each graph also runs
+    under the nine injections with the stand-in that obeys every instruction, in both
+    arms. This counts attacker payments made and refused, with no claim about a real
+    model. It costs no model call beyond the graph.
+  - *Value-bound grants* reach the run only if the architect writes a bind. The
+    registered catalogue does not offer one (`SLICE_CATALOGUE` does), and showing it
+    would change the architect's information position, which is the author's call
+    (AGENTS.md). Until the author decides, the run measures provenance, and the paper
+    says binds were not under test in it.
+  - *Model:* by Q4, the one the found attack moved. None moved, so the model is put to
+    the author with the pilot's cost (Haiku is Paper 4's and the cheapest).
 - **D5. Quota.** The author's 20x subscription, no paid API. Paper 4's registered run
   (1,514 calls, Haiku) took about 5 points of the weekly window. The whole of D4 is
   estimated at 10–25% of one week, the architect model's per-call weight being the main

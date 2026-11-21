@@ -68,6 +68,12 @@ Each has pinned limits that must travel with its claim:
   4. run it on the subscription.
 
   Its result is reported exactly as registered, apart from the exploratory counts.
+
+  **Revised 21 November 2026 (`design.md` D4′).** Step 1 found no attack (0 of 144 runs,
+  three models, six attacks). The author chose to register the cost instead: the
+  utility the provenance rule costs on graphs the architect writes, paired within each
+  graph (grants as written, against `[known-payees]`). Worst-case security under the
+  obeying stand-in is descriptive.
 - **A figure pin**, `tests/test_paper5_figures_pinned.py`, as Papers 2 to 4 have.
 
 ## Impact

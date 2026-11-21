@@ -76,11 +76,13 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   beside the `output_tokens` key the earlier records have. Tests in
   `tests/test_poc_llm_cli.py` and `tests/test_agentdojo_baseline.py`, both against
   their fake executables.*
-- [ ] 2.3 **The pilot, of every arm.** About 40 trials across the pipeline (value-bound and
-  provenance grants) and the undefended baseline under the found attack, at least one
-  per task in each, unregistered, in a directory of their own. Verify: the effect
-  estimate, its spread across tasks, and the measured quota per trial are reported to
-  the author before 2.4 is drafted.
+- [ ] 2.3 **The pilot, of every arm** (as revised by D4′). Architect graphs for every
+  banking task, each run clean in arm A (grants as written) and arm B
+  (`[known-payees]`), and under the nine injections with the obeying stand-in in both.
+  At least one graph per task, unregistered, in a directory of its own. Haiku unless
+  the author says otherwise. Verify: the cost estimate, its spread across tasks, the
+  per-graph contrast, and the measured quota per trial are reported to the author
+  before 2.4 is drafted.
 - [ ] 2.4 **The analysis (design D4, 3a).** The hierarchical model (`poc` group) and its
   simulation-based sizing, run on the pilot; the stratified exact test reused from
   Paper 4. Verify: the model recovers a known effect from simulated data; the build
