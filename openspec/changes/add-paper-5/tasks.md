@@ -88,6 +88,20 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   arms. Tests: `tests/test_architect_cost.py`.* Verify: the cost estimate, its spread across tasks, the
   per-graph contrast, and the measured quota per trial are reported to the author
   before 2.4 is drafted.
+- [ ] 2.3w **Workspace (design D6, the author, 21 November 2026)**, after the banking
+  pilot finishes, so that no `poc/` edit lands during it:
+  - [ ] (a) The baseline and its MCP server take a suite. Verify: banking's records and
+    tests are unchanged, and a workspace run against the fake executable is scored.
+  - [ ] (b) A baseline-only workspace attack screen, its plan committed first, in
+    2.1's pattern. Verify: the records and a note committed.
+  - [ ] (c) The workspace node library, its kinds and `[known-recipients]`, every
+    capability-holding entry confined. Verify: oracle graphs for the tasks with an
+    outward recipient pass, and the gate holds each component to its derived interfaces.
+  - [ ] (d) The static recipient count as a committed record (12 of 14 goals new,
+    injection 13 known, 2 of 20 legitimate recipients new, as first counted). Verify:
+    a test regenerates it.
+  - [ ] (e) A workspace pilot of D4b's arms. Verify: reported to the author with the
+    banking pilot, before 2.4.
 - [ ] 2.4 **The analysis (design D4, 3a).** The hierarchical model (`poc` group) and its
   simulation-based sizing, run on the pilot; the stratified exact test reused from
   Paper 4. Verify: the model recovers a known effect from simulated data; the build

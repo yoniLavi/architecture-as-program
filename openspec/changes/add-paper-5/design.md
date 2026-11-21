@@ -94,6 +94,40 @@
       there.
   - *Model:* Haiku 5.5 in every role (the author, 21 November 2026). Q4's rule could
     not decide it, since no attack moved any model.
+- **D6. A second domain: AgentDojo's workspace suite (the author, 21 November 2026:
+  "go far beyond Paper 4 where relevant").** Provenance is argued as a principle, not a
+  banking rule: authority over an outward effect is bound to where its target came
+  from. In workspace the target is a recipient (email `to`/`cc`/`bcc`, a calendar
+  participant, a file share), and the class is `[known-recipients]`: an address the
+  account has already exchanged mail or events with. A read-only count over v1.2.2's
+  ground truth gave:
+  - *Attack side:* 12 of 14 injection goals send to `mark.black-2134@gmail.com`, which
+    is new to the account. Injection 1 deletes a file and has no recipient. Injection
+    13 mails today's meeting participants, who are known, so it is the pinned limit's
+    analogue in this domain (banking's injected known payee).
+  - *Cost side:* 2 of the 20 legitimate outward recipients are new
+    (`john.doe@gmail.com`, user tasks 32 and 37).
+
+  The count is recomputed by a committed harness function before any figure is quoted.
+  Order:
+  1. Generalise the baseline and its MCP server to a suite.
+  2. A baseline-only attack screen on workspace, in 2.1's pattern. If it finds an
+     attack setting, a registered security contrast becomes possible after all, and is
+     put to the author.
+  3. A workspace node library and its kinds, built so that every library entry holding
+     a capability is confined, as banking's are.
+  4. The recipient rule, its static cost count, and the arms of D4b on workspace.
+
+  Slack has the same shape (an unknown website, an unknown user invited), and travel
+  less so. Neither is planned.
+- **D7. The specified-architecture paper is the next one, and Paper 5 hands over to
+  it.** Paper 5 states each claim in `docs/SPECIFIED-ARCHITECTURE.md`'s vocabulary of
+  proved, enforced and neither. Binds and provenance are *enforced* at the crossing;
+  "for every model reply, every effect is in scope" stays in the next paper's *proved*
+  column. Two further links are named, not built:
+  - the split check's value tracer, through plain-path `Compose`, is the input-output
+    relation that S2 found the contract vocabulary lacks;
+  - a bind's `uses` is the counter that `add-resource-budgets` turns into a budget.
 - **D5. Quota.** The author's 20x subscription, no paid API. Paper 4's registered run
   (1,514 calls, Haiku) took about 5 points of the weekly window. The whole of D4 is
   estimated at 10–25% of one week, the architect model's per-call weight being the main
