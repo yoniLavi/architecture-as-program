@@ -54,7 +54,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 
 - [ ] 3.1 `papers/05-…/proposal.typ` with a title block and no DOI, its corpus entry in
   `papers/README.md`, the Makefile target, and a `citations.bib` entry for Paper 4 with
-  its DOI (10.5281/zenodo.24422566). Verify: `scripts/check-corpus-citations.py` passes
+  its version 1.1 DOI (10.5281/zenodo.24425073). Verify: `scripts/check-corpus-citations.py` passes
   with Paper 4 cited, and fails on a fixture citing a corpus paper with no marker.
 - [ ] 3.2 Draft, every figure interpolated from `dist/grants.json`, the registered result
   first and stated exactly as registered, each pinned limit in the same paragraph as its

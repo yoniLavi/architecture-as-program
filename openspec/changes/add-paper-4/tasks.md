@@ -124,7 +124,7 @@ Every session working on this change first checks the feed recorder (standing ta
         states the pre-use contrast as fixed prose; calling task 15's line "contested"
         (its open question is the plural "standing orders"); the test's ~40% power not
         given as a figure.
-- [ ] 4.7 **v1.1** (the author, 21 November 2026). Abstract, §5.1 and §7 report the
+- [x] 4.7 **v1.1** (the author, 21 November 2026). Abstract, §5.1 and §7 report the
       per-graph within-task p beside the per-trial one and locate the rise in whether a
       graph was written; §7's self-preference sentence states the direct comparison and
       that it leans the predicted way. Hedge pin `confirm/null-not-effect` re-seeded;
@@ -132,7 +132,13 @@ Every session working on this change first checks the feed recorder (standing ta
       record and reserves its DOI; stamp it; the author uploads and updates the
       description; `RECORD.json` and `published/` move to 1.1.0 in one commit; archive.
       Text committed in `69f7031`. DOI reserved 21 November 2026:
-      **10.5281/zenodo.24425073**, stamped as "Preprint, version 1.1"
+      **10.5281/zenodo.24425073**, stamped as "Preprint, version 1.1". Published by the author on 21 November 2026,
+      https://zenodo.org/records/24425073, version 1.1.0; the record checked after upload
+      (language, licence, keywords, the relation to Paper 3, and the corrected abstract
+      sentence). Its PDF is the local build of `0f64ed5`, byte for byte (MD5
+      `42dac5d0…`), so `--ignore-system-fonts` closed the gap v1.0 had. `RECORD.json`
+      and `published/` moved to 1.1.0 together, with v1.0 kept in `previous_versions`;
+      the docs name the v1.1 DOI
 
 ## 5. A post-hoc reviewer of greater capability (the author, 18 November 2026)
 

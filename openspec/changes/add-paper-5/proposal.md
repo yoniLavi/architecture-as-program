@@ -5,7 +5,7 @@
 > written before task 0.1. **Revised 21 November 2026**, after Paper 4's review 5.7: the
 > paper publishes on its own, and a registered run comes before the draft (`design.md`
 > D4, D5; the author's answers so far in task 0.1). **Paper 4 was published the same
-> day** (doi:10.5281/zenodo.24422566, `papers/04-architect/RECORD.json`), so nothing in
+> day** (version 1.1, doi:10.5281/zenodo.24425073, `papers/04-architect/RECORD.json`), so nothing in
 > the corpus now blocks this paper's stamp.
 
 ## Why

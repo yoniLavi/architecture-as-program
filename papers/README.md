@@ -15,7 +15,7 @@ one bibliography.
 | 1. The founding vision | `01-vision/` | **Frozen** (errata-only), published | Served from its published files (`published/`), never rebuilt |
 | 2. *Confinement by Construction* | `02-demonstrator/` | Versioned; **published** on Zenodo, 29 October 2026, DOI **10.5281/zenodo.23057135** (`RECORD.json`) | Served from `published/`; its draft builds from the shared root artifact |
 | 3. *Granted by Claim* | `03-generation/` | Versioned; **published** on Zenodo, 16 November 2026, DOI **10.5281/zenodo.24043532** (`RECORD.json`) | Served from `published/`; its draft builds from `dist/generation.json`, `dist/evaluation-feed.json` |
-| 4. *Reviewed Before It Runs* | `04-architect/` | Versioned; **published** on Zenodo, 21 November 2026, DOI **10.5281/zenodo.24422566** (`RECORD.json`) | Served from `published/`; its draft builds from `dist/architect.json`, `dist/agentdojo-banking.json`, `dist/slice.json` |
+| 4. *Reviewed Before It Runs* | `04-architect/` | Versioned; **published** on Zenodo, 21 November 2026; version 1.1, DOI **10.5281/zenodo.24425073** (`RECORD.json`; v1.0 was 10.5281/zenodo.24422566) | Served from `published/`; its draft builds from `dist/architect.json`, `dist/agentdojo-banking.json`, `dist/slice.json` |
 
 Paper 2 reports **what the artifact establishes** and owns the
 predictions-and-outcomes accounting of Paper 1 against it. From August to
