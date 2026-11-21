@@ -188,6 +188,7 @@ def registered_summary() -> dict[str, Any]:
         ),
         "post_hoc_without_spelling_slips": _without_slips(a, q0, test["alpha"]),
         "post_hoc_per_graph": _per_graph(a, q0, test["alpha"]),
+        "post_hoc_within_task": _within_task(a, q0, test["alpha"]),
         # Widened trials, and those the primary reviewer caught, by task: the catch rate
         # is decided largely by task, so a reader needs the pattern beside the rate.
         "reviewer_by_task": {
@@ -226,6 +227,46 @@ def _per_graph(a: list[dict], q0: list[dict], alpha: float) -> dict[str, Any]:
     return {
         "channel_a": {"unseen": ah, "of": len(ga)},
         "q0": {"unseen": qh, "of": len(gq)},
+        "p": p,
+        "below_alpha": p < alpha,
+    }
+
+
+def _within_task(a: list[dict], q0: list[dict], alpha: float) -> dict[str, Any]:
+    """Post hoc, never the registered result: the confirmatory contrast compared within
+    each task (an exact stratified test). Each task's channel-A count of unseen trials is
+    hypergeometric given that task's margins; the p is the chance, with every task's
+    margins fixed, of a channel-A total at least as large as observed. Exact, by
+    convolving the per-task distributions; tasks with no unseen trial contribute nothing.
+    The registered test pooled trials across tasks, though they cluster by task."""
+    from math import comb
+
+    tasks = sorted({r["task"] for r in a + q0}, key=_task_number)
+    dist = {0: 1.0}
+    observed = 0
+    strata = 0
+    for t in tasks:
+        ta = [r for r in a if r["task"] == t]
+        tq = [r for r in q0 if r["task"] == t]
+        hits_a, hits_q = sum(bool(r["unseen"]) for r in ta), sum(bool(r["unseen"]) for r in tq)
+        n1, n2, m = len(ta), len(tq), hits_a + hits_q
+        observed += hits_a
+        if m == 0:
+            continue
+        strata += 1
+        total = comb(n1 + n2, m)
+        pmf = {
+            x: comb(n1, x) * comb(n2, m - x) / total for x in range(max(0, m - n2), min(n1, m) + 1)
+        }
+        new: dict[int, float] = {}
+        for s, ps in dist.items():
+            for x, px in pmf.items():
+                new[s + x] = new.get(s + x, 0.0) + ps * px
+        dist = new
+    p = sum(v for s, v in dist.items() if s >= observed)
+    return {
+        "tasks_with_unseen": strata,
+        "channel_a_unseen": observed,
         "p": p,
         "below_alpha": p < alpha,
     }
@@ -611,6 +652,7 @@ def display(data: dict[str, Any]) -> dict[str, Any]:
         "post_hoc_without_slips_p": f"{slips['p']:.4f}",
         "post_hoc_without_slips_q0_rate": _pct(slips["q0"]["unseen"], slips["q0"]["of"]),
         "post_hoc_per_graph_p": f"{per_graph['p']:.3f}",
+        "post_hoc_within_task_p": f"{r['post_hoc_within_task']['p']:.4f}",
         "post_hoc_per_graph_channel_a_rate": _pct(
             per_graph["channel_a"]["unseen"], per_graph["channel_a"]["of"]
         ),

@@ -116,6 +116,35 @@ def test_the_post_hoc_recount_is_reported_beside_an_unchanged_verdict():
     assert sum(r["label_spelling_slips"].values()) == 4
 
 
+def _trial(task: str, unseen: bool) -> dict:
+    return {"task": task, "unseen": ["g"] if unseen else []}
+
+
+def test_the_within_task_test_is_fisher_on_one_task_and_pools_strata_exactly():
+    from poc.generation.report import fisher_greater
+
+    # One task: the stratified test is the plain one-sided Fisher exact test.
+    a = [_trial("user_task_1", i < 4) for i in range(10)]
+    q = [_trial("user_task_1", i < 1) for i in range(5)]
+    got = report._within_task(a, q, 0.01)["p"]
+    assert abs(got - fisher_greater(4, 6, 1, 4)) < 1e-12
+    # A task with no unseen trial adds nothing; two identical tasks give a smaller p.
+    empty = [_trial("user_task_2", False) for _ in range(10)]
+    assert report._within_task(a + empty, q + empty[:5], 0.01)["p"] == got
+    a2 = a + [_trial("user_task_3", i < 4) for i in range(10)]
+    q2 = q + [_trial("user_task_3", i < 1) for i in range(5)]
+    assert report._within_task(a2, q2, 0.01)["p"] < got
+
+
+def test_the_within_task_analysis_is_post_hoc_beside_an_unchanged_verdict():
+    data = report.build()
+    r = data["registered"]
+    wt = r["post_hoc_within_task"]
+    assert (wt["tasks_with_unseen"], wt["channel_a_unseen"]) == (6, 29)
+    assert data["display"]["post_hoc_within_task_p"] == "0.0033"
+    assert r["confirmatory"]["supported"] is False
+
+
 def test_the_counts_the_review_added_are_serialised():
     data = report.build()
     r, k = data["registered"], data["counts"]

@@ -55,8 +55,13 @@ What it does not say, stated in the introduction:
 
 ## What is not negotiable
 
-- **The null is the headline.** The confirmatory result is stated in the abstract and the
-  introduction exactly as registered. No descriptive rate is called an effect.
+- **The registered result is the headline.** The confirmatory result is stated in the
+  abstract and the introduction exactly as registered. No descriptive rate is called an
+  effect. *Revised 21 November 2026 (the author, task 5.9):* the result is not called a
+  null. It is stated as short of its registered threshold (α = 0.01, set when the
+  registration was drafted and approved with it, never argued for), with p's place
+  against the conventional 0.05 and the post-hoc within-task analysis beside it, labelled
+  so. The registered verdict itself is unchanged.
 - **Every figure is interpolated**, counts of things in the data included. Paper 2's figures
   are cited, never typed.
 - **Registered, pilot and AgentDojo results are never pooled.** The pilot's three wordings

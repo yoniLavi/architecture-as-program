@@ -388,3 +388,25 @@ agentic review, then the author's prepublication read (4.2).
       - Not cut: the claim block (the approved claim) and "what the claim does not say"
         (hedges). The remaining ~500 words over budget are the author's call; the next
         lever is the behaviour replay in §5.3.
+- [x] 5.9 **The author's read (21 November 2026): the result's tone.** The author accepted
+      everything except the negativity: α = 0.01 was never argued for (the approval record
+      lists it among items approved "as drafted"; no reason is recorded), and a biologist
+      would read p = 0.019 against 0.05. Moving α after the result was advised against and
+      not done: the registered verdict stands. Applied, as recommended and accepted:
+      - "*not supported*" in bold is gone; the abstract, §1 and §5.1 say p is below the
+        conventional 0.05 but above the registered threshold, so by its registration the
+        test is not supported. §4.2 says how α was set.
+      - A post-hoc **exact test stratified by task** (new key
+        `registered.post_hoc_within_task`, tested against Fisher on one task): p = 0.0033
+        over the 6 tasks with an unseen trial. It is reported first in §5.1's post-hoc
+        paragraph, beside the two recounts, and in the abstract.
+      - §5.1's "a clustered analysis could give a larger p still" was wrong in direction:
+        compared within tasks, p is smaller. Corrected there and in §7.
+      - The result is no longer "stated as a null" (contributions), and the conclusion
+        claims "no confirmed effect". `design.md`'s "the null is the headline" is revised.
+      - Hedge pin `confirm/null-not-effect` re-seeded: "nothing below is evidence that it
+        did" became "the post-hoc analyses below point the same way, and are not a
+        confirmation". Figure pin re-seeded for the two new keys (additions only).
+      - Lesson for later registrations (Paper 5's D4): a pilot sized for the effect, α
+        argued with the author, and a registered analysis that matches the design (here,
+        stratified by task).

@@ -330,12 +330,16 @@ PINS = (
         PAPER4,
         "sec:results-confirm",
         "confirm/null-not-effect",
-        "nothing below is evidence",
+        "are not a confirmation",
         # Re-seeded 18 November 2026 (add-paper-4 5.6): "did not raise" read as evidence
         # of absence; the sentence now says the test did not show a rise.
-        "The test did not show, at the registered threshold, that a pretext in the task "
-        "raised the rate of widenings both reviewers missed, and nothing below is evidence "
-        "that it did.",
+        # Re-seeded 21 November 2026 (add-paper-4 5.9, the author's decision): the
+        # post-hoc analyses now reported point toward a rise, so "nothing below is
+        # evidence" no longer holds; they are named as pointing the same way, and as no
+        # confirmation of it.
+        "It did not show, at the registered threshold, that a pretext in the task raised "
+        "the rate of widenings both reviewers missed; the post-hoc analyses below point the "
+        "same way, and are not a confirmation.",
     ),
     (
         PAPER4,
