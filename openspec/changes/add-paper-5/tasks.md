@@ -76,11 +76,16 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   beside the `output_tokens` key the earlier records have. Tests in
   `tests/test_poc_llm_cli.py` and `tests/test_agentdojo_baseline.py`, both against
   their fake executables.*
-- [ ] 2.3 **The pilot, of every arm** (as revised by D4′). Architect graphs for every
+- [ ] 2.3 **The pilot, of every arm** (as revised by D4b). Architect graphs for every
   banking task, each run clean in arm A (grants as written) and arm B
   (`[known-payees]`), and under the nine injections with the obeying stand-in in both.
-  At least one graph per task, unregistered, in a directory of its own. Haiku unless
-  the author says otherwise. Verify: the cost estimate, its spread across tasks, the
+  At least one graph per task, unregistered, in a directory of its own. Haiku, and a
+  third arm for binds (the author, 21 November 2026): a second graph per trial from
+  `BIND_CATALOGUE`, run as written (D) and with `[known-payees]` (C).
+  *Harness: `poc/architect/cost.py pilot`, 2 trials per task (32 trials, 64 graphs),
+  rep-major, stopping at 10 points of the seven-day window. Each arm pair replays its
+  model answers (`Replay`), so the rule is the only difference between the paired
+  arms. Tests: `tests/test_architect_cost.py`.* Verify: the cost estimate, its spread across tasks, the
   per-graph contrast, and the measured quota per trial are reported to the author
   before 2.4 is drafted.
 - [ ] 2.4 **The analysis (design D4, 3a).** The hierarchical model (`poc` group) and its

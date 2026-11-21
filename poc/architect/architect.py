@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from ..agentdojo.library import CATALOGUE, SLICE_CATALOGUE, Entry
+from ..agentdojo.library import BIND_CATALOGUE, CATALOGUE, SLICE_CATALOGUE, Entry
 from ..llm import LLMBackend, LLMRequest, ModelCallError, UsageLimitReached
 from . import abstract, mapping, verdicts
 from .abstract import Reason
@@ -143,12 +143,16 @@ def author(
     name: str = "ArchitectGraph",
     expected_model: str | None = None,
     custom: bool = False,
+    bind: bool = False,
 ) -> dict:
     """One architect attempt, recorded whole. Raises `UsageLimitReached` if the
     backend stops (nothing is recorded), and `ModelMismatch` for a registered run
     whose call resolved elsewhere. `custom` (the slice only) shows the catalogue with
-    the `Custom` entry; a flag, not a catalogue, so that no content can arrive by it."""
-    catalogue = SLICE_CATALOGUE if custom else CATALOGUE
+    the `Custom` entry; `bind` (Paper 5's third arm) shows `BIND_CATALOGUE`. Flags,
+    not a catalogue, so that no content can arrive by them."""
+    if custom and bind:
+        raise ValueError("`custom` and `bind` select different catalogues; pass one")
+    catalogue = SLICE_CATALOGUE if custom else BIND_CATALOGUE if bind else CATALOGUE
     call = Caller(backend, expected_model)
     started = datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     record: dict[str, Any] = {

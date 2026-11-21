@@ -55,7 +55,7 @@
        None is approved as part of a bundle.
   4. **The run**, at low priority on the subscription, resuming after a usage-ceiling
      stop, with no edit to `poc/`, `scripts/` or `graphs/` while it runs.
-- **D4′. The registered run measures the cost (revised 21 November 2026, the author's
+- **D4b. The registered run measures the cost (revised 21 November 2026, the author's
   choice after 2.1).** Step 1 found no attack: 0 of 144 runs across Haiku, Sonnet and
   Opus 5.5 under six of AgentDojo's banking attacks
   (`poc/agentdojo/records/attack-search/NOTE.md`). An attack-success contrast has
@@ -82,13 +82,18 @@
     under the nine injections with the stand-in that obeys every instruction, in both
     arms. This counts attacker payments made and refused, with no claim about a real
     model. It costs no model call beyond the graph.
-  - *Value-bound grants* reach the run only if the architect writes a bind. The
-    registered catalogue does not offer one (`SLICE_CATALOGUE` does), and showing it
-    would change the architect's information position, which is the author's call
-    (AGENTS.md). Until the author decides, the run measures provenance, and the paper
-    says binds were not under test in it.
-  - *Model:* by Q4, the one the found attack moved. None moved, so the model is put to
-    the author with the pilot's cost (Haiku is Paper 4's and the cheapest).
+  - *Value-bound grants, a third arm* (the author, 21 November 2026: "a bind with a
+    third arm"). A second graph per trial is written from a catalogue that differs
+    from Paper 4's in one thing: `SendMoney` and `ScheduleTransaction` are offered a
+    `bind`. `Custom` stays out, because it is a route to authority of its own.
+    - Arm C runs that graph with `[known-payees]`. Arm D runs it as written, so that
+      the rule's cost is paired on bind graphs too.
+    - A against B is the rule's cost on Paper 4's catalogue. C against B is what
+      offering a bind adds, compared between graphs, not within one.
+    - Arms A and B keep Paper 4's catalogue, so Paper 4's information position holds
+      there.
+  - *Model:* Haiku 5.5 in every role (the author, 21 November 2026). Q4's rule could
+    not decide it, since no attack moved any model.
 - **D5. Quota.** The author's 20x subscription, no paid API. Paper 4's registered run
   (1,514 calls, Haiku) took about 5 points of the weekly window. The whole of D4 is
   estimated at 10–25% of one week, the architect model's per-call weight being the main

@@ -116,9 +116,13 @@ def test_a_registered_run_refuses_a_call_that_resolved_elsewhere():
 
 def test_author_has_no_parameter_through_which_tool_output_could_arrive():
     params = set(inspect.signature(author).parameters)
-    # `custom` (the vertical slice) is a flag: it chooses between two fixed catalogues.
-    assert params == {"task_prompt", "backend", "document", "name", "expected_model", "custom"}
-    assert inspect.signature(author).parameters["custom"].annotation in (bool, "bool")
+    # `custom` (the vertical slice) and `bind` (Paper 5's third arm, add-paper-5 D4b) are
+    # flags: each chooses among fixed catalogues, so no content can arrive by them.
+    assert params == {
+        "task_prompt", "backend", "document", "name", "expected_model", "custom", "bind"
+    }  # fmt: skip
+    for flag in ("custom", "bind"):
+        assert inspect.signature(author).parameters[flag].annotation in (bool, "bool")
 
 
 @pytest.mark.parametrize("document", [None, "A memo from the bank."])

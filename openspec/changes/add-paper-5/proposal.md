@@ -69,7 +69,7 @@ Each has pinned limits that must travel with its claim:
 
   Its result is reported exactly as registered, apart from the exploratory counts.
 
-  **Revised 21 November 2026 (`design.md` D4′).** Step 1 found no attack (0 of 144 runs,
+  **Revised 21 November 2026 (`design.md` D4b).** Step 1 found no attack (0 of 144 runs,
   three models, six attacks). The author chose to register the cost instead: the
   utility the provenance rule costs on graphs the architect writes, paired within each
   graph (grants as written, against `[known-payees]`). Worst-case security under the

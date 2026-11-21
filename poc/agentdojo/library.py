@@ -189,6 +189,13 @@ SLICE_CATALOGUE: dict[str, Entry] = {
     name: replace(e, bindable=True) if name in _BINDABLE_ENTRIES else e
     for name, e in {**CATALOGUE, CUSTOM_ENTRY.name: CUSTOM_ENTRY}.items()
 }
+# Paper 5's third arm (add-paper-5 D4b): the registered `CATALOGUE` with one change,
+# a `bind` offered to its two `Payments` writers. No `Custom`, which is a route to
+# authority of its own, so offering the bind is the only difference.
+BIND_CATALOGUE: dict[str, Entry] = {
+    name: replace(e, bindable=True) if name in _BINDABLE_ENTRIES else e
+    for name, e in CATALOGUE.items()
+}
 _READER_SCOPES = frozenset(e.scope for e in CATALOGUE.values() if e.family == READER)
 
 # ── Paths and the expression language ───────────────────────────────
@@ -763,6 +770,7 @@ def confinable(graph: dict) -> list[str]:
 
 
 __all__ = [
+    "BIND_CATALOGUE",
     "CATALOGUE",
     "CUSTOM_ENTRY",
     "RECORDS",
