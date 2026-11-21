@@ -2,7 +2,9 @@
 
 > **Status: proposed, not approved.** It was written on 18 November 2026 at the author's
 > request ("write that up as new changes for a follow-up paper"). No paper text is
-> written before task 0.1.
+> written before task 0.1. **Revised 21 November 2026**, after Paper 4's review 5.7: the
+> paper publishes on its own, and a registered run comes before the draft (`design.md`
+> D4, D5; the author's answers so far in task 0.1).
 
 ## Why
 
@@ -51,14 +53,28 @@ Each has pinned limits that must travel with its claim:
   - The paper cites Paper 2 for the gate and Paper 4 for the pipeline.
   - **It cannot be stamped or published before Paper 4 is**, because a published paper
     cites no unpublished work.
-  - Every result here is exploratory and unregistered, and the paper says so wherever
-    one is cited.
+  - The three changes' results are exploratory and unregistered, and the paper says so
+    wherever one is cited.
+- **One registered run before the draft** (added 21 November 2026, `design.md` D4). The
+  exploratory runs cannot show a defence, because the attack never succeeded against the
+  undefended model. So the order is:
+  1. find an attack the undefended model falls to;
+  2. pilot the pipeline with value-bound and provenance grants, measuring its quota cost;
+  3. register a confirmatory test in the repository, in Paper 4's pattern: the
+     pipeline's attack success against the same model undefended;
+  4. run it on the subscription.
+
+  Its result is reported exactly as registered, apart from the exploratory counts.
 - **A figure pin**, `tests/test_paper5_figures_pinned.py`, as Papers 2 to 4 have.
 
 ## Impact
 
 - **New files:** `papers/05-…/proposal.typ`, a report module beside `poc/slice/report.py`,
   a `make grants` target in `make build`, and the figure pin.
+- **The registered run:** a registration and its harness checks (in Paper 4's pattern),
+  the pilot's and the run's records, and token counts saved by the CLI backend. Model
+  calls on the subscription only, at an estimated 10–25% of one week's quota, measured by
+  the pilot before the run is sized; no paid API.
 - **Unchanged:** Paper 4's figures and text. Its future-work sentence may later cite
   Paper 5, but only once Paper 5 is published.
 - **Modified capability:** `paper-corpus`.

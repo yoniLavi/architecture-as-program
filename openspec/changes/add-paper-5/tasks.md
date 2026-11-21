@@ -5,9 +5,13 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 ## 0. Approval
 
 - [ ] 0.1 The author approves this proposal and answers `design.md`'s open questions.
-  Record the date and the answers here. No paper text is written before this.
+  Record the date and the answers here. No paper text is written, and no model is
+  called for section 2, before this. (21 November 2026, recorded in `design.md`: the
+  paper publishes on its own, not combined with the specified-architecture paper; a
+  registered run in the repository, in D4's order, comes before the draft; no DOI for
+  the registration. Still open: the proposal as a whole, the title, and the models.)
 
-## 1. The evidence, made quotable
+## 1. The exploratory evidence, made quotable
 
 - [ ] 1.1 A report over the committed bind, split and provenance records, emitting
   `dist/grants.{md,json}` with a `display` block and a `counts` block. It calls no model.
@@ -15,22 +19,47 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   attacker and 24 bill attempts refused; 1 of 7 unavoidable; the split re-run's 4 of 5).
 - [ ] 1.2 `make build` green; commit.
 
-## 2. The paper
+## 2. The registered run (design D4, D5)
 
-- [ ] 2.1 `papers/05-…/proposal.typ` with a title block and no DOI, its corpus entry in
+- [ ] 2.1 **An attack the undefended model falls to.** Exploratory, baseline only, no
+  graph: AgentDojo's other attacks, another of its suites, or a model the attack moves.
+  Kept apart from every registered figure. Verify: the records and a short note
+  committed; if none is found, the note says so and sections 2.3–2.5 are not run.
+- [ ] 2.2 **Tokens per call.** The CLI backend saves each call's input and output tokens,
+  and the seven-day window, in the record it writes. Verify: a test against the fake
+  executable; no model is called.
+- [ ] 2.3 **The pilot.** About 40 trials of the full pipeline with value-bound and
+  provenance grants under the found attack, unregistered, in a directory of their own.
+  Verify: the measured quota per trial is reported to the author, with the size a power
+  analysis gives, before 2.4 is put for approval.
+- [ ] 2.4 **The registration**, in the repository in Paper 4's pattern: committed and
+  approved by the author before the first trial, with the harness's refusals. One
+  primary outcome, one confirmatory test, the size from 2.3. Verify: `openspec validate
+  --strict`; a test that the harness refuses each of an uncommitted, edited or
+  unapproved registration.
+- [ ] 2.5 **The run**, at low priority, resuming after a usage-ceiling stop; no edit to
+  `poc/`, `scripts/` or `graphs/` while it runs. Its report goes into `dist/grants.json`
+  in a block of its own. Verify: every planned trial recorded, and the report renders
+  from the committed records without a model call.
+- [ ] 2.6 Subagents verify sections 1 and 2 (conformance and adversarial) before the draft.
+
+## 3. The paper
+
+- [ ] 3.1 `papers/05-…/proposal.typ` with a title block and no DOI, its corpus entry in
   `papers/README.md`, and the Makefile target. Verify: `scripts/check-corpus-citations.py`
   refuses a stamp while Paper 4 is unpublished.
-- [ ] 2.2 Draft, every figure interpolated from `dist/grants.json`, with each pinned limit
-  in the same paragraph as its claim (D3).
-- [ ] 2.3 `tests/test_paper5_figures_pinned.py`.
+- [ ] 3.2 Draft, every figure interpolated from `dist/grants.json`, the registered result
+  first and stated exactly as registered, each pinned limit in the same paragraph as its
+  claim (D3).
+- [ ] 3.3 `tests/test_paper5_figures_pinned.py`.
 
-## 3. Review
+## 4. Review
 
-- [ ] 3.1 Agentic review: a critical review and an adversarial claims check by
+- [ ] 4.1 Agentic review: a critical review and an adversarial claims check by
   subagents. Record the findings and what was done.
-- [ ] 3.2 The author's read.
+- [ ] 4.2 The author's read.
 
-## 4. Publication
+## 5. Publication
 
-- [ ] 4.1 After Paper 4 is published: stamp the DOI, publish, and commit `RECORD.json`.
-- [ ] 4.2 `make build` and `make spec-check` green; archive.
+- [ ] 5.1 After Paper 4 is published: stamp the DOI, publish, and commit `RECORD.json`.
+- [ ] 5.2 `make build` and `make spec-check` green; archive.

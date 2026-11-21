@@ -1,7 +1,11 @@
 ## ADDED Requirements
 
-### Requirement: The grants paper states its runs as exploratory
-The grants paper SHALL label every result it reports as exploratory and unregistered, SHALL state counts and never rates, and SHALL NOT present a refused attack as a defence without the pinned limit that bounds it in the same paragraph.
+### Requirement: The grants paper keeps its exploratory and registered results apart
+The grants paper SHALL label every exploratory result as exploratory and unregistered and state it as counts, never rates; SHALL report its registered run's confirmatory test exactly as registered, pooled with no exploratory result; and SHALL NOT present a refused attack as a defence without the pinned limit that bounds it in the same paragraph.
+
+#### Scenario: The registered test is cited
+- **WHEN** the paper states the registered run's confirmatory result
+- **THEN** it states the registered outcome, test and threshold, and no exploratory count is added to its figures
 
 #### Scenario: Provenance's refusals are cited
 - **WHEN** the paper states that every attacker payment was refused

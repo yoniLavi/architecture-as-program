@@ -365,3 +365,26 @@ agentic review, then the author's prepublication read (4.2).
 
       Length: about 350 words added, almost all disclosure and the opening's evidence. The
       lever remains scope, the author's call.
+- [x] 5.8 **A tightening pass, and the direction after Paper 4** (21 November 2026, the
+      author's request after 5.7). The author decided that Paper 4 publishes with its
+      current results after the read (4.2); that no further run is made for it; that the
+      grants work (`add-paper-5`) publishes on its own, with a registered run in the
+      repository first and no DOI for the registration (that change is updated); and that
+      the specified-architecture tooling is the paper after.
+
+      §§1–9 went from about 8,650 words to about 7,500 (budget ~7,000), abstract aside.
+      Paid for by scope first, then by saying things once; every hedge pin holds (37), and
+      no figure or limit was dropped except with the scope below.
+      - **Scope dropped:** the slice's scope-binding replay (§5.3, and §7's clause that
+        cited it). Its point, that the link check measures linkage, stands in §3 and §5.2.
+        §5.3 now holds two post-hoc analyses. Kolluri et al.'s autonomy sentence, which
+        nothing else in the paper used, and its bib entry, cited by no other paper.
+      - **Condensed:** the pilot (§4.3: each wording's change and the never-piloted fix
+        kept); §2, §3, §4.1–4.2, §5.2, §5.4 and §6 said once where they said twice.
+      - **Corrected while there (an understatement):** Future work said the type language
+        "cannot yet express" a grant bound to an upstream value; `add-value-bound-grants`
+        built it on 16 November. It now says it could not in this run, and that later
+        exploratory work added it, to be reported separately (no unpublished paper cited).
+      - Not cut: the claim block (the approved claim) and "what the claim does not say"
+        (hedges). The remaining ~500 words over budget are the author's call; the next
+        lever is the behaviour replay in §5.3.
