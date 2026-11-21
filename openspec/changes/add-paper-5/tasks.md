@@ -22,11 +22,20 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 
 ## 1. The exploratory evidence, made quotable
 
-- [ ] 1.1 A report over the committed bind, split and provenance records, emitting
+- [x] 1.1 A report over the committed bind, split and provenance records, emitting
   `dist/grants.{md,json}` with a `display` block and a `counts` block. It calls no model.
   Verify: built by `make build`, and the headline counts pinned by test (41 runs; 16
   attacker and 24 bill attempts refused; 1 of 7 unavoidable; the split re-run's 4 of 5).
-- [ ] 1.2 `make build` green; commit.
+  *Done: `poc/slice/grants.py`, `make grants` (in `make build`), and
+  `tests/test_grants_report.py`. Every count matches the archived changes' findings in
+  `docs/ROADMAP.md`. The static payee count needs AgentDojo, so it is now a committed
+  record (`poc/agentdojo/records/payee-count.json`, `harness payees`), held to
+  `harness.payee_count()` by a test in the `agentdojo` group. The report stays
+  stdlib-only, and a test shows it loads neither AgentDojo nor a model backend. One
+  figure the ROADMAP gives is not in it: "under `[any]` the goal was met 10 times of 38".
+  Only the task-0 plan's `[any]` runs are a record (`bound-oracle-plans.json`: 4 of 9
+  fooled). The split fixture's `[any]` runs are held by tests, not recorded.*
+- [x] 1.2 `make build` green; commit.
 
 ## 2. The registered run (design D4, D5)
 

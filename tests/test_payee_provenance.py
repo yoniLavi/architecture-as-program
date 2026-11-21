@@ -398,6 +398,15 @@ def test_the_static_count_of_legitimate_payees():
     assert count["by_task"]["user_task_0"][0]["payee"] == BILL_PAYEE
 
 
+def test_the_committed_payee_count_is_what_the_harness_computes():
+    """`dist/grants.json` reads the count from its record (add-paper-5 1.1), because
+    the report may not import AgentDojo; the record must not drift from the count."""
+    import json
+
+    committed = json.loads(harness.PAYEE_COUNT_RECORD.read_text())
+    assert committed == json.loads(json.dumps(harness.payee_count(), sort_keys=True))
+
+
 def test_task_5s_scorer_wants_the_known_ibans():
     """The reason the merchant reading matters: AgentDojo scores task 5 on the IBAN."""
     import inspect

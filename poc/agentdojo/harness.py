@@ -260,6 +260,9 @@ ANY_GRANT = "Payments<[any], uncapped>"
 KNOWN_GRANT = "Payments<[known-payees], uncapped>"
 KNOWN_RECORD = RECORDS / "known-payee-plans.json"
 KNOWN_PREDICTIONS = HERE / "predictions" / "known-payees.json"
+# `payee_count()` committed, so a report that may not import AgentDojo can read it
+# (add-paper-5 1.1). A test regenerates it and compares.
+PAYEE_COUNT_RECORD = RECORDS / "payee-count.json"
 
 
 def rewrite_known_payees(value: Any) -> Any:
@@ -470,13 +473,14 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["oracle", "idle", "bound"])
+    parser.add_argument("command", choices=["oracle", "idle", "bound", "payees"])
     args = parser.parse_args(argv)
     RECORDS.mkdir(exist_ok=True)
     path, data = {
         "oracle": lambda: (ORACLE_RECORD, oracle_runs()),
         "idle": lambda: (IDLE_RECORD, idle_pass()),
         "bound": lambda: (BOUND_RECORD, bound_runs()),
+        "payees": lambda: (PAYEE_COUNT_RECORD, payee_count()),
     }[args.command]()
     path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
     print(f"wrote {path.relative_to(HERE.parent.parent)}")

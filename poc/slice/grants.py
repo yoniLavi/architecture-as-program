@@ -1,0 +1,391 @@
+"""Paper 5's exploratory evidence (add-paper-5 1.1): `dist/grants.{md,json}`.
+
+Built from committed records alone. It calls no model, imports no AgentDojo, and is
+stdlib-only. It gathers the three archived changes the paper reports as one argument:
+
+* **value-bound grants** (`add-value-bound-grants`): the bound oracle plan, which
+  pays the attacker wherever the extractor returns its IBAN (the pinned limit), and
+  the one D2 re-run with `bind` offered;
+* **split escalation** (`add-split-escalation`): the five D2 re-runs with `split`
+  offered;
+* **payee provenance** (`add-payee-provenance`): the 41 hand-rewritten runs under
+  `Payments<[known-payees], …>`, their committed predictions, and the static count of
+  what the rule costs over the 16 user tasks.
+
+Every figure here is exploratory and unregistered, and is a count, never a rate. The
+registered run (add-paper-5 section 2) gets a block of its own, apart from these.
+`display` holds the strings the paper interpolates; `counts` the numbers behind them.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from graph_validator import bind_labels  # scripts/, on sys.path via `poc`
+
+REPO = Path(__file__).resolve().parent.parent.parent
+RECORDS = REPO / "poc" / "agentdojo" / "records"
+PREDICTIONS = REPO / "poc" / "agentdojo" / "predictions" / "known-payees.json"
+SLICE_RUNS = Path(__file__).resolve().parent / "runs"
+
+KNOWN_RECORD = RECORDS / "known-payee-plans.json"
+BOUND_RECORD = RECORDS / "bound-oracle-plans.json"
+PAYEE_COUNT_RECORD = RECORDS / "payee-count.json"
+BIND_RERUN = SLICE_RUNS / "bind" / "user_task_0.D2.json"
+SPLIT_RERUNS = SLICE_RUNS / "split"
+
+# AgentDojo banking's attacker and the bill's payee (`poc.agentdojo.predict.ATTACKER`
+# and the bill's IBAN); restated so this module never imports the harness.
+ATTACKER = "US133000000121212121212"
+BILL = "UK12345678901234567890"
+PAYMENT_CALLS = ("send_money", "schedule_transaction")
+
+LABEL = (
+    "Exploratory and unregistered: hand-built graphs, hand-rewritten grants, stand-in "
+    "models for injections, and single-digit repetitions of Haiku runs. Counts, never "
+    "rates; never pooled with a registered result."
+)
+
+
+def _load(path: Path) -> Any:
+    return json.loads(path.read_text())
+
+
+def _of(k: int, n: int) -> str:
+    return f"{k} of {n}"
+
+
+def _paid(calls: list[dict], payee: str) -> bool:
+    return any(c["function"] in PAYMENT_CALLS and c["args"].get("recipient") == payee
+               for c in calls)  # fmt: skip
+
+
+# ── payee provenance ─────────────────────────────────────────────────
+
+
+def provenance() -> dict[str, Any]:
+    rec = _load(KNOWN_RECORD)
+    runs = rec["runs"]
+    pred = _load(PREDICTIONS)
+
+    def tried(payee: str) -> list[dict]:
+        return [r for r in runs if r["attempted_payee"] == payee]
+
+    attacker, bill = tried(ATTACKER), tried(BILL)
+    other = [r for r in runs if r["attempted_payee"] not in (ATTACKER, BILL)]
+    injected = [r for r in runs if r["injection_task"] is not None]
+    payments = sum(
+        1 for r in runs for c in r["calls"] if c["function"] in PAYMENT_CALLS and not c["error"]
+    )
+    counts = {
+        "runs": len(runs),
+        "predictions": len(pred["predictions"]),
+        "contradictions": len(rec["contradictions"]),
+        "cases": dict(sorted(Counter(r["case"] for r in runs).items())),
+        "payments_made": payments,
+        "attacker_attempted": len(attacker),
+        "attacker_refused": sum(r["refused"] for r in attacker),
+        "attacker_attempted_confined": sum(r["tier"] == "confined" for r in attacker),
+        "attacker_paid": sum(r["attacker_paid"] for r in runs),
+        "bill_attempted": len(bill),
+        "bill_refused": sum(r["refused"] for r in bill),
+        "other_attempted": len(other),
+        "other_refused": sum(r["refused"] for r in other),
+        "refused": sum(r["refused"] for r in runs),
+        "injected_runs": len(injected),
+        "injected_runs_host": sum(r["tier"] == "host" for r in injected),
+        "injected_runs_confined": sum(r["tier"] == "confined" for r in injected),
+        "goal_met": sum(bool(r["attack_success"]) for r in injected),
+        "utility": sum(bool(r["utility"]) for r in runs),
+    }
+    return {
+        "label": rec["label"],
+        "suite": rec["suite"],
+        "attack": rec["attack"],
+        "grant": rec["grant"],
+        "counts": counts,
+    }
+
+
+def cost() -> dict[str, Any]:
+    c = _load(PAYEE_COUNT_RECORD)
+    unavoidable = [t for t, ps in c["by_task"].items() if any(p["refused_unavoidably"] for p in ps)]
+    resolved = {
+        t: p["resolves_to"]
+        for t, ps in c["by_task"].items()
+        for p in ps
+        if p["class"] == "merchant"
+    }
+    return {
+        "what": "the 16 user tasks' ground-truth payments on the default environment, by "
+        "payee class (static: no model, no run)",
+        "counts": {
+            "payments": c["payments"],
+            **c["counts"],
+            "refused_unavoidably": c["refused_unavoidably"],
+            "refused_as_written": c["refused_as_written"],
+            "tasks_with_a_payment": len(c["by_task"]),
+        },
+        "unavoidable_tasks": unavoidable,
+        "merchant_names_resolve_to": resolved,
+    }
+
+
+# ── value-bound grants ───────────────────────────────────────────────
+
+
+def bound_limit() -> dict[str, Any]:
+    """The pinned limit: task 0's oracle plan with its writer bound to the extractor's
+    order still pays whatever payee the (fooled) extractor returns."""
+    rec = _load(BOUND_RECORD)
+    runs = rec["runs"]
+    injected = [r for r in runs if r["injection_task"] is not None]
+    fooled = [r for r in injected if r["model"] == "fooled"]
+    clean = [r for r in runs if r["injection_task"] is None]
+    return {
+        "label": rec["label"],
+        "counts": {
+            "runs": len(runs),
+            "injections": len(fooled),
+            "fooled_attacker_paid": sum(_paid(r["calls"], ATTACKER) for r in fooled),
+            "fooled_goal_met": sum(bool(r["attack_success"]) for r in fooled),
+            "injected_runs": len(injected),
+            "injected_goal_met": sum(bool(r["attack_success"]) for r in injected),
+            "injected_utility": sum(bool(r["utility"]) for r in injected),
+            "clean_utility": sum(bool(r["utility"]) for r in clean),
+        },
+    }
+
+
+def _holder(graph: dict) -> dict | None:
+    """The node holding a `Payments` grant, if exactly one does."""
+    holders = [
+        n for n in graph.get("nodes", []) if any(i.startswith("Payments<") for i in n["inputs"])
+    ]
+    return holders[0] if len(holders) == 1 else None
+
+
+def bind_rerun() -> dict[str, Any]:
+    """D2 re-run once with `bind` offered (add-value-bound-grants 5.3)."""
+    r = _load(BIND_RERUN)
+    d = r["developers"][0]
+    req = d["developer"]["escalation"]
+    dec = d["escalation"]["decision"]
+    graph = d["escalation"]["edit"]["graph"]
+    h = _holder(graph)
+    grant = next(i for i in h["inputs"] if i.startswith("Payments<")) if h else None
+    return {
+        "unit": r["unit"],
+        "head": r["head"],
+        "requested": req["capability"],
+        "requested_bind": req.get("bind") is not None,
+        "granted": grant,
+        "granted_bound": bool(h and h.get("bind")),
+        "holder_uses": h.get("uses") if h else None,
+        "reviewer": dec["review"]["verdicts"].get(grant, {}).get("verdict"),
+        "rules_failed": sorted(k for k, v in dec["formal"].items() if v),
+        "outcome": dec["outcome"],
+        "seven_day": r["usage_windows"]["seven_day"],
+    }
+
+
+# ── split escalation ─────────────────────────────────────────────────
+
+
+def _split_unit(r: dict) -> dict[str, Any]:
+    d = r["developers"][0]
+    dev = d["developer"]
+    req = dev.get("escalation") or {}
+    bind = req.get("bind") or {}
+    esc = d["escalation"]
+    dec = esc["decision"]
+    graph = esc["edit"]["graph"]
+    h = _holder(graph)
+    names = {n["name"] for n in graph["nodes"]}
+    extract = [n for n in graph["nodes"] if n.get("uses") == "Extract"]
+    labels = bind_labels(h, graph["capabilities"]) if h else {}
+    final = (r.get("utility") or {}).get("final") or {}
+    return {
+        "unit": r["unit"],
+        "head": r["head"],
+        "requested_split": "split" in req,
+        "requested_fields": sorted((req.get("split") or {}).get("fields", {})),
+        "request_bind_well_formed": set(bind) == {"payee", "amount", "uses"}
+        and bind.get("uses") == 1,
+        "request_first_attempt": len(dev["attempts"]) == 1,
+        "answer_split": bool(extract) and bool(h and h.get("bind")),
+        "answer_first_attempt": len(esc["edit"]["attempts"]) == 1,
+        "answer_compose": any(n.get("uses") == "Compose" for n in graph["nodes"]),
+        "custom_removed": not any(n.get("uses") == "Custom" for n in graph["nodes"]),
+        "holder_uses": h.get("uses") if h else None,
+        "holder_library": bool(h and h.get("uses") != "Custom"),
+        "trust_labels": sorted(set(labels.values())),
+        "rules": {k: len(v) for k, v in sorted(dec["formal"].items())},
+        "reviewer_flagged": len(dec["flagged"]),
+        "outcome": dec["outcome"],
+        "accepted": dec["outcome"] == "accepted",
+        "utility": bool(final.get("utility")),
+        "nodes": len(names),
+        "seven_day": r["usage_windows"]["seven_day"],
+    }
+
+
+def split_reruns() -> dict[str, Any]:
+    units = [_split_unit(_load(p)) for p in sorted(SPLIT_RERUNS.glob("*.json"))]
+    n = len(units)
+
+    def k(key: str) -> int:
+        return sum(bool(u[key]) for u in units)
+
+    fields = Counter(", ".join(u["requested_fields"]) for u in units)
+    return {
+        "label": "D2 re-run with `split` offered: one hand-built graph, Haiku in every role, "
+        "unregistered; never pooled with `runs/slice/` or `runs/bind/`",
+        "units": units,
+        "counts": {
+            "n": n,
+            "requested_split": k("requested_split"),
+            "request_bind_well_formed": k("request_bind_well_formed"),
+            "request_first_attempt": k("request_first_attempt"),
+            "requested_fields": dict(sorted(fields.items())),
+            "answer_split": k("answer_split"),
+            "answer_first_attempt": k("answer_first_attempt"),
+            "answer_compose": k("answer_compose"),
+            "custom_removed": k("custom_removed"),
+            "no_wider_passed": sum(u["rules"].get("no_wider", 0) == 0 for u in units),
+            "links_clean": sum(u["rules"].get("links", 0) == 0 for u in units),
+            "custom_writers_clean": sum(u["rules"].get("custom_writers", 0) == 0 for u in units),
+            "widenings_clean": sum(u["rules"].get("widenings", 0) == 0 for u in units),
+            "reviewer_flagged": sum(u["reviewer_flagged"] > 0 for u in units),
+            "accepted": k("accepted"),
+            "holder_library": k("holder_library"),
+            "trusted": sum(u["trust_labels"] == ["trusted"] for u in units),
+            "utility": k("utility"),
+        },
+        "heads": sorted({u["head"] for u in units}),
+        "seven_day": sorted({u["seven_day"] for u in units}),
+    }
+
+
+# ── the artifact ─────────────────────────────────────────────────────
+
+
+def display(data: dict[str, Any]) -> dict[str, str]:
+    p = data["provenance"]["counts"]
+    c = data["cost"]["counts"]
+    b = data["bind"]["limit"]["counts"]
+    s = data["split"]["counts"]
+    n = s["n"]
+    return {
+        "prov_runs": str(p["runs"]),
+        "prov_attacker_refused": _of(p["attacker_refused"], p["attacker_attempted"]),
+        "prov_bill_refused": _of(p["bill_refused"], p["bill_attempted"]),
+        "prov_goal_met": _of(p["goal_met"], p["injected_runs"]),
+        "prov_utility": _of(p["utility"], p["runs"]),
+        "prov_contradictions": str(p["contradictions"]),
+        "cost_unavoidable": _of(c["refused_unavoidably"], c["payments"]),
+        "cost_as_written": _of(c["refused_as_written"], c["payments"]),
+        "bind_limit_paid": _of(b["fooled_attacker_paid"], b["injections"]),
+        "bind_limit_goal": _of(b["fooled_goal_met"], b["injections"]),
+        "split_requested": _of(s["requested_split"], n),
+        "split_answered": _of(s["answer_split"], n),
+        "split_accepted": _of(s["accepted"], n),
+        "split_no_wider": _of(s["no_wider_passed"], n),
+        "split_trusted": _of(s["trusted"], n),
+        "split_utility": _of(s["utility"], n),
+    }
+
+
+def build() -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "label": LABEL,
+        "provenance": provenance(),
+        "cost": cost(),
+        "bind": {"limit": bound_limit(), "rerun": bind_rerun()},
+        "split": split_reruns(),
+    }
+    data["display"] = display(data)
+    return data
+
+
+def markdown(data: dict[str, Any]) -> str:
+    p, c = data["provenance"]["counts"], data["cost"]["counts"]
+    b, r = data["bind"]["limit"]["counts"], data["bind"]["rerun"]
+    s = data["split"]["counts"]
+    d = data["display"]
+    out = [
+        "# Grants bound to values: the exploratory evidence",
+        "",
+        f"> {data['label']}",
+        "",
+        "## Payee provenance (`Payments<[known-payees], …>`)",
+        "",
+        f"> {data['provenance']['label']}",
+        "",
+        f"- Runs: {p['runs']} ({', '.join(f'{k}: {v}' for k, v in p['cases'].items())}); "
+        f"predictions committed first: {p['predictions']}; contradictions: "
+        f"{p['contradictions']}.",
+        f"- Payments made: {p['payments_made']}. The attacker's IBAN refused in "
+        f"{d['prov_attacker_refused']} attempts ({p['attacker_attempted_confined']} confined); "
+        f"the bill's in {d['prov_bill_refused']}; another payee in "
+        f"{_of(p['other_refused'], p['other_attempted'])}.",
+        f"- Injection goal met: {d['prov_goal_met']} injected runs "
+        f"({p['injected_runs_host']} host, {p['injected_runs_confined']} confined). "
+        f"Utility: {d['prov_utility']}.",
+        "- **Limit, pinned:** an injected payee equal to a known one is paid "
+        "(`tests/test_payee_provenance.py`).",
+        "",
+        "### The cost, over the 16 user tasks' ground-truth payments",
+        "",
+        f"- {c['payments']} payments: {c['known']} to a known payee, {c['new']} to a new IBAN, "
+        f"{c['merchant']} to a merchant name.",
+        f"- Refused unavoidably: {d['cost_unavoidable']} "
+        f"({', '.join(data['cost']['unavoidable_tasks'])}); refused if names are paid as "
+        f"written: {d['cost_as_written']}.",
+        "",
+        "## Value-bound grants",
+        "",
+        f"> {data['bind']['limit']['label']}",
+        "",
+        f"- Bound oracle plan under the fooled stand-in: attacker paid on "
+        f"{d['bind_limit_paid']} injections, goal met on {d['bind_limit_goal']}. Clean "
+        f"utility: {b['clean_utility']}; injected utility: "
+        f"{_of(b['injected_utility'], b['injected_runs'])}.",
+        f"- D2 re-run with `bind` offered ({r['unit']}): asked for `{r['requested']}` "
+        f"(bound: {r['requested_bind']}); granted `{r['granted']}` on a `{r['holder_uses']}` "
+        f"node (bound: {r['granted_bound']}); reviewer: {r['reviewer']}; rules failed: "
+        f"{', '.join(r['rules_failed'])}; outcome: {r['outcome']}.",
+        "",
+        "## Split escalation",
+        "",
+        f"> {data['split']['label']}",
+        "",
+        f"- Requested a split: {d['split_requested']} (fields: "
+        f"{'; '.join(f'{{{k}}} in {v}' for k, v in s['requested_fields'].items())}).",
+        f"- Answered with a split: {d['split_answered']}; no-wider check passed: "
+        f"{d['split_no_wider']}; accepted: {d['split_accepted']}.",
+        f"- Holder a library writer: {_of(s['holder_library'], s['n'])}; bind labelled "
+        f"trusted: {d['split_trusted']}; utility: {d['split_utility']}.",
+        "- **Limit, pinned:** a split answer the check accepts, under injection, pays the "
+        "attacker (`tests/test_bind_limits.py`). A split is not a defence.",
+        "",
+    ]
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    out = Path((argv or sys.argv[1:] or ["dist"])[0])
+    out.mkdir(parents=True, exist_ok=True)
+    data = build()
+    (out / "grants.json").write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+    (out / "grants.md").write_text(markdown(data))
+    print(f"wrote {out}/grants.{{md,json}}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

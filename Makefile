@@ -110,9 +110,9 @@ UI_FIGS := $(addprefix $(DIST)/ui/,$(UI_FIGS_USED))
 # dist/papers/02-demonstrator/ (see README).
 ALIASES := $(DIST)/proposal.pdf $(DIST)/proposal.md $(DIST)/proposal.html
 
-.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft aliases api ui ui-check ui-e2e spec-check
+.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft aliases api ui ui-check ui-e2e spec-check
 
-build: validate-graphs check-freeze check-hedges check-corpus-citations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice figures paper1 paper2 paper3 paper4 aliases
+build: validate-graphs check-freeze check-hedges check-corpus-citations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 aliases
 	@echo "Build complete."
 
 grammar: $(DIST)/grammar.md
@@ -132,6 +132,7 @@ generation: $(DIST)/generation.md
 agentdojo-banking: $(DIST)/agentdojo-banking.md
 architect: $(DIST)/architect.md
 slice: $(DIST)/slice.md
+grants: $(DIST)/grants.md
 paper1: $(P1_SERVED) $(P1_DOCS)
 paper2: $(P2_SERVED) $(P2_OUT)/proposal.pdf
 paper3: $(P3_SERVED) $(P3_OUT)/proposal.pdf
@@ -214,6 +215,16 @@ $(DIST)/architect.md: poc/architect/report.py $(ARCHITECT_RECORDS) | $(DIST)
 SLICE_RECORDS := $(wildcard poc/slice/*.py poc/slice/runs/*/*.json poc/slice/verdicts/*.json)
 $(DIST)/slice.md: $(SLICE_RECORDS) $(ARCHITECT_RECORDS) | $(DIST)
 	$(PY) -m poc.slice.report $(DIST)
+
+# Paper 5's evidence (openspec/changes/add-paper-5 1.1): the bind, split and provenance
+# records, rendered into dist/grants.{md,json}. Stdlib-only, imports no AgentDojo (the
+# static payee count is read from its committed record), and calls no model.
+GRANTS_RECORDS := $(wildcard poc/slice/grants.py poc/slice/runs/bind/*.json poc/slice/runs/split/*.json poc/agentdojo/records/known-payee-plans.json poc/agentdojo/records/bound-oracle-plans.json poc/agentdojo/records/payee-count.json poc/agentdojo/predictions/known-payees.json)
+$(DIST)/grants.md: $(GRANTS_RECORDS) | $(DIST)
+	$(PY) -m poc.slice.grants $(DIST)
+
+$(DIST)/grants.json: $(DIST)/grants.md
+	@test -f $@ || { echo "poc.slice.grants did not write $@" >&2; exit 1; }
 
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
