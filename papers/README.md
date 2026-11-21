@@ -15,7 +15,7 @@ one bibliography.
 | 1. The founding vision | `01-vision/` | **Frozen** (errata-only), published | Served from its published files (`published/`), never rebuilt |
 | 2. *Confinement by Construction* | `02-demonstrator/` | Versioned; **published** on Zenodo, 29 October 2026, DOI **10.5281/zenodo.23057135** (`RECORD.json`) | Served from `published/`; its draft builds from the shared root artifact |
 | 3. *Granted by Claim* | `03-generation/` | Versioned; **published** on Zenodo, 16 November 2026, DOI **10.5281/zenodo.24043532** (`RECORD.json`) | Served from `published/`; its draft builds from `dist/generation.json`, `dist/evaluation-feed.json` |
-| 4. *Reviewed Before It Runs* | `04-architect/` | Living, in draft | `dist/architect.json`, `dist/agentdojo-banking.json`, `dist/slice.json` |
+| 4. *Reviewed Before It Runs* | `04-architect/` | Versioned; **published** on Zenodo, 21 November 2026, DOI **10.5281/zenodo.24422566** (`RECORD.json`) | Served from `published/`; its draft builds from `dist/architect.json`, `dist/agentdojo-banking.json`, `dist/slice.json` |
 
 Paper 2 reports **what the artifact establishes** and owns the
 predictions-and-outcomes accounting of Paper 1 against it. From August to
@@ -35,7 +35,7 @@ content hint, not the title.
 
 ## Living vs frozen papers
 
-A **living** paper (Paper 4, in draft) builds from the shared artifact at the root
+A **living** paper (none at present: Paper 5 is next) builds from the shared artifact at the root
 and is rewritten as the artifact evolves. Its figures are the current, canonical
 ones. Once published it becomes **versioned** (see below).
 
@@ -67,7 +67,8 @@ in September 2026 (see `01-vision/ERRATA.md`).
 ## Every published paper is served
 
 Since 21 November 2026 the same holds for **versioned** papers once published
-(Papers 2 and 3; `openspec/changes/archive/2026-11-21-serve-published-papers`). A versioned paper's
+(Papers 2 and 3; `openspec/changes/archive/2026-11-21-serve-published-papers`; Paper 4 from its
+publication the same day). A versioned paper's
 source is not frozen: it may be revised for a new version of its Zenodo record.
 But what the corpus serves is the published version: `make` copies
 `<id>/published/`, and `check-freeze.py` holds it to the `artifacts` checksums and
@@ -75,8 +76,11 @@ the `record_file` MD5 in the paper's `RECORD.json`. The marker's `served` field
 says how each web copy was made. Paper 2's were rendered on 21 November 2026, with
 its measurement figures read from the record PDF, because the publication build's
 copies were not kept and a rebuild re-measures. A revision builds as a draft
-(`make paper2-draft`, `make paper3-draft`) into `dist/drafts/<id>/`, which is never
-deployed. Publishing the new version replaces the store and the marker's version,
+(`make paper2-draft`, `make paper3-draft`, `make paper4-draft`) into `dist/drafts/<id>/`,
+which is never deployed. Every typst compile ignores system fonts
+(`--ignore-system-fonts`) and CI pins typst, so a PDF builds to the same bytes on any
+machine: Paper 4's record PDF, built by CI before that, differs from a local build in
+one embedded font's header bytes. Publishing the new version replaces the store and the marker's version,
 record and checksums in one commit.
 
 ### A note on the two symlinks in `01-vision/`

@@ -120,10 +120,16 @@ def is_shallow(root: Path) -> bool:
 
 # Published papers, served from their stored artifacts rather than rebuilt. Paper 1
 # is frozen (PUBLISHED.json); Papers 2 and 3 are versioned (RECORD.json), served the
-# same way since 21 November 2026 (`serve-published-papers`). Only Paper 1's
-# *sources* are frozen; a versioned paper's source may be revised as a draft, and its
-# served files change only when a new version publishes.
-PUBLISHED_PAPERS = ["papers/01-vision", "papers/02-demonstrator", "papers/03-generation"]
+# same way since 21 November 2026 (`serve-published-papers`), and Paper 4 since its
+# publication that day (`add-paper-4` 4.5). Only Paper 1's *sources* are frozen; a
+# versioned paper's source may be revised as a draft, and its served files change
+# only when a new version publishes.
+PUBLISHED_PAPERS = [
+    "papers/01-vision",
+    "papers/02-demonstrator",
+    "papers/03-generation",
+    "papers/04-architect",
+]
 MARKERS = ("PUBLISHED.json", "RECORD.json")
 
 

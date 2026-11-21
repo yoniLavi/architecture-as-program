@@ -63,7 +63,8 @@ a spike `RESULT.md`. Three implementation changes are proposed, not approved:
 
 They are the evidence for a later paper on specified architecture. The completed grant
 work (value-bound grants, split escalation, payee provenance) has a paper change of its
-own, `add-paper-5`, which cannot be stamped before Paper 4 is published.
+own, `add-paper-5`, which cannot be stamped before Paper 4 is published. (Paper 4 was
+published on 21 November 2026, doi:10.5281/zenodo.24422566.)
 
 ## 17 November 2026: a payee the account already pays, and what refusing the rest costs
 

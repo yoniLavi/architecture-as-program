@@ -75,14 +75,27 @@ Every session working on this change first checks the feed recorder (standing ta
       21 November 2026: everything accepted except the result's tone, applied as 5.9.
       **Paper 4 accepted by the author, 21 November 2026** (at `ee75a8f` plus the
       planning-only commit after it)
-- [ ] 4.3 `papers/README.md`, `AGENTS.md`, `docs/ROADMAP.md`; `openspec validate --strict`
+- [x] 4.3 `papers/README.md`, `AGENTS.md`, `docs/ROADMAP.md`; `openspec validate --strict`
+      (21 November 2026, with 4.5)
 - [x] 4.4 **The author reserves Paper 4's DOI** on a Zenodo draft (not published). Stamp it
       in Paper 3's form (Preprint · DOI · CC BY 4.0), dated November 2026; rebuild; the
       stamp check passes (Paper 3 has its `RECORD.json`). Reserved 21 November 2026:
       **10.5281/zenodo.24422566**, stamped; the stamp check passes (4 stamped papers)
-- [ ] 4.5 **Upload, on the author's explicit go.** The PDF uploaded is the stamped build,
+- [x] 4.5 **Upload, on the author's explicit go.** The PDF uploaded is the stamped build,
       byte for byte; commit `RECORD.json` and the served copies in the pattern of
-      `serve-published-papers`, so Paper 4 is served, not built, from then on
+      `serve-published-papers`, so Paper 4 is served, not built, from then on.
+      Published by the author on 21 November 2026: https://zenodo.org/records/24422566
+      (concept 10.5281/zenodo.24422565). The uploaded PDF is CI's build of `ac6fce2`
+      (MD5 `5260c309…`), not the local one (`57f6075d…`): same text, fonts and pages,
+      differing only in one embedded font subset's header bytes, because the Ubuntu
+      runner embedded its system DejaVu Sans Mono in place of typst's bundled copy.
+      Fixed for later builds: `--ignore-system-fonts` on every typst compile and typst
+      pinned to 0.15.1 in CI (local outputs unchanged by both). The record's metadata
+      was checked after upload, and the author corrected it: language, the relation to
+      Paper 3 ("continues"; Paper 2's removed by the author's choice), and plain `p =`
+      in the description. Served from `papers/04-architect/published/`: the record's
+      file byte for byte, and web copies from the local build of `ac6fce2`; the draft
+      builds with `make paper4-draft`
 - [ ] 4.6 Subagents verify the change (conformance and adversarial), then
       `openspec archive add-paper-4` on the author's go
 

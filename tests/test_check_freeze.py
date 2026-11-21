@@ -62,7 +62,12 @@ def test_every_published_paper_is_guarded():
         if (d / name).is_file() and json.loads((d / name).read_text()).get("status") == "published"
     }
     assert marked == set(check_freeze.PUBLISHED_PAPERS)
-    assert {"papers/01-vision", "papers/02-demonstrator", "papers/03-generation"} <= marked
+    assert {
+        "papers/01-vision",
+        "papers/02-demonstrator",
+        "papers/03-generation",
+        "papers/04-architect",
+    } <= marked
 
 
 def test_a_missing_record_file_fails_even_if_unlisted(paper):
