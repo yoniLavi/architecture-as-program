@@ -9,7 +9,7 @@ corpus cannot be read as a soundness proof.
 ## Requirements
 
 ### Requirement: The demonstrator ships a reproducible evaluation artifact
-The repository SHALL produce, as a build output, a reproducible evaluation artifact that consolidates the
+The repository SHALL produce, on demand, a reproducible evaluation artifact that consolidates the
 demonstrator's evidence: the accept/reject verdicts of the graph-mutation corpus, the capability-boundary
 overhead measurements, and the prompt-injection attenuation outcome across the host and sandbox enforcement
 tiers.
@@ -25,10 +25,12 @@ tiers.
   honestly, so it cannot be read as a soundness proof or a stronger guarantee than the demonstrator provides.
 
 #### Scenario: The evaluation artifact is generated on build
-- **WHEN** the build runs
-- **THEN** the evaluation artifact is produced from the corpus, benchmark, and demonstration
-- **AND** it reports the corpus accept/reject counts, the overhead figures, and the host-vs-sandbox tier
-  outcomes
+- **WHEN** the corpus build runs
+- **THEN** the evaluation's pins run, and the artifact is not produced: since 21 November 2026 it is
+  generated on demand (`make evaluation`, or a draft of a paper that typesets from it), from the corpus,
+  benchmark, and demonstration
+- **AND** when produced, it reports the corpus accept/reject counts, the overhead figures, and the
+  host-vs-sandbox tier outcomes
 
 #### Scenario: The artifact does not overclaim
 - **WHEN** a reader consults the evaluation artifact
@@ -267,3 +269,17 @@ The feed-triage evaluation SHALL report replayed history, failures observed whil
 #### Scenario: A claim about volume
 - **WHEN** the evaluation reports items triaged over a period that was replayed
 - **THEN** the table is labelled as a replay and names the backend and tier it was replayed on
+
+### Requirement: The build runs the evaluation's pins without measuring
+The corpus build SHALL run every pin of the evaluation (corpus verdicts and reason classes, the
+graph-to-binary derivation and its negative controls, the injection traces, the tier table) and SHALL NOT
+take the overhead measurement or write the evaluation artifact, because no served paper typesets a
+measurement and the measurement is a fact about the machine. Neither SHALL the test suite the build runs.
+
+#### Scenario: The build on any machine
+- **WHEN** `make build` runs on a machine whose crossing cost would fall outside the band
+- **THEN** the build is unaffected, and a broken pin still fails it
+
+#### Scenario: A real measurement is asked for
+- **WHEN** a figure from the measurement will be typeset, or a test is run with `AAP_MEASURE=1`
+- **THEN** the overhead is measured, and the band is enforced where the artifact is written

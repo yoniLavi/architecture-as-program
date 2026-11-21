@@ -67,7 +67,7 @@ in September 2026 (see `01-vision/ERRATA.md`).
 ## Every published paper is served
 
 Since 21 November 2026 the same holds for **versioned** papers once published
-(Papers 2 and 3; `openspec/changes/serve-published-papers`). A versioned paper's
+(Papers 2 and 3; `openspec/changes/archive/2026-11-21-serve-published-papers`). A versioned paper's
 source is not frozen: it may be revised for a new version of its Zenodo record.
 But what the corpus serves is the published version: `make` copies
 `<id>/published/`, and `check-freeze.py` holds it to the `artifacts` checksums and
