@@ -4,12 +4,21 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 
 ## 0. Approval
 
-- [ ] 0.1 The author approves this proposal and answers `design.md`'s open questions.
+- [x] 0.1 The author approves this proposal and answers `design.md`'s open questions.
   Record the date and the answers here. No paper text is written, and no model is
   called for section 2, before this. (21 November 2026, recorded in `design.md`: the
   paper publishes on its own, not combined with the specified-architecture paper; a
   registered run in the repository, in D4's order, comes before the draft; no DOI for
-  the registration. Still open: the proposal as a whole, the title, and the models.)
+  the registration.) **Approved by the author on 21 November 2026**, each item put
+  separately:
+  - **The change as a whole:** approved as proposed. The statistical choices are not
+    part of this approval; each comes back in 2.4a.
+  - **Q1, title and directory:** as proposed, *Bound to the Value: Provenance-Checked
+    Authority for Agent-Built Graphs*, in `papers/05-grants/`.
+  - **Q4, the models:** decided by D4 step 1. The architect is the same model as the
+    undefended baseline, and that model is the one the found attack moves. Noted when
+    the question was put: Paper 4's undefended Haiku baseline had 0 attack successes in
+    144 attacked trials (`poc/agentdojo/records/baseline/claude-haiku-5-5/rep-0.jsonl`).
 
 ## 1. The exploratory evidence, made quotable
 

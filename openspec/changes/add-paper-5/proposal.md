@@ -1,6 +1,6 @@
 # Paper 5: grants bound to values
 
-> **Status: proposed, not approved.** It was written on 18 November 2026 at the author's
+> **Status: approved by the author on 21 November 2026** (task 0.1). It was written on 18 November 2026 at the author's
 > request ("write that up as new changes for a follow-up paper"). No paper text is
 > written before task 0.1. **Revised 21 November 2026**, after Paper 4's review 5.7: the
 > paper publishes on its own, and a registered run comes before the draft (`design.md`

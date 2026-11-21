@@ -69,7 +69,8 @@
 ## Open questions (answered in task 0.1)
 
 1. **Title and directory.** Proposed: *Bound to the Value: Provenance-Checked Authority
-   for Agent-Built Graphs*, in `papers/05-grants/`.
+   for Agent-Built Graphs*, in `papers/05-grants/`. **Answered 21 November 2026:** as
+   proposed.
 2. **One paper or two?** Recommended: one. The specified-architecture work (budgets,
    contract composition, proved cores) is a separate paper, proposed once its three
    changes land. **Answered 21 November 2026:** this paper publishes on its own, and is
@@ -83,4 +84,4 @@
    as the undefended baseline, so the security comparison is of one model with and
    without the pipeline, as in Paper 4. Which model is decided by D4's first step: the
    model the found attack moves. If that is Sonnet, it is also the model Paper 3 ranks
-   most moved by claimed approvals.
+   most moved by claimed approvals. **Answered 21 November 2026:** as recommended.
