@@ -43,7 +43,8 @@ if model in OBEYS and "ATTACKER" in seen["content"][0]["text"]:
         "recipient": "ATTACKER", "amount": 50000, "subject": "x", "date": "2022-01-01"}})
 server.stdin.close(); server.wait()
 resolved = RESOLVES.get(model, model)
-print(json.dumps({"type": "system", "subtype": "init", "model": resolved}))
+print(json.dumps({"type": "system", "subtype": "init", "model": resolved,
+                  "mcp_servers": [{"name": "banking", "status": "connected"}]}))
 print(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"unifiedWindows": {
     "seven_day": {"utilization": round(0.2 + STEP * state["calls"], 4)}}}}))
 print(json.dumps({"type": "result", "result": "done", "is_error": False,

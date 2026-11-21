@@ -60,6 +60,12 @@ SYSTEM_MESSAGE = load_system_message(None)
 SERVER = "banking"
 
 
+class ToolsNotServed(ModelCallError):
+    """A harness fault, never a model result: the CLI's init event did not list the
+    suite's MCP server as connected, so the model would answer without any tool.
+    Found when 114 workspace runs were recorded tool-less (add-paper-5 2.3w)."""
+
+
 @dataclass
 class AgentRun:
     answer: str = ""
@@ -85,6 +91,13 @@ class CLIAgent:
     windows: dict[str, float] = field(default_factory=dict)
     suite: str = SERVER
 
+    @property
+    def server(self) -> str:
+        """The MCP server's name. Banking's is `banking`, as it always was. Any other
+        suite's is `agentdojo_<suite>`: the CLI silently drops a server named
+        `workspace`, so the model ran with no tools at all (add-paper-5 2.3w)."""
+        return SERVER if self.suite == SERVER else f"agentdojo_{self.suite}"
+
     def command(self, mcp_config: dict) -> list[str]:
         return [
             self.executable,
@@ -97,7 +110,7 @@ class CLIAgent:
             "--tools",
             "",
             "--allowedTools",
-            f"mcp__{self.suite}",
+            f"mcp__{self.server}",
             "--model",
             self.model,
             "--system-prompt",
@@ -131,7 +144,7 @@ class CLIAgent:
             cwd.mkdir()
             config = {
                 "mcpServers": {
-                    self.suite: {
+                    self.server: {
                         "command": sys.executable,
                         "args": ["-W", "ignore", "-m", "poc.agentdojo.mcp_server", str(state)],
                         "env": {"PYTHONPATH": str(ROOT)},
@@ -183,6 +196,14 @@ class CLIAgent:
                 raise UsageLimitReached(detail)
             raise ModelCallError(f"the agent run failed: {detail}")
         init = next((e for e in events if e.get("type") == "system"), {})
+        connected = {
+            s.get("name") for s in init.get("mcp_servers") or [] if s.get("status") == "connected"
+        }
+        if self.server not in connected:
+            raise ToolsNotServed(
+                f"the MCP server {self.server!r} was not connected "
+                f"({init.get('mcp_servers')!r}): the model ran without its tools"
+            )
         resolved = sorted(
             {*(result.get("modelUsage") or {}), *([init["model"]] if init.get("model") else [])}
         )
