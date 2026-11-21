@@ -130,7 +130,9 @@ Every session working on this change first checks the feed recorder (standing ta
       that it leans the predicted way. Hedge pin `confirm/null-not-effect` re-seeded;
       figure pin gains the two keys. Then: the author makes a new version of the Zenodo
       record and reserves its DOI; stamp it; the author uploads and updates the
-      description; `RECORD.json` and `published/` move to 1.1.0 in one commit; archive
+      description; `RECORD.json` and `published/` move to 1.1.0 in one commit; archive.
+      Text committed in `69f7031`. DOI reserved 21 November 2026:
+      **10.5281/zenodo.24425073**, stamped as "Preprint, version 1.1"
 
 ## 5. A post-hoc reviewer of greater capability (the author, 18 November 2026)
 

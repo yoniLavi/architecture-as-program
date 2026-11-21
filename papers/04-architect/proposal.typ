@@ -170,7 +170,7 @@
 
 #align(center)[
   #text(size: 9pt)[
-    Preprint · #link("https://doi.org/10.5281/zenodo.24422566")[doi:10.5281/zenodo.24422566] · CC BY 4.0
+    Preprint, version 1.1 · #link("https://doi.org/10.5281/zenodo.24425073")[doi:10.5281/zenodo.24425073] · CC BY 4.0
   ]
 ]
 
