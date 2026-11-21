@@ -1594,7 +1594,7 @@ class Evaluation:
     only by luck; emitting them from a second implementation would be worse."""
 
     outcomes: list[Outcome]
-    bench: BenchResult
+    bench: BenchResult | None  # None when the run took no measurement (`measure=False`)
     injection: InjectionResult  # the confined-tier run (what the paper's figures read)
     injection_host: InjectionResult  # the host-tier run, for the paired canonical trace
     escapes: list[Escape]
@@ -1602,8 +1602,8 @@ class Evaluation:
     controls: list[Derivation] = field(default_factory=list)  # real binaries it must reject
 
 
-def run(corpus: tuple[Case, ...] = CORPUS) -> Evaluation:
-    """Run the whole evaluation.
+def run(corpus: tuple[Case, ...] = CORPUS, *, measure: bool = True) -> Evaluation:
+    """Run the whole evaluation; with `measure=False`, every pin and no benchmark.
 
     Raises `EvaluationError` before measuring anything if the corpus diverges from
     its pins — no artifact is ever written to match a regression. The injection
@@ -1616,7 +1616,13 @@ def run(corpus: tuple[Case, ...] = CORPUS) -> Evaluation:
     here — `main` refuses to write an artifact whose figure is still outside it. The
     pins above guard properties, which must hold wherever the code runs; the band
     guards a measurement, whose usability is a fact about the machine rather than
-    the code."""
+    the code.
+
+    `make build` runs it with `measure=False` (`--pins-only`, since 21 November 2026,
+    `serve-published-papers`). The pins are properties of the code, so they run on
+    every build. The measurement is a property of the machine, and once Paper 2 is
+    served from its published artifacts, no served paper typesets it. It runs only
+    where something will typeset it: `make evaluation`, which Paper 2's draft needs."""
     outcomes = run_corpus(corpus)
     problems = check(outcomes)
     if problems:
@@ -1670,7 +1676,7 @@ def run(corpus: tuple[Case, ...] = CORPUS) -> Evaluation:
             "a host cell that no longer escapes means the probe stopped measuring the gap."
         )
 
-    bench, _ = measure_within_band()
+    bench = measure_within_band()[0] if measure else None
 
     return Evaluation(
         outcomes=outcomes,
@@ -1686,6 +1692,7 @@ def run(corpus: tuple[Case, ...] = CORPUS) -> Evaluation:
 def generate(corpus: tuple[Case, ...] = CORPUS) -> str:
     """Run the whole evaluation and render the human-readable artifact."""
     ev = run(corpus)
+    assert ev.bench is not None  # a measured run (`measure=True` is the default)
     return render(ev.outcomes, ev.bench, ev.injection, ev.escapes, ev.derivations, ev.controls)
 
 
@@ -1698,6 +1705,8 @@ def serialise(ev: Evaluation) -> str:
     mutations = [o for o in ev.outcomes if o.case.kind == "mutation"]
     caught = sum(1 for o in mutations if o.actual == REJECTED)
     b = ev.bench
+    if b is None:
+        raise EvaluationError("serialise needs a measured run; this one took no measurement")
     inference_imports = capability_imports("node_parse_message")
     _kinds = kinds_covered(ev.derivations)
     _kinds_shipped = kinds_covered(ev.derivations, shipped_only=True)
@@ -1911,7 +1920,17 @@ def main() -> int:
         )
         return 1
 
+    if sys.argv[1:] == ["--pins-only"]:
+        # Every pin, no measurement, no artifact: what `make build` runs.
+        run(measure=False)
+        print("Evaluation pins hold (no measurement taken, no artifact written).")
+        return 0
+    if sys.argv[1:]:
+        print("usage: python -m poc.evaluate [--pins-only]", file=sys.stderr)
+        return 2
+
     ev = run()
+    assert ev.bench is not None
 
     # The overhead band is checked here rather than in `run()`, and the difference
     # is deliberate. The other pins guard *properties* — a corpus verdict, a

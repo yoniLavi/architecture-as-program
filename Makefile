@@ -38,26 +38,40 @@ P1_DOCS := $(P1_OUT)/proposal.pdf $(P1_OUT)/proposal.md $(P1_OUT)/proposal.html
 # Publication-named PDF alias. Convention: each paper's PDF is also emitted as
 # a citable, self-identifying copy named lavi-<year>-<slug>.pdf — the file to
 # upload to venues. Internal build names stay proposal.*. The year is finalised
-# at publication (Paper 1: 2026, Zenodo, doi:10.5281/zenodo.21473361 — now
-# served from papers/01-vision/published/ rather than built; Paper 2:
-# provisional until published — rename if the year slips).
+# at publication. Papers 1–3 are published, and each served name is its Zenodo
+# record's file, copied from papers/<id>/published/.
 
-# Paper 2 (living) builds from the shared top-level artifact.
+# Every published paper is served, as Paper 1 is (the author, 21 November 2026,
+# `serve-published-papers`). Papers 2 and 3 are versioned, not frozen: each serves
+# papers/<id>/published/ (the Zenodo PDF byte-for-byte, and web copies and figures
+# rendered once), held to the checksums in its RECORD.json by check-freeze. Its
+# source still builds, but only as a *draft* under dist/drafts/<id>/, which Pages
+# does not deploy: `make paper2-draft`, to read a revision before a new version is
+# published. Publishing that version replaces the store and the marker's checksums
+# in one commit.
+#
+# Paper 2 (published 29 October 2026, doi:10.5281/zenodo.23057135). Its draft
+# typesets the crossing cost, so it needs the measured `evaluation`.
 P2_DIR := papers/02-demonstrator
 P2_OUT := $(DIST)/papers/02-demonstrator
-P2_DOCS := $(P2_OUT)/proposal.pdf $(P2_OUT)/proposal.md $(P2_OUT)/proposal.html
-P2_PUB_PDF := $(P2_OUT)/lavi-2026-confinement-by-construction.pdf
+P2_STORE := $(P2_DIR)/published
+P2_SERVED := $(patsubst $(P2_STORE)/%,$(P2_OUT)/%,$(shell find $(P2_STORE) -type f))
+P2_RECORD_PDF := lavi-2026-confinement-by-construction.pdf
+P2_DRAFT := $(DIST)/drafts/02-demonstrator
+P2_DRAFT_DOCS := $(P2_DRAFT)/proposal.pdf $(P2_DRAFT)/proposal.md $(P2_DRAFT)/proposal.html
 
-# Paper 3 (living, in draft): the generation experiment, typeset from
-# dist/generation.json and dist/evaluation-feed.json. It cites Paper 2 and may not
-# be stamped before Paper 2 publishes (scripts/check-corpus-citations.py). (An
-# earlier holder of the ordinal, the method paper, was merged into Paper 2 on 30
-# September 2026; its last text is at the tag paper-3-before-merge. The ordinal was
-# reclaimed for this paper on 10 October 2026.)
+# Paper 3 (published 16 November 2026, doi:10.5281/zenodo.24043532): the generation
+# experiment. Its draft typesets from dist/generation.json and
+# dist/evaluation-feed.json. (An earlier holder of the ordinal, the method paper, was
+# merged into Paper 2 on 30 September 2026; its last text is at the tag
+# paper-3-before-merge. The ordinal was reclaimed for this paper on 10 October 2026.)
 P3_DIR := papers/03-generation
 P3_OUT := $(DIST)/papers/03-generation
-P3_DOCS := $(P3_OUT)/proposal.pdf $(P3_OUT)/proposal.md $(P3_OUT)/proposal.html
-P3_PUB_PDF := $(P3_OUT)/lavi-2026-granted-by-claim.pdf
+P3_STORE := $(P3_DIR)/published
+P3_SERVED := $(patsubst $(P3_STORE)/%,$(P3_OUT)/%,$(shell find $(P3_STORE) -type f))
+P3_RECORD_PDF := lavi-2026-granted-by-claim.pdf
+P3_DRAFT := $(DIST)/drafts/03-generation
+P3_DRAFT_DOCS := $(P3_DRAFT)/proposal.pdf $(P3_DRAFT)/proposal.md $(P3_DRAFT)/proposal.html
 P3_DATA := $(DIST)/generation.json $(DIST)/evaluation-feed.json
 
 # Paper 4 (living, in draft): the architect and its reviewers, typeset from
@@ -88,21 +102,33 @@ UI_FIGS := $(addprefix $(DIST)/ui/,$(UI_FIGS_USED))
 # dist/papers/02-demonstrator/ (see README).
 ALIASES := $(DIST)/proposal.pdf $(DIST)/proposal.md $(DIST)/proposal.html
 
-.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations grammar evaluation evaluation-feed generation agentdojo-banking architect slice paper1 paper2 paper3 paper4 aliases api ui ui-check ui-e2e spec-check
+.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft aliases api ui ui-check ui-e2e spec-check
 
-build: validate-graphs check-freeze check-hedges check-corpus-citations grammar evaluation evaluation-feed generation agentdojo-banking architect slice paper1 paper2 paper3 paper4 aliases
+build: validate-graphs check-freeze check-hedges check-corpus-citations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice figures paper1 paper2 paper3 paper4 aliases
 	@echo "Build complete."
 
 grammar: $(DIST)/grammar.md
+# The demonstrator's evidence in two parts. `evaluation-pins` (every build) runs every
+# pin of poc/evaluate.py: corpus verdicts and reason classes, the graph-to-binary
+# derivation, the injection traces, the tier table. It takes no measurement and writes
+# no artifact. `evaluation` (on demand, and for Paper 2's draft) is the full run: it
+# also times the capability crossing and refuses a figure outside the pinned band. That
+# figure is a property of the machine, and no served paper typesets it, so it is not
+# a build step (the author, 21 November 2026, `serve-published-papers`).
+evaluation-pins:
+	@$(PY_POC) -m poc.evaluate --pins-only
 evaluation: $(DIST)/evaluation.md $(DIST)/evaluation.json
+figures: $(GRAPHS_SVG) $(DIAGRAMS_SVG)
 evaluation-feed: $(DIST)/evaluation-feed.md
 generation: $(DIST)/generation.md
 agentdojo-banking: $(DIST)/agentdojo-banking.md
 architect: $(DIST)/architect.md
 slice: $(DIST)/slice.md
 paper1: $(P1_SERVED) $(P1_DOCS)
-paper2: $(P2_DOCS) $(P2_PUB_PDF)
-paper3: $(P3_DOCS) $(P3_PUB_PDF)
+paper2: $(P2_SERVED) $(P2_OUT)/proposal.pdf
+paper3: $(P3_SERVED) $(P3_OUT)/proposal.pdf
+paper2-draft: $(P2_DRAFT_DOCS) $(P2_DRAFT)/$(P2_RECORD_PDF)
+paper3-draft: $(P3_DRAFT_DOCS) $(P3_DRAFT)/$(P3_RECORD_PDF)
 paper4: $(P4_DOCS) $(P4_PUB_PDF)
 aliases: $(ALIASES)
 
@@ -252,17 +278,36 @@ $(P1_SERVED): $(P1_OUT)/%: $(P1_STORE)/%
 $(P1_OUT)/proposal.pdf: $(P1_STORE)/lavi-2026-architecture-as-program.pdf | $(P1_OUT)
 	cp $< $@
 
-# ── Paper 2 (living): figures from the shared artifact ──────────────
+# ── Papers 2 and 3 (published, versioned): served, never rebuilt ─────
+# Copies only, as for Paper 1. `proposal.pdf` is the internal name for the record's
+# PDF, kept so existing links resolve.
+$(P2_SERVED): $(P2_OUT)/%: $(P2_STORE)/%
+	@mkdir -p $(@D)
+	cp $< $@
+
+$(P2_OUT)/proposal.pdf: $(P2_STORE)/$(P2_RECORD_PDF)
+	@mkdir -p $(@D)
+	cp $< $@
+
+$(P3_SERVED): $(P3_OUT)/%: $(P3_STORE)/%
+	@mkdir -p $(@D)
+	cp $< $@
+
+$(P3_OUT)/proposal.pdf: $(P3_STORE)/$(P3_RECORD_PDF)
+	@mkdir -p $(@D)
+	cp $< $@
+
+# ── Paper 2's draft: its source, built from the shared artifact ─────
 $(DIST)/ui/%.png: ui/screenshots/%.png | $(DIST)/ui
 	cp $< $@
 
-$(P2_OUT)/proposal.pdf: $(P2_DIR)/proposal.typ citations.bib $(GRAPHS_TXT) $(GRAPHS_SVG) $(DIAGRAMS_SVG) $(DIST)/evaluation.json $(UI_FIGS) | $(P2_OUT)
+$(P2_DRAFT)/proposal.pdf: $(P2_DIR)/proposal.typ citations.bib $(GRAPHS_TXT) $(GRAPHS_SVG) $(DIAGRAMS_SVG) $(DIST)/evaluation.json $(UI_FIGS) | $(P2_DRAFT)
 	typst compile $(P2_DIR)/proposal.typ $@ --root $(ROOT) --pdf-standard a-2b
 
-$(P2_PUB_PDF): $(P2_OUT)/proposal.pdf
+$(P2_DRAFT)/$(P2_RECORD_PDF): $(P2_DRAFT)/proposal.pdf
 	cp $< $@
 
-$(P2_OUT)/proposal.md: $(P2_DIR)/proposal.typ citations.bib $(GRAPHS_TXT) $(GRAPHS_SVG) $(DIAGRAMS_SVG) $(DIST)/evaluation.json $(UI_FIGS) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/clean-markdown.py | $(P2_OUT)
+$(P2_DRAFT)/proposal.md: $(P2_DIR)/proposal.typ citations.bib $(GRAPHS_TXT) $(GRAPHS_SVG) $(DIAGRAMS_SVG) $(DIST)/evaluation.json $(UI_FIGS) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/clean-markdown.py | $(P2_DRAFT)
 	pandoc $(P2_DIR)/proposal.typ -f typst -t markdown --wrap=none \
 		-M keep-centred-notes=true \
 		--lua-filter=scripts/resolve-crossrefs.lua \
@@ -273,7 +318,7 @@ $(P2_OUT)/proposal.md: $(P2_DIR)/proposal.typ citations.bib $(GRAPHS_TXT) $(GRAP
 # HTML output is self-contained in its own dir: copy in the referenced SVGs and
 # the stylesheet so the page renders standalone (clean-html.py rewrites figure
 # paths to bare graphs/… and diagrams/… relative to the HTML).
-$(P2_OUT)/proposal.html: $(P2_DIR)/proposal.typ citations.bib $(GRAPHS_TXT) $(GRAPHS_SVG) $(DIAGRAMS_SVG) $(DIST)/evaluation.json $(UI_FIGS) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/proposal.css scripts/clean-html.py | $(P2_OUT)
+$(P2_DRAFT)/proposal.html: $(P2_DIR)/proposal.typ citations.bib $(GRAPHS_TXT) $(GRAPHS_SVG) $(DIAGRAMS_SVG) $(DIST)/evaluation.json $(UI_FIGS) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/proposal.css scripts/clean-html.py | $(P2_DRAFT)
 	pandoc $(P2_DIR)/proposal.typ -f typst -t html --standalone --wrap=none \
 		-M keep-centred-notes=true \
 		--lua-filter=scripts/resolve-crossrefs.lua \
@@ -281,21 +326,21 @@ $(P2_OUT)/proposal.html: $(P2_DIR)/proposal.typ citations.bib $(GRAPHS_TXT) $(GR
 		--css=proposal.css \
 		-o $@
 	$(PY) scripts/clean-html.py $@
-	cp scripts/proposal.css $(P2_OUT)/
-	@mkdir -p $(P2_OUT)/graphs $(P2_OUT)/diagrams $(P2_OUT)/ui
-	cp $(GRAPHS_SVG) $(P2_OUT)/graphs/
-	cp $(DIAGRAMS_SVG) $(P2_OUT)/diagrams/
-	cp $(UI_FIGS) $(P2_OUT)/ui/
+	cp scripts/proposal.css $(P2_DRAFT)/
+	@mkdir -p $(P2_DRAFT)/graphs $(P2_DRAFT)/diagrams $(P2_DRAFT)/ui
+	cp $(GRAPHS_SVG) $(P2_DRAFT)/graphs/
+	cp $(DIAGRAMS_SVG) $(P2_DRAFT)/diagrams/
+	cp $(UI_FIGS) $(P2_DRAFT)/ui/
 
-# ── Paper 3 (living, in draft): typeset from the generation and feed artifacts ──
-# No figures of its own yet; the HTML needs only the stylesheet beside it.
-$(P3_OUT)/proposal.pdf: $(P3_DIR)/proposal.typ citations.bib $(P3_DATA) | $(P3_OUT)
+# ── Paper 3's draft: typeset from the generation and feed artifacts ──
+# No figures of its own; the HTML needs only the stylesheet beside it.
+$(P3_DRAFT)/proposal.pdf: $(P3_DIR)/proposal.typ citations.bib $(P3_DATA) | $(P3_DRAFT)
 	typst compile $(P3_DIR)/proposal.typ $@ --root $(ROOT) --pdf-standard a-2b
 
-$(P3_PUB_PDF): $(P3_OUT)/proposal.pdf
+$(P3_DRAFT)/$(P3_RECORD_PDF): $(P3_DRAFT)/proposal.pdf
 	cp $< $@
 
-$(P3_OUT)/proposal.md: $(P3_DIR)/proposal.typ citations.bib $(P3_DATA) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/clean-markdown.py | $(P3_OUT)
+$(P3_DRAFT)/proposal.md: $(P3_DIR)/proposal.typ citations.bib $(P3_DATA) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/clean-markdown.py | $(P3_DRAFT)
 	pandoc $(P3_DIR)/proposal.typ -f typst -t markdown --wrap=none \
 		-M keep-centred-notes=true \
 		--lua-filter=scripts/resolve-crossrefs.lua \
@@ -303,7 +348,7 @@ $(P3_OUT)/proposal.md: $(P3_DIR)/proposal.typ citations.bib $(P3_DATA) scripts/r
 		-o $@
 	$(PY) scripts/clean-markdown.py $@
 
-$(P3_OUT)/proposal.html: $(P3_DIR)/proposal.typ citations.bib $(P3_DATA) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/proposal.css scripts/clean-html.py | $(P3_OUT)
+$(P3_DRAFT)/proposal.html: $(P3_DIR)/proposal.typ citations.bib $(P3_DATA) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/proposal.css scripts/clean-html.py | $(P3_DRAFT)
 	pandoc $(P3_DIR)/proposal.typ -f typst -t html --standalone --wrap=none \
 		-M keep-centred-notes=true \
 		--lua-filter=scripts/resolve-crossrefs.lua \
@@ -311,7 +356,7 @@ $(P3_OUT)/proposal.html: $(P3_DIR)/proposal.typ citations.bib $(P3_DATA) scripts
 		--css=proposal.css \
 		-o $@
 	$(PY) scripts/clean-html.py $@
-	cp scripts/proposal.css $(P3_OUT)/
+	cp scripts/proposal.css $(P3_DRAFT)/
 
 # ── Paper 4 (living, in draft): typeset from the architect, banking and slice artifacts ──
 # No figures of its own yet; the HTML needs only the stylesheet beside it.
@@ -347,10 +392,11 @@ $(DIST)/proposal.md: $(P2_OUT)/proposal.md | $(DIST)
 	cp $< $@
 
 # The alias HTML lives directly in dist/, where its bare graphs/… and diagrams/…
-# figure references resolve against the shared dist/graphs and dist/diagrams.
-$(DIST)/proposal.html: $(P2_OUT)/proposal.html scripts/proposal.css | $(DIST)
+# figure references resolve against the shared dist/graphs and dist/diagrams. Its
+# stylesheet is the served one, so the alias shows what the paper's page shows.
+$(DIST)/proposal.html: $(P2_OUT)/proposal.html $(P2_OUT)/proposal.css | $(DIST)
 	cp $(P2_OUT)/proposal.html $@
-	cp scripts/proposal.css $(DIST)/
+	cp $(P2_OUT)/proposal.css $(DIST)/
 
 # ── Graph inspector (opt-in; never part of `make build`) ────────────
 # The UI's toolchain (Node) is isolated in ui/ with its own lockfile; the
@@ -438,7 +484,7 @@ wasm:
 	done
 
 # ── Output directories ──────────────────────────────────────────────
-$(DIST) $(DIST)/graphs $(DIST)/diagrams $(DIST)/ui $(P1_OUT) $(P1_OUT)/graphs $(P1_OUT)/diagrams $(P2_OUT) $(P3_OUT) $(P4_OUT):
+$(DIST) $(DIST)/graphs $(DIST)/diagrams $(DIST)/ui $(P1_OUT) $(P1_OUT)/graphs $(P1_OUT)/diagrams $(P2_OUT) $(P3_OUT) $(P4_OUT) $(P2_DRAFT) $(P3_DRAFT):
 	mkdir -p $@
 
 clean:

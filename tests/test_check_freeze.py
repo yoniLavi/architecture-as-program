@@ -1,11 +1,14 @@
 """Tests for the published-paper half of the freeze guard (scripts/check-freeze.py).
 
 As with the hedge guard, the point is the failure path: a guard that only ever
-passes is indistinguishable from none. Each test copies Paper 1's real marker and
-stored artifacts into a temporary directory and damages one thing.
+passes is indistinguishable from none. Each test copies a published paper's real
+marker and stored artifacts into a temporary directory and damages one thing, for
+every published paper: Paper 1, frozen (PUBLISHED.json), and Papers 2 and 3,
+versioned (RECORD.json).
 
-Covers the `paper-corpus` requirement added by `mark-published-papers`:
-  - A published frozen paper is served from its published artifacts
+Covers the `paper-corpus` requirement added by `mark-published-papers` and widened
+by `serve-published-papers`:
+  - A published paper is served from its published artifacts
 """
 
 import hashlib
@@ -33,24 +36,40 @@ def _load():
 check_freeze = _load()
 
 
-@pytest.fixture
-def paper(tmp_path):
-    """A copy of Paper 1's marker and published store, safe to damage."""
-    shutil.copy(PAPER / "PUBLISHED.json", tmp_path / "PUBLISHED.json")
-    shutil.copytree(PAPER / "published", tmp_path / "published")
+PUBLISHED = [ROOT / p for p in check_freeze.PUBLISHED_PAPERS]
+
+
+def _marker_name(paper_dir: Path) -> str:
+    return next(n for n in check_freeze.MARKERS if (paper_dir / n).exists())
+
+
+@pytest.fixture(params=PUBLISHED, ids=lambda p: p.name)
+def paper(request, tmp_path):
+    """A copy of one published paper's marker and store, safe to damage."""
+    name = _marker_name(request.param)
+    shutil.copy(request.param / name, tmp_path / name)
+    shutil.copytree(request.param / "published", tmp_path / "published")
     return tmp_path
 
 
-def test_the_real_published_paper_passes():
-    assert check_freeze.published_problems(PAPER) == []
+def test_every_published_paper_is_guarded():
+    """Papers 1, 2 and 3 are published; each is served, so each is held to its marker."""
+    names = {Path(p).name for p in check_freeze.PUBLISHED_PAPERS}
+    assert {"01-vision", "02-demonstrator", "03-generation"} <= names
 
 
-def test_every_listed_artifact_is_guarded():
+@pytest.mark.parametrize("real", PUBLISHED, ids=lambda p: p.name)
+def test_the_real_published_paper_passes(real):
+    assert check_freeze.published_problems(real) == []
+
+
+@pytest.mark.parametrize("real", PUBLISHED, ids=lambda p: p.name)
+def test_every_listed_artifact_is_guarded(real):
     """The marker covers every file served for the paper, figures included."""
-    marker = json.loads((PAPER / "PUBLISHED.json").read_text())
+    marker = json.loads((real / _marker_name(real)).read_text())
     served = {
-        p.relative_to(PAPER / "published").as_posix()
-        for p in (PAPER / "published").rglob("*")
+        p.relative_to(real / "published").as_posix()
+        for p in (real / "published").rglob("*")
         if p.is_file()
     }
     assert set(marker["artifacts"]) == served
@@ -65,9 +84,9 @@ def test_an_altered_artifact_fails(paper):
 
 
 def test_a_missing_artifact_fails(paper):
-    (paper / "published" / "graphs" / "customer-support.svg").unlink()
+    (paper / "published" / "proposal.md").unlink()
     problems = check_freeze.published_problems(paper)
-    assert any("customer-support.svg" in p and "missing" in p for p in problems)
+    assert any("proposal.md" in p and "missing" in p for p in problems)
 
 
 def test_an_unlisted_file_fails(paper):
@@ -79,10 +98,10 @@ def test_an_unlisted_file_fails(paper):
 def test_a_rehashed_but_replaced_pdf_still_fails_on_the_record_md5(paper):
     """Updating the SHA-256 to match a new PDF is not enough: the served PDF must
     still be the file the publication record holds."""
-    pdf = paper / "published" / "lavi-2026-architecture-as-program.pdf"
-    pdf.write_bytes(pdf.read_bytes() + b"%rebuilt\n")
-    marker_path = paper / "PUBLISHED.json"
+    marker_path = paper / _marker_name(paper)
     marker = json.loads(marker_path.read_text())
+    pdf = paper / "published" / marker["record_file"]["path"]
+    pdf.write_bytes(pdf.read_bytes() + b"%rebuilt\n")
     marker["artifacts"][pdf.name] = hashlib.sha256(pdf.read_bytes()).hexdigest()
     marker_path.write_text(json.dumps(marker))
     problems = check_freeze.published_problems(paper)
@@ -90,12 +109,21 @@ def test_a_rehashed_but_replaced_pdf_still_fails_on_the_record_md5(paper):
 
 
 def test_a_missing_marker_fails(paper):
-    (paper / "PUBLISHED.json").unlink()
+    (paper / _marker_name(paper)).unlink()
     assert check_freeze.published_problems(paper)
 
 
+def test_two_markers_fail(paper):
+    """One marker per paper, so the guard never has to choose which one to trust."""
+    for name in check_freeze.MARKERS:
+        if not (paper / name).exists():
+            shutil.copy(paper / _marker_name(paper), paper / name)
+    problems = check_freeze.published_problems(paper)
+    assert any("exactly one marker" in p for p in problems)
+
+
 def test_a_marker_listing_nothing_fails(paper):
-    marker_path = paper / "PUBLISHED.json"
+    marker_path = paper / _marker_name(paper)
     marker = json.loads(marker_path.read_text())
     marker["artifacts"] = {}
     marker_path.write_text(json.dumps(marker))

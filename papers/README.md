@@ -13,8 +13,9 @@ one bibliography.
 | Paper | Directory | Status | Builds from |
 |---|---|---|---|
 | 1. The founding vision | `01-vision/` | **Frozen** (errata-only), published | Served from its published files (`published/`), never rebuilt |
-| 2. *Confinement by Construction* | `02-demonstrator/` | Living | The shared root artifact |
-| 3. *Granted by Claim* | `03-generation/` | Living; **published** on Zenodo, 16 November 2026, DOI **10.5281/zenodo.24043532** (`RECORD.json`) | `dist/generation.json`, `dist/evaluation-feed.json` |
+| 2. *Confinement by Construction* | `02-demonstrator/` | Versioned; **published** on Zenodo, 29 October 2026, DOI **10.5281/zenodo.23057135** (`RECORD.json`) | Served from `published/`; its draft builds from the shared root artifact |
+| 3. *Granted by Claim* | `03-generation/` | Versioned; **published** on Zenodo, 16 November 2026, DOI **10.5281/zenodo.24043532** (`RECORD.json`) | Served from `published/`; its draft builds from `dist/generation.json`, `dist/evaluation-feed.json` |
+| 4. *Reviewed Before It Runs* | `04-architect/` | Living, in draft | `dist/architect.json`, `dist/agentdojo-banking.json`, `dist/slice.json` |
 
 Paper 2 reports **what the artifact establishes** and owns the
 predictions-and-outcomes accounting of Paper 1 against it. From August to
@@ -34,8 +35,9 @@ content hint, not the title.
 
 ## Living vs frozen papers
 
-A **living** paper (Paper 2) builds from the shared artifact at the root and is
-rewritten as the artifact evolves. Its figures are the current, canonical ones.
+A **living** paper (Paper 4, in draft) builds from the shared artifact at the root
+and is rewritten as the artifact evolves. Its figures are the current, canonical
+ones. Once published it becomes **versioned** (see below).
 
 A **frozen** paper (Paper 1) is a historical record: it reproduces the
 repository's state at a freeze commit — for Paper 1, the last state before the
@@ -61,6 +63,21 @@ or (for the PDF) no longer the record's file.
 A source freeze alone was not enough. The sources did not move, but the tooling
 that rendered them did, and a rebuilt Paper 1 had drifted from its published copy
 in September 2026 (see `01-vision/ERRATA.md`).
+
+## Every published paper is served
+
+Since 21 November 2026 the same holds for **versioned** papers once published
+(Papers 2 and 3; `openspec/changes/serve-published-papers`). A versioned paper's
+source is not frozen: it may be revised for a new version of its Zenodo record.
+But what the corpus serves is the published version: `make` copies
+`<id>/published/`, and `check-freeze.py` holds it to the `artifacts` checksums and
+the `record_file` MD5 in the paper's `RECORD.json`. The marker's `served` field
+says how each web copy was made. Paper 2's were rendered on 21 November 2026, with
+its measurement figures read from the record PDF, because the publication build's
+copies were not kept and a rebuild re-measures. A revision builds as a draft
+(`make paper2-draft`, `make paper3-draft`) into `dist/drafts/<id>/`, which is never
+deployed. Publishing the new version replaces the store and the marker's version,
+record and checksums in one commit.
 
 ### A note on the two symlinks in `01-vision/`
 
@@ -88,7 +105,7 @@ internal build names stay `proposal.*` (stable paths, no link churn). The year
 is finalised at publication: Paper 1's is `lavi-2026-architecture-as-program.pdf`
 (published — Zenodo,
 [doi:10.5281/zenodo.21473361](https://doi.org/10.5281/zenodo.21473361));
-Paper 2's is `lavi-2026-confinement-by-construction.pdf` (provisional until it
-publishes; rename if the year slips). For one transition, `dist/proposal.{pdf,md,html}` are also emitted as
+Paper 2's is `lavi-2026-confinement-by-construction.pdf` and Paper 3's
+`lavi-2026-granted-by-claim.pdf` (both published; each is its record's file). For one transition, `dist/proposal.{pdf,md,html}` are also emitted as
 deprecated aliases to Paper 2, so existing inbound links keep working; they will
 be removed once those links point at `dist/papers/02-demonstrator/`.

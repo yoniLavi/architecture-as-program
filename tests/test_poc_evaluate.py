@@ -161,6 +161,29 @@ sandboxed = pytest.mark.skipif(
 
 
 @sandboxed
+def test_a_pins_only_run_takes_no_measurement(monkeypatch):
+    """`make build` runs every pin and no benchmark (`serve-published-papers`): the
+    measurement is a property of the machine, and no served paper typesets it."""
+    import poc.evaluate as evaluate
+
+    def refuse(*_a, **_k):
+        raise AssertionError("a pins-only run must not measure")
+
+    monkeypatch.setattr(evaluate, "measure_within_band", refuse)
+    ev = evaluate.run(measure=False)
+    assert ev.bench is None
+    with pytest.raises(EvaluationError, match="measured run"):
+        serialise(ev)
+
+
+def test_a_pins_only_run_still_fails_on_a_broken_pin():
+    """Dropping the measurement must not drop a pin: the corpus check runs first."""
+    corrupted = _corpus_with("launder_trust", expected=ACCEPTED, reason=None)
+    with pytest.raises(EvaluationError, match="diverged"):
+        run(corrupted, measure=False)
+
+
+@sandboxed
 def test_the_artifact_reports_every_evaluation_dimension():
     artifact = generate()
     assert "## 1. Graph-mutation corpus" in artifact

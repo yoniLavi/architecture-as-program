@@ -118,16 +118,24 @@ def is_shallow(root: Path) -> bool:
     return shallow.returncode != 0 or shallow.stdout.strip() == "true"
 
 
-# Frozen papers that have been published, and so are served from their stored
-# artifacts rather than rebuilt.
-PUBLISHED_PAPERS = ["papers/01-vision"]
+# Published papers, served from their stored artifacts rather than rebuilt. Paper 1
+# is frozen (PUBLISHED.json); Papers 2 and 3 are versioned (RECORD.json), served the
+# same way since 21 November 2026 (`serve-published-papers`). Only Paper 1's
+# *sources* are frozen; a versioned paper's source may be revised as a draft, and its
+# served files change only when a new version publishes.
+PUBLISHED_PAPERS = ["papers/01-vision", "papers/02-demonstrator", "papers/03-generation"]
+MARKERS = ("PUBLISHED.json", "RECORD.json")
 
 
 def published_problems(paper_dir: Path) -> list[str]:
-    """Hold a published paper's stored artifacts to its PUBLISHED.json marker."""
-    marker_path = paper_dir / "PUBLISHED.json"
-    if not marker_path.exists():
-        return [f"{marker_path}: missing — a published paper must carry its marker"]
+    """Hold a published paper's stored artifacts to its marker (either name)."""
+    found = [paper_dir / name for name in MARKERS if (paper_dir / name).exists()]
+    if len(found) != 1:
+        return [
+            f"{paper_dir}: a published paper must carry exactly one marker "
+            f"({' or '.join(MARKERS)}); found {len(found)}"
+        ]
+    marker_path = found[0]
     marker = json.loads(marker_path.read_text(encoding="utf-8"))
     artifacts: dict[str, str] = marker.get("artifacts", {})
     store = paper_dir / "published"
@@ -168,8 +176,9 @@ def main() -> int:
             print(f"  {p}", file=sys.stderr)
         print(
             "\nA published paper is served exactly as published. Its artifacts change only\n"
-            "by a deliberate, author-approved act recorded in its ERRATA.md, with the\n"
-            "checksums in PUBLISHED.json updated in the same commit.",
+            "by a deliberate, author-approved act, with the checksums in its marker updated\n"
+            "in the same commit: for a frozen paper an erratum (ERRATA.md, PUBLISHED.json);\n"
+            "for a versioned one, publishing a new version (RECORD.json).",
             file=sys.stderr,
         )
         return 1

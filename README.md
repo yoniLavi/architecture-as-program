@@ -63,26 +63,31 @@ Pages:
 
 ```sh
 make build     # Validate graphs, run tests, guard the freeze, build the whole corpus
-make paper4    # Build one paper only (paper1 … paper4): its PDF, Markdown and HTML
+make paper4    # Build one paper only (paper1 … paper4); a published one is copied
+make paper2-draft  # Build a published paper's source as a draft (also paper3-draft)
+make evaluation    # The demonstrator's full evidence run, overhead measurement included
 make test      # Run the pytest suite
 make clean     # Remove dist/
 ```
 
-Outputs land under `dist/papers/<id>/`. Living papers build from the shared
-root artifact; the published frozen paper is served byte-for-byte from
-`papers/01-vision/published/`, never rebuilt.
+Outputs land under `dist/papers/<id>/`. **Every published paper is served,
+never rebuilt** (Papers 1, 2 and 3). Its directory is a copy of
+`papers/<id>/published/`: the Zenodo PDF byte-for-byte, plus web copies and
+figures rendered once. The freeze guard holds each file to the checksum in the
+paper's marker (`PUBLISHED.json` for frozen Paper 1, `RECORD.json` for the
+versioned ones). The papers still in draft build from the shared root artifact.
+A published paper's source may be revised before a new version: `make
+paper2-draft` builds it into `dist/drafts/02-demonstrator/`, which is never
+deployed. Its served files change only when the new version is published, in the
+same commit as its marker.
 
-**Building one paper on another machine.** `make build` runs every evidence
-step, including the demonstrator's overhead measurement, which re-times a
-capability crossing on the machine it runs on and fails the build if the result
-leaves its pinned band (5–100µs, `poc/evaluate.py`). A loaded, much slower or
-much faster machine can fail it, by design: Paper 2 typesets that magnitude, and
-a figure the machine cannot reproduce must not reach the paper. A paper target
-runs only what that paper reads, so `make paper4` (or `paper3`) builds on any
-machine with the prerequisites, with no benchmark and no model call. Building
-Paper 2 currently runs the measurement; see the change
-`openspec/changes/serve-published-papers`. The pre-commit hook runs
-`make build`, so committing hits the same check.
+**Building on another machine.** `make build` needs no particular machine. It
+runs every pin of the demonstrator's evidence, but not the overhead measurement,
+which re-times a capability crossing and fails if the result leaves its pinned
+band (5–100µs, `poc/evaluate.py`). A loaded, much slower or much faster machine
+can fail that measurement by design, so it runs only where a figure from it will
+be typeset: `make evaluation`, which Paper 2's draft depends on. No build step
+calls a model.
 
 ### Pre-commit hooks
 

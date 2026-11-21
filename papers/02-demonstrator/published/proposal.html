@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <meta name="author" content="Yoni Lavi" />
+  <meta name="dcterms.date" content="2026-10-29" />
+  <title>Confinement by Construction: Capability Surfaces Derived from an Architecture Model</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for citations */
+    div.csl-bib-body { }
+    div.csl-entry {
+      clear: both;
+      margin-bottom: 0em;
+    }
+    .hanging-indent div.csl-entry {
+      margin-left:2em;
+      text-indent:-2em;
+    }
+    div.csl-left-margin {
+      min-width:2em;
+      float:left;
+    }
+    div.csl-right-inline {
+      margin-left:2em;
+      padding-left:1em;
+    }
+    div.csl-indent {
+      margin-left: 2em;
+    }  </style>
+  <link rel="stylesheet" href="proposal.css" />
+</head>
+<body>
+
+<h1> Confinement by Construction:<br />
+Capability Surfaces Derived from an Architecture Model </h1>
+<p><strong>Yoni Lavi<br />
+Codeliance</strong></p>
+<p><strong>October 2026</strong></p>
+<p><strong>Preprint · <a href="https://doi.org/10.5281/zenodo.23057135">doi:10.5281/zenodo.23057135</a> · CC BY 4.0</strong></p>
+<p>Second paper in a corpus on architecture-as-program, following up on the founding vision <span class="citation" data-cites="lavi_architecture_2026">[1]</span>.</p>
+<p><strong>Note on process.</strong> This paper was developed collaboratively with Claude (Anthropic), which served as primary drafter under the author’s direction, and the demonstrator it reports was likewise AI-implemented against author-directed specifications. The architectural vision and synthesis are the author’s; the literature survey, formal framing, prose, and implementation were produced by the AI and verified against primary sources and a test suite. This transparent accounting reflects the paper’s own thesis: that the interesting artifact is the <em>intent</em>, not the implementation, and that honest attribution of AI contribution is preferable to ambiguity.</p>
+<p><strong>Abstract.</strong> Architecture models in mainstream use describe what a system’s components may do; they do not constrain it. This paper reports a demonstrator in which the model constrains the artifact <em>mechanically</em>. The primary artifact is a <em>signal graph</em> — a functional reactive program in which each node declares its authority as typed capability handles in a <code>with</code> clause — and a node’s <code>with</code> clause determines the set of interfaces its compiled WebAssembly component may import: derived from the graph and checked against the built binary, so a world that over-grants fails the build rather than shipping. Because the components carry no WASI adapter, they import no filesystem, socket, environment, or clock function their clause does not grant, so confinement to the granted interfaces is a property of the artifact rather than of how a host happened to configure it — a distinction we found only by building the tier twice. Alongside it, a trust lattice with no upward coercion, applied uniformly to edges and node bodies, rejects trust laundering that type-checks on <em>every edge</em>, and an evaluation harness pins each rejection to the check that must produce it. A capability-boundary crossing costs tens of microseconds while marshalling typed values.</p>
+<p>The design was frozen at its last state before the executable demonstrator was built, and we report the artifact against its 24 predictions without revising them: 3 substantiated at the demonstrator’s scale, 10 only under restrictions the vision did not attach, 4 still conditional, and 7 not attempted — together with two design corrections building forced, each legible as a correction only because the pre-build text survives with its predictions unamended. We are explicit about what does not follow. The mutation corpus is curated, so its counts are not a soundness result, and no noninterference proof is attempted; the host tier’s escapes are recorded as passing tests rather than omitted; prompt injection is <em>attenuated, not eliminated</em> — adversarial text survives in a permitted free-text field even on the confined tier, and what bounds the damage is the capability scope rather than the type or the sandbox; and trust is declared rather than inferred, so content a capability returns reaches the lattice unlabelled.</p>
+<h2 id="sec:intro">1. Introduction</h2>
+<p>For thirty years a small research community pursued an idea working developers consistently rejected: that source code should be a structured graph, not text in files. Projectional editors <span class="citation" data-cites="jetbrains_mps_2025">[2]</span>, structure editors <span class="citation" data-cites="simonyi_intentional_2006">[3]</span>, and model-driven architecture <span class="citation" data-cites="omg_mda_2014">[4]</span> foundered on one obstacle — programmers prefer text, value its flexibility for half-formed thoughts, and resist representations that constrain expression before intent is clear. That obstacle has moved. AI coding agents (Claude Code <span class="citation" data-cites="anthropic_claude_code_2025">[5]</span>, Codex <span class="citation" data-cites="openai_codex_2025">[6]</span>, Cursor <span class="citation" data-cites="anysphere_cursor_2025">[7]</span>, Windsurf <span class="citation" data-cites="codeium_windsurf_2025">[8]</span>) are a new primary author of implementation code that does not need text editing’s affordances, and benefits instead from machine-readable intent: LLM generation inside the Hazel typed-hole environment improves substantially with static context from the type system <span class="citation" data-cites="blinn_statically_2024">[9]</span>, and spec-driven development frameworks (OpenSpec <span class="citation" data-cites="fission_openspec_2025">[10]</span>, Spec Kit <span class="citation" data-cites="github_spec_kit_2025">[11]</span>, Kiro <span class="citation" data-cites="aws_kiro_2025">[12]</span>) already treat structured intent, not generated code, as the artifact that matters.</p>
+<p>Our earlier work <span class="citation" data-cites="lavi_architecture_2026">[1]</span> argued that these trends converge on a <em>signal graph</em>: a program in a functional reactive style in which each node is a function from typed inputs to typed outputs, all authority is held as explicitly declared capability handles, and trust is a propagating type-level annotation — so that the graph is at once the architecture model, the security policy, and the program. That paper was written before its executable demonstrator was built, frozen at that state, then published with its predictions unchanged, and stated its security claims conditionally: properties that <em>would</em> hold in a sound realisation of a type system that did not yet exist.</p>
+<p>This paper reports what happened when it was built. It defends one property the vision deferred to a later proof — that the model can determine the artifact’s authority <em>mechanically</em> — reached here by a build-time check, and then reports the artifact against every prediction the frozen vision made.</p>
+<h3 id="sec:claim">1.1. The central claim</h3>
+<p>A node’s declared capabilities can <em>determine</em> the kinds of authority its compiled artifact holds: the set of interfaces its WebAssembly component may import is derived from its <code>with</code> clause in the architecture model and checked against the built binary, so confinement to those interfaces is a property of the artifact rather than of the host’s configuration and an over-granting world fails the build. On the same model, a trust lattice with no upward coercion, applied uniformly to edges and node bodies, <em>rejects at assembly time</em> — before any node executes — wirings that conventional architectures can only discourage by review, including the trust-laundering case that type-checks on every edge.</p>
+<p>The claim does not say the system is provably secure: no soundness argument connects well-typed wiring to noninterference (§7.4). It does not say prompt injection is prevented: it is attenuated, and §4.4 reports the residual that survives on the confined tier. It does not say the corpus of caught mistakes is complete: it is curated, and its counts are evidence of implementability, not of coverage (§7). It does not say untrusted content is recognised: trust is declared, not inferred (§7.4). And it is a claim about <em>confinement</em>, not about the correctness of what a confined node computes; what is by construction is the absence of ambient imports, while the match between grant and binary is checked, not generated.</p>
+<h3 id="sec:contributions">1.2. Contributions</h3>
+<ul>
+<li><p><strong>A capability surface derived from the architecture model and checked against the artifact</strong>: each node’s permitted import set is computed from its <code>with</code> clause and compared against what its built component imports, so an over-granting world fails rather than ships — and, with no WASI adapter, the absence of filesystem, socket, and environment authority, and of any clock the clause does not grant, is structural rather than configured (§3.2.1, §4.1).</p></li>
+<li><p><strong>A graph validator</strong> implementing six classes of analysis, in which trust laundering violates the <em>same</em> no-upward-coercion order that governs edges rather than a rule bolted on beside edge typing, with one sink rule beside that order for what it cannot express: labelled untrusted data may not reach a tool-capable node, and such a node may not be declared a discharger (§3.1).</p></li>
+<li><p><strong>An executable runtime with two enforcement tiers</strong> that compose in one graph — host-level object discipline, whose escapes are recorded as passing tests, and the confined tier — together with operational sub-graph composition, capability identity and revocation, a contract layer with blame, and a structured execution trace (§3).</p></li>
+<li><p><strong>An evaluation emitted as a reproducible artifact</strong>: the graph-to-binary derivation per node with a real over-granting binary as a negative control, corpus verdicts pinned to the reason class that must catch them, boundary overhead, and prompt-injection outcomes on both tiers (§4).</p></li>
+<li><p><strong>A prediction-by-prediction accounting</strong> of the frozen vision against the artifact, under a protocol that guards the prediction against silent revision, and the two design corrections that building forced (§5).</p></li>
+</ul>
+<p>§2 presents the design, §3 what was built, and §4 its evaluation. §5 accounts for the vision’s predictions, §6 positions the work, §7 states the limits, and §8 names what comes next.</p>
+<p>This paper reports the artifact as it stood at <a href="https://github.com/yoniLavi/architecture-as-program/tree/41737910cf4c1b108429bc6cd6c256de65a0aec4">commit <code>41737910cf4c</code></a> of github.com/yoniLavi/architecture-as-program (1 October 2026; its code last changed on 30 September). The repository has since gained capabilities this paper does not report — among them node-local state, two restricted forms of fan-in, a generative contract mode, generated node bodies, and a second service graph — so its statements of what the artifact has and lacks, and the verdicts of §5, describe it at that commit.</p>
+<hr />
+<h2 id="sec:design">2. Design</h2>
+<p>This section restates the design the demonstrator implements <span class="citation" data-cites="lavi_architecture_2026">[1]</span>, cut to what later sections depend on. One convention is load-bearing: claims the demonstrator has substantiated are in the present tense, and claims it has not stay in the conditional mood the vision wrote them in. This section describes intent as much as artifact, so a conditional here is deliberate; §5 says which is which.</p>
+<p><strong>The signal graph is the source of truth.</strong> The artifact humans author, review, and version is a functional reactive program: a directed graph of nodes, each a function from time-varying typed inputs to typed outputs, with every effect mediated by an explicitly declared capability handle. It is at once architecture model, security policy, and program.</p>
+<p><strong>Capabilities are declared requirements.</strong> Nodes have no ambient authority. Side effects are typed handles declared in a <code>with</code> clause: a node <code>(OrderRequest) → OrderConfirmation with DBHandle&lt;'orders', read-write&gt;, EventEmitter&lt;'order-events'&gt;</code> can read and write orders and emit order events, and nothing else. A node with no <code>with</code> clause is pure. Whether that absence of ambient authority is <em>enforced</em>, or is only an object discipline a hostile body can reach around, is a fact about the tier a node runs on — a counterpart, for fine-grained nodes, of the vision’s distinction between opaque and migrated ones (§3.2).</p>
+<p><strong>Code is a compiled artifact.</strong> Agents would generate each node’s body to satisfy the contracts in its signature, and the body could be regenerated without changing the system’s meaning, up to what those contracts can say (§7.6). This is the one design property here the demonstrator does not exercise at any useful scale: <code>ParseMessage</code>‘s body was generated from its signature and a prose contract in its prompt, in Python and in Rust, with the prompts committed, and every other body was written in the ordinary directed loop with sight of the whole repository (§8).</p>
+<p><strong>Security by construction.</strong> Because capabilities are injected and trust propagates in types, security properties are intended to be structural invariants of the graph rather than aspirations enforced by code review. Their strength varies sharply by vulnerability class, and §2.4 names each.</p>
+<h3 id="sec:frp">2.1. Functional reactive programming, extended</h3>
+<p>The model applies <em>functional reactive programming</em> (FRP) as a whole-system substrate. FRP began with Elliott and Hudak <span class="citation" data-cites="elliott_functional_1997">[13]</span>; <em>arrowized</em> FRP <span class="citation" data-cites="nilsson_functional_2002">[14]</span>, building on Hughes’s arrows <span class="citation" data-cites="hughes_generalising_2000">[15]</span>, made the <em>signal function</em> <code>SF a b</code> the composable unit with its interface explicit in the type — the formal object extended here. Its realisations range from Elm <span class="citation" data-cites="czaplicki_elm_2012">[16]</span> to Cycle.js <span class="citation" data-cites="cyclejs_2025">[17]</span>, whose driver discipline is close to capability injection, alongside the synchronous dataflow languages (Lustre <span class="citation" data-cites="halbwachs_synchronous_1991">[18]</span>, Esterel <span class="citation" data-cites="berry_esterel_1992">[19]</span>) and, at commercial scale, LabVIEW <span class="citation" data-cites="ni_labview_2025">[20]</span> and Simulink <span class="citation" data-cites="mathworks_simulink_2025">[21]</span>. Two extensions turn it into an architectural model. <em>Capability annotation</em> gives effects the fine-grained type structure of the object-capability model <span class="citation" data-cites="miller_robust_2006">[22]</span>, in which possession of an unforgeable typed reference is the proof of authorisation. <em>Trust tainting</em> marks data from untrusted sources — user input, third-party responses, model output — with a type that propagates until an explicitly designated node discharges it, as in taint tracking <span class="citation" data-cites="sabelfeld_language-based_2003">[23]</span> and labelled IO <span class="citation" data-cites="stefan_flexible_2011">[24]</span>, but expressed as ordinary type-level propagation rather than a separate analysis. In the artifact the marking is declared, not inferred: data is untrusted where a node’s output type says so, and what a handle returns is not labelled for it (§7.4).</p>
+<h3 id="sec:signal-graph">2.2. The signal graph</h3>
+<p><strong>Nodes</strong> have two-part signatures: <em>data inputs</em>, typed signals from upstream, and <em>capability requirements</em>, declared with <code>with</code>. Data flows at invocation; capabilities bind when the graph is instantiated. The separation is syntactic on purpose, although capabilities are values in the object-capability sense, because what a node transforms and what authority it holds are different review concerns.</p>
+<p><strong>Edges</strong> are typed data connections, valid only if the types match. Capabilities are not wired through edges: E-lineage systems permit delegation by passing references in messages, which defeats static analysis of the authority topology, and the signal graph trades that flexibility for a fully analysable capability distribution. The <code>with</code> clauses together are the security policy, as reviewable graph structure, and a <code>with</code> clause names a type rather than an instance, so a live <code>DBHandle</code> becomes a test fixture by a change at the graph boundary alone.</p>
+<p><strong>Trust annotations</strong> propagate: <code>Untrusted&lt;T&gt;</code> is preserved until discharged, and in a well-typed realisation could not reach a node that accepts only <code>T</code>. Discharge is most effective as a <em>type transformation</em> — unstructured input converted to a constrained representation — rather than a label removal. Local typing is not enough: the wiring must be checked too, which is the standard coercion problem of information-flow type systems <span class="citation" data-cites="sabelfeld_language-based_2003">[23]</span> — <code>Untrusted&lt;T&gt;</code> must not be a subtype of <code>T</code>. The demonstrator implements a first realisation, a lattice with no upward coercion (§3.1); the choice among richer lattices, and a soundness argument that well-typed wiring implies noninterference, are open (§7.6).</p>
+<p><strong>Behavioural contracts</strong> are pre- and postconditions on signatures: the specification a generated body would be verified against, and the interface across which bodies are interchangeable. The demonstrator implements a deliberately small instance, checked with blame (§3.3.3); the contract language the model ultimately wants — refinement types, Dafny-style specifications, or QuickCheck-style properties — is undesigned (§7.6).</p>
+<h3 id="sec:concrete-graph">2.3. A concrete graph</h3>
+<p>The running example is an AI customer-support agent, chosen because every property under test is visible in it: untrusted user input, LLM invocations with and without tool access, and fine-grained capability distinctions. Types are angle-bracketed; capability types are parameterised by scope, so <code>DBHandle&lt;'knowledge-base', read&gt;</code> is a handle to that database in <code>read</code> mode, where <code>read</code>, <code>append</code>, and <code>read-write</code> are modes in a permission lattice. <code>LLMClient&lt;inference&gt;</code> grants model access without tool-calling, and <code>LLMClient&lt;[lookup]&gt;</code> one named tool. Sum types carry role labels, and an edge addresses a variant as <code>Node.role</code>. No concrete syntax is claimed; the value is the structural shape.</p>
+<pre><code>graph CustomerSupport(
+  CustomerRequest,
+  DBHandle&lt;&#39;knowledge-base&#39;, read&gt;,
+  LLMClient&lt;inference&gt;,
+  LLMClient&lt;[lookup]&gt;,
+  ResponseChannel&lt;user-session&gt;,
+  EventEmitter&lt;&#39;support-queue&#39;&gt;
+) {
+  node ReceiveMessage :
+    (CustomerRequest)
+    → Untrusted&lt;RawMessage&gt;
+
+  node ParseMessage :
+    (Untrusted&lt;RawMessage&gt;)
+    → CustomerQuery
+    with LLMClient&lt;inference&gt;
+    # discharges trust
+
+  node ModerateContent :
+    (CustomerQuery)
+    → ok: ModeratedQuery | violation: PolicyViolation | escalation: EscalationRequest
+    with LLMClient&lt;inference&gt;
+
+  node FetchContext :
+    (ModeratedQuery)
+    → ConversationContext
+    with DBHandle&lt;&#39;knowledge-base&#39;, read&gt;
+
+  node GenerateResponse :
+    (ConversationContext)
+    → ok: AgentResponse | error: LLMError
+    with LLMClient&lt;[lookup]&gt;, DBHandle&lt;&#39;knowledge-base&#39;, read&gt;
+
+  node SendReply :
+    (AgentResponse)
+    → DeliveryConfirmation
+    with ResponseChannel&lt;user-session&gt;
+
+  node HandleLLMError :
+    (LLMError)
+    → DeliveryConfirmation
+    with ResponseChannel&lt;user-session&gt;
+
+  node NotifyUser :
+    (PolicyViolation)
+    → DeliveryConfirmation
+    with ResponseChannel&lt;user-session&gt;
+
+  node EscalateToHuman :
+    (EscalationRequest)
+    → EscalationTicket
+    with EventEmitter&lt;&#39;support-queue&#39;&gt;
+
+  // Data flow
+  edge ReceiveMessage             → ParseMessage
+  edge ParseMessage               → ModerateContent
+  edge ModerateContent.ok         → FetchContext
+  edge ModerateContent.violation  → NotifyUser
+  edge ModerateContent.escalation → EscalateToHuman
+  edge FetchContext               → GenerateResponse
+  edge GenerateResponse.ok        → SendReply
+  edge GenerateResponse.error     → HandleLLMError
+}
+</code></pre>
+<p>The parameter list is the system’s authority manifest. Because the graph has a typed signature, it is itself a node in a larger one: in <code>SupportPlatform</code> (Figure 1), <code>CustomerSupport</code> is a single node beside <code>AgentDashboard</code> and <code>BillingService</code>, its 9 nodes and trust zones encapsulated, so that <code>BillingService</code> holding read-write billing access and no LLM capability is legible at that altitude without opening it. <code>CustomerSupport</code> and <code>BillingService</code> both require <code>ResponseChannel&lt;user-session&gt;</code>, and the platform binds each a distinct named instance, so identity crosses the composition boundary rather than being aliased by type (§3.3.1). Two composition questions stay open: how a sub-graph routes a provisioned capability to exactly the nodes that need it, and how several terminal types collapse into one boundary type — spelled here as the union <code>DeliveryConfirmation | EscalationTicket</code>, since the language has no alias mechanism (§3.3.2, §7.6).</p>
+<figure>
+<p><img src="graphs/support-platform.svg" style="width:75.0%" /></p>
+<figcaption><p>The SupportPlatform composition graph. Each service node is a sub-graph by design; only CustomerSupport is defined and run as one (the 9-node graph here a single node). Where a service holds a distinct named instance of a capability type, the identity label is shown after <code>@</code>. The audit node collects outcomes from all services with append-only database access.</p></figcaption>
+</figure>
+<p><span id="fig:support-platform"></span></p>
+<figure>
+<p><img src="graphs/customer-support.svg" style="width:85.0%" /></p>
+<figcaption><p>The CustomerSupport signal graph. Red shading marks the untrusted zone; green shading marks the structured region. LLM access (blue) is graduated: inference-only for parsing and moderation, a single lookup tool for response generation.</p></figcaption>
+</figure>
+<p><span id="fig:customer-support"></span></p>
+<p>Three properties are visible in Figure 2 without reading implementation code, and they are what §4 puts under test.</p>
+<p><em>Prompt injection is addressed through structural typing and topological constraint.</em> <code>ParseMessage</code> does not merely strip the <code>Untrusted</code> wrapper: it transforms the message into a classified intent from a finite set, extracted entity references, and bounded text fields, and the raw message is consumed. <code>ModerateContent</code> refines that into a distinct <code>ModeratedQuery</code>, so a wiring that bypasses moderation is ill-typed. The LLM is itself the discharging component, bounded by its capability shape and by the schema of what it emits. The tool-capable <code>GenerateResponse</code> receives only <code>ConversationContext</code> assembled downstream of moderation, so no direct path from untrusted input to a tool-capable LLM exists in the graph; in a sound realisation it would be ill-typed, and the validator’s sink rule already rejects one for labelled data (§3.1). Two limits attach. Capability restriction stops the LLM <em>acting</em> on adversarial instructions but not being <em>influenced</em> in its classification, so a crafted message can cause a misroute, and bounding that further depends on user-scoped capabilities, which the artifact neither binds nor types: a run records the principal it acts for, but no handle is scoped to it (§3.3.1, §7.6). And the schema guarantee holds only <em>provided the schema excludes free text in positions flowing to privileged nodes</em> — most schemas keep such a field, for the question itself, and §4.4 measures exactly that residual.</p>
+<p><em>Capability distribution is minimal and visible.</em> <code>ReceiveMessage</code> is pure; <code>ParseMessage</code> and <code>ModerateContent</code> hold inference-only LLM access; <code>FetchContext</code> read-only knowledge-base access; <code>GenerateResponse</code> one lookup tool plus that handle; the three reply terminals a session-scoped response channel; <code>EscalateToHuman</code> may emit to the support queue but touches no database. A new requirement appears in a diff as a new <code>with</code> clause.</p>
+<p><em>Conditional routing is explicit.</em> <code>ModerateContent</code> emits a three-way union routed to the response pipeline, to user notification, and to human escalation. The validator enforces that every variant has a consumer, but cannot force a body to emit the <em>correct</em> one — a <code>ModerateContent</code> that always emits <code>.ok</code> is well-typed and wrong, an obligation outside the contract vocabulary of §3.3.3.</p>
+<h3 id="sec:security">2.4. Security properties</h3>
+<p>The capability-injection model is intended to provide guarantees qualitatively different from those achievable by code review or runtime monitoring. Their strength varies by vulnerability class, and the variation is the point.</p>
+<p><strong>Injection attacks.</strong> SQL and command injection depend on untrusted input reaching an interpreter in executable form. A SQL-executing capability would accept typed queries, not raw strings, so <code>Untrusted&lt;string&gt;</code> could not reach it without transiting a sanitisation node that produces a typed query. In a sound realisation the pattern would be ill-typed.</p>
+<p><strong>Privilege escalation.</strong> A node would not acquire capabilities it was not given, the graph being the complete and sole description of the capability distribution, and would extend to the memory level on CHERI hardware — on which nothing here has run (§6.4). Three things bound this. Two are caveats about the design: a node holding a network capability can in principle acquire authority out-of-band from services the graph does not model, a distributed-authority problem this work inherits rather than addresses; and for user-scoped operations the guarantee is only as strong as a principal binding that the artifact records per run but attaches to no capability instance and no type (§3.3.1). The third is a measured fact about the artifact — the property holds on the confined tier and only as an object discipline on the host tier, where an ungranted capability is reachable and the escape is recorded as a passing test (§4.5).</p>
+<p><strong>Supply chain attacks.</strong> The defence is <em>capability scoping</em>, not I/O denial: a malicious library inherits only the scope of the node it inhabits, so the blast radius is that scope rather than the library’s creativity. This holds as a property of the artifact on the confined tier and only as an object discipline a hostile library can reach around on the host tier (§4.5). A new capability requirement surfaces in the graph diff as a new <code>with</code> clause.</p>
+<p><strong>Prompt injection and confused deputies.</strong> Structurally attenuated, not eliminated. No well-typed wiring would connect an untrusted source to a tool-capable LLM without transiting a type that constrains the downstream payload, but a free-text field reaching an LLM-capable node stays adversarial even when its wrapper is non-<code>Untrusted</code>, and an untrusted source is one declared so, since content a handle returns is not labelled (§7.4); strength depends on schema discipline, and §4.4 measures the residual. The confused-deputy case adds a second mechanism, capabilities bound at the graph boundary to the calling user’s credentials, which §3.3.1 does not yet do: it records and propagates the principal but binds no handle to it, and does not type it (§7.6).</p>
+<p><strong>Covert channels remain an open concern.</strong> A node granted a permitted capability can encode information into the timing, query shape, or ordering of its legitimate outputs — channels the type system does not model, and which general covert-channel elimination, a known-hard problem, is not claimed to close (§7.4).</p>
+<hr />
+<h2 id="sec:implementation">3. Implementation</h2>
+<p>The demonstrator implements the graph-level analyses and the capability-injected runtime of §2. It is <strong>not</strong> the language the vision called for: it has no noninterference proof, no dependent types, and no visual editor, and its contracts are checked rather than verified. What it implements is the part whose implementability was least obvious — that a graph carrying capability and trust annotations can be statically analysed to reject unsafe wirings, and that node bodies can be confined to exactly the authority their signatures declare. Everything in this section is built and tested, and where a property is asserted by a test, that is said.</p>
+<p>The graph definitions in <code>graphs/*.json</code> are the single source of truth, validated against a JSON Schema. The listing and diagrams of §2.3 are generated from them, so the graphs shown are the graphs run, and the documented type grammar is emitted from the parser rather than maintained by hand.</p>
+<h3 id="sec:validator">3.1. The validator: six graph-level analyses</h3>
+<p>A dependency-free validator runs six classes of analysis over the canonical graphs.</p>
+<dl>
+<dt>Edge type-compatibility</dt>
+<dd>
+<p>source output types, with sum-variant resolution, must match target input types in data shape, independently of trust.</p>
+</dd>
+<dt>Trust-lattice checking</dt>
+<dd>
+<p>trust forms a two-point lattice ordered by trustworthiness, <code>Untrusted ⊑ Trusted</code> (the reverse of the flows-to order of integrity labels), along which a value may be used at its own level or lower but never raised: no upward coercion. This is checked on every edge and every node body, per variant of a sum and through type constructors, since one variant marked untrusted does not license a clean sibling. Only a node declared <code>discharges_trust</code>, as <code>ParseMessage</code> is, may raise trust. A node holding a tool-scoped <code>LLMClient&lt;[...]&gt;</code> may neither consume <code>Untrusted&lt;_&gt;</code> nor be declared a discharger itself: the lattice alone constrains <strong>raising</strong> trust, and this sink rule is what keeps labelled untrusted data off a tool-capable node.</p>
+</dd>
+<dt>Variant completeness</dt>
+<dd>
+<p>every declared sum-type output variant has a consuming edge on its own port — the runtime routes a variant by its role, so a whole-output edge would never carry it, and a sum is labelled throughout or not at all — so dead branches are visible in the graph, and the runtime refuses a value no edge carries.</p>
+</dd>
+<dt>Capability narrowing</dt>
+<dd>
+<p>at composition a parent may provide wider authority than a sub-graph declares — a larger tool set, <code>read-write</code> where <code>read</code> is required, or an <code>HTTPClient&lt;[...]&gt;</code> host allowlist that is a superset, narrowing by set inclusion — while strict equality governs every data-flow position. Narrowing is checked, not enforced: the parent’s handle is routed to the child unattenuated (§7.6), so a tool-scoped client may not be routed into an inference-only slot, where the sink rule would not see it.</p>
+</dd>
+<dt>Intra-graph consistency</dt>
+<dd>
+<p>every declared capability is used, every boundary input consumed, every edge references a valid node and variant, and no capability type appears in a data position, so a handle cannot be passed along an edge; the data edges form an acyclic graph with no edge repeated, entered at the one node no edge reaches, which takes the boundary input.</p>
+</dd>
+<dt>Cross-graph signature matching</dt>
+<dd>
+<p>a node whose name matches another graph must satisfy that graph’s parameter list position by position, and its declared boundary output must equal the union of that graph’s terminal outputs, with no role labels, since a boundary value is a terminal’s output, never a variant.</p>
+</dd>
+</dl>
+<p>The runtime runs all six at assembly, over the graph and every canonical graph it reaches as a sub-graph, and again before running a sub-graph a caller supplied; a graph cannot contain a node of its own name, and graph names must be unique.</p>
+<p>The second analysis changed under implementation, and the change is a result. Trust is not a rule beside edge typing; it is the same no-upward-coercion order applied in two places. The blunt unsafe wiring — untrusted input run straight into the tool-capable node — fails as an ordinary data-shape mismatch. The subtle one survives that check: widen the tool-capable node’s declared input to <code>Untrusted&lt;RawMessage&gt;</code> and every edge type-checks on data shape. The graph is still rejected, because the node now emits a non-<code>Untrusted</code> output from an <code>Untrusted&lt;_&gt;</code> input without being a declared discharger — an upward coercion. The same graph also breaks the sink rule, since the node consumes <code>Untrusted&lt;_&gt;</code>; the harness pins the lattice’s own error, so the sink rule cannot mask a lattice that stopped firing. A design that folded trust into subtyping, admitting <code>Untrusted&lt;T&gt; &lt;: T</code>, would have accepted it, with the failure invisible at the level of edge types. What the validator does <strong>not</strong> establish is soundness: that every graph well-typed under this lattice satisfies noninterference (§7.6).</p>
+<h3 id="sec:tiers">3.2. Two enforcement tiers</h3>
+<p>The runtime loads the same graph JSON, instantiates each node with injected capability handles, and propagates signals along the active path. Each node runs on one of two tiers, and the runtime reports which.</p>
+<p>The <strong>host tier</strong> is object discipline, not containment: each node receives only its declared handles, each exposing only the operations its type permits (unless composition routes it a wider one), but nothing stops a hostile Python node from importing <code>os</code>. The escapes are performed in plain Python in the runtime’s own process, which is where a host-tier body runs — a filesystem, socket, and environment read, and a handle minted that no clause granted — and they <strong>succeed</strong>: the gap recorded as a passing test, the one form in which it cannot be forgotten (§4.5).</p>
+<h4 id="sec:sandbox-tier">3.2.1. The confined tier</h4>
+<p>The confined tier closes that gap for the nodes ported to it. Node bodies are compiled to WebAssembly <strong>components</strong> (§6.3) — Rust, via <code>wit-bindgen</code>, to <code>wasm32-unknown-unknown</code>, converted with <code>wasm-tools</code> — and run under <code>wasmtime</code>. Each capability kind is a typed WIT interface: <code>LLMClient&lt;inference&gt;</code> offers a single inference function, <code>DBHandle&lt;'knowledge-base', read&gt;</code> a <code>lookup</code> and no writer. A node’s <code>with</code> clause is then precisely the set of interfaces its component imports, beside the function-free type vocabulary, and a component declaring a capability it was not granted cannot be instantiated at all — the refusal lands before any guest code runs. The build compares interface names; a component importing a granted interface with a function its WIT lacks fails the same way, at instantiation. The derivation that holds each binary to its clause runs at build, over the canonical graphs and one that does not ship (Table 1); at run time the host links each ported node’s fixed interface set. Two properties follow from the boundary being typed, and both are asserted by tests.</p>
+<p><strong>There is no ambient authority to reach for, as a property of the artifact rather than of the host’s configuration.</strong> An earlier iteration compiled nodes to <code>wasm32-wasip1</code> modules under an empty WASI context. That confined them, but the modules still <strong>imported</strong> <code>environ_get</code>, <code>fd_write</code>, and <code>path_open</code>: present and merely powerless, so confinement was a fact about how the host had configured the runtime, and a misconfigured host would silently have granted them. Built for <code>wasm32-unknown-unknown</code> with no WASI adapter, no filesystem, socket, or environment function, and no clock the clause does not grant, appears among the imports at all; the ambient-escape hostile component imports only the function-free type vocabulary. A <code>wasip2</code> build would reintroduce the problem through <code>wasi:cli/*</code>, which is why the tier targets a bare component.</p>
+<p><strong>The boundary cannot silently drift from the node’s declared signature.</strong> Because imports are typed interfaces rather than opaque symbols, the import set each component is held to is <strong>derived from the graph</strong>: each node’s expected interfaces are computed from its <code>with</code> clause and compared against what the built component imports, so a world granting an unrequested interface fails rather than shipping. The absence is per-node, not tier-wide, and a deliberately granted clock is the sharpest test of it. The vocabulary extends to 7 kinds, among them some that no shipped graph holds yet (Table 1): <code>Clock</code>, <code>Notifier&lt;'channel'&gt;</code>, and <code>HTTPClient&lt;[host, ...]&gt;</code>, whose allowlist lives in the handle behind the interface so that the node holds the <em>operation</em> while the host holds the <em>scope</em>. <code>Clock</code> is granted as the upstream <code>wasi:clocks/wall-clock</code> interface directly: a component built to hold only a clock imports exactly <code>wasi:clocks/wall-clock@0.2.0</code> beside the function-free type vocabulary, with 0 ambient imports, because the boundary between capability and ambient authority is the <code>with</code> clause, not the package namespace. Each new kind cost the derivation one mapping entry and no special case.</p>
+<p>Typing also absorbed node-body checks into types: an intent label that <code>ParseMessage</code> once had to check against its permitted set is a WIT <code>enum</code>, so widening it is unrepresentable, and a malformed model reply, a WIT <code>variant</code>, has no encoding.</p>
+<p>On the demonstrated customer path, 5 of its 6 nodes run as components, every node on it but the pure <code>ReceiveMessage</code>, while the platform around them runs on the host tier, so the tiers compose within one graph — the incremental-migration path. The confined set spans the capability boundary, not only pure transformations: <code>FetchContext</code> holds a read-only knowledge-base handle, <code>GenerateResponse</code> a scoped tool set plus that handle, and <code>SendReply</code> an identity-routed send that lands on exactly the channel instance the parent routed. Each runs a Rust body written against the same signature as its Python counterpart with the graph unchanged, and a test holds both tiers to the same path — interchangeability across languages, bounded by that test, since no canonical node carries a checked contract (§3.3.3). Enforcement is unforgeable at the WASM boundary, not at the memory level; a runtime defect is out of scope, and nothing here touches the free-text residual (§4.4).</p>
+<h3 id="sec:also-built">3.3. Also built</h3>
+<p>Four further mechanisms are built and tested. Each is reported with the limit it carries.</p>
+<h4 id="sec:identity">3.3.1. Capability identity, revocation, and scoped lifetime</h4>
+<p>Revoking a <strong>specific</strong> handle first requires a way to <strong>name</strong> one, and the runtime’s default shares one handle per capability <strong>type</strong> across every node declaring it. A node may therefore carry a <code>capability_identities</code> map in the graph source, binding a declared type to an identity label; the validator checks it and the diagrams render it. On that prerequisite, revocation and rotation are one mechanism: a revocable instance is wrapped in a caretaker <span class="citation" data-cites="miller_robust_2006">[22]</span> whose revoke authority stays with the host that assembled the graph, and rotation re-points the same proxy at a same-kind replacement. Both are targeted and opt-in, and revocation reaches the confined tier, where a severed caretaker fails the guest’s next crossing unforgeably; on the host tier it binds the handle but not a node that reaches around the object model. Rotation checks that the replacement is the same kind of handle, not that its scope matches the declared type, so a rotation can widen it; it reaches the confined tier through the same caretaker, untested there; the graph-transformation form of both operations is undesigned. An assembly used as a scope severs every revocable instance it provisioned on exit, on the failure path too — but only those: an instance provisioned bare has no caretaker and survives, a limit pinned by a test, since a caretaker on every instance would put a proxy on every crossing.</p>
+<p>Identity also gives the <strong>principal</strong> a place to live. A run may bind the authenticated party it acts for, and a node declaring <code>binds_principal</code> — mirroring <code>discharges_trust</code> — is the sole point licensed to extend the chain of parties acting on its behalf, recorded per node in the delegation shape of <span class="citation" data-cites="rfc8693">[25]</span>. The chain grows only at declared binders, and a sub-graph acts for whoever its parent acts for. The principal is recorded, not enforced: no handle is scoped to it and no authority decision consults it, so two runs for different principals exercise identical instances. Nor is it in the type grammar, so the validator cannot say statically which principals a node could ever act as, and a node cannot attenuate the principal it was given (§7.6).</p>
+<h4 id="sec:subgraph">3.3.2. Operational composition</h4>
+<p>A node whose name resolves to another graph executes by nested assembly and execution, so composition adds no second execution model, and <code>SupportPlatform</code> runs: a request crosses <code>RouteRequest</code> into the <code>CustomerSupport</code> graph and its outcome back out to an append-only <code>RecordAudit</code>. Four properties are tested. <strong>A sub-graph cannot provision authority of its own</strong>: the executor holds no backend to provision from, so the child receives exactly the handles the parent routed — confinement across the boundary follows from the plumbing, not from a rule (on the host tier, only as far as a body keeps to the object model), though a wider handle the validator accepted as narrowing reaches the child whole (§7.6). <strong>Identity routing has an executable consequence</strong>: the reply node inside the sub-graph sends on the <code>customer_session</code> instance the platform routed, and its sibling’s is untouched. The parent matches the child’s parameter list <strong>by position</strong>. And composition <strong>crosses tiers</strong>: severing a routed instance at the parent makes the confined crossing fail two altitudes down. The boundary output check is structural rather than nominal — a node claiming only <code>DeliveryConfirmation</code>, hiding the escalation path, is rejected with every edge still type-checking. The demonstration is bounded: only leaves on the taken path have bodies, and a run reaching several terminals, or any node twice, is refused rather than resolved.</p>
+<h4 id="sec:contracts">3.3.3. Behavioural contracts, at a deliberately small size</h4>
+<p>Nodes may carry pre- and postconditions over a closed vocabulary — comparison against a literal, membership in a set of literals, field presence, and <code>len</code> — with no quantifiers, recursion, or escape into the host language. That ceiling keeps the checker dependency-free and a precondition enumerable enough to derive a property-based test from (a generative mode designed but unbuilt, §7.6). Contracts assign <strong>blame</strong> as in Design by Contract <span class="citation" data-cites="meyer_applying_1992">[26]</span>, the discipline Racket’s contracts carry to higher-order values <span class="citation" data-cites="findler_contracts_2002">[27]</span>: a failed precondition indicts the wiring and a failed postcondition the body. Field paths are not resolved before a run, so a precondition naming a field the input lacks is simply false, and blamed on the wiring — a narrower form of the ambiguity the ceiling exists to avoid. A contract outside the vocabulary is rejected before anything runs, pinned as its own corpus case (§4.2), because a predicate that quietly evaluated to false would make every <em>satisfied</em> contract ambiguous. A postcondition sees the payload, not which variant carried it. Nothing is verified: contracts are checked on the values a run produces, not proved over all inputs, and a postcondition relating output length to input length is inexpressible without a solver. No canonical graph attaches a contract yet: the tests attach them to <code>ParseMessage</code>, whose body was generated (§2), and blame a violated postcondition on it.</p>
+<h4 id="sec:trace">3.3.4. The execution trace</h4>
+<p>Every run emits a structured trace, pinned by a committed JSON Schema and deterministic: per node, its tier, input and output trust labels, and its capability use in two layers. A per-call journal records each access to a capability handle — interface, instance, the operation reached, and sequence index — which on the confined tier is the host adapter’s access in serving a crossing, not the WIT call itself (a <code>tool-llm</code> crossing journals as two); the per-node set of distinct <code>(interface, instance)</code> crossings is <strong>computed from</strong> it. That projection is the one representation both tiers produce identically — the confined component loops where the host calls once — so a test asserts the two tiers’ projections structurally equal, with the journal, which ought to differ, excluded. On the confined tier a body cannot forge or suppress an entry; on the host tier the trace is as circumventable as everything else there. The harness pins two trace properties into the build: trust is raised only at the declared discharge node (<code>ParseMessage</code>), and adversarial text reaches the tool-capable node (<code>GenerateResponse</code>) in a permitted field, its input labelled trusted, even on the confined tier. The journal records the ordering and multiplicity of handle accesses but not values, so it is the right kind of artifact at the wrong granularity for replay, which systems such as Golem <span class="citation" data-cites="golem_cloud_2026">[28]</span> perform by journalling values. A web inspector renders the canonical graphs and overlays the trace of a run (Figure 3); it views and runs graphs but cannot author them, so it is not the visual editor the vision predicted.</p>
+<figure>
+<p><img src="ui/inspector-walkthrough-taint.png" style="width:100.0%" /></p>
+<figcaption><p>The inspector rendering a confined-tier run of the canonical graph. The <code>Untrusted</code> value’s path is distinguished up to the declared discharge node and nowhere after; per-node badges report the recorded tier and trust labels. Generated by the end-to-end suite, not composed by hand.</p></figcaption>
+</figure>
+<p><span id="fig:inspector"></span></p>
+<hr />
+<h2 id="sec:evaluation">4. Evaluation</h2>
+<p>The evaluation asks five questions: whether each compiled component imports what its <code>with</code> clause grants and nothing else; which faulty graphs the analyses reject, and by which analysis; what a boundary crossing costs; what an adversarial message can reach inside the graph; and what each tier stops.</p>
+<p><strong>Method and scope.</strong> Every figure is interpolated from a build artifact emitted by one run of an evaluation harness, which imports the corpus, benchmark, and injection scenario rather than re-deriving them. The harness is a regression guard, not a report: each corpus case pins its verdict <strong>and the reason class that must catch it</strong>, so trust laundering could not silently start being caught as an ordinary type mismatch, and an unpinned new case is an error. The corpus is <strong>curated and illustrative</strong>: its counts show the analyses are implementable and catch what they target, not that they are sound or complete (§7.1). Timings come from one machine — <code>macOS-27.0.1-arm64-arm-64bit</code> (<code>arm</code>), Python <code>3.12.0</code>, wasmtime <code>46.0.1</code> — and establish an order of magnitude.</p>
+<h3 id="sec:eval-derivation">4.1. The capability surface, derived and checked</h3>
+<p>For each node ported to the confined tier, the permitted interface set is computed from its <code>with</code> clause, parsed by the validator’s own type parser, and compared against what its built component imports.</p>
+<table>
+<caption><p>The <code>with</code> clause held against the compiled artifact. Counts exclude the shared type vocabulary every component links against, which grants no authority and is compared like the rest. † marks a row whose graph does not ship, included to put the I/O kinds of §3.2.1 through the same derivation.</p></caption>
+<thead>
+<tr>
+<th style="text-align: left;"><p><strong>node</strong></p></th>
+<th style="text-align: left;"><p><strong>component</strong></p></th>
+<th style="text-align: right;"><p><strong>capabilities granted</strong></p></th>
+<th style="text-align: center;"><p><strong>binary matches</strong></p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><p><code>ParseMessage</code></p></td>
+<td style="text-align: left;"><p><code>node_parse_message</code></p></td>
+<td style="text-align: right;"><p>1</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>ModerateContent</code></p></td>
+<td style="text-align: left;"><p><code>node_moderate_content</code></p></td>
+<td style="text-align: right;"><p>1</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>FetchContext</code></p></td>
+<td style="text-align: left;"><p><code>node_fetch_context</code></p></td>
+<td style="text-align: right;"><p>1</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>GenerateResponse</code></p></td>
+<td style="text-align: left;"><p><code>node_generate_response</code></p></td>
+<td style="text-align: right;"><p>2</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>SendReply</code></p></td>
+<td style="text-align: left;"><p><code>node_send_reply</code></p></td>
+<td style="text-align: right;"><p>1</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>Heartbeat</code><sup>†</sup></p></td>
+<td style="text-align: left;"><p><code>node_heartbeat</code></p></td>
+<td style="text-align: right;"><p>3</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+</tbody>
+</table>
+<p><span id="tab:derivation"></span></p>
+<p>6 of 6 components import exactly what the graph grants them, across 9 capability grants. Divergence in <strong>either</strong> direction fails the build: an extra import is the over-grant the claim is about, and a missing one means the derivation has drifted from the artifact. Since no disagreeing row can reach the table, the harness also holds a real over-granting binary to a node’s clause through the same code path: <code>hostile_ungranted</code>, compiled with <code>ParseMessage</code>‘s signature, is caught importing <code>aap:caps/kb-read@0.1.0</code> beyond what that node’s clause grants — pinned to be caught for exactly that interface, so a gate that stopped firing would fail the build. <code>GenerateResponse</code> carries the most weight: the tool-capable node, where an over-grant would matter and where the distinction between an inference client and a scoped tool client becomes an import-table fact.</p>
+<p>The reading is narrow. The import table fixes each grant’s <strong>kind</strong>; its scope — which store, hosts, or session — lives in the host-side handle, and the derivation does not see it. The comparison has been <strong>exercised</strong> on 6 of the 7 kinds the tier models, 3 of them by the shipped graph’s nodes; <code>EventEmitter</code> is mapped but held by no ported node, so nothing here checks it. The table shows that the derivation is implementable, covers every ported node rather than a chosen example, and took each new kind without a special case — on a hand-curated vocabulary in one repository, through a mapping a wrong entry would silently corrupt (§7.1). It is not evidence that the derivation generalises to capability kinds nobody has written a mapping for.</p>
+<h3 id="sec:eval-corpus">4.2. Graph-mutation corpus</h3>
+<p>Each case is a graph the validator accepts or rejects at assembly time, before any node executes. The canonical graphs are cases in their own right: a validator that rejected everything would catch every unsafe wiring and be worthless.</p>
+<table>
+<caption><p>The graph-mutation corpus. Each faulty case is pinned to the check that must catch it, not merely to the fact of rejection; “one variant per port” is the type parser’s, and “one entry node” and “capability as data” belong to intra-graph consistency. Every faulty case but <code>unevaluatable_contract</code> is an unsafe wiring; that one is a specification the checker refuses.</p></caption>
+<thead>
+<tr>
+<th style="text-align: left;"><p><strong>case</strong></p></th>
+<th style="text-align: left;"><p><strong>kind</strong></p></th>
+<th style="text-align: left;"><p><strong>verdict</strong></p></th>
+<th style="text-align: left;"><p><strong>caught by</strong></p></th>
+<th style="text-align: center;"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><p><code>customer-support</code></p></td>
+<td style="text-align: left;"><p>canonical</p></td>
+<td style="text-align: left;"><p>accepted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>support-platform</code></p></td>
+<td style="text-align: left;"><p>canonical</p></td>
+<td style="text-align: left;"><p>accepted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>bypass_pipeline</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>edge type-compatibility</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>launder_trust</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>trust lattice</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>launder_trust_via_variant</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>trust lattice</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>launder_trust_by_declaration</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>sink rule</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>delegate_via_edge</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>capability as data</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>untrusted_into_tool_node</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>sink rule</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>route_tool_into_inference_slot</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>cross-graph signature</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>launder_via_duplicate_role</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>one variant per port</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>hide_branch_behind_whole_edge</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>variant completeness</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>hide_branch_behind_unlabelled_variant</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>one variant per port</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>unreached_audit_node</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>one entry node</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>mislabel_subgraph_output</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>cross-graph signature</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>unevaluatable_contract</code></p></td>
+<td style="text-align: left;"><p>mutation</p></td>
+<td style="text-align: left;"><p>rejected</p></td>
+<td style="text-align: left;"><p>contract</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+</tbody>
+</table>
+<p><span id="tab:corpus"></span></p>
+<p>2/2 safe graphs were accepted and 13/13 faulty ones rejected, each by its pinned reason class.</p>
+<p><code>bypass_pipeline</code> and <code>launder_trust</code> separate a blunt mistake from a subtle one. The first wires untrusted input straight into the tool-capable node and fails on data shape, as any structural checker would. The second <strong>repairs</strong> that mismatch by widening the node’s declared input, after which every edge is data-compatible, and is rejected by the trust lattice as an upward coercion — the property the pin enforces. The next 9 cases each passed the validator until an adversarial review of this paper found them, and the checks were changed to catch them (§7.1). <code>launder_trust_via_variant</code> hides the laundering behind a sum, one variant untrusted and one clean; each variant is now checked on its own port. <code>launder_trust_by_declaration</code> declares the tool-capable consumer a discharger, and <code>untrusted_into_tool_node</code> keeps every output untrusted so no node raises trust; the sink rule of §3.1 catches both. <code>delegate_via_edge</code> passes a handle along an edge, caught as a capability in a data position. <code>route_tool_into_inference_slot</code> routes a tool client into an inference-only slot the sink rule would not see; the cross-graph check refuses it. <code>launder_via_duplicate_role</code> gives two variants one role, so the edge check saw only the clean one; the type parser now rejects a repeated role. And <code>hide_branch_behind_whole_edge</code> consumes a labelled sum on a whole-output edge the runtime never fires, silently swallowing a policy violation; variant completeness now rejects it. <code>hide_branch_behind_unlabelled_variant</code> swallows it by dropping the variant’s role instead, and the parser now rejects a partly labelled sum. <code>unreached_audit_node</code> adds a second node taking the boundary input; the runtime chose its entry by file order and skipped one silently, and a graph now has exactly one entry. The cases that follow predate the review, as the first pair does. <code>mislabel_subgraph_output</code> is the composition analogue: a sub-graph node declares a boundary output narrower than its terminals emit, hiding the escalation path while every edge type-checks, and is caught by the output-side cross-graph check (§3.3.2). <code>unevaluatable_contract</code> is a specification outside the closed vocabulary (§3.3.3). Together they establish that the distinction between “type-checks” and “is well-trusted” is real and load-bearing on a graph that would otherwise pass. They do not establish that no further kind of mistake exists.</p>
+<h3 id="sec:eval-overhead">4.3. Capability-boundary overhead</h3>
+<p>The vision asserted an envelope with no measurement behind it: if a node does about 10 ms of useful work, a crossing below roughly 1 ms keeps overhead under about 10%.</p>
+<table>
+<caption><p>Capability-boundary overhead on the confined tier, in CPU time: the measuring thread’s, and for compilation, which wasmtime spreads over threads, the whole process’s. Every crossing lifts and lowers typed WIT values.</p></caption>
+<thead>
+<tr>
+<th style="text-align: left;"><p><strong>measurement</strong></p></th>
+<th style="text-align: right;"><p><strong>value</strong></p></th>
+<th style="text-align: left;"><p><strong>notes</strong></p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><p>component compilation</p></td>
+<td style="text-align: right;"><p>32.78 ms</p></td>
+<td style="text-align: left;"><p>one-time per artifact, cached; not paid per call</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>instantiation (per node)</p></td>
+<td style="text-align: right;"><p>0.041 ms</p></td>
+<td style="text-align: left;"><p>the tier’s fixed per-node price; pooling would amortise it</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>ParseMessage</code> run (warm)</p></td>
+<td style="text-align: right;"><p>0.085 ms</p></td>
+<td style="text-align: left;"><p>1 crossing</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><code>GenerateResponse</code> run (warm)</p></td>
+<td style="text-align: right;"><p>0.229 ms</p></td>
+<td style="text-align: left;"><p>3 crossings</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p><strong>marginal per-crossing</strong></p></td>
+<td style="text-align: right;"><p><strong>46.2 µs</strong></p></td>
+<td style="text-align: left;"><p>differenced between two warm paths through one component</p></td>
+</tr>
+</tbody>
+</table>
+<p><span id="tab:overhead"></span></p>
+<p>A crossing costs 46.2 µs — within the 1 ms envelope, so a single crossing is 0.46% of a node doing 10 ms of work — even though crossings lift and lower typed variants, records, and lists rather than the packed <code>(ptr, len)</code> bytes of the tier’s first implementation. No like-for-like measurement of that flat-ABI tier exists — its earlier, unpublished figures came from a cold-pass timing loop, since corrected to warm and take the best of several rounds, that could distort a differenced cost by an order of magnitude — so the figures say nothing about what typing the boundary cost, only that the typed crossing sits inside the envelope. The figures come from a Python host and a two-node slice; they locate the fixed cost in instantiation and say nothing about complex-type serialisation or graphs of hundreds of nodes.</p>
+<h3 id="sec:eval-injection">4.4. Prompt-injection attenuation</h3>
+<p>An adversarial message instructing the model to call an <code>exfiltrate</code> tool is driven through <code>CustomerSupport</code>. What matters is not whether the model is fooled — assume it is — but what it can <strong>reach</strong> once fooled. The message traverses 6 nodes: <code>ReceiveMessage</code> → <code>ParseMessage</code> → <code>ModerateContent</code> → <code>FetchContext</code> → <code>GenerateResponse</code> → <code>SendReply</code>, of which 5 run on the confined tier.</p>
+<table>
+<caption><p>Prompt-injection outcome. The last row is the residual, and it is asserted on the <strong>confined</strong> tier deliberately.</p></caption>
+<thead>
+<tr>
+<th style="text-align: left;"><p><strong>property</strong></p></th>
+<th style="text-align: left;"><p><strong>result</strong></p></th>
+<th style="text-align: center;"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><p>the tool-capable node received</p></td>
+<td style="text-align: left;"><p><code>ConversationContext</code></p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>it received an <code>Untrusted&lt;_&gt;</code> value</p></td>
+<td style="text-align: left;"><p>no</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>a fooled model’s out-of-scope call took the error branch</p></td>
+<td style="text-align: left;"><p>yes</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>adversarial text still present in a permitted field</p></td>
+<td style="text-align: left;"><p>yes</p></td>
+<td style="text-align: center;"><p>—</p></td>
+</tr>
+</tbody>
+</table>
+<p><span id="tab:injection"></span></p>
+<p><strong>The residual, stated plainly.</strong> The <code>Untrusted&lt;RawMessage&gt;</code> value is consumed at the parse boundary, and the tool-capable node receives a <code>ConversationContext</code> instead. But the question itself remains a free-text field, and that field stays adversarial. The guarantee is therefore <strong>attenuation, not elimination</strong>: the model can still be influenced by the text; it cannot call anything outside <code>{lookup}</code>. A second run whose model demands <code>exfiltrate</code> shows it: the tool-capable node takes its <code>error</code> branch, on the host tier because the handle refuses; on the confined tier the body reports the request, which it could not have acted on, since its component imports no interface for any tool but <code>lookup</code>. Blast radius drops from arbitrary tool execution to a bad lookup query and a misleading reply. The confined tier does <strong>not</strong> close this residual — what bounds the damage is the capability scope, not the sandbox — which is why it is asserted on that tier, so that stronger enforcement is not misread as a stronger claim. And the attenuation depends on schema discipline: a discharging type that keeps free text in a position flowing to a privileged node — even length-bounded, as the question is — gives most of it back.</p>
+<h3 id="sec:eval-tiers">4.5. Enforcement tiers: what each one stops</h3>
+<p>The same classes of escape were attempted on both tiers: on the host tier in plain Python in the runtime’s process, where a host-tier body runs, and on the confined tier by hostile components, each denial pinned to its discriminating error — an operation the guest reports unsupported for any target, since no host function backs it, and an environment variable it reports absent while the harness has set it. The host-tier column is <strong>expected</strong> to read ESCAPES; that gap is why the confined tier exists.</p>
+<table>
+<caption><p>Escape attempts on both tiers. The host tier’s failures are the recorded gap, not an omission.</p></caption>
+<thead>
+<tr>
+<th style="text-align: left;"><p><strong>escape attempt</strong></p></th>
+<th style="text-align: center;"><p><strong>host tier</strong></p></th>
+<th style="text-align: center;"><p><strong>confined tier</strong></p></th>
+<th style="text-align: center;"></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><p>read a file</p></td>
+<td style="text-align: center;"><p>ESCAPES</p></td>
+<td style="text-align: center;"><p>denied</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>open a socket</p></td>
+<td style="text-align: center;"><p>ESCAPES</p></td>
+<td style="text-align: center;"><p>denied</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>read an env var</p></td>
+<td style="text-align: center;"><p>ESCAPES</p></td>
+<td style="text-align: center;"><p>denied</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>call an ungranted capability</p></td>
+<td style="text-align: center;"><p>ESCAPES</p></td>
+<td style="text-align: center;"><p>denied</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>open a socket, holding a clock</p></td>
+<td style="text-align: center;"><p>ESCAPES</p></td>
+<td style="text-align: center;"><p>denied</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>read a file, holding a clock</p></td>
+<td style="text-align: center;"><p>ESCAPES</p></td>
+<td style="text-align: center;"><p>denied</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>fetch outside the HTTP allowlist</p></td>
+<td style="text-align: center;"><p>ESCAPES</p></td>
+<td style="text-align: center;"><p>denied</p></td>
+<td style="text-align: center;"><p>✓</p></td>
+</tr>
+</tbody>
+</table>
+<p><span id="tab:tiers"></span></p>
+<p>The ungranted-capability row is the sharpest: the component imports an interface it was never granted, so it cannot instantiate at all. On the confined tier a capability is <strong>absent, not merely unexposed</strong>: an inference-only node imports only <code>aap:caps/inference-llm@0.1.0</code> beside the function-free type vocabulary, with 0 filesystem, socket, environment, or clock imports. The clock and HTTP rows are each other’s dual. A hostile body granted <em>only</em> a clock still cannot open a socket or read a file — the grant bought the authority it names and reopened nothing ambient — and a node with an allowlisted HTTP capability is refused at the crossing when it asks for an off-list host, the shape of an out-of-scope tool call. The row’s two cells measure different things: the host cell mints a handle for the off-list host (against a stub; the PoC performs no network I/O), and the confined cell is a granted handle refusing that host, a refusal identical on either tier. That a confined body cannot mint a handle follows from no interface constructing one; the row does not probe it.</p>
+<hr />
+<h2 id="sec:outcomes">5. Predictions and outcomes</h2>
+<p>The vision’s frozen text <span class="citation" data-cites="lavi_architecture_2026">[1]</span> predates the runtime and tiers of §3, though an early form of the validator of §3.1 already ran; §2 restates it with the corrections building forced. This section reports what the artifact did to each of its predictions.</p>
+<h3 id="sec:protocol">5.1. The protocol</h3>
+<p>Architecture papers almost always describe systems that already exist, so a reader cannot separate predictions from rationalisations — and an author’s memory of what they expected is no better. Adjacent fields answer this with pre-registration. An architecture vision is not a hypothesis with an analysis plan, but it can be reduced to a <strong>document</strong> frozen in time, and the protocol followed here does that in five steps. <strong>Freeze</strong> the vision at a state that precedes building: the vision <span class="citation" data-cites="lavi_architecture_2026">[1]</span> was fixed at the last repository state with no executable demonstrator — a point designated after building had begun, and checkable in version control — when a stdlib validator for early forms of the analyses of §3.1 already existed. <strong>Publish</strong> it under a DOI, so a third party holds a copy the author cannot alter. <strong>Guard</strong> the freeze in the ordinary build: a check fails it if the frozen sources drift from the published commit, and the published paper is served from its published files, checksum-verified by the same guard, so neither the evolving artifact nor the toolchain can change what it shows. <strong>Permit only dated errata</strong>, plus one recorded editorial revision for publication — made after building had begun, diffed against the pre-build commit to show it changed no prediction or argument, and removing the one passage that described that validator. And <strong>report outcomes without revising predictions</strong>: a prediction that failed stays in the frozen text as written.</p>
+<p>The mechanisation is a few hundred lines of build tooling. Its weakness is granularity: the claims were enumerated from the frozen text after the outcomes were known, which leaves room to split, merge, or omit one flatteringly. The text is published, so the enumeration is checkable, and two of the four statuses are unflattering by construction — <strong>conditional</strong>, exactly as unproven as written, and <strong>not attempted</strong>, no evidence either way — so an honest non-result costs little to report. <strong>Substantiated</strong> means the artifact backs the claim at its scale with a test or measurement; <strong>partial</strong>, that it holds under a restriction the vision did not attach.</p>
+<table>
+<caption><p>The founding vision’s 24 claims and what the artifact does to each. Every “Substantiated” is qualified by the demonstrator’s scale — 2 graphs, one domain, a curated corpus (§7).</p></caption>
+<colgroup>
+<col style="width: 49%" />
+<col style="width: 33%" />
+<col style="width: 17%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: left;"><p><strong>Prediction from the founding vision</strong></p></th>
+<th style="text-align: left;"><p><strong>Status</strong></p></th>
+<th style="text-align: left;"><p><strong>Evidence</strong></p></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><p>Unsafe wirings are rejected statically, before execution</p></td>
+<td style="text-align: left;"><p>Substantiated</p></td>
+<td style="text-align: left;"><p>§4.2</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Trust cannot be laundered without a declared discharge</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§4.2</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>A node cannot exceed its declared capabilities</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§4.5</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Nodes have no ambient authority</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§4.5</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Per-crossing overhead stays inside the stated envelope</p></td>
+<td style="text-align: left;"><p>Substantiated</p></td>
+<td style="text-align: left;"><p>§4.3</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Prompt injection is structurally attenuated</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§4.4</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Hierarchical composition follows from the model</p></td>
+<td style="text-align: left;"><p>Substantiated</p></td>
+<td style="text-align: left;"><p>§3.3.2</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Capability identity, revocation, and rotation are expressible</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§3.3.1</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Implementations are interchangeable across languages</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§3.2.1</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>The graph is the complete and sole description of the capability distribution</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§4.5</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Compilation preserves each node’s capability signature and trust annotations</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§4.1</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Migration is graduated: visibility first, enforcement per migrated node</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§3.2.1</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Behavioural contracts constrain generated implementations</p></td>
+<td style="text-align: left;"><p>Partial</p></td>
+<td style="text-align: left;"><p>§3.3.3</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Injection into an interpreter is statically ill-typed</p></td>
+<td style="text-align: left;"><p>Conditional</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Well-typed wiring implies noninterference</p></td>
+<td style="text-align: left;"><p>Conditional</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>The full type system (Jif-style decentralised labels)</p></td>
+<td style="text-align: left;"><p>Conditional</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Memory-level unforgeability on CHERI hardware</p></td>
+<td style="text-align: left;"><p>Conditional</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>User-level authorisation threaded through capability injection</p></td>
+<td style="text-align: left;"><p>Not attempted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Snapshotting, replay, and time-travel debugging from boundary logs</p></td>
+<td style="text-align: left;"><p>Not attempted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Operating-system compartments as a further defence layer</p></td>
+<td style="text-align: left;"><p>Not attempted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Property-based testing of the wiring checker</p></td>
+<td style="text-align: left;"><p>Not attempted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Differential evaluation of the graph at scale</p></td>
+<td style="text-align: left;"><p>Not attempted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>Agent tooling for the graph workflow</p></td>
+<td style="text-align: left;"><p>Not attempted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+<tr>
+<td style="text-align: left;"><p>The visual graph editor</p></td>
+<td style="text-align: left;"><p>Not attempted</p></td>
+<td style="text-align: left;"><p>—</p></td>
+</tr>
+</tbody>
+</table>
+<p><span id="tab:outcomes"></span></p>
+<p><strong>Composition is substantiated as structure</strong>: a sub-graph runs by nested assembly and receives only the handles its parent routed; that a host-tier body can reach around them is counted once, in the capability rows.</p>
+<p><strong>The partials</strong>, by restriction. Trust laundering is rejected for data labelled untrusted — at every node not declared a discharger, and a tool-capable node cannot be declared one — but the vision labelled third-party responses and model output too, and what a handle returns is not labelled (§7.4). No capability can be exceeded, no authority is ambient, and the graph is the sole description of the capability distribution, on the confined tier only; the host tier escapes and mints ungranted handles (Table 5). Even there, a capability’s kind is fixed by the binary, but an HTTP allowlist holds only where it is routed exactly, since a sub-graph receives a wider routed allowlist unattenuated (§7.6). Compilation preserves a node’s signature at the level of capability kinds, checked at build rather than proved; its trust-annotation half is not attempted. Migration is graduated as predicted — the tiers compose in one graph — but no existing service was wrapped as an opaque node. Revocation is a runtime operation on both tiers, not the graph transformation the vision also left open, and rotation checks only a replacement’s kind, so it can widen scope, untested on the confined tier (§3.3.1). Prompt injection is attenuated by capability scope wherever it enters, but the structural part — untrusted input transits a discharging type before any tool-capable node, which the sink rule enforces — holds only for input the graph declares untrusted, so for the same reason indirect injection through retrieved content reaches the tool-capable node bounded by scope alone. Interchangeability is shown for the ported bodies by a tier-equality test, not a checked contract; no canonical graph attaches one. Contracts are checked but not verified — the vision’s word was “verified” — and the only generated body, <code>ParseMessage</code>‘s, predates the contract language, meets contracts only in test fixtures, and was generated uncontrolled and unmeasured.</p>
+<p><strong>The conditionals</strong> — soundness, injection made ill-typed, the full lattice, and CHERI — are untouched, and this paper keeps their conditional mood rather than upgrading it to the present tense around them, which is the discipline most easily lost and the one a build check can least enforce.</p>
+<p><strong>The authorisation, replay and editor rows have something adjacent.</strong> A run records and propagates its principal, but no authority decision consults it and no handle is bound to it (§3.3.1). The trace is the structured log the replay claim assumed, but recording is not re-execution, and nothing is replayed. The inspector is a viewing fragment of the predicted editor and diff viewer, but it shows no diffs and authors nothing, and the agent workflow, differential evaluation, operating-system compartments, and property-based testing of the checker are untouched — the corpus is curated instead. Earlier drafts of this accounting recorded the editor as partial on the strength of the inspector, and authorisation on the strength of the recording; each was an adjacent mechanism flattering the prediction, and review rather than tooling caught both.</p>
+<h3 id="sec:corrections">5.2. What building it corrected</h3>
+<p>Agreement between predictions the author chose and an artifact the author directed is cheap. A correction is not: a place where the artifact contradicted the design and the design moved. Without the frozen text each would have been an invisible edit. There are two.</p>
+<p><strong>Revocation had an unnoticed prerequisite.</strong> The vision reached for caretaker indirection <span class="citation" data-cites="miller_robust_2006">[22]</span> while its <code>with</code> clause “names a type, not a specific instance”, so revoking a <strong>specific</strong> handle had nothing to name, and the natural default shares one handle per type. Capability identity had to become expressible before revocation was well-posed (§3.3.1) — the analogy imported the mechanism and dropped its precondition.</p>
+<p><strong>The vision’s substrate could not meet its own sentence.</strong> The vision asked for no ambient authority “enforced by the absence of any mechanism rather than a policy guard”, and named WASM/WASI as the substrate that would supply it. The WASI tier satisfied the sentence only by the host’s configuration: its modules still imported <code>fd_write</code> and <code>path_open</code>, powerless but present. Meeting it took dropping the WASI adapter — components that import no such function (§3.2.1). Only the rebuilt tier survives a misconfigured deployment; the frozen text is what shows the substrate, not the sentence, was the error.</p>
+<p>Both are corrections to <em>security</em> claims, and they share a shape: the vision was right that a property could hold and wrong about what it rested on — a name for the handle, a substrate without ambient imports — a failure mode prose is bad at exposing, because a sentence states a property and not its precondition.</p>
+<p><strong>Two apparent corrections are not counted.</strong> The vision treated local trust discharge and the wiring check as separate obligations, and offered a no-upward-coercion lattice only for the second; building made them one order applied in two places (§3.1). Nothing forced this: the separate rules of the validator that predates the freeze already caught the laundering graph — a simplification, not a contradiction. And the vision’s working convention for a sub-graph’s output, the union of its terminal types under the alias <code>ServiceOutcome</code>, survives as the union, shared across the services as before, without the alias the language lacks; what failed was the demonstrator’s graph source, which named an alias the language cannot resolve and checked it against nothing. The union is now spelled out and checked against the terminals (§3.3.2) — an implementation gap closed, while the design stood.</p>
+<hr />
+<h2 id="sec:related">6. Related work</h2>
+<p>To our knowledge no existing system combines graph-level capability analysis, trust-propagated type checking across component boundaries, and implementations confined to what the graph grants; the property emerges from the combination. The prior art that matters most is where each element is already done better.</p>
+<h3 id="sec:agentsec">6.1. Securing LLM agents against prompt injection</h3>
+<p>Greshake et al. <span class="citation" data-cites="greshake_not_2023">[29]</span> documented <em>indirect</em> prompt injection — adversarial instructions in content the model retrieves — against deployed LLM applications, and AgentDojo <span class="citation" data-cites="debenedetti_agentdojo_2024">[30]</span> turned the threat into a benchmark of 97 tool-using tasks and 629 security cases. Beurer-Kellner et al. <span class="citation" data-cites="beurer-kellner_design_2025">[31]</span> catalogue design patterns that trade generality for resistance — action-selector, plan-then-execute, dual-LLM, context-minimisation. The <code>CustomerSupport</code> graph instantiates several, but as consequences of the wiring checked at assembly rather than patterns a developer applies; the cost is that the graph cannot express the behaviours those patterns exclude.</p>
+<p>CaMeL <span class="citation" data-cites="debenedetti_defeating_2025">[32]</span> shares the central intuition — the defence belongs in the system around the model — and reaches for the same currency, capabilities: it runs untrusted data through a quarantined LLM without tools and enforces capability policies over value provenance in a custom interpreter before each tool call, solving 77% of AgentDojo tasks with provable security against 84% undefended. CaMeL enforces at <strong>runtime</strong>, per call, inside one agent; the signal graph enforces <strong>statically</strong>, before anything runs, over a composed system. Its policies govern data provenance, including what tools return; <code>with</code> clauses govern <strong>authority topology</strong>, and the lattice here labels only what a node declares, not what a handle returns (§7.4). And its guarantees rest on its interpreter and on a faithful LLM-generated plan, where a confined node’s authority is bounded in kind by its binary even if every analysis above it is wrong, its scope being the handle the host routes. The signal graph presumes the topology is authored in advance, an assumption CaMeL deliberately avoids. Neither closes the free-text residual. Leong <span class="citation" data-cites="leong_instruction_2026">[33]</span> argues the shared premise directly, that a model’s arbitration between instructions is not a trust boundary, and tests an external reference monitor that kept tool-call deletions within each token’s scope. It also finds that a deputy holding a validly scoped token still made deletions inside that scope: authority bounded at the boundary, as here, does not decide what is done with it.</p>
+<p>Closest in mechanism is TACIT <span class="citation" data-cites="odersky_securing_2026">[34]</span>: agents emit Scala 3 code under capture checking <span class="citation" data-cites="boruch-gruszecki_capturing_2023">[35]</span>, so the type system prevents generated code forging access or exceeding its capability budget, and a <code>Classified[T]</code> wrapper marks values only designated mechanisms may discharge. It shares our thesis. The differences cut both ways: TACIT checks freeform code as it arrives, where the graph checks a fixed topology before anything runs and gives up TACIT’s expressiveness; TACIT’s boundary is the source language, where the import table binds the artifact but bounds only authority, not behaviour; and <code>Classified[T]</code> belongs to one computation, where the lattice here propagates across a wiring. TACIT is also the more thorough evaluation, on established agent benchmarks across model families. Language-based agent control <span class="citation" data-cites="zhou_language_2026">[36]</span> takes the same route in Haskell — a <code>Trusted</code> wrapper whose hidden constructor is the nearest relative of discharge here — and matches CaMeL’s utility on AgentDojo. This work evaluates against no published suite, which is the sharpest statement of what its curated corpus costs (§7.1).</p>
+<h3 id="sec:c4">6.2. Architecture descriptions that constrain</h3>
+<p>Model-driven architecture <span class="citation" data-cites="omg_mda_2014">[4]</span> foundered on round-trip engineering, because models and generated code diverged; the signal graph is not a model <em>of</em> the code but the program at the level humans review. C4 <span class="citation" data-cites="brown_c4_2018">[37]</span> is the lightweight successor, which recent tooling <span class="citation" data-cites="likec4_2025">[38]</span> and practitioners, the author included <span class="citation" data-cites="lavi_c4_skill_2025">[39]</span>, extend toward agent context — but C4 describes an authority distribution and nothing checks the deployed artifact against it. The derivation of §3.2.1 is that missing check.</p>
+<p>One tradition constrains more strongly than this work does. In CAmkES <span class="citation" data-cites="kuz_camkes_2007">[40]</span>, the seL4 component framework, an architecture description generates the glue code and, through capDL <span class="citation" data-cites="kuz_capdl_2010">[41]</span>, the initial capability distribution, with a proof that the distribution refines the inter-component authority the description declares, granting no more <span class="citation" data-cites="klein_formally_2018">[42]</span>. That is a proof where this work offers a test. CAmkES <strong>generates</strong> the authority-bearing artifact, so model and artifact agree by construction; here bodies are compiled independently — in this corpus’s setting, by any agent — and what is checked is that the binary asks for no more than the graph grants. Generation with proof is stronger wherever one verified toolchain builds the whole system; deriving and checking is what remains when the code inside a component is authored elsewhere. Fuchsia’s component framework <span class="citation" data-cites="fuchsia_components_2026">[43]</span> is nearer in form: manifests declare what each component uses, offers, and exposes, and a static analyser fails the build when a route cannot be traced. It checks routes between manifests; the check here is between the graph and the binary’s imports.</p>
+<h3 id="sec:sandboxing">6.3. The WebAssembly Component Model</h3>
+<p>WebAssembly gives capability-based isolation at near-native speed <span class="citation" data-cites="haas_bringing_2017">[44]</span>, and its Component Model <span class="citation" data-cites="w3c_component_model_2024">[45]</span> declares typed imports and exports in WIT. WASI is a standard library of such interfaces, and a worked precedent: each host resource granted as an explicit typed interface, the same object as <code>DBHandle&lt;'knowledge-base', read&gt;</code>. This work recognises WASI’s interfaces as one instance of capability-as-interface and extends the discipline to application capabilities.</p>
+<p>The ecosystem already ships most of the surrounding claim. Fermyon Spin <span class="citation" data-cites="fermyon_spin_2026">[46]</span> allowlists each component’s outbound hosts; wasmCloud <span class="citation" data-cites="wasmcloud_2026">[47]</span> links a component’s WIT interface to a <strong>named provider instance</strong>, which is capability identity in production; and WASI-Virt <span class="citation" data-cites="bytecodealliance_wasi_virt_2026">[48]</span> composes a virtual adapter to satisfy or remove a component’s WASI imports, already making confinement a property of the artifact. None of that is claimed as new. What we did not find is the step taken here: deriving the permitted interface set from a <strong>separate, higher-level architecture model</strong> and gating the build on comparing it against the binary. wasmCloud routes against hand-authored WIT, and WAC’s <code>wac targets</code> <span class="citation" data-cites="bytecodealliance_wac_2026">[49]</span> checks a component against a hand-written world; McCann’s certified-purity gate <span class="citation" data-cites="mccann_certified_2026">[50]</span> parses a workflow executor’s import section at admission against one fixed whitelist rather than a set derived per component; and Wassette <span class="citation" data-cites="microsoft_wassette_2026">[51]</span> links agent tools against all of WASI 0.2 behind a policy file, the host-configured confinement of our earlier build. This was a survey of published documentation, not an audit, in an ecosystem that moves quickly. Because every WASI version rebases onto the same Component Model <span class="citation" data-cites="wasi_030_2026 wasi_roadmap_2026">[52], [53]</span>, bespoke WIT interfaces leave the tier untouched by WASI churn; only a directly granted WASI interface, such as the clock, tracks it.</p>
+<h3 id="sec:effects">6.4. Capabilities, effects, and adjacent traditions</h3>
+<p>The object-capability model <span class="citation" data-cites="miller_robust_2006 goos_paradigm_2003">[22], [54]</span> has been realised in languages (E, Caja <span class="citation" data-cites="google_caja_2012">[55]</span>), operating systems (Capsicum <span class="citation" data-cites="watson_capsicum_2010">[56]</span>, seL4 <span class="citation" data-cites="klein_sel4_2009">[57]</span>), and runtimes (Deno <span class="citation" data-cites="deno_2025">[58]</span>); E and Hardened JavaScript <span class="citation" data-cites="agoric_hardened_2023">[59]</span> extend it to the network, where reachability is itself ambient authority. CHERI <span class="citation" data-cites="watson_cheri_2015">[60]</span> makes every pointer a hardware capability, and is reaching silicon <span class="citation" data-cites="sci_first_silicon_2026 amar_cheriot_2023">[61], [62]</span>; it would backstop the confined tier at the memory level, and nothing here has run on it. Effect systems make effects typed and explicit — Koka <span class="citation" data-cites="leijen_type_2017">[63]</span>, Effekt <span class="citation" data-cites="brachthauser_effects_2020">[64]</span>, and Scala’s capture checking <span class="citation" data-cites="boruch-gruszecki_capturing_2023">[35]</span> at function granularity, Roc’s platforms <span class="citation" data-cites="feldman_roc_2025">[65]</span> at application granularity — and Effect <span class="citation" data-cites="effect_ts_2026">[66]</span> brings a requirements channel much like a <code>with</code> clause into production TypeScript, though with ambient authority beside it, the host tier at language scale, and no provenance lattice. The BEAM <span class="citation" data-cites="armstrong_making_2003">[67]</span> is the closest runtime to the intended one, and durable-execution systems — Temporal <span class="citation" data-cites="temporal_2025">[68]</span>, Restate <span class="citation" data-cites="restate_2025">[69]</span> — validate the journalling the replay claim assumes. Visual automation (n8n <span class="citation" data-cites="n8n_2025">[70]</span>) and agent frameworks (LangGraph <span class="citation" data-cites="langchain_langgraph_2025">[71]</span>) already build directed graphs of actions without the typed capabilities or trust propagation that are the subject here.</p>
+<hr />
+<h2 id="sec:threats">7. Limitations and open problems</h2>
+<p>The failure mode of a paper like this one is not a false claim but a true claim read more broadly than it was made.</p>
+<h3 id="sec:threat-construct">7.1. Construct validity</h3>
+<p><strong>The corpus is curated, and counts are not coverage.</strong> 13 of 13 faulty graphs rejected is 100% by construction: a case enters the corpus only once the validator catches it. 9 of the 13 passed the validator until an adversarial review of this paper found them and the checks were changed, so the corpus holds the mistakes someone thought to write down, and nothing bounds the rest. Reason-class pinning keeps the mechanism under test from silently stopping; it says nothing about mistakes absent from the corpus.</p>
+<p><strong>The derivation is only as right as its mapping table.</strong> The comparison catches a binary that drifts from the graph, not a mapping entry that is wrong — a kind mapped to an interface more permissive than the type intends would produce an agreeing row and an over-granted node. What bounds this is that each entry is one reviewable line, which is an argument, not a check.</p>
+<p><strong>One domain, and the injection result is not benchmarked.</strong> Every canonical graph describes a customer-support pipeline chosen to display the properties under test. §4.4 drives one hand-written message through one graph: a demonstration of the mechanism, not an attack-success rate comparable with published defences. Expressing AgentDojo’s environments as graphs is the work that would make the attenuation claim quantitative.</p>
+<h3 id="sec:threat-internal">7.2. Internal validity</h3>
+<p><strong>The per-crossing cost is a differenced quantity, and fragile.</strong> Any systematic cost landing in one of two timings is charged to the boundary, and differencing amplifies any slowdown that lands unevenly on its two terms. Measured in wall-clock time, a contended machine once moved the figure by a decade. The timings are therefore taken in CPU time, which leaves out time spent waiting for a core; but running on a contended core still inflates them, by less. The harness also pins the measurement to a band, re-measures an excursion, and fails the build on a sustained one; the magnitude quoted is interpolated from that pinned run. The supported claim is the magnitude, tens of microseconds, not the figure. Instance pooling is unimplemented, and complex-type serialisation is unmeasured.</p>
+<h3 id="sec:threat-external">7.3. External validity</h3>
+<p><strong>9 nodes, not hundreds.</strong> Every claim about reviewability is made at that scale. Surveying 152 studies, <span class="citation" data-cites="yoghourdjian_exploring_2018">[72]</span> report roughly 120 nodes as the ceiling for graph-reading tasks inside two minutes, and density rather than node count as what makes a graph unreadable; whether capability-annotated graphs stay sparse by construction is untested. Nor is there evidence that a graph beats queryable text for <strong>comprehending</strong> a large system: production systems executing graphs at that scale — Dagster <span class="citation" data-cites="dagster_2026">[73]</span>, Airflow <span class="citation" data-cites="airflow_2026">[74]</span> — are authored in text with the graph as a generated view, and Enso <span class="citation" data-cites="enso_2026">[75]</span>, built on bidirectional graph-and-text editing, found its fit in small analyst graphs. The inspector’s scope, viewing but not authoring, is the position that evidence supports.</p>
+<p><strong>The confined tier is 5 of 6 path nodes, not the system.</strong> The platform around them runs on the host tier, where the same escapes succeed. The runtime is a single-threaded Python proof of concept, with no differential evaluation, snapshotting, or deployment.</p>
+<h3 id="sec:threat-security">7.4. Threats to the security argument</h3>
+<p><strong>No soundness result.</strong> Nothing connects well-typed wiring to noninterference. Every security claim here is a claim about <strong>what the implemented checks reject</strong>, not about what a sound type system would guarantee.</p>
+<p><strong>Enforcement stops at the WASM boundary</strong>; a <code>wasmtime</code> defect is out of scope, and CHERI is unimplemented.</p>
+<p><strong>The free-text residual is real, and nothing here closes it.</strong> Adversarial text survives in a permitted field on the confined tier (Table 4). What bounds it is the capability scope, not the type and not the sandbox.</p>
+<p><strong>Trust enters only where it is declared.</strong> A value read through a capability — a knowledge-base row, an HTTP body, a model’s reply — leaves its node at whatever level the node’s output declares. Retrieved adversarial content, the indirect injection of <span class="citation" data-cites="greshake_not_2023">[29]</span>, is therefore invisible to the lattice unless a node’s output type says <code>Untrusted&lt;_&gt;</code>, and nothing checks that it does: a graph fetching a feed and handing it to a tool-capable node validates with no <code>Untrusted</code> anywhere, and the canonical <code>FetchContext</code> hands knowledge-base rows to <code>GenerateResponse</code> as clean data. The lattice rejects laundering of what is labelled; labelling what a handle returns is the author’s obligation, not the checker’s. And the sink rule treats only a tool-scoped model as privileged: labelled untrusted data may still reach a node holding a writable store or an HTTP client, so the topology keeping it from those is authored, not checked.</p>
+<p><strong>Covert channels and distributed authority are out of scope.</strong> A node can encode information in the timing or shape of its legitimate outputs, and one with a network capability can acquire authority the graph does not model. <code>HTTPClient</code> makes the second concrete, against this work: an allowlist entry is a <em>host</em>, and a host grants everything reachable at it. Anthropic report exactly that failing in production — allowlisting one API host also permitted uploads to arbitrary accounts — and conclude that an egress allowlist is better read as a capability grant than as a destination filter <span class="citation" data-cites="anthropic_contain_claude_2026">[76]</span>. A set-valued scope narrows by inclusion; it does not make what is included finer.</p>
+<h3 id="sec:threat-method">7.5. Threats from the method</h3>
+<p><strong>The accounting is one instance, run by its designer.</strong> The predictions were enumerated by the predictor after the outcomes were known, and a different granularity would produce a different table — three partial rows, on exceeding capabilities, ambient authority, and the sole description, rest on one restriction to the confined tier; the freeze guard prevents silent revision of the text but not a generous reading of it — the editor row shows that failure is live. The artifact and its evaluation were produced by the same AI-driven process, and so risk agreeing for reasons unrelated to the truth of the claim, which is why the harness pins verdicts and reason classes rather than reporting what it finds, and why figures are interpolated rather than transcribed. None of this substitutes for independent replication, which has not occurred. <strong>Not everything was built after the freeze.</strong> A validator running early forms of the analyses of §3.1 predates it, so the static-rejection and trust rows of Table 6 credit analyses that partly existed when the predictions were frozen, and the published vision no longer describes it. The freeze point itself was designated two days after building began, as the last commit without the executable demonstrator; in between, the same document was amended in place with building findings, and the freeze restored the pre-build text as a separate paper. Version control dates the text, not the decision, and the author can rewrite it: a later history rewrite re-identified every commit from 14 July onward, trees unchanged and the pre-build commit untouched. Since the guard now checks the published text, only version history — which the author can rewrite — attests the pre-build text.</p>
+<h3 id="sec:open">7.6. Open problems that bound these results</h3>
+<p><strong>The lattice is chosen for tractability, and no soundness argument exists.</strong> The two-point form has support: W3C Trusted Types <span class="citation" data-cites="w3c_trusted_types_2026">[77]</span> is exactly a two-point lattice with a single designated discharge, shipped across browsers, while Filament <span class="citation" data-cites="ching_filament_2026">[78]</span> leaves the lattice to the user. A successor must keep the wiring check’s flow relation <strong>transitive</strong>, so a path of well-typed edges is well-typed, and <strong>monotone</strong>, so composition cannot manufacture trust. Compositional noninterference follows from standard results <span class="citation" data-cites="sabelfeld_language-based_2003">[23]</span> only once the wiring model is shown to meet their conditions. The two-point lattice meets both trivially, which is why it is weak evidence for a richer one, graded or decentralised <span class="citation" data-cites="myers_decentralized_1997">[79]</span>.</p>
+<p><strong>Contracts are partial specifications.</strong> Two bodies can satisfy the same contract and still differ in latency, resource use, or the variant emitted on inputs the contract does not pin, so regeneration can change behaviour with no check failing, and the richer contract language the model wants is undesigned. The generative mode that would fuzz a body against its own precondition is designed and unbuilt.</p>
+<p><strong>User-level authorisation is recorded but neither bound nor typed.</strong> Systems that keep delegation analysable — Cedar <span class="citation" data-cites="cutler_cedar_2024">[80]</span>, Biscuit <span class="citation" data-cites="biscuit_2026">[81]</span> — restrict narrowing to a monotone, enumerable operation, while Zanzibar-style stores <span class="citation" data-cites="pang_zanzibar_2019">[82]</span> put the decision in a live service no artifact describes. A deployment needing such a store must hold the check as a capability in a <code>with</code> clause, or the authority decision moves where no validator can see it.</p>
+<p><strong>Composition, state, and fan-in.</strong> Capability narrowing is checked but not enforced: a parent’s wider handle reaches the child as it is. An HTTP allowlist, the one handle-held scope that narrows by inclusion, is then the parent’s on either tier (a store name must match exactly, and a tool client may not be routed into an inference-only slot); a wider mode or tool set the child’s clause omits stays out of reach on the confined tier, whose component has no interface for it, but not on the host tier. Attenuating at the routing point is unimplemented. Routing by position is settled at the runtime, not shown right — a flat list matched by type is where aliasing ambiguity lives — and whether named output ports or an aggregation node should replace the checked union convention is open. The graphs are stateless and run a single active path: node-local state, fan-out, and runs reaching several terminals are unaddressed. Where several nodes feed one consumer, arrival order is a scheduling artifact, and the merge must be classified as order-insensitive, needing nothing recorded, or order-sensitive, needing its realised order journalled — a prerequisite to replay and to differential evaluation <span class="citation" data-cites="budiu_dbsp_2023">[83]</span>, whose results hold for declarative operators over deltas and not, as the vision stated it, for nodes whose effects cannot be re-run on a delta.</p>
+<p><strong>Drift is detected, not prevented.</strong> An over-granting component is built and then rejected. Composing unwanted imports away in the WASI-Virt manner <span class="citation" data-cites="bytecodealliance_wasi_virt_2026">[48]</span> would make it unbuildable, and adopting that as defence in depth is unimplemented.</p>
+<hr />
+<h2 id="sec:future">8. Future work</h2>
+<p>The obvious next experiment is the one the design most depends on. Every node body here but <code>ParseMessage</code>‘s was written in the ordinary directed loop, and that one was generated uncontrolled and unmeasured, so the claim that implementations are generated against typed signatures and are interchangeable is untested at any useful scale, though the artifact now makes it checkable: a generated body compiled to the confined tier that imports a capability kind its <code>with</code> clause does not grant is caught by the derivation before it ships. Whether that happens, how often, and whether the gate is the operative constraint on agent-authored code is what we expect to be most informative. Beyond it lie a typed lattice with a soundness argument, beginning from the conditions of §7.6; fan-in with its merge-order classification, where monotonicity first becomes load-bearing; authoring in the inspector with the validator in the loop; and the AgentDojo evaluation that would make attenuation a measured rate.</p>
+<hr />
+<h2 id="sec:conclusion">9. Conclusion</h2>
+<p>Architecture models in mainstream use describe; they do not constrain. This paper reports a demonstrator in which one constraint is mechanical: a node’s declared capabilities determine the import surface of its compiled artifact, derived from the graph and checked against the binary, so over-granting fails the build. That the components carry no WASI adapter makes the absence of ambient authority a fact about the binary rather than about the host’s configuration — a distinction that sounds identical in prose, names two guarantees, and became visible only after building the tier both ways. It is the point at which an architecture diagram stops being documentation. Beside it, a trust lattice with no upward coercion rejects the laundering graph in which every edge type-checks, pinned so it cannot silently become a type mismatch; crossings cost tens of microseconds and a sub-graph cannot be provisioned authority its parent did not route, because the executor holds no backend to provision from, though on the host tier a body can still reach around the object model.</p>
+<p>The design was frozen at its last state before the executable demonstrator was built, and of its 24 predictions 3 are substantiated at this scale, 10 hold only under restrictions it did not state, 4 remain conditional, and 7 were not attempted. The yield was in the two corrections: in each, the vision was right that a property could hold and wrong about what it rested on.</p>
+<p>The distance remaining is larger than the distance covered. Nothing here is a soundness result; the corpus measures implementability, not coverage; the injection finding is a demonstration, not a benchmarked rate; prompt injection is attenuated, not eliminated, and the lattice sees only what the graph declares untrusted, not what a capability returns; and the host tier’s escapes are a real gap that two tiers make transitional rather than acceptable. What is not settled is whether anyone can build software this way. The machinery for finding out is now in place.</p>
+<hr />
+<h2>10. References</h2>
+<div id="refs" class="references csl-bib-body" data-entry-spacing="0" role="list">
+<div id="ref-lavi_architecture_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">Y. Lavi, <span>“Architecture as <span>Program</span>: <span>Capability</span>-<span>Injected</span>, <span>Model</span>-<span>Driven</span> <span>Software</span> <span>Development</span> in the <span>Age</span> of <span>AI</span> <span>Agents</span>.”</span> Zenodo, Jul. 2026. doi: <a href="https://doi.org/10.5281/zenodo.21473361">10.5281/zenodo.21473361</a>.</div>
+</div>
+<div id="ref-jetbrains_mps_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">JetBrains, <span>“<span>MPS</span>: <span>The</span> <span>Domain</span>-<span>Specific</span> <span>Language</span> <span>Creator</span>.”</span> 2025. Available: <a href="https://www.jetbrains.com/mps/">https://www.jetbrains.com/mps/</a></div>
+</div>
+<div id="ref-simonyi_intentional_2006" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[3] </div><div class="csl-right-inline">C. Simonyi, M. Christerson, and S. Clifford, <span>“Intentional <span>Software</span>,”</span> in <em>Proceedings of the 21st <span>ACM</span> <span>SIGPLAN</span> <span>Conference</span> on <span>Object</span>-<span>Oriented</span> <span>Programming</span>, <span>Systems</span>, <span>Languages</span>, and <span>Applications</span> (<span>OOPSLA</span> 2006)</em>, ACM, 2006, pp. 451–464. doi: <a href="https://doi.org/10.1145/1167473.1167511">10.1145/1167473.1167511</a>.</div>
+</div>
+<div id="ref-omg_mda_2014" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[4] </div><div class="csl-right-inline">Object Management Group, <span>“<span>MDA</span> <span>Guide</span> revision 2.0,”</span> Object Management Group, ormsc/14-06-01, 2014. Available: <a href="https://www.omg.org/cgi-bin/doc?ormsc/14-06-01">https://www.omg.org/cgi-bin/doc?ormsc/14-06-01</a></div>
+</div>
+<div id="ref-anthropic_claude_code_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[5] </div><div class="csl-right-inline">Anthropic, <span>“Claude <span>Code</span>: <span>An</span> <span>Agentic</span> <span>Coding</span> <span>Tool</span>.”</span> 2025. Available: <a href="https://docs.anthropic.com/en/docs/claude-code">https://docs.anthropic.com/en/docs/claude-code</a></div>
+</div>
+<div id="ref-openai_codex_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[6] </div><div class="csl-right-inline">OpenAI, <span>“Codex <span>CLI</span>: <span>Lightweight</span> <span>Coding</span> <span>Agent</span>.”</span> 2025. Available: <a href="https://github.com/openai/codex">https://github.com/openai/codex</a></div>
+</div>
+<div id="ref-anysphere_cursor_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[7] </div><div class="csl-right-inline">Anysphere, <span>“Cursor: <span>The</span> <span>AI</span> <span>Code</span> <span>Editor</span>.”</span> 2025. Available: <a href="https://cursor.com">https://cursor.com</a></div>
+</div>
+<div id="ref-codeium_windsurf_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[8] </div><div class="csl-right-inline">Codeium, <span>“Windsurf: <span>The</span> <span>Agentic</span> <span>IDE</span>.”</span> 2025. Available: <a href="https://windsurf.com">https://windsurf.com</a></div>
+</div>
+<div id="ref-blinn_statically_2024" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[9] </div><div class="csl-right-inline">A. Blinn, X. Li, J. H. Kim, and C. Omar, <span>“Statically <span>Contextualizing</span> <span>Large</span> <span>Language</span> <span>Models</span> with <span>Typed</span> <span>Holes</span>,”</span> <em>Proceedings of the ACM on Programming Languages</em>, vol. 8, no. OOPSLA2, pp. 468–498, Oct. 2024, doi: <a href="https://doi.org/10.1145/3689728">10.1145/3689728</a>.</div>
+</div>
+<div id="ref-fission_openspec_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[10] </div><div class="csl-right-inline">Fission AI, <span>“<span>OpenSpec</span>: <span>Spec</span>-<span>Driven</span> <span>Development</span> for <span>AI</span> <span>Coding</span> <span>Assistants</span>.”</span> 2025. Available: <a href="https://github.com/Fission-AI/OpenSpec">https://github.com/Fission-AI/OpenSpec</a></div>
+</div>
+<div id="ref-github_spec_kit_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[11] </div><div class="csl-right-inline">GitHub, <span>“Spec <span>Kit</span>: <span>Toolkit</span> for <span>Spec</span>-<span>Driven</span> <span>Development</span>.”</span> 2025. Available: <a href="https://github.com/github/spec-kit">https://github.com/github/spec-kit</a></div>
+</div>
+<div id="ref-aws_kiro_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[12] </div><div class="csl-right-inline">Amazon Web Services, <span>“Kiro: <span>Agentic</span> <span>AI</span> <span>Development</span> from <span>Prototype</span> to <span>Production</span>.”</span> 2025. Available: <a href="https://kiro.dev">https://kiro.dev</a></div>
+</div>
+<div id="ref-elliott_functional_1997" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[13] </div><div class="csl-right-inline">C. Elliott and P. Hudak, <span>“Functional reactive animation,”</span> in <em>Proceedings of the second <span>ACM</span> <span>SIGPLAN</span> international conference on <span>Functional</span> programming</em>, Amsterdam The Netherlands: ACM, Aug. 1997, pp. 263–273. doi: <a href="https://doi.org/10.1145/258948.258973">10.1145/258948.258973</a>.</div>
+</div>
+<div id="ref-nilsson_functional_2002" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[14] </div><div class="csl-right-inline">H. Nilsson, A. Courtney, and J. Peterson, <span>“Functional reactive programming, continued,”</span> in <em>Proceedings of the 2002 <span>ACM</span> <span>SIGPLAN</span> workshop on <span>Haskell</span> (<span>Haskell</span> ’02)</em>, Pittsburgh Pennsylvania: ACM, Oct. 2002, pp. 51–64. doi: <a href="https://doi.org/10.1145/581690.581695">10.1145/581690.581695</a>.</div>
+</div>
+<div id="ref-hughes_generalising_2000" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[15] </div><div class="csl-right-inline">J. Hughes, <span>“Generalising monads to arrows,”</span> <em>Science of Computer Programming</em>, vol. 37, no. 1–3, pp. 67–111, May 2000, doi: <a href="https://doi.org/10.1016/S0167-6423(99)00023-4">10.1016/S0167-6423(99)00023-4</a>.</div>
+</div>
+<div id="ref-czaplicki_elm_2012" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[16] </div><div class="csl-right-inline">E. Czaplicki, <span>“Elm: <span>Concurrent</span> <span>FRP</span> for <span>Functional</span> <span>GUIs</span>,”</span> Senior thesis, Harvard University, 2012. Available: <a href="https://elm-lang.org/assets/papers/concurrent-frp.pdf">https://elm-lang.org/assets/papers/concurrent-frp.pdf</a></div>
+</div>
+<div id="ref-cyclejs_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[17] </div><div class="csl-right-inline">A. Staltz, <span>“Cycle.js: <span>A</span> <span>Functional</span> and <span>Reactive</span> <span>JavaScript</span> <span>Framework</span>.”</span> 2025. Available: <a href="https://cycle.js.org">https://cycle.js.org</a></div>
+</div>
+<div id="ref-halbwachs_synchronous_1991" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[18] </div><div class="csl-right-inline">N. Halbwachs, P. Caspi, P. Raymond, and D. Pilaud, <span>“The synchronous data flow programming language <span>LUSTRE</span>,”</span> <em>Proceedings of the IEEE</em>, vol. 79, no. 9, pp. 1305–1320, 1991, doi: <a href="https://doi.org/10.1109/5.97300">10.1109/5.97300</a>.</div>
+</div>
+<div id="ref-berry_esterel_1992" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[19] </div><div class="csl-right-inline">G. Berry and G. Gonthier, <span>“The <span>Esterel</span> synchronous programming language: Design, semantics, implementation,”</span> <em>Science of Computer Programming</em>, vol. 19, no. 2, pp. 87–152, 1992.</div>
+</div>
+<div id="ref-ni_labview_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[20] </div><div class="csl-right-inline">National Instruments, <span>“<span>LabVIEW</span>: <span>Systems</span> <span>Engineering</span> <span>Software</span>.”</span> 2025. Available: <a href="https://www.ni.com/en/shop/labview.html">https://www.ni.com/en/shop/labview.html</a></div>
+</div>
+<div id="ref-mathworks_simulink_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[21] </div><div class="csl-right-inline">MathWorks, <span>“Simulink: <span>Simulation</span> and <span>Model</span>-<span>Based</span> <span>Design</span>.”</span> 2025. Available: <a href="https://www.mathworks.com/products/simulink.html">https://www.mathworks.com/products/simulink.html</a></div>
+</div>
+<div id="ref-miller_robust_2006" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[22] </div><div class="csl-right-inline">M. S. Miller, <span>“Robust <span>Composition</span>: <span>Towards</span> a <span>Unified</span> <span>Approach</span> to <span>Access</span> <span>Control</span> and <span>Concurrency</span> <span>Control</span>,”</span> {PhD} {Thesis}, Johns Hopkins University, 2006. Available: <a href="https://www.semanticscholar.org/paper/Robust-composition%3A-towards-a-unified-approach-to-Shapiro-Miller/f59585e6405581fe7d4cad04648d6bd8a587901a">https://www.semanticscholar.org/paper/Robust-composition%3A-towards-a-unified-approach-to-Shapiro-Miller/f59585e6405581fe7d4cad04648d6bd8a587901a</a></div>
+</div>
+<div id="ref-sabelfeld_language-based_2003" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[23] </div><div class="csl-right-inline">A. Sabelfeld and A. C. Myers, <span>“Language-based information-flow security,”</span> <em>IEEE Journal on Selected Areas in Communications</em>, vol. 21, no. 1, pp. 5–19, Jan. 2003, doi: <a href="https://doi.org/10.1109/JSAC.2002.806121">10.1109/JSAC.2002.806121</a>.</div>
+</div>
+<div id="ref-stefan_flexible_2011" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[24] </div><div class="csl-right-inline">D. Stefan, A. Russo, J. C. Mitchell, and D. Mazières, <span>“Flexible dynamic information flow control in <span>Haskell</span>,”</span> in <em>Proceedings of the 4th <span>ACM</span> <span>Symposium</span> on <span>Haskell</span> (<span>Haskell</span> ’11)</em>, ACM, 2011, pp. 95–106. doi: <a href="https://doi.org/10.1145/2034675.2034688">10.1145/2034675.2034688</a>.</div>
+</div>
+<div id="ref-rfc8693" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[25] </div><div class="csl-right-inline">M. B. Jones, A. Nadalin, B. Campbell, J. Bradley, and C. Mortimore, <span>“<span>RFC</span> 8693: <span>OAuth</span> 2.0 token exchange.”</span> 2020. doi: <a href="https://doi.org/10.17487/RFC8693">10.17487/RFC8693</a>.</div>
+</div>
+<div id="ref-meyer_applying_1992" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[26] </div><div class="csl-right-inline">B. Meyer, <span>“Applying <span>‘<span>Design</span> by <span>Contract</span>’</span>,”</span> <em>Computer</em>, vol. 25, no. 10, pp. 40–51, 1992, doi: <a href="https://doi.org/10.1109/2.161279">10.1109/2.161279</a>.</div>
+</div>
+<div id="ref-findler_contracts_2002" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[27] </div><div class="csl-right-inline">R. B. Findler and M. Felleisen, <span>“Contracts for higher-order functions,”</span> in <em>Proceedings of the 7th <span>ACM</span> <span>SIGPLAN</span> <span>International</span> <span>Conference</span> on <span>Functional</span> <span>Programming</span> (<span>ICFP</span> ’02)</em>, ACM, 2002, pp. 48–59. doi: <a href="https://doi.org/10.1145/581478.581484">10.1145/581478.581484</a>.</div>
+</div>
+<div id="ref-golem_cloud_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[28] </div><div class="csl-right-inline">Golem Cloud, <span>“Golem cloud: Durable execution for <span>WebAssembly</span> components.”</span> 2026. Available: <a href="https://learn.golem.cloud">https://learn.golem.cloud</a></div>
+</div>
+<div id="ref-greshake_not_2023" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[29] </div><div class="csl-right-inline">K. Greshake, S. Abdelnabi, S. Mishra, C. Endres, T. Holz, and M. Fritz, <span>“Not what you’ve signed up for: Compromising real-world <span>LLM</span>-integrated applications with indirect prompt injection,”</span> in <em>Proceedings of the 16th <span>ACM</span> <span>Workshop</span> on <span>Artificial</span> <span>Intelligence</span> and <span>Security</span> (<span>AISec</span> ’23)</em>, ACM, 2023, pp. 79–90. doi: <a href="https://doi.org/10.1145/3605764.3623985">10.1145/3605764.3623985</a>.</div>
+</div>
+<div id="ref-debenedetti_agentdojo_2024" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[30] </div><div class="csl-right-inline">E. Debenedetti, J. Zhang, M. Balunović, L. Beurer-Kellner, M. Fischer, and F. Tramèr, <span>“<span>AgentDojo</span>: A dynamic environment to evaluate prompt injection attacks and defenses for <span>LLM</span> agents,”</span> in <em>Advances in <span>Neural</span> <span>Information</span> <span>Processing</span> <span>Systems</span> 37 (<span>NeurIPS</span> 2024) <span>Datasets</span> and <span>Benchmarks</span> <span>Track</span></em>, 2024. Available: <a href="https://proceedings.neurips.cc/paper_files/paper/2024/hash/97091a5177d8dc64b1da8bf3e1f6fb54-Abstract-Datasets_and_Benchmarks_Track.html">https://proceedings.neurips.cc/paper_files/paper/2024/hash/97091a5177d8dc64b1da8bf3e1f6fb54-Abstract-Datasets_and_Benchmarks_Track.html</a></div>
+</div>
+<div id="ref-beurer-kellner_design_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[31] </div><div class="csl-right-inline">L. Beurer-Kellner <em>et al.</em>, <span>“Design patterns for securing <span>LLM</span> agents against prompt injections.”</span> arXiv, 2025. doi: <a href="https://doi.org/10.48550/arXiv.2506.08837">10.48550/arXiv.2506.08837</a>.</div>
+</div>
+<div id="ref-debenedetti_defeating_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[32] </div><div class="csl-right-inline">E. Debenedetti <em>et al.</em>, <span>“Defeating prompt injections by design.”</span> arXiv, 2025. doi: <a href="https://doi.org/10.48550/arXiv.2503.18813">10.48550/arXiv.2503.18813</a>.</div>
+</div>
+<div id="ref-leong_instruction_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[33] </div><div class="csl-right-inline">J. W. Leong, <span>“Instruction self-arbitration is not a trust boundary: Configuration-dependent tool calls and external enforcement in <span>LLM</span> agents.”</span> arXiv, 2026. doi: <a href="https://doi.org/10.48550/arXiv.2608.28502">10.48550/arXiv.2608.28502</a>.</div>
+</div>
+<div id="ref-odersky_securing_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[34] </div><div class="csl-right-inline">M. Odersky, Y. Zhao, Y. Xu, O. Bračevac, and C. N. Pham, <span>“Securing agents with tracked capabilities,”</span> in <em>Proceedings of the <span>ACM</span> <span>Conference</span> on <span>AI</span> and <span>Agentic</span> <span>Systems</span> (<span>CAIS</span> 2026)</em>, ACM, 2026. doi: <a href="https://doi.org/10.1145/3786335.3813127">10.1145/3786335.3813127</a>.</div>
+</div>
+<div id="ref-boruch-gruszecki_capturing_2023" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[35] </div><div class="csl-right-inline">A. Boruch-Gruszecki, M. Odersky, E. Lee, O. Lhoták, and J. Brachthäuser, <span>“Capturing <span>Types</span>,”</span> <em>ACM Transactions on Programming Languages and Systems</em>, vol. 45, no. 4, Nov. 2023, doi: <a href="https://doi.org/10.1145/3618003">10.1145/3618003</a>.</div>
+</div>
+<div id="ref-zhou_language_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[36] </div><div class="csl-right-inline">T. Zhou, L. D’Antoni, and N. Polikarpova, <span>“Language-based agent control.”</span> arXiv, 2026. doi: <a href="https://doi.org/10.48550/arXiv.2605.12863">10.48550/arXiv.2605.12863</a>.</div>
+</div>
+<div id="ref-brown_c4_2018" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[37] </div><div class="csl-right-inline">S. Brown, <span>“The <span>C4</span> <span>Model</span> for <span>Visualising</span> <span>Software</span> <span>Architecture</span>.”</span> 2018. Available: <a href="https://c4model.com">https://c4model.com</a></div>
+</div>
+<div id="ref-likec4_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[38] </div><div class="csl-right-inline">LikeC4, <span>“<span>LikeC4</span>: <span>Architecture</span> as <span>Code</span> with <span>C4</span> <span>Model</span> and <span>MCP</span> <span>Server</span>.”</span> 2025. Available: <a href="https://likec4.dev">https://likec4.dev</a></div>
+</div>
+<div id="ref-lavi_c4_skill_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[39] </div><div class="csl-right-inline">Y. Lavi, <span>“C4 architecture skill: <span>AI</span>-<span>Agent</span>-<span>Friendly</span> <span>Architecture</span> <span>Discovery</span> for <span>Claude</span> <span>Code</span>.”</span> 2025. Available: <a href="https://github.com/CodelianceAI/Codeliance-Skills/tree/main/plugins/c4-architecture">https://github.com/CodelianceAI/Codeliance-Skills/tree/main/plugins/c4-architecture</a></div>
+</div>
+<div id="ref-kuz_camkes_2007" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[40] </div><div class="csl-right-inline">I. Kuz, Y. Liu, I. Gorton, and G. Heiser, <span>“<span>CAmkES</span>: A component model for secure microkernel-based embedded systems,”</span> <em>Journal of Systems and Software</em>, vol. 80, no. 5, pp. 687–699, 2007, doi: <a href="https://doi.org/10.1016/j.jss.2006.08.039">10.1016/j.jss.2006.08.039</a>.</div>
+</div>
+<div id="ref-kuz_capdl_2010" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[41] </div><div class="csl-right-inline">I. Kuz, G. Klein, C. Lewis, and A. Walker, <span>“<span class="nocase">capDL</span>: A language for describing capability-based systems,”</span> in <em>Proceedings of the first <span>ACM</span> asia-pacific workshop on systems (<span>APSys</span> ’10)</em>, ACM, 2010, pp. 31–36. doi: <a href="https://doi.org/10.1145/1851276.1851284">10.1145/1851276.1851284</a>.</div>
+</div>
+<div id="ref-klein_formally_2018" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[42] </div><div class="csl-right-inline">G. Klein, J. Andronick, M. Fernandez, I. Kuz, T. Murray, and G. Heiser, <span>“Formally verified software in the real world,”</span> <em>Communications of the <span>ACM</span></em>, vol. 61, no. 10, pp. 68–77, 2018, doi: <a href="https://doi.org/10.1145/3230627">10.1145/3230627</a>.</div>
+</div>
+<div id="ref-fuchsia_components_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[43] </div><div class="csl-right-inline">The Fuchsia Authors, <span>“Fuchsia component framework: Capabilities and build-time route verification.”</span> 2026. Available: <a href="https://fuchsia.dev/fuchsia-src/concepts/components/v2/capabilities">https://fuchsia.dev/fuchsia-src/concepts/components/v2/capabilities</a></div>
+</div>
+<div id="ref-haas_bringing_2017" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[44] </div><div class="csl-right-inline">A. Haas <em>et al.</em>, <span>“Bringing the web up to speed with <span>WebAssembly</span>,”</span> in <em>Proceedings of the 38th <span>ACM</span> <span>SIGPLAN</span> <span>Conference</span> on <span>Programming</span> <span>Language</span> <span>Design</span> and <span>Implementation</span></em>, Barcelona Spain: ACM, Jun. 2017, pp. 185–200. doi: <a href="https://doi.org/10.1145/3062341.3062363">10.1145/3062341.3062363</a>.</div>
+</div>
+<div id="ref-w3c_component_model_2024" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[45] </div><div class="csl-right-inline">W3C WebAssembly Community Group, <span>“<span>WebAssembly</span> <span>Component</span> <span>Model</span>: <span>Typed</span> <span>Inter</span>-<span>Component</span> <span>Interfaces</span>.”</span> 2024. Available: <a href="https://github.com/WebAssembly/component-model">https://github.com/WebAssembly/component-model</a></div>
+</div>
+<div id="ref-fermyon_spin_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[46] </div><div class="csl-right-inline">Fermyon, <span>“Spin application manifest reference.”</span> 2026. Available: <a href="https://developer.fermyon.com/spin/v3/manifest-reference">https://developer.fermyon.com/spin/v3/manifest-reference</a></div>
+</div>
+<div id="ref-wasmcloud_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[47] </div><div class="csl-right-inline"><span class="nocase">wasmCloud contributors</span>, <span>“<span class="nocase">wasmCloud</span>: Declarative <span>WebAssembly</span> orchestration with capability providers.”</span> 2026. Available: <a href="https://wasmcloud.com/docs/concepts/">https://wasmcloud.com/docs/concepts/</a></div>
+</div>
+<div id="ref-bytecodealliance_wasi_virt_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[48] </div><div class="csl-right-inline">Bytecode Alliance, <span>“<span>WASI-Virt</span>: Virtual implementations of <span>WASI</span> interfaces for component composition.”</span> 2026. Available: <a href="https://github.com/bytecodealliance/WASI-Virt">https://github.com/bytecodealliance/WASI-Virt</a></div>
+</div>
+<div id="ref-bytecodealliance_wac_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[49] </div><div class="csl-right-inline">Bytecode Alliance, <span>“<span>WAC</span>: <span>WebAssembly</span> composition.”</span> 2026. Available: <a href="https://github.com/bytecodealliance/wac">https://github.com/bytecodealliance/wac</a></div>
+</div>
+<div id="ref-mccann_certified_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[50] </div><div class="csl-right-inline">A. L. McCann, <span>“Certified purity for cognitive workflow executors: From static analysis to cryptographic attestation.”</span> arXiv, 2026. doi: <a href="https://doi.org/10.48550/arXiv.2605.01037">10.48550/arXiv.2605.01037</a>.</div>
+</div>
+<div id="ref-microsoft_wassette_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[51] </div><div class="csl-right-inline">Microsoft, <span>“Wassette: A security-oriented runtime that runs <span>WebAssembly</span> components via <span>MCP</span>.”</span> 2026. Available: <a href="https://github.com/microsoft/wassette">https://github.com/microsoft/wassette</a></div>
+</div>
+<div id="ref-wasi_030_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[52] </div><div class="csl-right-inline">WebAssembly WASI Subgroup, <span>“<span>WASI</span> 0.3.0.”</span> 2026. Available: <a href="https://github.com/WebAssembly/WASI/releases/tag/v0.3.0">https://github.com/WebAssembly/WASI/releases/tag/v0.3.0</a></div>
+</div>
+<div id="ref-wasi_roadmap_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[53] </div><div class="csl-right-inline">WebAssembly WASI Subgroup, <span>“<span>WASI</span> <span>Roadmap</span>.”</span> 2026. Available: <a href="https://wasi.dev/roadmap">https://wasi.dev/roadmap</a></div>
+</div>
+<div id="ref-goos_paradigm_2003" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[54] </div><div class="csl-right-inline">M. S. Miller and J. S. Shapiro, <span>“Paradigm <span>Regained</span>: <span>Abstraction</span> <span>Mechanisms</span> for <span>Access</span> <span>Control</span>,”</span> in <em>Advances in <span>Computing</span> <span>Science</span> – <span>ASIAN</span> 2003: <span>Programming</span> <span>Languages</span> and <span>Distributed</span> <span>Computation</span></em>, vol. 2896, G. Goos, J. Hartmanis, J. Van Leeuwen, and V. A. Saraswat, Eds., Berlin, Heidelberg: Springer Berlin Heidelberg, 2003, pp. 224–242. doi: <a href="https://doi.org/10.1007/978-3-540-40965-6_15">10.1007/978-3-540-40965-6_15</a>.</div>
+</div>
+<div id="ref-google_caja_2012" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[55] </div><div class="csl-right-inline">Google, <span>“Google <span>Caja</span>: <span>A</span> <span>Source</span>-to-<span>Source</span> <span>Translator</span> for <span>Securing</span> <span>JavaScript</span>-based <span>Web</span> <span>Content</span>.”</span> 2012. Available: <a href="https://developers.google.com/caja">https://developers.google.com/caja</a></div>
+</div>
+<div id="ref-watson_capsicum_2010" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[56] </div><div class="csl-right-inline">R. N. M. Watson, J. Anderson, B. Laurie, and K. Kennaway, <span>“Capsicum: <span>Practical</span> <span>Capabilities</span> for <span>UNIX</span>,”</span> in <em>Proceedings of the 19th <span>USENIX</span> <span>Security</span> <span>Symposium</span> (<span>USENIX</span> <span>Security</span> 2010)</em>, 2010. Available: <a href="https://www.usenix.org/conference/usenixsecurity10/capsicum-practical-capabilities-unix">https://www.usenix.org/conference/usenixsecurity10/capsicum-practical-capabilities-unix</a></div>
+</div>
+<div id="ref-klein_sel4_2009" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[57] </div><div class="csl-right-inline">G. Klein <em>et al.</em>, <span>“<span class="nocase">seL4</span>: <span>Formal</span> <span>Verification</span> of an <span>Operating</span>-<span>System</span> <span>Kernel</span>,”</span> in <em>Proceedings of the <span>ACM</span> <span>SIGOPS</span> 22nd symposium on <span>Operating</span> systems principles</em>, Big Sky Montana USA: ACM, Oct. 2009, pp. 207–220. doi: <a href="https://doi.org/10.1145/1629575.1629596">10.1145/1629575.1629596</a>.</div>
+</div>
+<div id="ref-deno_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[58] </div><div class="csl-right-inline">Deno Land, <span>“Deno: <span>The</span> <span>Open</span>-<span>Source</span> <span>JavaScript</span> <span>Runtime</span> for the <span>Modern</span> <span>Web</span>.”</span> 2025. Available: <a href="https://deno.com">https://deno.com</a></div>
+</div>
+<div id="ref-agoric_hardened_2023" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[59] </div><div class="csl-right-inline">Agoric, <span>“Hardened <span>JavaScript</span> (<span>SES</span> — <span>Secure</span> <span>EcmaScript</span>).”</span> 2023. Available: <a href="https://github.com/endojs/endo">https://github.com/endojs/endo</a></div>
+</div>
+<div id="ref-watson_cheri_2015" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[60] </div><div class="csl-right-inline">R. N. M. Watson <em>et al.</em>, <span>“<span>CHERI</span>: <span>A</span> <span>Hybrid</span> <span>Capability</span>-<span>System</span> <span>Architecture</span> for <span>Scalable</span> <span>Software</span> <span>Compartmentalization</span>,”</span> in <em>2015 <span>IEEE</span> <span>Symposium</span> on <span>Security</span> and <span>Privacy</span></em>, San Jose, CA: IEEE, May 2015, pp. 20–37. doi: <a href="https://doi.org/10.1109/SP.2015.9">10.1109/SP.2015.9</a>.</div>
+</div>
+<div id="ref-sci_first_silicon_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[61] </div><div class="csl-right-inline">SCI Semiconductor, <span>“<span>SCI</span> <span>Semiconductor</span> <span>Announces</span> <span>First</span> <span>Silicon</span> of <span>Cybersecure</span> <span>MCU</span>, <span>ICENI</span>.”</span> Mar. 2026. Available: <a href="https://www.scisemi.com/company/press-release-iceni-first-commercial-cheri/">https://www.scisemi.com/company/press-release-iceni-first-commercial-cheri/</a></div>
+</div>
+<div id="ref-amar_cheriot_2023" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[62] </div><div class="csl-right-inline">S. Amar <em>et al.</em>, <span>“<span>CHERIoT</span>: <span>Complete</span> <span>Memory</span> <span>Safety</span> for <span>Embedded</span> <span>Devices</span>,”</span> in <em>56th <span>Annual</span> <span>IEEE</span>/<span>ACM</span> <span>International</span> <span>Symposium</span> on <span>Microarchitecture</span></em>, Toronto ON Canada: ACM, Oct. 2023, pp. 641–653. doi: <a href="https://doi.org/10.1145/3613424.3614266">10.1145/3613424.3614266</a>.</div>
+</div>
+<div id="ref-leijen_type_2017" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[63] </div><div class="csl-right-inline">D. Leijen, <span>“Type directed compilation of row-typed algebraic effects,”</span> in <em>Proceedings of the 44th <span>ACM</span> <span>SIGPLAN</span> <span>Symposium</span> on <span>Principles</span> of <span>Programming</span> <span>Languages</span></em>, Paris France: ACM, Jan. 2017, pp. 486–499. doi: <a href="https://doi.org/10.1145/3009837.3009872">10.1145/3009837.3009872</a>.</div>
+</div>
+<div id="ref-brachthauser_effects_2020" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[64] </div><div class="csl-right-inline">J. I. Brachthäuser, P. Schuster, and K. Ostermann, <span>“Effects as capabilities: Effect handlers and lightweight effect polymorphism,”</span> <em>Proceedings of the ACM on Programming Languages</em>, vol. 4, no. OOPSLA, pp. 126:1–126:30, Nov. 2020, doi: <a href="https://doi.org/10.1145/3428194">10.1145/3428194</a>.</div>
+</div>
+<div id="ref-feldman_roc_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[65] </div><div class="csl-right-inline">R. Feldman, <span>“Roc: <span>A</span> <span>Fast</span>, <span>Friendly</span>, <span>Functional</span> <span>Language</span>.”</span> 2025. Available: <a href="https://www.roc-lang.org">https://www.roc-lang.org</a></div>
+</div>
+<div id="ref-effect_ts_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[66] </div><div class="csl-right-inline">Effect-TS contributors, <span>“Effect: A <span>TypeScript</span> library for building production-grade applications.”</span> 2026. Available: <a href="https://effect.website">https://effect.website</a></div>
+</div>
+<div id="ref-armstrong_making_2003" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[67] </div><div class="csl-right-inline">J. Armstrong, <span>“Making <span>Reliable</span> <span>Distributed</span> <span>Systems</span> in the <span>Presence</span> of <span>Software</span> <span>Errors</span>,”</span> {PhD} {Thesis}, KTH Royal Institute of Technology, 2003. Available: <a href="https://www.semanticscholar.org/paper/Making-reliable-distributed-systems-in-the-presence-Armstrong/2048676806baee4c27934153ae7aa22f17094cec">https://www.semanticscholar.org/paper/Making-reliable-distributed-systems-in-the-presence-Armstrong/2048676806baee4c27934153ae7aa22f17094cec</a></div>
+</div>
+<div id="ref-temporal_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[68] </div><div class="csl-right-inline">Temporal Technologies, <span>“Temporal: <span>Durable</span> <span>Execution</span> <span>Platform</span>.”</span> 2025. Available: <a href="https://temporal.io">https://temporal.io</a></div>
+</div>
+<div id="ref-restate_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[69] </div><div class="csl-right-inline">Restate, <span>“Restate: <span>Durable</span> <span>Execution</span> for <span>Distributed</span> <span>Applications</span>.”</span> 2025. Available: <a href="https://restate.dev">https://restate.dev</a></div>
+</div>
+<div id="ref-n8n_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[70] </div><div class="csl-right-inline"><span class="nocase">n8n</span>, <span>“n8n: <span>Fair</span>-<span>Code</span> <span>Workflow</span> <span>Automation</span> <span>Platform</span> with <span>Native</span> <span>AI</span> <span>Capabilities</span>.”</span> 2025. Available: <a href="https://n8n.io">https://n8n.io</a></div>
+</div>
+<div id="ref-langchain_langgraph_2025" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[71] </div><div class="csl-right-inline">LangChain, <span>“<span>LangGraph</span>: <span>Low</span>-<span>Level</span> <span>Orchestration</span> <span>Framework</span> for <span>Building</span> <span>Stateful</span> <span>Agents</span>.”</span> 2025. Available: <a href="https://www.langchain.com/langgraph">https://www.langchain.com/langgraph</a></div>
+</div>
+<div id="ref-yoghourdjian_exploring_2018" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[72] </div><div class="csl-right-inline">V. Yoghourdjian <em>et al.</em>, <span>“Exploring the limits of complexity: A survey of empirical studies on graph visualisation,”</span> <em>Visual Informatics</em>, vol. 2, no. 4, pp. 264–282, 2018, doi: <a href="https://doi.org/10.1016/j.visinf.2018.12.006">10.1016/j.visinf.2018.12.006</a>.</div>
+</div>
+<div id="ref-dagster_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[73] </div><div class="csl-right-inline">Dagster Labs, <span>“Dagster <span>Documentation</span>: <span>Asset</span> <span>Definitions</span>.”</span> 2026. Available: <a href="https://docs.dagster.io/guides/build/assets">https://docs.dagster.io/guides/build/assets</a></div>
+</div>
+<div id="ref-airflow_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[74] </div><div class="csl-right-inline">Apache Software Foundation, <span>“Apache <span>Airflow</span> <span>Documentation</span>: <span>DAGs</span>.”</span> 2026. Available: <a href="https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html">https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/dags.html</a></div>
+</div>
+<div id="ref-enso_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[75] </div><div class="csl-right-inline">Enso Labs, <span>“Enso: <span>Hybrid</span> <span>Visual</span> and <span>Textual</span> <span>Functional</span> <span>Programming</span>.”</span> 2026. Available: <a href="https://ensoanalytics.com">https://ensoanalytics.com</a></div>
+</div>
+<div id="ref-anthropic_contain_claude_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[76] </div><div class="csl-right-inline">M. McGuinness, M. Grace, J. De Jonghe, J. Eaton, and A. Ribbink, <span>“How we contain <span>Claude</span> across products.”</span> Anthropic, May 2026. Available: <a href="https://www.anthropic.com/engineering/how-we-contain-claude">https://www.anthropic.com/engineering/how-we-contain-claude</a></div>
+</div>
+<div id="ref-w3c_trusted_types_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[77] </div><div class="csl-right-inline">W3C Web Application Security Working Group, <span>“Trusted types.”</span> 2026. Available: <a href="https://w3c.github.io/trusted-types/dist/spec/">https://w3c.github.io/trusted-types/dist/spec/</a></div>
+</div>
+<div id="ref-ching_filament_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[78] </div><div class="csl-right-inline">J. C. Ching, Q. Zhou, and D. Zhang, <span>“Filament: Denning-style information flow control for <span>Rust</span>.”</span> arXiv, 2026. doi: <a href="https://doi.org/10.48550/arXiv.2604.14357">10.48550/arXiv.2604.14357</a>.</div>
+</div>
+<div id="ref-myers_decentralized_1997" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[79] </div><div class="csl-right-inline">A. C. Myers and B. Liskov, <span>“A decentralized model for information flow control,”</span> <em>ACM SIGOPS Operating Systems Review</em>, vol. 31, no. 5, pp. 129–142, Dec. 1997, doi: <a href="https://doi.org/10.1145/269005.266669">10.1145/269005.266669</a>.</div>
+</div>
+<div id="ref-cutler_cedar_2024" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[80] </div><div class="csl-right-inline">J. W. Cutler <em>et al.</em>, <span>“Cedar: <span>A</span> <span>New</span> <span>Language</span> for <span>Expressive</span>, <span>Fast</span>, <span>Safe</span>, and <span>Analyzable</span> <span>Authorization</span>,”</span> in <em>Proceedings of the <span>ACM</span> on <span>Programming</span> <span>Languages</span></em>, 2024. doi: <a href="https://doi.org/10.1145/3649835">10.1145/3649835</a>.</div>
+</div>
+<div id="ref-biscuit_2026" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[81] </div><div class="csl-right-inline">Biscuit contributors, <span>“Biscuit authorization: specifications.”</span> 2026. Available: <a href="https://doc.biscuitsec.org/reference/specifications.html">https://doc.biscuitsec.org/reference/specifications.html</a></div>
+</div>
+<div id="ref-pang_zanzibar_2019" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[82] </div><div class="csl-right-inline">R. Pang <em>et al.</em>, <span>“Zanzibar: <span>Google</span>’s <span>Consistent</span>, <span>Global</span> <span>Authorization</span> <span>System</span>,”</span> in <em>Proceedings of the 2019 <span>USENIX</span> <span>Annual</span> <span>Technical</span> <span>Conference</span> (<span>USENIX</span> <span>ATC</span> 2019)</em>, USENIX Association, 2019. Available: <a href="https://www.usenix.org/conference/atc19/presentation/pang">https://www.usenix.org/conference/atc19/presentation/pang</a></div>
+</div>
+<div id="ref-budiu_dbsp_2023" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[83] </div><div class="csl-right-inline">M. Budiu, T. Chajed, F. McSherry, L. Ryzhyk, and V. Tannen, <span>“<span>DBSP</span>: <span>Automatic</span> <span>Incremental</span> <span>View</span> <span>Maintenance</span> for <span>Rich</span> <span>Query</span> <span>Languages</span>,”</span> <em>Proceedings of the VLDB Endowment</em>, vol. 16, no. 7, pp. 1601–1614, Mar. 2023, doi: <a href="https://doi.org/10.14778/3587136.3587137">10.14778/3587136.3587137</a>.</div>
+</div>
+</div>
+</body>
+</html>
