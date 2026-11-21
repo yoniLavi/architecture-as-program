@@ -76,9 +76,10 @@ Every session working on this change first checks the feed recorder (standing ta
       **Paper 4 accepted by the author, 21 November 2026** (at `ee75a8f` plus the
       planning-only commit after it)
 - [ ] 4.3 `papers/README.md`, `AGENTS.md`, `docs/ROADMAP.md`; `openspec validate --strict`
-- [ ] 4.4 **The author reserves Paper 4's DOI** on a Zenodo draft (not published). Stamp it
+- [x] 4.4 **The author reserves Paper 4's DOI** on a Zenodo draft (not published). Stamp it
       in Paper 3's form (Preprint · DOI · CC BY 4.0), dated November 2026; rebuild; the
-      stamp check passes (Paper 3 has its `RECORD.json`)
+      stamp check passes (Paper 3 has its `RECORD.json`). Reserved 21 November 2026:
+      **10.5281/zenodo.24422566**, stamped; the stamp check passes (4 stamped papers)
 - [ ] 4.5 **Upload, on the author's explicit go.** The PDF uploaded is the stamped build,
       byte for byte; commit `RECORD.json` and the served copies in the pattern of
       `serve-published-papers`, so Paper 4 is served, not built, from then on

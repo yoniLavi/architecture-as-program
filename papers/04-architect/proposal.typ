@@ -167,7 +167,9 @@
 ]
 
 #align(center)[
-  #text(size: 9pt)[Draft · not yet published]
+  #text(size: 9pt)[
+    Preprint · #link("https://doi.org/10.5281/zenodo.24422566")[doi:10.5281/zenodo.24422566] · CC BY 4.0
+  ]
 ]
 
 // One line on purpose: pandoc's typst reader drops the space at a soft line break here.
