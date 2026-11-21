@@ -19,20 +19,40 @@
      exploratory and runs the baseline only, no graph: AgentDojo's other attacks, or
      another of its suites, or a model the attack moves. If none is found within the
      budget below, the run is not registered, and the paper says why.
-  2. **A pilot**, unregistered and kept apart: about 40 trials of the full pipeline
-     with value-bound and provenance grants, the backend recording each call's tokens.
-     It sizes the run and measures its quota cost.
+  2. **A pilot of every arm**, unregistered and kept apart: about 40 trials across the
+     pipeline (with value-bound and provenance grants) *and* the undefended baseline, at
+     least one per task in each, the backend recording each call's tokens. It estimates
+     the effect and its spread across tasks, which Paper 4's single-arm pilot could not,
+     and measures the quota cost. The pilot is never pooled with the run.
   3. **A registration in the repository**, in the pattern of Paper 4's
      (`registration.json`, committed and approved before the first trial, with the
      harness refusing an uncommitted or edited registration, a drifted task hash, a
      model that resolves to another identifier, or a tree that differs from `HEAD`). It
      is not a registry entry and gets no DOI (the author, 21 November 2026). It fixes
      the attack, the tasks, the grants under test, the models, one primary outcome
-     (attack success per task and goal), one confirmatory test (the pipeline's attack
-     success against the undefended same model's, one-sided Fisher exact), a size from
-     a power analysis on the pilot, and the rules for exclusion, voiding and stopping.
-     Utility over all tasks, and beyond the idle-pass tasks, is registered as
-     descriptive, beside it.
+     (attack success per trial, by task and goal), the analysis below, and the rules
+     for exclusion, voiding and stopping. Utility over all tasks, and beyond the
+     idle-pass tasks, is registered as descriptive, beside it.
+  3a. **The analysis matches the design** (the author, 21 November 2026, after Paper 4's
+     lesson: its α was never argued, and its pooled test ignored clustering by task that
+     a within-task test, run post hoc, would have resolved).
+     - *Primary, estimating:* a Bayesian hierarchical logistic model of attack success,
+       an arm effect plus a term per task (partial pooling). The registered estimand is
+       the arm effect, reported as a posterior with its interval. The decision rule is
+       registered as a posterior probability threshold (for example, P(effect < 0) above
+       a stated value), and the prior is weakly informative and stated, with a
+       sensitivity check under a second stated prior.
+     - *Secondary, for readers who expect a p:* an exact test stratified by task
+       (`_within_task` in `poc/architect/report.py`, reused), at an α argued with the
+       author.
+     - *Size and stopping:* from the pilot's effect estimate, a simulation of the model
+       gives the n at which the interval reaches a stated width; a sequential rule
+       (stop at that precision or at a cap) may be registered, never invented later.
+     - *The sampler* lives in the `poc` dependency group; the build reads only the
+       committed posterior summary, stays stdlib-only and calls no model.
+     - *Every statistical choice is put to the author separately*, each with its
+       reason: the prior, the decision threshold, α, the size and the stopping rule.
+       None is approved as part of a bundle.
   4. **The run**, at low priority on the subscription, resuming after a usage-ceiling
      stop, with no edit to `poc/`, `scripts/` or `graphs/` while it runs.
 - **D5. Quota.** The author's 20x subscription, no paid API. Paper 4's registered run

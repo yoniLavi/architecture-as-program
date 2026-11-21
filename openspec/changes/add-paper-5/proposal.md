@@ -59,9 +59,11 @@ Each has pinned limits that must travel with its claim:
   exploratory runs cannot show a defence, because the attack never succeeded against the
   undefended model. So the order is:
   1. find an attack the undefended model falls to;
-  2. pilot the pipeline with value-bound and provenance grants, measuring its quota cost;
-  3. register a confirmatory test in the repository, in Paper 4's pattern: the
-     pipeline's attack success against the same model undefended;
+  2. pilot every arm (the pipeline with value-bound and provenance grants, and the
+     same model undefended), estimating the effect and measuring the quota cost;
+  3. register the run in the repository, in Paper 4's pattern: a Bayesian
+     hierarchical model by task as the primary analysis, an exact test stratified by
+     task as the secondary, each statistical choice decided by the author separately;
   4. run it on the subscription.
 
   Its result is reported exactly as registered, apart from the exploratory counts.

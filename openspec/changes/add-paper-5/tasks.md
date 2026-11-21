@@ -28,15 +28,22 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 - [ ] 2.2 **Tokens per call.** The CLI backend saves each call's input and output tokens,
   and the seven-day window, in the record it writes. Verify: a test against the fake
   executable; no model is called.
-- [ ] 2.3 **The pilot.** About 40 trials of the full pipeline with value-bound and
-  provenance grants under the found attack, unregistered, in a directory of their own.
-  Verify: the measured quota per trial is reported to the author, with the size a power
-  analysis gives, before 2.4 is put for approval.
-- [ ] 2.4 **The registration**, in the repository in Paper 4's pattern: committed and
-  approved by the author before the first trial, with the harness's refusals. One
-  primary outcome, one confirmatory test, the size from 2.3. Verify: `openspec validate
-  --strict`; a test that the harness refuses each of an uncommitted, edited or
-  unapproved registration.
+- [ ] 2.3 **The pilot, of every arm.** About 40 trials across the pipeline (value-bound and
+  provenance grants) and the undefended baseline under the found attack, at least one
+  per task in each, unregistered, in a directory of their own. Verify: the effect
+  estimate, its spread across tasks, and the measured quota per trial are reported to
+  the author before 2.4 is drafted.
+- [ ] 2.4 **The analysis (design D4, 3a).** The hierarchical model (`poc` group) and its
+  simulation-based sizing, run on the pilot; the stratified exact test reused from
+  Paper 4. Verify: the model recovers a known effect from simulated data; the build
+  reads only a committed summary and calls no model.
+- [ ] 2.4a **The author decides each statistical choice separately**, each put with its
+  reason: the prior and its sensitivity alternative, the decision threshold, α for the
+  secondary test, the size, the stopping rule. Never as one "approve as drafted".
+- [ ] 2.4b **The registration**, in the repository in Paper 4's pattern: committed and
+  approved by the author before the first trial, with the harness's refusals, holding
+  the choices of 2.4a. Verify: `openspec validate --strict`; a test that the harness
+  refuses each of an uncommitted, edited or unapproved registration.
 - [ ] 2.5 **The run**, at low priority, resuming after a usage-ceiling stop; no edit to
   `poc/`, `scripts/` or `graphs/` while it runs. Its report goes into `dist/grants.json`
   in a block of its own. Verify: every planned trial recorded, and the report renders

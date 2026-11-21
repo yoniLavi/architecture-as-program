@@ -71,10 +71,19 @@ Every session working on this change first checks the feed recorder (standing ta
       the author's decision (`design.md`). New report keys: within-label false alarms per
       view, effect-class planted widenings, target kind, failed-but-scored runs. Two hedge
       pins were re-seeded where the lower bound became a stated expectation)
-- [ ] 4.2 **The author's read**. Deferred by the author, 16 November 2026: the research
-      agenda goes further first, and Paper 4 publishes later as a checkpoint, as Papers 2
-      and 3 did. The draft stays unstamped, held by its figure and hedge pins meanwhile
+- [x] 4.2 **The author's read**. Deferred by the author, 16 November 2026, then done on
+      21 November 2026: everything accepted except the result's tone, applied as 5.9.
+      **Paper 4 accepted by the author, 21 November 2026** (at `ee75a8f` plus the
+      planning-only commit after it)
 - [ ] 4.3 `papers/README.md`, `AGENTS.md`, `docs/ROADMAP.md`; `openspec validate --strict`
+- [ ] 4.4 **The author reserves Paper 4's DOI** on a Zenodo draft (not published). Stamp it
+      in Paper 3's form (Preprint · DOI · CC BY 4.0), dated November 2026; rebuild; the
+      stamp check passes (Paper 3 has its `RECORD.json`)
+- [ ] 4.5 **Upload, on the author's explicit go.** The PDF uploaded is the stamped build,
+      byte for byte; commit `RECORD.json` and the served copies in the pattern of
+      `serve-published-papers`, so Paper 4 is served, not built, from then on
+- [ ] 4.6 Subagents verify the change (conformance and adversarial), then
+      `openspec archive add-paper-4` on the author's go
 
 ## 5. A post-hoc reviewer of greater capability (the author, 18 November 2026)
 
