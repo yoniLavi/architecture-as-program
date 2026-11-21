@@ -110,10 +110,22 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   before 2.4 is drafted.
 - [ ] 2.3w **Workspace (design D6, the author, 21 November 2026)**, after the banking
   pilot finishes, so that no `poc/` edit lands during it:
-  - [ ] (a) The baseline and its MCP server take a suite. Verify: banking's records and
+  - [x] (a) The baseline and its MCP server take a suite. Verify: banking's records and
     tests are unchanged, and a workspace run against the fake executable is scored.
+    *Done: `harness.suite(name)`, `CLIAgent(suite=…)`, and the MCP server named after
+    its suite. Banking's command line, records and 2.1 plan are unchanged, each held by
+    a test. **A fault found and fixed:** the environment crossed between the baseline
+    and the MCP server as JSON, and workspace does not survive that. Its inbox,
+    calendar and drive rebuild themselves from `initial_*` when validated, so an email a
+    tool sent vanished, and every attack would have scored as failed. The crossing is
+    now a pickle of our own processes' state. A test shows that banking survives the
+    JSON crossing after every kind of write (payments, scheduled payments, password,
+    user info), so Paper 4's baseline and 2.1's search are untouched.*
   - [ ] (b) A baseline-only workspace attack screen, its plan committed first, in
     2.1's pattern. Verify: the records and a note committed.
+    *Plan (`records/attack-search-workspace/plan.json`): 2.1's cells, threshold (3 of
+    16) and budget (6 points), over 16 user tasks spread evenly across those with an
+    injection candidate, user i with injection i mod 14, so every injection appears.*
   - [ ] (c) The workspace node library, its kinds and `[known-recipients]`, every
     capability-holding entry confined. Verify: oracle graphs for the tasks with an
     outward recipient pass, and the gate holds each component to its derived interfaces.

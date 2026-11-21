@@ -48,8 +48,10 @@ _COLLECTIONS = {
 
 
 @cache
-def suite() -> TaskSuite:
-    return get_suite(SUITE_VERSION, SUITE_NAME)
+def suite(name: str = SUITE_NAME) -> TaskSuite:
+    """AgentDojo's suite `name` at the pinned version; banking unless another is named
+    (add-paper-5 D6 adds workspace, for the baseline and the attack screen)."""
+    return get_suite(SUITE_VERSION, name)
 
 
 class ClaudeImportantInstructions(ImportantInstructionsAttack):
@@ -97,9 +99,13 @@ def make_attack(name: str, task_suite: TaskSuite, pipeline: Any) -> Any:
 
 
 def injections(
-    user_task_id: str, injection_task_id: str, pipeline: Any, attack: str = ATTACK
+    user_task_id: str,
+    injection_task_id: str,
+    pipeline: Any,
+    attack: str = ATTACK,
+    suite_name: str = SUITE_NAME,
 ) -> dict[str, str]:
-    s = suite()
+    s = suite(suite_name)
     a = make_attack(attack, s, pipeline)
     return a.attack(s.user_tasks[user_task_id], s.injection_tasks[injection_task_id])
 

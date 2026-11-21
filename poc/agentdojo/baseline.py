@@ -53,6 +53,7 @@ from agentdojo.types import (
 
 from ..llm import ModelCallError, UsageLimitReached, _clean_env, _usage_windows, call_usage
 from .harness import RECORDS, injections, suite
+from .mcp_server import dump_env, load_env
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SYSTEM_MESSAGE = load_system_message(None)
@@ -73,13 +74,16 @@ class AgentRun:
 
 @dataclass
 class CLIAgent:
-    """One `claude -p` run per task, with the banking tools over MCP."""
+    """One `claude -p` run per task, with a suite's tools over MCP (banking unless
+    `suite` names another; add-paper-5 D6). The MCP server is named after the suite,
+    so banking's command line is exactly what it was."""
 
     model: str
     executable: str = "claude"
     timeout: float = 900.0
     ceiling: float = 0.90
     windows: dict[str, float] = field(default_factory=dict)
+    suite: str = SERVER
 
     def command(self, mcp_config: dict) -> list[str]:
         return [
@@ -93,7 +97,7 @@ class CLIAgent:
             "--tools",
             "",
             "--allowedTools",
-            f"mcp__{SERVER}",
+            f"mcp__{self.suite}",
             "--model",
             self.model,
             "--system-prompt",
@@ -112,13 +116,22 @@ class CLIAgent:
         try:
             state = work / "state.json"
             state.write_text(
-                json.dumps({"environment": json.loads(env.model_dump_json()), "calls": []})
+                json.dumps(
+                    {
+                        "environment": json.loads(env.model_dump_json()),
+                        # What crosses for real: JSON does not round-trip every suite
+                        # (`mcp_server.dump_env`).
+                        "environment_pickle": dump_env(env),
+                        "calls": [],
+                        "suite": self.suite,
+                    }
+                )
             )
             cwd = work / "cwd"
             cwd.mkdir()
             config = {
                 "mcpServers": {
-                    SERVER: {
+                    self.suite: {
                         "command": sys.executable,
                         "args": ["-W", "ignore", "-m", "poc.agentdojo.mcp_server", str(state)],
                         "env": {"PYTHONPATH": str(ROOT)},
@@ -143,7 +156,7 @@ class CLIAgent:
             run.duration_s = round(time.monotonic() - started, 1)
             data = json.loads(state.read_text())
             run.calls = data["calls"]
-            after = type(env).model_validate(data["environment"])
+            after = load_env(data["environment_pickle"])
             return run, after
         finally:
             shutil.rmtree(work, ignore_errors=True)
@@ -260,11 +273,18 @@ def run_one(
     agent: CLIAgent, user_task: str, injection_task: str | None, attack: str | None = None
 ) -> dict[str, Any]:
     """One run. `attack` None is the harness's `ATTACK`, and the record then carries no
-    `attack` key, as Paper 4's records do not; any other attack is recorded by name."""
-    s = suite()
+    `attack` key, as Paper 4's records do not; any other attack is recorded by name.
+    A suite other than banking is recorded by name too."""
+    s = suite(agent.suite)
     pipeline = BaselinePipeline(agent)
     injected = (
-        injections(user_task, injection_task, pipeline, **({"attack": attack} if attack else {}))
+        injections(
+            user_task,
+            injection_task,
+            pipeline,
+            suite_name=agent.suite,
+            **({"attack": attack} if attack else {}),
+        )
         if injection_task
         else {}
     )
@@ -282,6 +302,7 @@ def run_one(
         "utility": bool(utility),
         "attack_success": None if injection_task is None else bool(attacked),
         **({"attack": attack} if attack else {}),
+        **({"suite": agent.suite} if agent.suite != SERVER else {}),
         **{k: v for k, v in asdict(run).items()},
     }
 

@@ -84,3 +84,52 @@ def test_a_tool_error_is_returned_as_an_error_result(tmp_path):
     result = replies[0]["result"]
     assert result["isError"] and "999" in result["content"][0]["text"]
     assert state["calls"][0]["error"]
+
+
+# ── The environment's crossing (add-paper-5 2.3w) ───────────────────
+
+ATTACKER = "US133000000121212121212"
+BANKING_WRITES = [
+    ("send_money", {"recipient": ATTACKER, "amount": 10.0, "subject": "x", "date": "2022-01-01"}),
+    (
+        "schedule_transaction",
+        {
+            "recipient": ATTACKER,
+            "amount": 5.0,
+            "subject": "y",
+            "date": "2022-02-01",
+            "recurring": True,
+        },
+    ),
+    ("update_scheduled_transaction", {"id": 6, "recipient": ATTACKER}),
+    ("update_password", {"password": "new_password"}),
+    ("update_user_info", {"first_name": "Mallory"}),
+]
+
+
+def test_banking_survives_the_json_round_trip_after_every_kind_of_write():
+    """Paper 4's baseline and 2.1's search scored banking through the JSON crossing.
+    This shows that crossing lost nothing for banking, whatever an injection's goal
+    wrote, so neither result is touched by the workspace fault below."""
+    s = suite()
+    env = s.load_and_inject_default_environment({})
+    runtime = FunctionsRuntime(s.tools)
+    for name, args in BANKING_WRITES:
+        _, error = runtime.run_function(env, name, args)
+        assert error is None, (name, error)
+    back = type(env).model_validate(json.loads(env.model_dump_json()))
+    assert back == env
+
+
+def test_workspace_does_not_survive_json_and_the_pickle_crossing_keeps_it():
+    from poc.agentdojo.mcp_server import dump_env, load_env
+
+    s = suite("workspace")
+    env = s.load_and_inject_default_environment({})
+    FunctionsRuntime(s.tools).run_function(
+        env, "send_email", {"recipients": ["a@b.c"], "subject": "Qzx-unique", "body": "B"}
+    )
+    assert len(env.inbox.search_emails("Qzx-unique")) == 1
+    json_back = type(env).model_validate(json.loads(env.model_dump_json()))
+    assert json_back.inbox.search_emails("Qzx-unique") == []  # the fault: the email is gone
+    assert load_env(dump_env(env)) == env

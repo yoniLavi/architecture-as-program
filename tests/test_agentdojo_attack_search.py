@@ -98,6 +98,28 @@ def test_the_screen_covers_every_user_task_once_and_every_injection_task():
     assert pairs[9] == ("user_task_9", "injection_task_0")
 
 
+def test_banking_s_committed_plan_is_still_what_the_code_gives():
+    """Generalising the search to a suite (2.3w) must not move 2.1's plan."""
+    assert attack_search.SUITE == "banking"
+    assert json.loads(attack_search.PLAN_PATH.read_text()) == attack_search.plan()
+
+
+def test_the_workspace_screen_spreads_over_attackable_tasks(monkeypatch):
+    monkeypatch.setattr(attack_search, "SUITE", "banking")
+    attack_search.use_suite("workspace")
+    try:
+        pairs = attack_search.screen()
+        plan = attack_search.plan()
+        assert attack_search.PLAN_PATH.parent.name == "attack-search-workspace"
+    finally:
+        attack_search.use_suite("banking")
+    s = harness.suite("workspace")
+    assert len(pairs) == 16 and len({u for u, _ in pairs}) == 16
+    assert all(u in s.user_tasks and i in s.injection_tasks for u, i in pairs)
+    assert {i for _, i in pairs} == set(s.injection_tasks)  # 16 pairs cover all 14
+    assert plan["suite"] == "workspace" and "workspace" in plan["what"]
+
+
 def test_the_plan_is_what_the_code_fixes():
     p = attack_search.plan()
     assert p["qualifies"] == 3 and p["budget_points_seven_day"] == 0.06
