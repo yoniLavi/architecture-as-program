@@ -393,7 +393,11 @@ $(DIST)/proposal.md: $(P2_OUT)/proposal.md | $(DIST)
 
 # The alias HTML lives directly in dist/, where its bare graphs/… and diagrams/…
 # figure references resolve against the shared dist/graphs and dist/diagrams. Its
-# stylesheet is the served one, so the alias shows what the paper's page shows.
+# HTML and stylesheet are the served ones, but its figures are not: the graph SVGs
+# come from the living graphs/*.json (equal to the stored ones today, held by
+# nothing), and its screenshot path is not deployed at the site root, as before
+# serve-published-papers. The aliases are deprecated; the paper's page is
+# papers/02-demonstrator/.
 $(DIST)/proposal.html: $(P2_OUT)/proposal.html $(P2_OUT)/proposal.css | $(DIST)
 	cp $(P2_OUT)/proposal.html $@
 	cp $(P2_OUT)/proposal.css $(DIST)/

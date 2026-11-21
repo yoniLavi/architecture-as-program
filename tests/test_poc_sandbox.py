@@ -865,6 +865,7 @@ def test_revocation_on_the_confined_tier_is_targeted():
 # ── Capability-crossing overhead is measured ───────────────────────
 
 
+@pytest.mark.measures
 def test_overhead_is_measured_and_reported_against_the_envelope():
     """Scenario: overhead is reported against the proposal's envelope. The benchmark
     reports instantiation and per-crossing cost and states whether the crossing falls

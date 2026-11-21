@@ -1,8 +1,8 @@
 # Serve every published paper from its published artifacts, as Paper 1 is
 
-> **Status: proposed, 21 November 2026. Not approved.** The direction is the author's
-> ("the same as with Paper 1", 21 November 2026). The open questions in `design.md` are
-> the author's before any task starts.
+> **Status: approved 21 November 2026, and implemented** (`tasks.md` 0.1 records the
+> answers to `design.md`'s open questions). The direction is the author's ("the same as
+> with Paper 1", 21 November 2026).
 
 ## Why
 

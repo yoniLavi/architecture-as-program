@@ -156,9 +156,9 @@ def published_problems(paper_dir: Path) -> list[str]:
     record_path = store / record.get("path", "")
     if not record.get("path") or not record.get("md5"):
         problems.append(f"{marker_path}: record_file must name the published file and its MD5")
-    elif (
-        record_path.is_file() and hashlib.md5(record_path.read_bytes()).hexdigest() != record["md5"]
-    ):
+    elif not record_path.is_file():
+        problems.append(f"{record_path}: the publication record's file is missing")
+    elif hashlib.md5(record_path.read_bytes()).hexdigest() != record["md5"]:
         problems.append(
             f"{record_path}: no longer the publication record's file "
             f"(MD5 differs from {record['md5']})"

@@ -93,6 +93,46 @@ def pytest_unconfigure(config):
         os.environ.update(_saved.pop("env"))
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _no_overhead_measurement():
+    """The suite takes no overhead measurement (`serve-published-papers`, 21 November
+    2026: the measurement is not a build step, and `make build` runs the suite).
+
+    The evaluation harness gets one fixed, in-band result instead: Paper 2's published
+    figures, as its record states them. Its tests pin properties of the code, and
+    the band logic has its own tests that substitute their own results. Session-scoped
+    so it is in place before module-scoped fixtures run `poc.evaluate.run()`. A real
+    measurement is `make evaluation`, or a test marked `measures`, which runs only
+    with `AAP_MEASURE=1`."""
+    try:
+        from poc import evaluate
+        from poc.sandbox.bench import BenchResult
+    except ImportError:
+        yield
+        return
+    published = BenchResult(
+        compilation_ms=32.78,
+        instantiation_ms=0.041,
+        crossing_ms=0.0462,
+        parse_invocation_ms=0.085,
+        generate_invocation_ms=0.229,
+        parse_crossings=1,
+        generate_crossings=3,
+    )
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(evaluate, "measure", lambda *_a, **_k: published)
+        yield
+
+
+def pytest_collection_modifyitems(config, items):
+    if os.environ.get("AAP_MEASURE") == "1":
+        return
+    skip = pytest.mark.skip(reason="takes a real overhead measurement; set AAP_MEASURE=1")
+    for item in items:
+        if "measures" in item.keywords:
+            item.add_marker(skip)
+
+
 @pytest.fixture(autouse=True)
 def _repo_git_through_pygit2(monkeypatch):
     """Every git question code under test asks goes to libgit2, not the binary."""

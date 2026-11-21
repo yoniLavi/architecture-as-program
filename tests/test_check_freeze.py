@@ -53,9 +53,28 @@ def paper(request, tmp_path):
 
 
 def test_every_published_paper_is_guarded():
-    """Papers 1, 2 and 3 are published; each is served, so each is held to its marker."""
-    names = {Path(p).name for p in check_freeze.PUBLISHED_PAPERS}
-    assert {"01-vision", "02-demonstrator", "03-generation"} <= names
+    """Every paper whose marker says it is published is in the guard's list, so a
+    paper published later is held to its store the day its marker is committed."""
+    marked = {
+        d.relative_to(ROOT).as_posix()
+        for d in (ROOT / "papers").iterdir()
+        for name in check_freeze.MARKERS
+        if (d / name).is_file() and json.loads((d / name).read_text()).get("status") == "published"
+    }
+    assert marked == set(check_freeze.PUBLISHED_PAPERS)
+    assert {"papers/01-vision", "papers/02-demonstrator", "papers/03-generation"} <= marked
+
+
+def test_a_missing_record_file_fails_even_if_unlisted(paper):
+    """The record PDF is checked by name from record_file, not only via artifacts."""
+    marker_path = paper / _marker_name(paper)
+    marker = json.loads(marker_path.read_text())
+    pdf = marker["record_file"]["path"]
+    (paper / "published" / pdf).unlink()
+    del marker["artifacts"][pdf]
+    marker_path.write_text(json.dumps(marker))
+    problems = check_freeze.published_problems(paper)
+    assert any("record's file is missing" in p for p in problems)
 
 
 @pytest.mark.parametrize("real", PUBLISHED, ids=lambda p: p.name)

@@ -1910,7 +1910,8 @@ def serialise(ev: Evaluation) -> str:
     return json.dumps(data, indent=2, sort_keys=False) + "\n"
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    argv = [] if argv is None else argv  # the CLI passes sys.argv[1:]
     if not available():
         print(
             "error: the component tier is unavailable (wasmtime not installed).\n"
@@ -1920,12 +1921,12 @@ def main() -> int:
         )
         return 1
 
-    if sys.argv[1:] == ["--pins-only"]:
+    if argv == ["--pins-only"]:
         # Every pin, no measurement, no artifact: what `make build` runs.
         run(measure=False)
         print("Evaluation pins hold (no measurement taken, no artifact written).")
         return 0
-    if sys.argv[1:]:
+    if argv:
         print("usage: python -m poc.evaluate [--pins-only]", file=sys.stderr)
         return 2
 
@@ -1978,4 +1979,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

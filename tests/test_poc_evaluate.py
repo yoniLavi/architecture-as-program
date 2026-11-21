@@ -176,6 +176,70 @@ def test_a_pins_only_run_takes_no_measurement(monkeypatch):
         serialise(ev)
 
 
+@sandboxed
+def test_the_pins_only_cli_measures_nothing_and_writes_nothing(monkeypatch, tmp_path):
+    """What `make build` runs: `python -m poc.evaluate --pins-only`."""
+    import poc.evaluate as evaluate
+
+    def refuse(*_a, **_k):
+        raise AssertionError("--pins-only must not measure")
+
+    paths = ("ARTIFACT_PATH", "DATA_PATH", "TRACE_HOST_PATH", "TRACE_CONFINED_PATH")
+    for name in paths:
+        monkeypatch.setattr(evaluate, name, tmp_path / name)
+    monkeypatch.setattr(evaluate, "measure_within_band", refuse)
+    assert evaluate.main(["--pins-only"]) == 0
+    assert not list(tmp_path.iterdir())
+
+
+@sandboxed
+def test_the_pins_only_cli_fails_on_a_broken_pin(monkeypatch):
+    import poc.evaluate as evaluate
+
+    corrupted = _corpus_with("launder_trust", expected=ACCEPTED, reason=None)
+    monkeypatch.setattr(evaluate, "CORPUS", corrupted)
+    monkeypatch.setattr(evaluate.run, "__defaults__", (corrupted,))
+    with pytest.raises(EvaluationError, match="diverged"):
+        evaluate.main(["--pins-only"])
+
+
+@sandboxed
+def test_an_unknown_argument_is_a_usage_error():
+    assert main(["--measure-less"]) == 2
+
+
+@sandboxed
+def test_a_pins_only_run_runs_every_check(monkeypatch):
+    """Dropping the measurement drops nothing else: every check the full run makes,
+    the pins-only run makes too."""
+    import poc.evaluate as evaluate
+
+    called = []
+    for name in ("check", "check_derivations", "check_controls", "check_traces", "check_escapes"):
+        real = getattr(evaluate, name)
+        monkeypatch.setattr(
+            evaluate, name, lambda *a, _n=name, _r=real, **k: called.append(_n) or _r(*a, **k)
+        )
+    evaluate.run(measure=False)
+    assert sorted(called) == sorted(
+        ["check", "check_derivations", "check_controls", "check_traces", "check_escapes"]
+    )
+
+
+def test_the_suite_takes_no_overhead_measurement():
+    """`make build` runs the suite, and the measurement is not a build step: the
+    harness's `measure` is conftest's fixed result unless AAP_MEASURE=1."""
+    import os
+
+    import poc.evaluate as evaluate
+    from poc.sandbox import bench
+
+    if os.environ.get("AAP_MEASURE") == "1":
+        pytest.skip("measuring on request")
+    assert evaluate.measure is not bench.measure
+    assert evaluate.measure().crossing_ms == pytest.approx(0.0462)
+
+
 def test_a_pins_only_run_still_fails_on_a_broken_pin():
     """Dropping the measurement must not drop a pin: the corpus check runs first."""
     corrupted = _corpus_with("launder_trust", expected=ACCEPTED, reason=None)
@@ -317,6 +381,7 @@ def test_both_artifacts_come_from_one_run():
     that neither is re-measured: the crossing figure the paper typesets is the
     same one the artifact prints."""
     ev = run()
+    assert ev.bench is not None
     artifact = render(ev.outcomes, ev.bench, ev.injection, ev.escapes, ev.derivations)
     payload = json.loads(serialise(ev))
 

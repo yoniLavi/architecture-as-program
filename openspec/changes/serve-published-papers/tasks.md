@@ -42,7 +42,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   *Done, by the fallback:* the publication build's web copies are not recoverable (no CI
   artifact is kept, and the Zenodo record holds only the PDF). They were rendered once
   with pandoc 3.11 from the source, which is unchanged since `0576a5d`, as are its
-  graphs, screenshot and the 82 bib entries it cites. The seven measurement strings
+  graphs, screenshot and the 81 bib entries it cites. The seven measurement strings
   and four machine fields were read by pattern from the record PDF's text, not typed, and
   each was checked to appear in the stored Markdown and HTML. The store holds what the
   HTML references: two graph SVGs and one screenshot (no diagram SVG: Paper 2's HTML
@@ -66,9 +66,10 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   pin, no benchmark, no artifact. `make evaluation` is unchanged and still enforces the band;
   `paper2-draft` depends on it. A `figures` target keeps the shared SVGs that the deprecated
   root HTML alias resolves against. Two tests: a pins-only run never measures, and it still
-  fails on a broken pin. *Not changed:* tests that call `run()` with no argument, such as
-  `test_paper2_figures_pinned.py`, still take a measurement. They never enforce the band,
-  so a slow machine cannot fail them.
+  fails on a broken pin. The suite `make build` runs takes no measurement either (added
+  after 5.1's review; see finding A1): `tests/conftest.py` gives the harness a fixed,
+  in-band result, and the one test that measures directly is marked `measures` and runs
+  only with `AAP_MEASURE=1`.
 
 ## 4. Documentation
 
@@ -78,5 +79,53 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 
 ## 5. Verification
 
-- [ ] 5.1 Two read-only subagents (conformance, adversarial) check the change before the
+- [x] 5.1 Two read-only subagents (conformance, adversarial) check the change before the
   archive, as `AGENTS.md` requires. Findings recorded here.
+  Both ran on 21 November 2026 against `080c148`. Neither found anything blocking.
+  **Independently confirmed:**
+  - Every checksum and record MD5 holds, and each served directory equals its store.
+  - `make -n -B paper2 paper3` runs only copies.
+  - Paper 3's web copies re-render byte-identically.
+  - Paper 2's stored Markdown matches the record PDF word for word outside the
+    bibliography (page numbers and captions aside), every number included.
+  - `--pins-only` runs every pin the full run does, and no draft is deployed.
+
+  The author pre-approved acting on the findings (21 November 2026).
+  - **C1, should-fix.** `main()` read `sys.argv`, so three tests failed under `pytest
+    <paths>`. *Fixed:* `main(argv=None)`; the CLI passes `sys.argv[1:]`.
+  - **C2 / A-note.** No test ran the `--pins-only` CLI, and the pins-only test passed on
+    the corpus check alone. *Fixed:* four tests:
+    - the CLI measures nothing and writes nothing;
+    - the CLI fails on a broken pin;
+    - an unknown argument is a usage error;
+    - a spy shows the pins-only run calls all five checks.
+  - **C3 / A1, should-fix.** The suite inside `make build` still benchmarked (task 3.3's
+    note claimed "never enforce the band", but `within_envelope` is pinned).
+    *Fixed rather than reworded:*
+    - `tests/conftest.py` stubs `poc.evaluate.measure` session-wide with Paper 2's
+      published figures;
+    - `test_overhead_is_measured_and_reported_against_the_envelope` is marked `measures`
+      and skipped unless `AAP_MEASURE=1`;
+    - a test holds the stub in place.
+  - **C4 / A3.** The deprecated root alias's figures come from the living graphs, and its
+    screenshot is not deployed at the site root (as before this change). *Kept:* the
+    Makefile comment that overstated it is corrected. The aliases are deprecated, and the
+    graphs match the store today.
+  - **C5 / A2, should-fix.** Stale text in `proposal.md`'s status and `AGENTS.md`
+    (evaluation "on every build", the band "fails the build", `make build`'s outputs).
+    *Fixed.*
+  - **C6.** `PUBLISHED_PAPERS` was hand-listed, held by a `<=` test. *Fixed:* the test
+    now requires every paper with a published marker to be in the list, and the list to
+    hold nothing else.
+  - **C7 / A-note.** A record PDF missing and also delisted passed the guard silently.
+    *Fixed:* a missing record file fails, with a test.
+  - **A4, should-fix.** No spec requirement backed the benchmark decision. *Fixed:* an
+    `evaluation` delta modifies "The demonstrator ships a reproducible evaluation
+    artifact" (on demand, not on build) and adds "The build runs the evaluation's pins
+    without measuring".
+  - **A-note.** Stale `dist/` copies can survive locally, and a `.DS_Store` in a store
+    would fail the guard. *Kept:* CI starts clean, and failing on an unlisted file is the
+    guard working.
+  - **A-note.** The web copies' references are in pandoc/CSL form, unlike the PDF.
+    *Recorded* in Paper 2's `served` note.
+  - **A-note.** The bib count was 81, not 82. *Corrected* above.
