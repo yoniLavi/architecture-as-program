@@ -94,6 +94,8 @@ def test_the_call_offers_no_tools_and_keeps_no_session(fake):
     assert argv[argv.index("--tools") + 1] == ""
     assert "--no-session-persistence" in argv
     assert "--safe-mode" in argv  # no CLAUDE.md, hooks, plugins or MCP servers
+    # The event list, which alone carries the usage windows the ceiling reads.
+    assert "--verbose" in argv
     assert argv[argv.index("--model") + 1] == "haiku"
     assert argv[argv.index("--system-prompt") + 1] == "You classify."
 

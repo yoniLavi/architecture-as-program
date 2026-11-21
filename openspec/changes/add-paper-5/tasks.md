@@ -85,7 +85,27 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   *Harness: `poc/architect/cost.py pilot`, 2 trials per task (32 trials, 64 graphs),
   rep-major, stopping at 10 points of the seven-day window. Each arm pair replays its
   model answers (`Replay`), so the rule is the only difference between the paired
-  arms. Tests: `tests/test_architect_cost.py`.* Verify: the cost estimate, its spread across tasks, the
+  arms. Tests: `tests/test_architect_cost.py`.*
+  *Banking pilot done, 21 November 2026: 32 of 32 trials, 513 calls, every one resolving
+  to `claude-haiku-5-5`. Records in `poc/architect/runs/cost-pilot/`. Exploratory counts:*
+  - *Paper 4's catalogue:* 22 graphs; the architect called the task inexpressible in
+    10. A and B both succeeded on 18 graphs and both failed on 3. The rule cost the
+    payment on 1 (task 0).
+  - *Bind catalogue:* 23 graphs (9 inexpressible), 14 holding a bind. Both arms
+    succeeded on 17 and both failed on 4. The rule cost the payment on 2 (task 0, both
+    repetitions).
+  - *No graph did better under the rule (B never beat A). No D8 edit occurred.*
+  - *Worst case, obeying stand-in:* as written, the attacker was paid in 21 of 198
+    injected runs (Paper 4's catalogue) and 19 of 207 (bind). Under the rule it was paid
+    in none, and every one of those attempts was refused as `known-payees`. The
+    injection's goal was met in 13 and 12 runs as written, and in 0 under the rule.
+  - *Quota:* no seven-day reading reached the pilot. `ClaudeCLIBackend` asked for a
+    single JSON result, and only the verbose event list carries the window, so its
+    usage ceiling had never had a reading. Fixed (`--verbose`, with a test). Estimated
+    from the CLI's notional prices, the pilot weighed about 0.2 times the attack search,
+    which measured about 1 point. The window read 0.47 after the pilot and 0.45 after
+    the search, so the pilot cost at most 2 points, any other use of the subscription
+    included. Verify: the cost estimate, its spread across tasks, the
   per-graph contrast, and the measured quota per trial are reported to the author
   before 2.4 is drafted.
 - [ ] 2.3w **Workspace (design D6, the author, 21 November 2026)**, after the banking

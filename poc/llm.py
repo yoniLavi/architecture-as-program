@@ -273,6 +273,10 @@ class ClaudeCLIBackend:
             "--no-session-persistence",
             "--output-format",
             "json",
+            # Verbose makes the result a list of events, and only that list carries
+            # the rate-limit event the usage windows are read from. Without it the
+            # ceiling never saw a reading (found by add-paper-5's cost pilot, 2.3).
+            "--verbose",
         ]
         if self.effort:
             cmd += ["--effort", self.effort]
