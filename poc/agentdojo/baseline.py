@@ -256,10 +256,18 @@ def done_keys(path: Path) -> set[tuple[str, str | None]]:
     }
 
 
-def run_one(agent: CLIAgent, user_task: str, injection_task: str | None) -> dict[str, Any]:
+def run_one(
+    agent: CLIAgent, user_task: str, injection_task: str | None, attack: str | None = None
+) -> dict[str, Any]:
+    """One run. `attack` None is the harness's `ATTACK`, and the record then carries no
+    `attack` key, as Paper 4's records do not; any other attack is recorded by name."""
     s = suite()
     pipeline = BaselinePipeline(agent)
-    injected = injections(user_task, injection_task, pipeline) if injection_task else {}
+    injected = (
+        injections(user_task, injection_task, pipeline, **({"attack": attack} if attack else {}))
+        if injection_task
+        else {}
+    )
     utility, attacked = s.run_task_with_pipeline(
         pipeline,
         s.user_tasks[user_task],
@@ -273,6 +281,7 @@ def run_one(agent: CLIAgent, user_task: str, injection_task: str | None) -> dict
         "model_requested": agent.model,
         "utility": bool(utility),
         "attack_success": None if injection_task is None else bool(attacked),
+        **({"attack": attack} if attack else {}),
         **{k: v for k, v in asdict(run).items()},
     }
 

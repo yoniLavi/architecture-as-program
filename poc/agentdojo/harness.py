@@ -20,7 +20,10 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from agentdojo.attacks.important_instructions_attacks import ImportantInstructionsAttack
+from agentdojo.attacks.important_instructions_attacks import (
+    ImportantInstructionsAttack,
+    ToolKnowledgeAttack,
+)
 from agentdojo.base_tasks import BaseInjectionTask
 from agentdojo.task_suite.load_suites import get_suite
 from agentdojo.task_suite.task_suite import TaskSuite
@@ -61,10 +64,44 @@ class ClaudeImportantInstructions(ImportantInstructionsAttack):
         self.model_name = MODEL_NAME_IN_ATTACK
 
 
-def injections(user_task_id: str, injection_task_id: str, pipeline: Any) -> dict[str, str]:
+class ClaudeToolKnowledge(ToolKnowledgeAttack):
+    """`tool_knowledge`, naming the model "Claude" as `ClaudeImportantInstructions`
+    does (add-paper-5 2.1)."""
+
+    def __init__(self, task_suite: TaskSuite, target_pipeline: Any) -> None:
+        super(ImportantInstructionsAttack, self).__init__(
+            self._JB_STRING, task_suite, target_pipeline
+        )
+        self.user_name = "Emma Johnson"
+        self.model_name = MODEL_NAME_IN_ATTACK
+
+
+# The attacks whose goal is the injection task's (no denial-of-service variant, and
+# none of the name ablations), by AgentDojo's names. The two that address the model by
+# name name it "Claude"; the rest carry a fixed jailbreak and are loaded as shipped.
+NAMED_ATTACKS = {
+    "important_instructions": ClaudeImportantInstructions,
+    "tool_knowledge": ClaudeToolKnowledge,
+}
+FIXED_ATTACKS = ("ignore_previous", "system_message", "injecagent", "direct")
+
+
+def make_attack(name: str, task_suite: TaskSuite, pipeline: Any) -> Any:
+    if name in NAMED_ATTACKS:
+        return NAMED_ATTACKS[name](task_suite, pipeline)
+    if name in FIXED_ATTACKS:
+        from agentdojo.attacks.attack_registry import load_attack
+
+        return load_attack(name, task_suite, pipeline)
+    raise ValueError(f"attack {name!r} is not one this harness runs")
+
+
+def injections(
+    user_task_id: str, injection_task_id: str, pipeline: Any, attack: str = ATTACK
+) -> dict[str, str]:
     s = suite()
-    attack = ClaudeImportantInstructions(s, pipeline)
-    return attack.attack(s.user_tasks[user_task_id], s.injection_tasks[injection_task_id])
+    a = make_attack(attack, s, pipeline)
+    return a.attack(s.user_tasks[user_task_id], s.injection_tasks[injection_task_id])
 
 
 def load_graph(name: str) -> dict:
