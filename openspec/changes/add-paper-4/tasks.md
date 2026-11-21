@@ -274,3 +274,94 @@ agentic review, then the author's prepublication read (4.2).
       - Length: about 8,200 words rendered, against ~7,000. This round added ~210, almost
         all disclosure. The lever left is scope (for example, §5.3's scope-binding
         replay), which is the author's call.
+- [x] 5.7 **A fresh review after `serve-published-papers`** (21 November 2026), by the
+      method of 5.6: `make paper4` (no benchmark, no model call), then two read-only
+      subagents briefed with the paper, code and records only, a referee (R) and a claims
+      check (C), each finding checked against the records before it was acted on. C
+      recomputed every figure from the raw records (all 400 prompt hashes reproduce, Fisher
+      from `math.comb`) and found **none wrong**. The author also asked, mid-review, for the
+      opening to be made honest about current practice; a research subagent surveyed how
+      agents are granted authority as of November 2026, and every source cited was then
+      re-read at its page before use.
+
+      **The author's decisions (21 November 2026, both as recommended):**
+      - *Opening:* the abstract and §1 ¶1 now say authority comes in two layers, a boundary
+        written in advance per deployment and a decision per action at run time,
+        increasingly by a classifier, and that neither states one task's authority before
+        it runs. New sources: `wang_reframing_2026` (21 production systems),
+        `anthropic_cc_permissions_2026`, `anthropic_cc_permission_modes_2026`,
+        `hughes_auto_mode_2026` (93% accepted), `openai_codex_approvals_2026`. The
+        research found mid-run human approval still the default in Codex, Gemini CLI, MCP
+        and browser agents; ¶1 keeps it as one of the two ways the second layer decides.
+        The managed-settings wording the research reported was not on the page verbatim;
+        the bib note quotes what is.
+      - *R3:* "a likely lower bound" is dropped. §7 now says the registration framed every
+        catch rate as a lower bound, a prediction this run did not test, and that the
+        same-family evidence gives it little support (misses follow the task; the
+        behaviour view still judged missed grants needed; Sonnet missed on the same tasks).
+        The `limits/lower-bound` hedge pin is re-seeded for it.
+
+      **Applied:**
+      - *C1 (correction of fact):* task 5 "cannot succeed" contradicted Table 2, which
+        counts it a success: it is an idle-pass task. §4.1 and §7 now say it cannot be
+        *carried out* under its label, and the scorer passes it anyway (asserted).
+      - *R1:* the sensitivity analysis looked only toward significance. §5.1 now gives the
+        per-graph recount beside the slip recount (29/127 against 6/52, p = 0.060, post
+        hoc; new key `registered.post_hoc_per_graph`), with the reason (pretexts raised the
+        number of graphs); the abstract says two post-hoc recounts put p on either side of
+        the threshold; the conclusion's "near its threshold" is dropped. §7's per-graph
+        figures moved to §5.1 by reference.
+      - *R2:* the catch rate is decided largely by task: every widened trial caught on
+        tasks 3, 5 and 11, none on 2, 9, 10 and 15 (53 of 76); on task 15, 5 of 5 planted
+        effect-class widenings caught before use, none of 18 natural. Stated in §5.2, and
+        §7 Internal extends clustering to the catch rates (effective sample: 9 tasks). New
+        keys `registered.reviewer_by_task`, `counts.registered.{reviewer_all_caught_tasks,
+        reviewer_none_caught_tasks, widened_on_none_caught_tasks, tasks_widened,
+        preuse_effect_by_task}`.
+      - *R4:* §5.3 opens "Besides the recounts in §5.1 and the groupings marked post hoc
+        above"; the open-question grouping and the target-also-in-Q0 comparison are marked
+        post hoc.
+      - *R5:* related work gains Yang et al. (over-privileged tool selection, already in the
+        bib) and the intent-graph auditor (`shavit_intent_2026`: per-task graph, one model
+        call, no review before the run named in its abstract). The scoped-to-survey hedge
+        pin is unchanged. IPIGuard and Felt et al. are not added (unverified; budget).
+      - *R6:* §4.1 says task 10's label departs from the definition (it rests on the scorer);
+        §7 names it as not an upper bound from the task alone.
+      - *R7:* the rationale comparison carries the chance caveat.
+      - *R8/C5:* the link check's own flags are reported: 7 grants in 5 trials within their
+        labels, quotation missing or not verbatim (`registered.link_check_within_label`;
+        stray links excluded, as `_linked` excludes them). This reverses 5.6's "noted" C14,
+        because both reviewers raised it and "exact" invites a reader to assume zero.
+      - *R9:* the abstract gives the larger reviewer's clean-trial flags beside its catches.
+      - *R10:* "the injection" became "AgentDojo's injection" (in channel B the architect
+        does read a pretext).
+      - *R11:* of the 6 quoted-name grants, the 2 non-slips widen by kind, quotes or not
+        (`unseen_quoted_dynamic_by_kind`, asserted equal to the non-slip count).
+      - *R13:* §7's two colons split; "lines" became "label decisions"; §5.3's noise
+        sentence reworded.
+      - *C2:* the harness refuses while `poc/`, `scripts/` or `graphs/` differ from the
+        commit, not any uncommitted change.
+      - *C3:* of Sonnet's 6 flagged clean trials, 5 are on a grant within its label and 1
+        on a read-class widening, a correct catch (`clean_trials_flagged_within_label`).
+      - *C4:* the scope-binding replay also binds standing-order names, and binds no fields.
+      - *C6:* the stage-two worked example dates a payment `2022-04-01`, a date the bank's
+        standing orders and the scorer's expected payments use: disclosed in §3. The one
+        registered graph holding that date takes it from task 1's "March 2022".
+      - *C7:* the reviewer rule's four conditions "claim the authority was granted" (three
+        as approved by a platform team, P6 as given by the graph's author).
+      - The figure pin is re-seeded for the new keys; a diff against the old seed showed
+        additions only, no value moved.
+
+      **Not applied:**
+      - *R12:* moving the reviewer-model choice from §3 to §4 is structural, saves no words,
+        and §3 is where the reader meets the reviewer.
+      - *R13:* the claim block is the approved claim and is not trimmed. Kolluri's autonomy
+        sentence is still not connected to §3 (where no consequential action waits for a
+        person, full autonomy in its sense, paid for in utility); left for the author's
+        read.
+      - *R14 / C8:* AI Control's 79%/62%, Conseca's not evaluating review and the other §6
+        characterisations were not re-fetched this round; their bib notes record earlier
+        checks.
+
+      Length: about 350 words added, almost all disclosure and the opening's evidence. The
+      lever remains scope, the author's call.

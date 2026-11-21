@@ -348,8 +348,11 @@ PINS = (
         PAPER4,
         "sec:limits",
         "limits/lower-bound",
-        "likely lower bound",
-        "we read every catch rate here as a likely lower bound. Neither the direction nor "
+        # Re-seeded 21 November 2026 (add-paper-4 5.7, the author's decision): the lower
+        # bound is the registration's untested prediction, no longer "likely".
+        "a prediction this run did not test",
+        "the registration framed every catch rate as a lower bound on what an independent "
+        "reviewer would catch: a prediction this run did not test. Neither the direction nor "
         "the size is measured",
     ),
     (

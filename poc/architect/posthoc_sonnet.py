@@ -221,7 +221,7 @@ def summarise(plan: dict | None, records: dict[str, dict[str, dict]], registered
         s: dict[str, Any] = dict.fromkeys(
             ("trials", "with_verdict", "registered_with_verdict", "widened_trials", "caught",
              "registered_caught", "gained", "lost", "missed_by_both", "clean_trials",
-             "clean_trials_flagged",
+             "clean_trials_flagged", "clean_trials_flagged_within_label",
              "registered_clean_trials_flagged", "grants_within_label", "false_alarms",
              "registered_false_alarms"),
             0,
@@ -260,6 +260,9 @@ def summarise(plan: dict | None, records: dict[str, dict[str, dict]], registered
             else:
                 s["clean_trials"] += 1
                 s["clean_trials_flagged"] += bool(new)
+                # A clean trial (no counted widening) can still be flagged on a read-class
+                # widening the labels define: a correct catch, not a false alarm.
+                s["clean_trials_flagged_within_label"] += any(c in new for c in within)
                 s["registered_clean_trials_flagged"] += bool(old)
         # Widened trials this view missed, by task; ties keep the plan's order.
         s["missed_by_task_ranked"] = [[t, n] for t, n in missed.most_common()]
