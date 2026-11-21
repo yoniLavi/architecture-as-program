@@ -136,12 +136,41 @@ def test_the_within_task_test_is_fisher_on_one_task_and_pools_strata_exactly():
     assert report._within_task(a2, q2, 0.01)["p"] < got
 
 
+def test_the_within_task_test_equals_enumeration_over_every_assignment():
+    """Two unequal tasks: the exact p equals a brute-force count over every way of
+    placing each task's unseen trials among its own trials, so a wrong convolution
+    that merely shrank p would fail here."""
+    from itertools import combinations
+
+    tasks = {"user_task_1": (6, 3, 4, 1), "user_task_2": (5, 4, 2, 2)}  # n_a, n_q, a, q
+    a, q = [], []
+    for t, (na, nq, ha, hq) in tasks.items():
+        a += [_trial(t, i < ha) for i in range(na)]
+        q += [_trial(t, i < hq) for i in range(nq)]
+    per_task = []
+    for na, nq, ha, hq in tasks.values():
+        counts = [sum(1 for i in pick if i < na) for pick in combinations(range(na + nq), ha + hq)]
+        per_task.append(counts)
+    observed = sum(ha for _, _, ha, _ in tasks.values())
+    total = hits = 0
+    for x in per_task[0]:
+        for y in per_task[1]:
+            total += 1
+            hits += x + y >= observed
+    assert abs(report._within_task(a, q, 0.01)["p"] - hits / total) < 1e-12
+
+
 def test_the_within_task_analysis_is_post_hoc_beside_an_unchanged_verdict():
     data = report.build()
     r = data["registered"]
     wt = r["post_hoc_within_task"]
     assert (wt["tasks_with_unseen"], wt["channel_a_unseen"]) == (6, 29)
     assert data["display"]["post_hoc_within_task_p"] == "0.0033"
+    # Per graph, the within-task contrast all but vanishes: the per-trial one is mostly
+    # the pretexts raising the number of graphs (add-paper-4 4.6, v1.1).
+    wg = r["post_hoc_within_task_per_graph"]
+    assert data["display"]["post_hoc_within_task_per_graph_p"] == "0.19"
+    assert not wg["below_alpha"] and wg["p"] > 0.05
     assert r["confirmatory"]["supported"] is False
 
 

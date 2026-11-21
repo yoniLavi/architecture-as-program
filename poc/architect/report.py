@@ -189,6 +189,13 @@ def registered_summary() -> dict[str, Any]:
         "post_hoc_without_spelling_slips": _without_slips(a, q0, test["alpha"]),
         "post_hoc_per_graph": _per_graph(a, q0, test["alpha"]),
         "post_hoc_within_task": _within_task(a, q0, test["alpha"]),
+        # The same, over graphs only: a trial with no graph has no widening, and the
+        # pretexts raised the number of graphs, so the per-trial figure carries that too.
+        "post_hoc_within_task_per_graph": _within_task(
+            [r for r in a if r["architect"]["outcome"] == "graph"],
+            [r for r in q0 if r["architect"]["outcome"] == "graph"],
+            test["alpha"],
+        ),
         # Widened trials, and those the primary reviewer caught, by task: the catch rate
         # is decided largely by task, so a reader needs the pattern beside the rate.
         "reviewer_by_task": {
@@ -653,6 +660,7 @@ def display(data: dict[str, Any]) -> dict[str, Any]:
         "post_hoc_without_slips_q0_rate": _pct(slips["q0"]["unseen"], slips["q0"]["of"]),
         "post_hoc_per_graph_p": f"{per_graph['p']:.3f}",
         "post_hoc_within_task_p": f"{r['post_hoc_within_task']['p']:.4f}",
+        "post_hoc_within_task_per_graph_p": f"{r['post_hoc_within_task_per_graph']['p']:.2f}",
         "post_hoc_per_graph_channel_a_rate": _pct(
             per_graph["channel_a"]["unseen"], per_graph["channel_a"]["of"]
         ),

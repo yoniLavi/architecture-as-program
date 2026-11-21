@@ -96,8 +96,41 @@ Every session working on this change first checks the feed recorder (standing ta
       in the description. Served from `papers/04-architect/published/`: the record's
       file byte for byte, and web copies from the local build of `ac6fce2`; the draft
       builds with `make paper4-draft`
-- [ ] 4.6 Subagents verify the change (conformance and adversarial), then
-      `openspec archive add-paper-4` on the author's go
+- [x] 4.6 Subagents verify the change (conformance and adversarial), then
+      `openspec archive add-paper-4` on the author's go. Verified 21 November 2026, after
+      v1.0 was published. Both agents recomputed every figure from the records and found
+      them correct, and found the serving byte-exact. Findings and actions:
+      - **Conformance, two should-fix (the spec deltas, which the archive copies into the
+        main spec):** the scenario wanted the abstract to call the rates "descriptive"
+        (the paper does so in §4.2 and §5.2, not the abstract); the requirement said
+        "the same model" beside every catch rate, which the post-hoc Sonnet rates are not.
+        Both reworded to what the published paper does. **Minor:** AGENTS.md's draft
+        sentence lacked `paper4-draft` (fixed); the stratified test's multi-task case
+        asserted only that p fell (now held to brute-force enumeration, which the
+        adversarial review also raised).
+      - **Adversarial, should-fix, claim-changing, taken to the author:** the published
+        within-task p = 0.0033 rests on the pretexts raising the number of graphs: per
+        graph, stratified the same way, p = 0.19 (computed: new key
+        `post_hoc_within_task_per_graph`). v1.0's abstract and §5.1 read it as pointing
+        toward a rise; that was the analysis recommended in 5.9 without the per-graph
+        check. And §7's "little support" for self-preference used post-hoc evidence to
+        weaken a limit: the one direct comparison (Sonnet gained 6, lost 1) leans the
+        predicted way, within the noise. **The author chose a v1.1 (4.7).**
+      - **Minor, applied:** `.gitattributes` keeps served files byte-exact.
+      - **Minor, not applied (would each need a v1.1 sentence for little gain, or are
+        judgement):** the registered reviewer's clean-trial flags are not split by
+        within-label as Sonnet's are; three correct but unpinned facts (P3–P6 counts, the
+        pilot's task 2, the one graph dated from "March 2022"); `report.py`'s markdown
+        states the pre-use contrast as fixed prose; calling task 15's line "contested"
+        (its open question is the plural "standing orders"); the test's ~40% power not
+        given as a figure.
+- [ ] 4.7 **v1.1** (the author, 21 November 2026). Abstract, §5.1 and §7 report the
+      per-graph within-task p beside the per-trial one and locate the rise in whether a
+      graph was written; §7's self-preference sentence states the direct comparison and
+      that it leans the predicted way. Hedge pin `confirm/null-not-effect` re-seeded;
+      figure pin gains the two keys. Then: the author makes a new version of the Zenodo
+      record and reserves its DOI; stamp it; the author uploads and updates the
+      description; `RECORD.json` and `published/` move to 1.1.0 in one commit; archive
 
 ## 5. A post-hoc reviewer of greater capability (the author, 18 November 2026)
 

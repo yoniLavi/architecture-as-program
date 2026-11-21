@@ -53,8 +53,9 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 ## 3. The paper
 
 - [ ] 3.1 `papers/05-…/proposal.typ` with a title block and no DOI, its corpus entry in
-  `papers/README.md`, and the Makefile target. Verify: `scripts/check-corpus-citations.py`
-  refuses a stamp while Paper 4 is unpublished.
+  `papers/README.md`, the Makefile target, and a `citations.bib` entry for Paper 4 with
+  its DOI (10.5281/zenodo.24422566). Verify: `scripts/check-corpus-citations.py` passes
+  with Paper 4 cited, and fails on a fixture citing a corpus paper with no marker.
 - [ ] 3.2 Draft, every figure interpolated from `dist/grants.json`, the registered result
   first and stated exactly as registered, each pinned limit in the same paragraph as its
   claim (D3).
@@ -68,5 +69,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 
 ## 5. Publication
 
-- [ ] 5.1 After Paper 4 is published: stamp the DOI, publish, and commit `RECORD.json`.
+- [ ] 5.1 The author reserves the DOI; stamp it, publish on the author's go, commit
+  `RECORD.json` and serve the paper from `published/` in Paper 4's pattern (the record's
+  PDF byte for byte, checked against the local build).
 - [ ] 5.2 `make build` and `make spec-check` green; archive.

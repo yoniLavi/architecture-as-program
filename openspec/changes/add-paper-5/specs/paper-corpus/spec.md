@@ -18,9 +18,9 @@ Every figure in the grants paper, counts of things in the data included, SHALL b
 - **WHEN** a committed record changes a figure the paper states
 - **THEN** the rebuilt paper states the new figure, with no edit to its text
 
-### Requirement: The grants paper is not stamped before Paper 4 is published
-The grants paper SHALL NOT carry a DOI while Paper 4 has no publication marker, because a published paper cites no unpublished work.
+### Requirement: The grants paper cites only published corpus papers
+The grants paper SHALL cite Papers 2 and 4 by their published DOIs, and SHALL NOT carry a DOI while any corpus paper it cites has no publication marker, because a published paper cites no unpublished work.
 
-#### Scenario: A stamp before Paper 4
-- **WHEN** a DOI is added to the grants paper while Paper 4 has no `RECORD.json`
+#### Scenario: A stamp citing an unpublished corpus paper
+- **WHEN** a DOI is added to the grants paper while a corpus paper it cites has no `RECORD.json` or `PUBLISHED.json`
 - **THEN** the corpus citation check fails the build

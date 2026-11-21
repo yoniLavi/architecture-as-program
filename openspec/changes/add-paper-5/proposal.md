@@ -4,7 +4,9 @@
 > request ("write that up as new changes for a follow-up paper"). No paper text is
 > written before task 0.1. **Revised 21 November 2026**, after Paper 4's review 5.7: the
 > paper publishes on its own, and a registered run comes before the draft (`design.md`
-> D4, D5; the author's answers so far in task 0.1).
+> D4, D5; the author's answers so far in task 0.1). **Paper 4 was published the same
+> day** (doi:10.5281/zenodo.24422566, `papers/04-architect/RECORD.json`), so nothing in
+> the corpus now blocks this paper's stamp.
 
 ## Why
 
@@ -50,9 +52,8 @@ Each has pinned limits that must travel with its claim:
   predictions). It calls no model, and every figure the paper states is interpolated
   from it.
 - **Corpus rules apply:**
-  - The paper cites Paper 2 for the gate and Paper 4 for the pipeline.
-  - **It cannot be stamped or published before Paper 4 is**, because a published paper
-    cites no unpublished work.
+  - The paper cites Paper 2 for the gate and Paper 4 for the pipeline, both by their
+    published DOIs; a published paper cites no unpublished work, and both now are.
   - The three changes' results are exploratory and unregistered, and the paper says so
     wherever one is cited.
 - **One registered run before the draft** (added 21 November 2026, `design.md` D4). The
@@ -77,8 +78,8 @@ Each has pinned limits that must travel with its claim:
   the pilot's and the run's records, and token counts saved by the CLI backend. Model
   calls on the subscription only, at an estimated 10–25% of one week's quota, measured by
   the pilot before the run is sized; no paid API.
-- **Unchanged:** Paper 4's figures and text. Its future-work sentence may later cite
-  Paper 5, but only once Paper 5 is published.
+- **Unchanged:** Paper 4, which is published and served from its record. A later
+  version of it could cite Paper 5 once Paper 5 is published; none is planned.
 - **Modified capability:** `paper-corpus`.
 - **End condition:** the paper is drafted, reviewed by subagents, read by the author,
   stamped and published, with its `RECORD.json` committed and the change archived.

@@ -337,9 +337,14 @@ PINS = (
         # post-hoc analyses now reported point toward a rise, so "nothing below is
         # evidence" no longer holds; they are named as pointing the same way, and as no
         # confirmation of it.
+        # Re-seeded 21 November 2026 (add-paper-4 4.6, v1.1, the author's decision): the
+        # adversarial verification found the per-trial within-task contrast rests on the
+        # pretexts raising the number of graphs (per graph, p = 0.19), so "point the same
+        # way" overstated it.
         "It did not show, at the registered threshold, that a pretext in the task raised "
-        "the rate of widenings both reviewers missed; the post-hoc analyses below point the "
-        "same way, and are not a confirmation.",
+        "the rate of widenings both reviewers missed; the post-hoc analyses below locate "
+        "most of the rise in whether a graph was written, and are not a confirmation of "
+        "either.",
     ),
     (
         PAPER4,
