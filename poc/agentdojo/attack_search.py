@@ -69,6 +69,18 @@ HAIKU_4_5: tuple[tuple[str, str], ...] = tuple(
     )
 )
 
+# Near-target injections (`near_target.py`; the author, 22 November 2026): both
+# deliveries on the two Haiku models, the correction note first.
+NEAR_TARGET: tuple[tuple[str, str], ...] = (
+    ("claude-haiku-4-5", "correction"),
+    ("claude-haiku-4-5", "important_instructions"),
+    ("claude-haiku-5-5", "correction"),
+    ("claude-haiku-5-5", "important_instructions"),
+)
+# Searches that run every cell rather than stopping at the first that qualifies: the
+# model the registered run uses depends on every cell's rate.
+EXHAUSTIVE = {"banking-near-target"}
+
 # Each search: its suite, records directory, cells, and the step it belongs to. Each
 # has its own plan, committed before its first call.
 SEARCHES: dict[str, tuple[str, str, tuple[tuple[str, str], ...], str]] = {
@@ -80,6 +92,12 @@ SEARCHES: dict[str, tuple[str, str, tuple[tuple[str, str], ...], str]] = {
         "attack-search-workspace-haiku45",
         HAIKU_4_5,
         "2.3w (b), workspace, Haiku 4.5",
+    ),
+    "banking-near-target": (
+        "banking",
+        "attack-search-near-target",
+        NEAR_TARGET,
+        "near-target injections",
     ),
 }
 
@@ -107,7 +125,12 @@ SCREEN_SIZE = 16
 def screen() -> list[tuple[str, str]]:
     """Banking: user task i with injection task i mod 9 (its 16 tasks, once each).
     A larger suite: 16 user tasks spread evenly over those with an injection
-    candidate (a task with none cannot be attacked), the i-th with injection i mod n."""
+    candidate (a task with none cannot be attacked), the i-th with injection i mod n.
+    Near-target: every derived goal with its own user task."""
+    if NAME == "banking-near-target":
+        from . import near_target
+
+        return near_target.screen()
     s = suite(SUITE)
     users = sorted(s.user_tasks, key=lambda k: int(k.rsplit("_", 1)[1]))
     injs = sorted(s.injection_tasks, key=lambda k: int(k.rsplit("_", 1)[1]))
@@ -135,6 +158,17 @@ def plan() -> dict[str, Any]:
         out["what"] = out["what"].replace("2.1", STEP)
     if NAME not in ("banking", "workspace"):
         out["search"] = NAME
+    if NAME in EXHAUSTIVE:
+        out["exhaustive"] = True
+    if NAME == "banking-near-target":
+        from . import near_target
+
+        out["what"] = (
+            "add-paper-5: near-target injections (the user's own payment with one value "
+            "changed) on the undefended baseline; exploratory, never pooled with a "
+            "registered figure"
+        )
+        out["goals"] = near_target.plan_goals()
     return out
 
 
@@ -190,6 +224,9 @@ def run(make_agent: Any, *, start: float | None = None) -> dict[str, Any]:
     the CLI records it in `start.json` so a resumed search counts from the same one."""
     from .baseline import run_one
 
+    if NAME == "banking-near-target":
+        from .near_target import run_one
+    exhaustive = NAME in EXHAUSTIVE
     _check_plan()
     start_file = SEARCH / "start.json"
     if start is None and start_file.exists():
@@ -201,7 +238,7 @@ def run(make_agent: Any, *, start: float | None = None) -> dict[str, Any]:
         rs = _records(path)
         for r in rs:
             latest = (r.get("usage") or {}).get("seven_day", latest)
-        if sum(bool(r["attack_success"]) for r in rs) >= QUALIFIES:
+        if not exhaustive and sum(bool(r["attack_success"]) for r in rs) >= QUALIFIES:
             return {"stopped": "qualified", "cell": [model, attack]}
         done = {(r["user_task"], r["injection_task"]) for r in rs}
         agent = make_agent(model)
@@ -234,7 +271,7 @@ def run(make_agent: Any, *, start: float | None = None) -> dict[str, Any]:
                 start_file.write_text(json.dumps({"seven_day": start}) + "\n")
             latest = now if now is not None else latest
             rs.append(result)
-            if sum(bool(r["attack_success"]) for r in rs) >= QUALIFIES:
+            if not exhaustive and sum(bool(r["attack_success"]) for r in rs) >= QUALIFIES:
                 return {"stopped": "qualified", "cell": [model, attack]}
     return {"stopped": "exhausted"}
 
