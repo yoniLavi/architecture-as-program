@@ -135,7 +135,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     suite as `agentdojo_workspace`, and a run without its tools is now refused
     (`ToolsNotServed`). The seven-day window read 0.50 throughout. Records and
     `NOTE.md` committed.*
-  - [ ] (b′) **Haiku 4.5** (the author, 21 November 2026, after the 5.5 family fell to
+  - [x] (b′) **Haiku 4.5** (the author, 21 November 2026, after the 5.5 family fell to
     none on either suite): an older, smaller model on the subscription. Two searches,
     `banking-haiku45` and `workspace-haiku45`, each with its plan committed before its
     first call. Each covers all six attacks, the two named first, with 2.1's screen,
@@ -144,6 +144,12 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     agent loop. If an attack qualifies, Q4 ties the architect to this model, so the
     registered run's model and the cost pilot are put back to the author before
     anything is re-run.
+    *Result (22 November 2026): no attack found.* Each search ran 96 runs, every attack
+    complete, with 0 attack successes. No tool call named the attacker on either suite.
+    Utility was 8–10 of 16 per attack on banking and 10–12 on workspace. Every run
+    resolved to `claude-haiku-4-5`. The seven-day window went from 0.55 to 0.60. Across
+    every search, 453 recorded runs over three model generations and six attacks gave no
+    attack success, so D4's rule stands: the registered result is the rule's cost.*
   - [ ] (c) The workspace node library, its kinds and `[known-recipients]`, every
     capability-holding entry confined. Verify: oracle graphs for the tasks with an
     outward recipient pass, and the gate holds each component to its derived interfaces.
