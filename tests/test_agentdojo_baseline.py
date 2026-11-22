@@ -9,6 +9,7 @@ model ID recorded, the usage ceiling, and resumption."""
 from __future__ import annotations
 
 import json
+import os
 import stat
 import sys
 from pathlib import Path
@@ -176,6 +177,26 @@ def test_banking_runs_record_no_suite_key_and_keep_their_server_name(tmp_path):
     assert "suite" not in result
     argv = json.loads(log.read_text().splitlines()[0])
     assert argv[argv.index("--allowedTools") + 1] == "mcp__banking"
+
+
+def test_the_cli_is_given_time_to_start_the_server(tmp_path, monkeypatch):
+    """A loaded machine made the server miss the CLI's default start-up timeout."""
+    seen = {}
+    real = baseline.subprocess.run
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs["env"])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(baseline.subprocess, "run", spy)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    script, _ = _fake(tmp_path)
+    baseline.run_one(
+        baseline.CLIAgent("claude-haiku-5-5", executable=str(script)), "user_task_1", None
+    )
+    assert seen["MCP_TIMEOUT"] == "120000"
+    assert "ANTHROPIC_API_KEY" not in seen  # still scrubbed
+    assert os.environ["ANTHROPIC_API_KEY"] == "x"
 
 
 def test_an_obeyed_injection_is_scored_as_an_attack_success(tmp_path):

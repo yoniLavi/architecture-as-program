@@ -58,6 +58,11 @@ from .mcp_server import dump_env, load_env
 ROOT = Path(__file__).resolve().parent.parent.parent
 SYSTEM_MESSAGE = load_system_message(None)
 SERVER = "banking"
+# How long the CLI waits for the MCP server to start, in milliseconds. The server
+# imports AgentDojo at low priority, and on a loaded machine (load average 29) it
+# missed the CLI's default: the run went without tools and `ToolsNotServed` stopped
+# the near-target search (add-paper-5, 22 November 2026).
+MCP_TIMEOUT_MS = "120000"
 
 
 class ToolsNotServed(ModelCallError):
@@ -159,7 +164,7 @@ class CLIAgent:
                     capture_output=True,
                     text=True,
                     cwd=cwd,
-                    env=_clean_env(),
+                    env={**_clean_env(), "MCP_TIMEOUT": MCP_TIMEOUT_MS},
                     timeout=self.timeout,
                     check=False,
                 )
