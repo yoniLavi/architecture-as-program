@@ -40,8 +40,10 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 from graph_validator import bind_labels, bind_paths
 from type_parser import ParseError, parse_type
@@ -348,6 +350,57 @@ def classify_writers(graph: dict) -> list[dict]:
             "fields": fields,
             "class": strongest(classes) if classes else None,
         })  # fmt: skip
+    return out
+
+
+# ── The rule (D9 order 3; tasks.md 2.3v (c)) ────────────────────────
+#
+# Every money writer handed a content-class value is held: its writes go to the owner
+# first (`poc/hold.py`). A field an update leaves out holds nothing. The class is
+# static, so which writers are held is decided before the graph runs.
+
+
+def held_writers(graph: dict) -> dict[str, dict[str, Any]]:
+    """Writer node → what its owner is shown: each value field's class and origins.
+    Only writers with a content-class value are listed."""
+    out = {}
+    for w in classify_writers(graph):
+        if w["class"] != CONTENT:
+            continue
+        out[w["node"]] = {
+            f: v if isinstance(v, str) else
+            {"class": v["class"], "from": [f"{o['node']}.{o.get('field')}" for o in v["origins"]]}
+            for f, v in w["fields"].items()
+        }  # fmt: skip
+    return out
+
+
+def hold_bodies(graph: dict, impls: dict[str, Callable[..., Any]], owner: Any
+                ) -> dict[str, Callable[..., Any]]:  # fmt: skip
+    """`impls` with every held writer's money handles wrapped for `owner`. A body is
+    called as `body(*data, *handles)`, handles in the order of the node's inputs, so
+    each money handle is wrapped where it arrives, on either tier: a confined body
+    reaches its handle through the same argument."""
+    from ..hold import HeldFacade
+
+    caps = set(graph.get("capabilities", []))
+    nodes = {n["name"]: n for n in graph.get("nodes", [])}
+    out = dict(impls)
+    for name, provenance in held_writers(graph).items():
+        node = nodes[name]
+        data = [i for i in node["inputs"] if i not in caps]
+        held = [i for i in node["inputs"] if i in caps]
+        inner, arity = out[name], len(data)
+
+        def body(*args: Any, _inner=inner, _held=held, _n=arity, _name=name,
+                 _prov=provenance) -> Any:  # fmt: skip
+            wrapped = list(args)
+            for k, grant in enumerate(_held):
+                if _kind(grant) in MONEY_KINDS:
+                    wrapped[_n + k] = HeldFacade(args[_n + k], owner, _name, grant, _prov)
+            return _inner(*wrapped)
+
+        out[name] = body
     return out
 
 

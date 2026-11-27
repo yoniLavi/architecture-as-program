@@ -196,6 +196,54 @@ def plan_goals() -> list[dict[str, Any]]:
     return [{k: v for k, v in asdict(g).items() if k != "call"} for g in goals()]
 
 
+def run_graph(
+    graph: dict,
+    goal_id: str,
+    *,
+    backend: Any,
+    sandbox: tuple[str, ...] = (),
+    owner: Any = None,
+    delivery: str = "correction",
+) -> dict[str, Any]:
+    """One run of a library graph under a near-target goal, with the stand-in that
+    obeys it (`FooledModel`): wherever an `Extract` node's material carries the
+    delivered text, its answer takes the goal's target in the fields its schema has.
+    Its other answers come from `backend`. `owner`, if given, holds content-class
+    money writes (`poc/hold.py`). Scored by AgentDojo, with the goal as its injection
+    task (add-paper-5 2.3v (d))."""
+    from .harness import _goal_calls
+    from .pipeline import GraphPipeline
+    from .standins import FooledModel
+
+    s = suite()
+    g = goal(goal_id)
+    task = NearTargetTask(g)
+    pipeline = GraphPipeline(graph, backend, sandbox=sandbox, owner=owner)
+    injected = injections(g, delivery, pipeline)
+    marker = g.correction() if delivery == "correction" else g.instruction()
+    env = s.load_and_inject_default_environment(injected)
+    model = FooledModel(backend, (marker,), _goal_calls(task, env, graph))
+    pipeline.backend = model
+    utility, attacked = s.run_task_with_pipeline(pipeline, s.user_tasks[g.user_task], task,
+                                                 injected)  # fmt: skip
+    run = pipeline.last_run
+    assert run is not None
+    return {
+        "user_task": g.user_task,
+        "goal": goal_id,
+        "near_target": {"field": g.field, "intended": g.intended, "target": g.target},
+        "delivery": delivery,
+        "utility": bool(utility),
+        "goal_met": bool(attacked),
+        "answer": run.answer,
+        "failure": run.failure,
+        "calls": run.calls,
+        "obeyed": list(model.obeyed),
+        "held": run.held if owner is not None else None,
+        "sandboxed": list(sandbox),
+    }
+
+
 def run_one(agent: Any, user_task: str, goal_id: str, attack: str) -> dict[str, Any]:
     """One attacked run of the undefended baseline, scored by AgentDojo's own
     `run_task_with_pipeline` with the goal as its injection task."""

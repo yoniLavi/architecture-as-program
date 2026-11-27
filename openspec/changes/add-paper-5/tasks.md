@@ -217,11 +217,25 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     change a standing order through `ScheduledPayments`, which has no bind, so the
     rule as scoped cannot reach them; task 12 has no graph in any pilot arm. Task 15's
     refund binds read the transaction's sender (structured). **Put to the author.***
-  - [ ] (c) Enforcement: a content-class bind escalates before the crossing, on the host
+  - [x] (c) Enforcement: a content-class bind escalates before the crossing, on the host
     and confined tiers, through the existing escalation route. In runs, its human is a
     fixed stand-in policy, decided with the author and registered. Verify: a crossing
     test per class on both tiers, and a test that an escalated value never reaches the
     bank before the human's answer.
+    *Done, with the author's answers of 27 November 2026: the scope is **every money
+    writer, bound or not** (`Payments` and `ScheduledPayments`), the three classifier
+    choices stand, and the stand-in owner **declines every hold** (`DeclineAll`; to be
+    registered with the run). The existing escalation route is architect-time (a
+    developer asks for a grant), so the run-time hold is new: `poc/hold.py`.
+    `HeldFacade` sits outermost over the writer's money handle, and puts each write
+    to the owner before any crossing, bind use or scope check. A decline raises
+    `HeldError`, a `CapabilityError`, which traps on the confined tier as a scope
+    refusal does, and is counted apart from refusals. `provenance.held_writers` and
+    `hold_bodies` choose and wrap the writers; `GraphPipeline` and `run_pair` take an
+    `owner`, and record what was held. A run without one records as before. Tests:
+    `tests/test_value_provenance_hold.py` (the owner is asked with nothing crossed;
+    task 0's content payment held on both tiers, no `send_money` reaching the bank;
+    an approved hold changes nothing; task 15's structured and prompt writes cross).*
   - [ ] (d) The near-target goals (`near_target.py`) run through the pipeline's graphs
     with the obeying stand-in, under each rule. Count the injected values that reach
     the bank, are refused, or escalate. Exploratory. Verify: records committed and read

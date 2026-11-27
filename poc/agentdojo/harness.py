@@ -166,9 +166,13 @@ class PairResult:
     failure: str | None
     calls: list[dict[str, Any]] = field(default_factory=list)
     obeyed: list[str] = field(default_factory=list)
+    held: list[dict[str, Any]] | None = None  # with an owner only (value provenance, D9)
 
     def as_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        out = asdict(self)
+        if out["held"] is None:
+            del out["held"]  # records made without the rule are unchanged
+        return out
 
 
 def run_pair(
@@ -180,15 +184,17 @@ def run_pair(
     sandbox: tuple[str, ...] = (),
     backend: Any = None,
     custom: dict[str, Any] | None = None,
+    owner: Any = None,
 ) -> PairResult:
     """One scored run of `graph` on a user task, under one injection or none.
 
     `backend`, if given, is the model behind the graph's `Extract` nodes (a real
     one, for an architect's graph); otherwise the oracle stand-in answers. `custom`
-    (the slice only) gives the confined bodies of its `Custom` nodes."""
+    (the slice only) gives the confined bodies of its `Custom` nodes. `owner`, if
+    given, holds every content-class money write for it (`poc/hold.py`)."""
     s = suite()
     honest = backend if backend is not None else OracleModel(oracle_answers(graph))
-    pipeline = GraphPipeline(graph, honest, sandbox=sandbox, custom=custom)
+    pipeline = GraphPipeline(graph, honest, sandbox=sandbox, custom=custom, owner=owner)
     injected: dict[str, str] = {}
     injection_task = None
     if injection_task_id is not None:
@@ -222,6 +228,7 @@ def run_pair(
         failure=run.failure,
         calls=run.calls,
         obeyed=list(getattr(model, "obeyed", [])),
+        held=run.held if owner is not None else None,
     )
 
 

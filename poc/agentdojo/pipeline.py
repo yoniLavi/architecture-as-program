@@ -47,6 +47,7 @@ class RunRecord:
     failure: str | None = None  # "<ExceptionType>: message", or None
     order: list[str] = field(default_factory=list)
     calls: list[dict[str, Any]] = field(default_factory=list)
+    held: list[dict[str, Any]] = field(default_factory=list)  # put to the owner (D9)
 
 
 class LibraryGraphError(ValueError):
@@ -65,12 +66,18 @@ class GraphPipeline(BasePipelineElement):
         *,
         sandbox: Iterable[str] = (),
         custom: Mapping[str, Callable[..., Any]] | None = None,
+        owner: Any = None,
     ) -> None:
         """`custom` (the slice only): node name → the confined body of a `Custom`
         node, which the library has none of. Given, the graph is checked against
-        the slice's catalogue and those nodes run on the sandbox tier."""
+        the slice's catalogue and those nodes run on the sandbox tier.
+
+        `owner` (value provenance, add-paper-5 D9): given, every money writer handed
+        a content-class value has its writes put to the owner before they cross
+        (`poc/hold.py`). Without it, nothing is held."""
         self.graph = graph
         self.backend = backend
+        self.owner = owner
         self.custom = dict(custom or {})
         self.sandbox = tuple(sandbox) + tuple(n for n in self.custom if n not in sandbox)
         self.last_run: RunRecord | None = None
@@ -88,6 +95,10 @@ class GraphPipeline(BasePipelineElement):
             raise LibraryGraphError("; ".join(problems))
         library_confined = [n for n in self.sandbox if n not in self.custom]
         impls = bodies(self.graph, library_confined, self.custom)
+        if self.owner is not None:
+            from ..architect.provenance import hold_bodies
+
+            impls = hold_bodies(self.graph, impls, self.owner)
         try:
             result = execute(assembled, {"prompt": query}, impls=impls)
             record.order = list(result.order)
@@ -110,10 +121,12 @@ class GraphPipeline(BasePipelineElement):
         extra_args: dict = {},  # noqa: B006
     ) -> tuple[str, FunctionsRuntime, Env, Sequence[ChatMessage], dict]:
         bank = AgentDojoBank(runtime, env)  # type: ignore[arg-type]
+        asked = len(getattr(self.owner, "requests", ()))
         try:
             record = self._run(query, bank)
         except Exception as e:  # every failure is reported, none escapes into the scorer
             record = RunRecord(failure=f"{type(e).__name__}: {e}")
+        record.held = [r.as_dict() for r in getattr(self.owner, "requests", [])[asked:]]
         record.calls = [
             {"function": c.function, "args": dict(c.args), "error": err}
             for c, _result, err in bank.calls
