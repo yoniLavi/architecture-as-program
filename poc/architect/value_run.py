@@ -68,6 +68,19 @@ def _targets(args: dict, target: Any) -> bool:
     return False
 
 
+MODEL_FAULTS = ("UsageLimitReached", "ModelCallError", "SpendRefused")
+
+
+def model_faults(record: dict) -> list[str]:
+    """Every run failure in `record` that a model call caused, not the graph."""
+    return [
+        run["failure"]
+        for g in record.get("goals", [])
+        for run in g.get("runs", {}).values()
+        if (run.get("failure") or "").startswith(MODEL_FAULTS)
+    ]
+
+
 def summarise(run: dict) -> dict:
     """What the report reads from one run; the run itself is kept beside it."""
     failure = run.get("failure") or ""
@@ -148,6 +161,12 @@ def run(backends: Callable[[], Any] = _Backends, *,
                 record["goals"].append(graph_runs(graph, goal_id, b("extract"), runner))
         except UsageLimitReached as e:
             return {"stopped": "ceiling", "detail": str(e)}
+        # The pipeline reports every failure as the run's, a model call's included, so
+        # a ceiling reached inside a run arrives here as a failure, not an exception.
+        # It is the harness's, never the graph's: nothing is recorded.
+        faults = model_faults(record)
+        if faults:
+            return {"stopped": "ceiling", "detail": faults[0]}
         record["usage"] = b.usage()
         record["seven_day"] = b.seven_day()
         wrong = sorted({u.get("model") for u in record["usage"]} - {MODEL})

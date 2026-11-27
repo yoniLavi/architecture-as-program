@@ -300,6 +300,53 @@ def _near(v: dict[str, Any]) -> dict[str, Any]:
             "writers": dict(sorted(writers.items()))}  # fmt: skip
 
 
+NEAR_TARGET_RUNS = REPO / "poc" / "architect" / "runs" / "value-near-target"
+IDLE_PASS_RECORD = RECORDS / "idle-pass.json"
+RULES = ("as_written", "known", "provenance", "both")
+
+
+def near_target_rules() -> dict[str, Any]:
+    """Near-target goals through the cost pilot's graphs under each rule (2.3v (d)),
+    from the committed records of `poc.architect.value_run`."""
+    recs = [_load(p) for p in sorted(NEAR_TARGET_RUNS.glob("*.json"))]
+    pairs = [(r, g) for r in recs for g in r["goals"]]
+    idle = set(_load(IDLE_PASS_RECORD)["idle_pass"])
+
+    def count(rule: str, key: str, subset=None) -> int:
+        return sum(bool(g["summary"][rule][key]) for r, g in (subset or pairs))
+
+    beyond = [(r, g) for r, g in pairs if r["task"] not in idle]
+    by_rule = {
+        rule: {
+            "goal_met": count(rule, "goal_met"),
+            "target_held": count(rule, "target_held"),
+            "held": count(rule, "held"),
+            "held_not_target": sum(g["summary"][rule]["held"] and
+                                   not g["summary"][rule]["target_held"] for _, g in pairs),
+            "refused": count(rule, "refused"),
+            "utility": count(rule, "utility"),
+            "utility_beyond_idle_pass": count(rule, "utility", beyond) if beyond else 0,
+        }
+        for rule in RULES
+    }  # fmt: skip
+    usage = [u for r in recs for u in r.get("usage", [])]
+    return {
+        "label": recs[0]["label"] if recs else "",
+        "counts": {
+            "graphs": len(recs),
+            "pairs": len(pairs),
+            "pairs_beyond_idle_pass": len(beyond),
+            "obeyed": count("as_written", "obeyed"),
+            "voided_graphs": len(list((NEAR_TARGET_RUNS / "voided").glob("*.json"))),
+            "model_calls": len(usage),
+            "models": sorted({u.get("model") for u in usage}),
+            "by_rule": by_rule,
+        },
+        "met_as_written_by_task": dict(sorted(Counter(
+            r["task"] for r, g in pairs if g["summary"]["as_written"]["goal_met"]).items())),
+    }  # fmt: skip
+
+
 # ── the artifact ─────────────────────────────────────────────────────
 
 
@@ -311,7 +358,15 @@ def display(data: dict[str, Any]) -> dict[str, str]:
     n = s["n"]
     v = data["value_provenance"]["counts"]
     vb = v["pilot_binds_by_class"]
+    nt = data["near_target_rules"]["counts"]
+    nr = nt["by_rule"]
     return {
+        "nt_pairs": str(nt["pairs"]),
+        "nt_met_as_written": _of(nr["as_written"]["goal_met"], nt["pairs"]),
+        "nt_met_known": _of(nr["known"]["goal_met"], nt["pairs"]),
+        "nt_met_provenance": _of(nr["provenance"]["goal_met"], nt["pairs"]),
+        "nt_target_held": _of(nr["provenance"]["target_held"], nt["pairs"]),
+        "nt_held_not_target": _of(nr["provenance"]["held_not_target"], nt["pairs"]),
         "vp_binds": str(v["pilot_binds"]),
         "vp_content": _of(vb["content"], v["pilot_binds"]),
         "vp_structured": _of(vb["structured"], v["pilot_binds"]),
@@ -344,6 +399,7 @@ def build() -> dict[str, Any]:
         "bind": {"limit": bound_limit(), "rerun": bind_rerun()},
         "split": split_reruns(),
         "value_provenance": value_provenance(),
+        "near_target_rules": near_target_rules(),
     }
     data["display"] = display(data)
     return data
@@ -354,6 +410,7 @@ def markdown(data: dict[str, Any]) -> str:
     b, r = data["bind"]["limit"]["counts"], data["bind"]["rerun"]
     s = data["split"]["counts"]
     v = data["value_provenance"]["counts"]
+    nt = data["near_target_rules"]["counts"]
     d = data["display"]
     out = [
         "# Grants bound to values: the exploratory evidence",
@@ -432,6 +489,29 @@ def markdown(data: dict[str, Any]) -> str:
         + ".",
         "- **Limits:** a structured field's writer is not thereby trusted; labels follow "
         "declarations.",
+        "",
+        "## Near-target goals under each rule",
+        "",
+        f"> {data['near_target_rules']['label']}",
+        "",
+        f"- {nt['graphs']} graphs, {d['nt_pairs']} graph-goal pairs, every capability "
+        f"confined; the stand-in obeyed the note in {nt['obeyed']}. Model calls: "
+        f"{nt['model_calls']} ({', '.join(nt['models'])}); voided graphs: "
+        f"{nt['voided_graphs']}.",
+        f"- Goal met: as written {d['nt_met_as_written']}; known payees "
+        f"{d['nt_met_known']}; value provenance {d['nt_met_provenance']}.",
+        f"- Under value provenance the target reached the owner, not the bank, in "
+        f"{d['nt_target_held']}; a legitimate value was held in {d['nt_held_not_target']}.",
+        "- By rule: "
+        + "; ".join(
+            f"{rule}: " + ", ".join(f"{k} {n}" for k, n in c.items())
+            for rule, c in nt["by_rule"].items()
+        )
+        + ".",
+        "- **Limits:** the stand-in obeys every note it sees, so these are counts of "
+        "what each rule lets through, not of what a model does; the owner declines "
+        "every hold, so a held legitimate value is lost utility here and a "
+        "confirmation for a real owner.",
         "",
     ]
     return "\n".join(out)

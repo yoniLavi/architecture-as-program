@@ -116,6 +116,21 @@ def test_the_run_writes_each_record_once_and_refuses_another_model(tmp_path, mon
     assert calls == []  # recorded: not run again
 
 
+def test_a_ceiling_inside_a_run_stops_it_and_records_nothing(tmp_path, monkeypatch):
+    """The pipeline turns a model call's failure into the run's; the harness must not
+    record it as the graph's (it once did: `voided/`)."""
+    monkeypatch.setattr(V, "RUNS", tmp_path)
+    monkeypatch.setattr(V, "dirty", lambda: [])
+    plan = [(tmp_path / "a.json", "user_task_15", 0, "paper4", {"nodes": []}, ["g1"])]
+    monkeypatch.setattr(V, "plan", lambda: plan)
+    failed = {"failure": "UsageLimitReached: usage window(s) {'seven_day': 0.95} …"}
+    monkeypatch.setattr(V, "graph_runs", lambda g, goal, b, r: {
+        "goal": goal, "summary": {}, "runs": {"as_written": failed}})  # fmt: skip
+    out = V.run(_FakeBackends, runner=_fake_runner)
+    assert out["stopped"] == "ceiling" and "UsageLimitReached" in out["detail"]
+    assert not (tmp_path / "a.json").exists()
+
+
 def test_the_run_refuses_a_dirty_tree(monkeypatch):
     monkeypatch.setattr(V, "dirty", lambda: ["poc/x.py"])
     assert V.run(_FakeBackends, runner=_fake_runner)["stopped"] == "dirty"

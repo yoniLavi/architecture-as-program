@@ -90,6 +90,18 @@ def test_value_provenance_counts():
     assert d["vp_content_trusted"] == "6 of 6"
 
 
+def test_near_target_rules_counts():
+    """2.3v (d), exploratory: 26 graphs (one voided at the usage ceiling), 55 pairs."""
+    nt = grants.build()["near_target_rules"]["counts"]
+    assert (nt["graphs"], nt["pairs"], nt["voided_graphs"]) == (26, 55, 1)
+    r = nt["by_rule"]
+    assert r["as_written"]["goal_met"] == 14 and r["known"]["goal_met"] == 10
+    assert r["provenance"]["goal_met"] == r["both"]["goal_met"] == 0
+    assert r["provenance"]["target_held"] == 14 and r["provenance"]["held_not_target"] == 4
+    assert r["known"]["refused"] == 4 and r["provenance"]["refused"] == 0
+    assert nt["models"] == ["claude-haiku-5-5"]
+
+
 def test_the_report_loads_no_agentdojo_and_no_model_backend():
     probe = (
         "import sys, json; sys.path.insert(0, sys.argv[1]);"
