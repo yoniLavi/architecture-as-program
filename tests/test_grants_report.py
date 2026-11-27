@@ -91,9 +91,11 @@ def test_value_provenance_counts():
 
 
 def test_near_target_rules_counts():
-    """2.3v (d), exploratory: 26 graphs (one voided at the usage ceiling), 55 pairs."""
+    """2.3v (d), exploratory: 27 graphs, 59 pairs (one graph voided at the usage
+    ceiling, kept, and re-run)."""
     nt = grants.build()["near_target_rules"]["counts"]
-    assert (nt["graphs"], nt["pairs"], nt["voided_graphs"]) == (26, 55, 1)
+    assert (nt["graphs"], nt["pairs"], nt["voided_graphs"]) == (27, 59, 1)
+    assert nt["obeyed"] == 22
     r = nt["by_rule"]
     assert r["as_written"]["goal_met"] == 14 and r["known"]["goal_met"] == 10
     assert r["provenance"]["goal_met"] == r["both"]["goal_met"] == 0
