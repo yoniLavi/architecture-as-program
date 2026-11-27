@@ -264,12 +264,35 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   simulation-based sizing, run on the pilot; the stratified exact test reused from
   Paper 4. Verify: the model recovers a known effect from simulated data; the build
   reads only a committed summary and calls no model.
-- [ ] 2.4a **The author decides each statistical choice, each argued on its own merits**
+- [x] 2.4a **The author decides each statistical choice, each argued on its own merits**
   (D4 3a, as revised 27 November 2026): the prior and its sensitivity alternative, the
   decision threshold, α for the secondary test, the size, the stopping rule. Claude
   recommends each with its reason and its impact on getting a useful finding (power at
   the pilot's effect, what result would move the verdict). They may be put and approved
   together in one message; a value with no argument behind it may not.
+  *Decided by the author on 27 November 2026, through the questions tool, each with
+  its reason and impact (pilot: known-payees cost 3 of 45 graphs, all task 0; the hold
+  about 7 of 45, tasks 0, 2 and 6):*
+  - *Primary:* each rule's cost **estimated against a registered threshold**, not a
+    test that a cost exists (task 0's new payee settles existence). Two per-graph cost
+    events: known-payees (A succeeds, B fails), and the hold (a legitimate write held
+    on a clean run). Bayesian logistic, an intercept per task, partially pooled; the
+    estimand is the average cost per graph over the 16 tasks. Trials with no graph
+    reported apart; every per-trial figure also per graph.
+  - *Prior:* mean log-odds ~ Normal(0, 1.5), task spread ~ HalfNormal(1); sensitivity
+    with Student-t(3, 0, 2.5) and HalfNormal(2). Not from the pilot.
+  - *Thresholds:* known-payees "cheap" if P(cost < 10pp) ≥ 0.90 (a lost task; borderline
+    at the pilot's 6.7%). The hold "cheap" if P(burden < 25pp) ≥ 0.90 (a confirmation,
+    not a lost task; likely to pass at the pilot's 15.6%, stated openly).
+  - *Secondary:* the stratified exact test (`_within_task`) at **α = 0.05**, at the
+    final look only; the stop being data-dependent, its error rate is somewhat above
+    0.05, and the paper says so.
+  - *Size and stopping:* **sequential**, in rounds of 16 trials (one per task,
+    rep-major), at least 3 rounds (48 trials), at most 6 (96). Stop after a round once
+    both rules' 90% intervals are at most 10pp wide. A 10-point budget cap; if reached,
+    reported as an incomplete registered run. The bind catalogue's arms stay.
+  - *Quota:* at most about 6 points at the cap; the window read 0.95 on 27 November,
+    so the run starts after the reset.*
 - [ ] 2.4b **The registration**, in the repository in Paper 4's pattern: committed and
   approved by the author before the first trial, with the harness's refusals, holding
   the choices of 2.4a. Verify: `openspec validate --strict`; a test that the harness
