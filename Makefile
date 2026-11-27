@@ -219,7 +219,7 @@ $(DIST)/slice.md: $(SLICE_RECORDS) $(ARCHITECT_RECORDS) | $(DIST)
 # Paper 5's evidence (openspec/changes/add-paper-5 1.1): the bind, split and provenance
 # records, rendered into dist/grants.{md,json}. Stdlib-only, imports no AgentDojo (the
 # static payee count is read from its committed record), and calls no model.
-GRANTS_RECORDS := $(wildcard poc/slice/grants.py poc/slice/runs/bind/*.json poc/slice/runs/split/*.json poc/agentdojo/records/known-payee-plans.json poc/agentdojo/records/bound-oracle-plans.json poc/agentdojo/records/payee-count.json poc/agentdojo/predictions/known-payees.json)
+GRANTS_RECORDS := $(wildcard poc/slice/grants.py poc/slice/runs/bind/*.json poc/slice/runs/split/*.json poc/agentdojo/records/known-payee-plans.json poc/agentdojo/records/bound-oracle-plans.json poc/agentdojo/records/payee-count.json poc/agentdojo/records/value-provenance.json poc/agentdojo/predictions/known-payees.json)
 $(DIST)/grants.md: $(GRANTS_RECORDS) | $(DIST)
 	$(PY) -m poc.slice.grants $(DIST)
 

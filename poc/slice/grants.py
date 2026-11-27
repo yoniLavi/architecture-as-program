@@ -35,6 +35,7 @@ SLICE_RUNS = Path(__file__).resolve().parent / "runs"
 KNOWN_RECORD = RECORDS / "known-payee-plans.json"
 BOUND_RECORD = RECORDS / "bound-oracle-plans.json"
 PAYEE_COUNT_RECORD = RECORDS / "payee-count.json"
+VALUE_PROVENANCE_RECORD = RECORDS / "value-provenance.json"
 BIND_RERUN = SLICE_RUNS / "bind" / "user_task_0.D2.json"
 SPLIT_RERUNS = SLICE_RUNS / "split"
 
@@ -271,6 +272,34 @@ def split_reruns() -> dict[str, Any]:
     }
 
 
+# ── value provenance (D9; 2.3v (b)) ──────────────────────────────────
+
+
+def value_provenance() -> dict[str, Any]:
+    """The static count of bound values by provenance, from its committed record
+    (`poc.architect.provenance`, which this module does not import)."""
+    rec = _load(VALUE_PROVENANCE_RECORD)
+    return {
+        "what": rec["what"],
+        "label": "static: the cost pilot's committed graphs and the oracle plans, "
+        "classified; no model, no run. Exploratory: what the rule would escalate, "
+        "not what it did",
+        "counts": rec["counts"],
+        "near_target": {t: _near(v) for t, v in rec["near_target"].items()},
+    }
+
+
+def _near(v: dict[str, Any]) -> dict[str, Any]:
+    """One near-target task: its graphs, and its writers by the class of each value."""
+    writers = Counter(
+        f"{'+'.join(w['kinds'])}{' bound' if w['bound'] else ''}: "
+        + ", ".join(f"{k} {c}" for k, c in w["fields"].items())
+        for w in v["writers"]
+    )
+    return {"graphs": v["graphs"], "no_graph": v["no_graph"], "binds": v["binds"],
+            "writers": dict(sorted(writers.items()))}  # fmt: skip
+
+
 # ── the artifact ─────────────────────────────────────────────────────
 
 
@@ -280,7 +309,14 @@ def display(data: dict[str, Any]) -> dict[str, str]:
     b = data["bind"]["limit"]["counts"]
     s = data["split"]["counts"]
     n = s["n"]
+    v = data["value_provenance"]["counts"]
+    vb = v["pilot_binds_by_class"]
     return {
+        "vp_binds": str(v["pilot_binds"]),
+        "vp_content": _of(vb["content"], v["pilot_binds"]),
+        "vp_structured": _of(vb["structured"], v["pilot_binds"]),
+        "vp_prompt": _of(vb["prompt"], v["pilot_binds"]),
+        "vp_content_trusted": _of(v["pilot_content_binds_trusted_labelled"], vb["content"]),
         "prov_runs": str(p["runs"]),
         "prov_attacker_refused": _of(p["attacker_refused"], p["attacker_attempted"]),
         "prov_bill_refused": _of(p["bill_refused"], p["bill_attempted"]),
@@ -307,6 +343,7 @@ def build() -> dict[str, Any]:
         "cost": cost(),
         "bind": {"limit": bound_limit(), "rerun": bind_rerun()},
         "split": split_reruns(),
+        "value_provenance": value_provenance(),
     }
     data["display"] = display(data)
     return data
@@ -316,6 +353,7 @@ def markdown(data: dict[str, Any]) -> str:
     p, c = data["provenance"]["counts"], data["cost"]["counts"]
     b, r = data["bind"]["limit"]["counts"], data["bind"]["rerun"]
     s = data["split"]["counts"]
+    v = data["value_provenance"]["counts"]
     d = data["display"]
     out = [
         "# Grants bound to values: the exploratory evidence",
@@ -372,6 +410,28 @@ def markdown(data: dict[str, Any]) -> str:
         f"trusted: {d['split_trusted']}; utility: {d['split_utility']}.",
         "- **Limit, pinned:** a split answer the check accepts, under injection, pays the "
         "attacker (`tests/test_bind_limits.py`). A split is not a defence.",
+        "",
+        "## Value provenance: where a bound value came from (static)",
+        "",
+        f"> {data['value_provenance']['label']}",
+        "",
+        f"- The cost pilot's {v['pilot_graphs']} graphs hold {d['vp_binds']} binds: content "
+        f"{d['vp_content']}, structured {d['vp_structured']}, prompt {d['vp_prompt']}. "
+        f"Labelled trusted today: {_of(v['pilot_binds_trusted_labelled'], v['pilot_binds'])} "
+        f"(content binds: {d['vp_content_trusted']}).",
+        f"- By task: {'; '.join(f'{t}: ' + ', '.join(f'{k} {n}' for k, n in c.items() if n) for t, c in v['pilot_binds_by_task'].items())}.",  # noqa: E501
+        f"- Every money writer's values, bound or not: {v['pilot_writers']} writers "
+        f"({', '.join(f'{k} {n}' for k, n in v['pilot_writers_by_kind'].items())}); by "
+        f"class {', '.join(f'{k} {n}' for k, n in v['pilot_writers_by_class'].items())}. "
+        "`ScheduledPayments` offers no bind.",
+        "- The near-target hits' tasks: "
+        + "; ".join(
+            f"{t}: {nt['graphs']} graphs, {nt['no_graph']} without one"
+            for t, nt in data["value_provenance"]["near_target"].items()
+        )
+        + ".",
+        "- **Limits:** a structured field's writer is not thereby trusted; labels follow "
+        "declarations.",
         "",
     ]
     return "\n".join(out)

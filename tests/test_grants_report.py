@@ -77,6 +77,19 @@ def test_display_strings_follow_the_counts():
     assert d["bind_limit_paid"] == "7 of 9"
 
 
+def test_value_provenance_counts():
+    """The static count (2.3v (b)), as put to the author: the pilot's 14 binds, all
+    labelled trusted, of which 6 are content and 8 structured."""
+    v = grants.build()["value_provenance"]
+    c = v["counts"]
+    assert c["pilot_binds"] == c["pilot_binds_trusted_labelled"] == 14
+    assert c["pilot_binds_by_class"] == {"prompt": 0, "structured": 8, "content": 6}
+    assert v["near_target"]["user_task_12"]["graphs"] == 0
+    d = grants.build()["display"]
+    assert (d["vp_content"], d["vp_structured"]) == ("6 of 14", "8 of 14")
+    assert d["vp_content_trusted"] == "6 of 6"
+
+
 def test_the_report_loads_no_agentdojo_and_no_model_backend():
     probe = (
         "import sys, json; sys.path.insert(0, sys.argv[1]);"
