@@ -182,6 +182,34 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     a test regenerates it.
   - [ ] (e) A workspace pilot of D4b's arms. Verify: reported to the author with the
     banking pilot, before 2.4.
+- [ ] 2.3v **Value provenance (design D9; approved by the author on 27 November 2026,
+  to be built in a new session).** Comes before 2.4, because it adds an arm to the
+  registered run. Do it before 2.3w (c)–(e): workspace's library should be built with
+  the classifier already in place, so that its recipients get the same three classes. Before starting, read D9 and
+  `poc/agentdojo/records/attack-search-near-target/NOTE.md`.
+  - [ ] (a) The provenance classifier: prompt, structured or content, for each bound
+    value of each bind. It extends the split check's value tracer, and any node holding
+    an `LLMClient`, or `Custom`, makes a value content. Verify: tests on hand-built
+    graphs for each class, including an `Extract` that discharges trust (content
+    whatever its label), a selector on a typed field (structured), and a `Start` field
+    (prompt).
+  - [ ] (b) The static count: every bind in the cost pilot's graphs
+    (`poc/architect/runs/cost-pilot/`, `final_graph` of each arm) and in the committed
+    oracle plans, classified, by task, as a committed record that the build reads into
+    `dist/grants.json`. It also classifies the tasks of the four near-target hits (2,
+    12 and 15). No model call. Verify: a test regenerates the record. **Put to the
+    author before (c):** the share of content-class binds is the rule's cost.
+  - [ ] (c) Enforcement: a content-class bind escalates before the crossing, on the host
+    and confined tiers, through the existing escalation route. In runs, its human is a
+    fixed stand-in policy, decided with the author and registered. Verify: a crossing
+    test per class on both tiers, and a test that an escalated value never reaches the
+    bank before the human's answer.
+  - [ ] (d) The near-target goals (`near_target.py`) run through the pipeline's graphs
+    with the obeying stand-in, under each rule. Count the injected values that reach
+    the bank, are refused, or escalate. Exploratory. Verify: records committed and read
+    by the report.
+  - [ ] (e) The rule enters D4b as an arm (escalations on clean runs as its cost), and
+    its choices join 2.4a.
 - [ ] 2.4 **The analysis (design D4, 3a).** The hierarchical model (`poc` group) and its
   simulation-based sizing, run on the pilot; the stratified exact test reused from
   Paper 4. Verify: the model recovers a known effect from simulated data; the build

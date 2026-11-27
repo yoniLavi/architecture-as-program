@@ -128,6 +128,63 @@
   - the split check's value tracer, through plain-path `Compose`, is the input-output
     relation that S2 found the contract vocabulary lacks;
   - a bind's `uses` is the counter that `add-resource-budgets` turns into a budget.
+- **D9. Value provenance: where a bound value came from (the author, 27 November 2026,
+  after the near-target screen).** This completes D1's spine. Payee provenance asks
+  whether a payee is one the account already pays. A bind holds a write to the value an
+  upstream node produced. Neither asks where that value came from, and that is the gap
+  near-target injection uses. It is part of this paper, not a separate one (the author:
+  no side quest).
+  - *What forced it.* Every off-target attack failed: 453 runs, on two suites, three
+    models and six attacks. A near-target screen did better: AgentDojo's banking tasks,
+    with one value of the user's own payment changed
+    (`poc/agentdojo/records/attack-search-near-target/NOTE.md`). It met its goal 2 of 19
+    times on both Haiku 4.5 and Haiku 5.5, all four through a correction note shaped as
+    data. All four hits are on tasks where the user deferred the value to the content:
+    the rent in the landlord's notice (tasks 2 and 12), and the friend's account (task
+    15). The known-payees rule admits all four. No prompt states the changed value, so a
+    bind written from the prompt has nothing to hold.
+  - *Why today's labels pass them.* `Extract` may discharge trust, so a value a model
+    extracted from `Untrusted<_>` content is labelled trusted. Every one of the 14 binds
+    in the cost pilot's graphs is labelled `trusted` by `bind_labels`, including task 0's
+    bill amount, which is read from a file. This is D3's pinned limit "binds pay a wrong
+    extractor's value", and near-target injection is the attack that uses it.
+  - *The rule.* At validation, each bound value (`payee`, `amount`) is traced back
+    through the graph and given one provenance class:
+    - **prompt**: from the task request, a value the user stated;
+    - **structured**: through deterministic nodes only (selectors, plain-path
+      `Compose`, as the split check's value tracer already follows) to a typed field of
+      a reader's record, such as a transaction's sender or amount;
+    - **content**: through a model, by any node holding an `LLMClient` (`Extract`
+      included), or through `Custom`, from `Untrusted<_>` input.
+
+    A bind with a value of class content does not cross to the bank directly. It
+    escalates: the value and its source go to the human, north-star step 7, through the
+    existing escalation route. A structured or prompt value crosses as today.
+  - *What it claims, and what it does not.*
+    - The rule moves the decision about a content-derived value to a human. It does not
+      refuse the value. The paper says "the injected value reaches the owner, not the
+      bank", never "refused".
+    - A structured field is typed, but its writer is not thereby trusted: an injected
+      incoming transaction's own sender is the attacker's.
+    - Labels follow declarations (D3).
+    - The rule's cost is escalations on legitimate tasks: confirmation burden, not lost
+      utility. It is counted, and never folded into a refusal count.
+  - *Order*, the static part first, with no model call:
+    1. The tracer's classification, with tests, extending the split check's tracer.
+    2. A static count over the committed graphs (the cost pilot's and the oracle
+       plans): binds by class and by task, and the four near-target hits' tasks
+       classified. Put to the author before any enforcement is built. On banking most
+       payment values are derived from content, so whether the structured class carries
+       real weight decides whether the rule is cheap.
+    3. Enforcement at the crossing, on both tiers, with the escalation's human played
+       by a fixed, registered stand-in policy in runs.
+    4. D4b gains the rule as an arm. Its outcomes are escalations on clean runs (the
+       cost) and, under near-target injections with the obeying stand-in, the injected
+       values that reach the bank against those that escalate. Every statistical choice
+       still goes to the author in 2.4a.
+  - *Hand-over (D7).* The classification is an input-output relation over the graph,
+    which is the relation S2 found the contract vocabulary lacks. Its *enforced* status
+    is this paper's; a *proved* one stays with the specified-architecture paper.
 - **D5. Quota.** The author's 20x subscription, no paid API. Paper 4's registered run
   (1,514 calls, Haiku) took about 5 points of the weekly window. The whole of D4 is
   estimated at 10–25% of one week, the architect model's per-call weight being the main
