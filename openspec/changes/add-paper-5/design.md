@@ -50,9 +50,14 @@
        (stop at that precision or at a cap) may be registered, never invented later.
      - *The sampler* lives in the `poc` dependency group; the build reads only the
        committed posterior summary, stays stdlib-only and calls no model.
-     - *Every statistical choice is put to the author separately*, each with its
-       reason: the prior, the decision threshold, α, the size and the stopping rule.
-       None is approved as part of a bundle.
+     - *Every statistical choice is argued on its own merits* (the author, 27 November
+       2026, revising "separately"): the prior, the decision threshold, α, the size and
+       the stopping rule. Claude considers each first and recommends a value with its
+       reason, and states its impact on whether the run can give a useful finding (for
+       α and the size, the power at the pilot's effect estimate; for the prior and
+       threshold, what result would move the verdict). The author then decides. The
+       choices may be put, and approved, together in one message. What is ruled out is
+       a value with no argument behind it, as Paper 4's α = 0.01 was.
   4. **The run**, at low priority on the subscription, resuming after a usage-ceiling
      stop, with no edit to `poc/`, `scripts/` or `graphs/` while it runs.
 - **D4b. The registered run measures the cost (revised 21 November 2026, the author's

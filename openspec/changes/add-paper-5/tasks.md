@@ -232,9 +232,12 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   simulation-based sizing, run on the pilot; the stratified exact test reused from
   Paper 4. Verify: the model recovers a known effect from simulated data; the build
   reads only a committed summary and calls no model.
-- [ ] 2.4a **The author decides each statistical choice separately**, each put with its
-  reason: the prior and its sensitivity alternative, the decision threshold, α for the
-  secondary test, the size, the stopping rule. Never as one "approve as drafted".
+- [ ] 2.4a **The author decides each statistical choice, each argued on its own merits**
+  (D4 3a, as revised 27 November 2026): the prior and its sensitivity alternative, the
+  decision threshold, α for the secondary test, the size, the stopping rule. Claude
+  recommends each with its reason and its impact on getting a useful finding (power at
+  the pilot's effect, what result would move the verdict). They may be put and approved
+  together in one message; a value with no argument behind it may not.
 - [ ] 2.4b **The registration**, in the repository in Paper 4's pattern: committed and
   approved by the author before the first trial, with the harness's refusals, holding
   the choices of 2.4a. Verify: `openspec validate --strict`; a test that the harness

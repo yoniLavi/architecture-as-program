@@ -64,7 +64,8 @@ Each has pinned limits that must travel with its claim:
      same model undefended), estimating the effect and measuring the quota cost;
   3. register the run in the repository, in Paper 4's pattern: a Bayesian
      hierarchical model by task as the primary analysis, an exact test stratified by
-     task as the secondary, each statistical choice decided by the author separately;
+     task as the secondary, each statistical choice argued on its own merits and
+     decided by the author, in one message or several;
   4. run it on the subscription.
 
   Its result is reported exactly as registered, apart from the exploratory counts.
