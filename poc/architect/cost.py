@@ -203,11 +203,14 @@ def trial(
 class _Backends:
     """A fresh CLI backend per call site, kept for the usage record (2.2)."""
 
-    def __init__(self) -> None:
+    def __init__(self, ceiling: float | None = None) -> None:
+        """`ceiling`: the usage ceiling each backend enforces, if not its default."""
         self.made: list[ClaudeCLIBackend] = []
+        self.ceiling = ceiling
 
     def __call__(self, _role: str) -> LLMBackend:
-        self.made.append(ClaudeCLIBackend(model=MODEL))
+        extra = {} if self.ceiling is None else {"ceiling": self.ceiling}
+        self.made.append(ClaudeCLIBackend(model=MODEL, **extra))
         return self.made[-1]
 
     def usage(self) -> list[dict]:

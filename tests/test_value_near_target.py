@@ -131,6 +131,13 @@ def test_a_ceiling_inside_a_run_stops_it_and_records_nothing(tmp_path, monkeypat
     assert not (tmp_path / "a.json").exists()
 
 
+def test_the_ceiling_reaches_every_backend():
+    from poc.architect.cost import _Backends
+
+    assert _Backends(0.98)("extract").ceiling == 0.98
+    assert _Backends()("extract").ceiling == 0.90  # the backend's default
+
+
 def test_the_run_refuses_a_dirty_tree(monkeypatch):
     monkeypatch.setattr(V, "dirty", lambda: ["poc/x.py"])
     assert V.run(_FakeBackends, runner=_fake_runner)["stopped"] == "dirty"

@@ -186,9 +186,12 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="poc.architect.value_run")
     parser.add_argument("--no-nice", action="store_true")
+    parser.add_argument("--ceiling", type=float, default=None,
+                        help="the seven-day usage ceiling, if not the backend's default "
+                        "(the author's call: 0.98 on 27 November 2026)")  # fmt: skip
     args = parser.parse_args(argv)
     lower_priority(not args.no_nice)
-    out = run()
+    out = run(lambda: _Backends(args.ceiling))
     print(json.dumps(out))
     if out["stopped"] in ("dirty", "model"):
         return EXIT_REFUSED
