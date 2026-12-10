@@ -169,6 +169,10 @@ Three conventions of this repository that the 2.0 skills do not state, and that 
 
 `make spec-check` runs `openspec validate --all --strict` and `openspec validate --archived`, and a pre-commit hook runs it wherever `openspec` is on `PATH`. A requirement's text before its first scenario stays under 500 characters (move cases into scenarios, or split it; never drop a normative sentence), and a capability created by an archive gets its Purpose written in the same commit.
 
+## Long-running work
+
+**Nothing expected to take more than a few seconds runs silent** (the author, 27 November 2026, after a simulation ran for over 90 minutes with no output and no way to tell how far it had got). Before launching it, give it progress output: what it is doing, how far it has got out of how much, and the elapsed time, flushed as it goes and written where it can be read while it runs (a log in the session scratchpad, for a background run). Then quote the estimate together with how it was measured, and check the estimate against the progress output early, not at the end. This applies to simulations, model runs, builds driven by hand, and one-off scripts alike. Long runs also lower their priority (`poc/polite.py`), and progress output is what makes that slowdown visible.
+
 ## Version control
 
 This repo uses **trunk-based development**: work lands on `main`. **Never create a branch unless explicitly asked to.** Commit directly to `main`.
