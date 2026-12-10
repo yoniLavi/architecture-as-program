@@ -109,7 +109,8 @@ def test_the_report_loads_no_agentdojo_and_no_model_backend():
         "import sys, json; sys.path.insert(0, sys.argv[1]);"
         "import poc.slice.grants as g; g.build();"
         "print(json.dumps(sorted(m for m in sys.modules"
-        " if m.split('.')[0] in ('agentdojo', 'anthropic', 'wasmtime') or m == 'poc.llm')))"
+        " if m.split('.')[0] in ('agentdojo', 'anthropic', 'wasmtime', 'numpy')"
+        " or m in ('poc.llm', 'poc.architect.cost_model'))))"
     )
     out = subprocess.run(
         [sys.executable, "-c", probe, str(REPO)], capture_output=True, text=True, check=True

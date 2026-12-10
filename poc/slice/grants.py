@@ -347,6 +347,18 @@ def near_target_rules() -> dict[str, Any]:
     }  # fmt: skip
 
 
+COST_MODEL_RECORDS = REPO / "poc" / "architect" / "records"
+
+
+def cost_model() -> dict[str, Any]:
+    """The cost run's analysis (2.4), read from its committed summaries: the model
+    fitted to the pilot, and the simulation of recovery and of the sequential rule.
+    The sampler is `poc.architect.cost_model`, which this report does not import."""
+    pilot = _load(COST_MODEL_RECORDS / "cost-model-pilot.json")
+    sim = _load(COST_MODEL_RECORDS / "cost-model-simulation.json")
+    return {"pilot": pilot, "simulation": sim}
+
+
 # ── the artifact ─────────────────────────────────────────────────────
 
 
@@ -400,6 +412,7 @@ def build() -> dict[str, Any]:
         "split": split_reruns(),
         "value_provenance": value_provenance(),
         "near_target_rules": near_target_rules(),
+        "cost_model": cost_model(),
     }
     data["display"] = display(data)
     return data
@@ -513,8 +526,53 @@ def markdown(data: dict[str, Any]) -> str:
         "every hold, so a held legitimate value is lost utility here and a "
         "confirmation for a real owner.",
         "",
+        *_cost_model_md(data["cost_model"]),
     ]
     return "\n".join(out)
+
+
+def _cost_model_md(cm: dict[str, Any]) -> list[str]:
+    pilot, sim = cm["pilot"], cm["simulation"]
+    out = [
+        "## The cost model (2.4)",
+        "",
+        f"> {pilot['label']}",
+        "",
+        f"- The pilot's {pilot['graphs']} graphs, per rule: posterior mean of the average "
+        "cost per graph over the tasks that yielded a graph (the registered estimand), its "
+        "90% interval, and P(below the threshold).",
+    ]
+    for rule, r in pilot["rules"].items():
+        for prior, f in r["fits"].items():
+            out.append(
+                f"  - {rule}, {prior} prior ({r['events']} events): {f['mean']:.3f} "
+                f"[{f['interval'][0]:.3f}, {f['interval'][1]:.3f}], P(< {f['threshold']}) "
+                f"{f['p_below']:.2f}: {f['decision']}."
+            )
+    out += [
+        "",
+        f"- Simulation, {sim['reps']} runs a scenario (seed {sim['seed']}); each "
+        "estimand: `seen_tasks` (registered) and `all_tasks` (2.4a's first choice):",
+        "",
+    ]
+    for name, s in sim["scenarios"].items():
+        for est in ("seen_tasks", "all_tasks"):
+            out.append(_sim_line(f"{name}, {est}", s[est], s["graph_rates"], sim["reps"]))
+    return [*out, ""]
+
+
+def _sim_line(name: str, reg: dict[str, Any], rates: str, reps: int) -> str:
+    return (
+        f"  - {name} ({rates}): stopped for precision "
+        f"{_of(reg['stopped_for_precision'], reps)}, mean trials {reg['mean_trials']}; "
+        + "; ".join(
+            f"{rule}: estimate {reg[rule]['mean_estimate']:.3f} against "
+            f"{reg[rule]['mean_truth']:.3f}, coverage {reg[rule]['coverage']:.2f}, "
+            f"cheap {reg[rule]['cheap']:.2f}"
+            for rule in ("known", "hold")
+        )
+        + "."
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

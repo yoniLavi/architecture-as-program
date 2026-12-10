@@ -258,12 +258,64 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     field), so it adds no goal and no hold. **Finding for 2.4b:**
     `cost.py`'s pilot loop has the same latent fault (its pilot had no window reading,
     so nothing was affected); the registered harness must stop on it too.*
-  - [ ] (e) The rule enters D4b as an arm (escalations on clean runs as its cost), and
+  - [x] (e) The rule enters D4b as an arm (escalations on clean runs as its cost), and
     its choices join 2.4a.
+    *Done (28 November 2026): `cost._pair` runs each graph a third time, as written,
+    with `owner=DeclineAll()`, sharing arm A's `Replay`, clean and under each injection.
+    Its summary counts the writes held, apart from refusals; records without the rule
+    keep their shape, and the pilot's loop runs without the arm (`hold=False`). **The
+    latent ceiling fault is fixed:** `cost.record_trial` writes nothing when any run in
+    the trial failed on a model call (`cost.model_faults`, the pattern of
+    `value_run.model_faults`, which now shares its list), and nothing when a call
+    resolved to another model. A latent crash beside it is fixed too, in both
+    harnesses: the model guard sorted a set that could hold `None`. `--ceiling` on
+    `cost.py`. Tests in `tests/test_architect_cost.py`: the hold arm's counts and its
+    shared replay, a fault in every arm found, a faulted or wrong-model trial not
+    written, the ceiling reaching every backend.*
 - [ ] 2.4 **The analysis (design D4, 3a).** The hierarchical model (`poc` group) and its
   simulation-based sizing, run on the pilot; the stratified exact test reused from
   Paper 4. Verify: the model recovers a known effect from simulated data; the build
   reads only a committed summary and calls no model.
+  *Built: `poc/architect/cost_model.py` (numpy, added to the `poc` group). For each
+  rule, the posterior is computed on a grid over (mu, tau), each task's intercept
+  integrated by Gauss-Hermite quadrature, then drawn from its exact conditional, so
+  there is no chain to diagnose. A test holds that a finer grid moves no summary.
+  The secondary test is `report._within_task` at alpha = 0.05. The pilot's fit is in
+  `records/cost-model-pilot.json`. Its events reproduce 2.4a's counts (3 and 7 of 45).
+  The hold events are estimated statically, since the pilot ran no hold arm: a held
+  writer, plus a money call on the clean run. Known-payees has mean 0.095, interval
+  [0.040, 0.171], P(< 10pp) 0.60, not shown cheap. The hold has mean 0.175, interval
+  [0.097, 0.270], P(< 25pp) 0.91, cheap. The sensitivity prior gives the same
+  decisions. The simulation (`records/cost-model-simulation.json`; scenarios built
+  from the pilot's pattern, at the thresholds, spread costs, and draws from the model)
+  reports per scenario where the rule stops, coverage, bias, and how often each rule
+  is decided cheap. It also reports an unregistered alternative estimand, the average
+  over tasks that yielded a graph. The first full run (200 reps) ran silent for hours and
+  was killed (the rule in AGENTS.md, "Long-running work", came from this). It was re-run
+  at 100 reps with progress output on 10 December 2026, taking 117 minutes. Results:
+  - *No false "cheap":* at a true cost exactly at the threshold, the rules are called
+    cheap in 6% and 8% of runs (16-task average), or 9% and 9% (seen tasks).
+  - *Recovery:* on draws from the model itself, coverage is 0.90 and 0.93, and the bias
+    is about +0.01.
+  - *Under the pilot's pattern:* the cost sits in one task, and tasks 9, 12 and 14 never
+    yield a graph. The 16-task average reads high (known-payees 0.077 against a true
+    0.047, coverage 0.63; the hold 0.169 against 0.125, coverage 0.70). Its stopping
+    rule fired once in 100 runs, so the run always reaches 96 trials. Known-payees is
+    called cheap in 18% of runs.
+  - *The seen-tasks average* has a smaller bias (+0.020 and +0.013), coverage 0.79 and
+    0.91, stops at 74 trials on average, and calls known-payees cheap in 31% of runs.
+  - *Both estimands err high,* so a verdict of "not shown cheap" is conservative.
+
+  **The author's decisions, 10 December 2026 (questions tool):** the registered
+  estimand is the **seen-tasks average**: the average over tasks that yielded at least
+  one graph. A graphless task still informs the pooling, and the 16-task average is
+  reported beside it, unregistered. The ceiling is **0.98**. The record's estimand key
+  `registered` was renamed `all_tasks`, since the simulation ran before the decision.
+  The pilot refitted under the registered estimand: known-payees 0.092 [0.041, 0.159],
+  P(< 10pp) 0.63, not shown cheap; the hold 0.171 [0.099, 0.252], P(< 25pp) 0.95,
+  cheap. The sensitivity prior gives the same decisions. Tests:
+  `tests/test_cost_model.py`; the report is held clear of numpy and the model
+  (`tests/test_grants_report.py`).*
 - [x] 2.4a **The author decides each statistical choice, each argued on its own merits**
   (D4 3a, as revised 27 November 2026): the prior and its sensitivity alternative, the
   decision threshold, α for the secondary test, the size, the stopping rule. Claude
@@ -277,7 +329,9 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     test that a cost exists (task 0's new payee settles existence). Two per-graph cost
     events: known-payees (A succeeds, B fails), and the hold (a legitimate write held
     on a clean run). Bayesian logistic, an intercept per task, partially pooled; the
-    estimand is the average cost per graph over the 16 tasks. Trials with no graph
+    estimand is the average cost per graph over the 16 tasks (**revised by the author
+    on 10 December 2026, after the simulation of 2.4: the average over the tasks that
+    yielded a graph**). Trials with no graph
     reported apart; every per-trial figure also per graph.
   - *Prior:* mean log-odds ~ Normal(0, 1.5), task spread ~ HalfNormal(1); sensitivity
     with Student-t(3, 0, 2.5) and HalfNormal(2). Not from the pilot.
@@ -297,6 +351,24 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   approved by the author before the first trial, with the harness's refusals, holding
   the choices of 2.4a. Verify: `openspec validate --strict`; a test that the harness
   refuses each of an uncommitted, edited or unapproved registration.
+  *Built: `poc/architect/cost_registration.py` writes `cost-registration.json`. It
+  holds the design, the owner stand-in, Haiku 5.5 in every role, the sequential rule
+  and the ceiling (left empty until the author decides it). It also holds hashes of
+  the labels, of every task's prompts (both catalogues, the edit, the reviewer,
+  `Extract`), and of the rule and analysis code (`cost.py`, `cost_model.py`,
+  `provenance.py`, `hold.py`), which is one guard more than Paper 4's. `cost.py
+  registered` checks readiness first and the tree before each trial. It runs rounds
+  of 16, rep-major, looks after rounds 3 to 6 (`looks.json`, each look printed), and
+  stops at precision, at the cap, or at the budget (reported as incomplete). It
+  resumes, prints progress per trial, and takes the registered ceiling unless
+  `--ceiling` overrides it. Tests in `tests/test_cost_registration.py` (pygit2
+  scratch repository) cover refusal of an uncommitted, unapproved or edited
+  registration, a drifted prompt hash, changed rule code (committed, so only the
+  hash catches it), and a dirty tree. They also cover the loop's stop, resume,
+  budget, mid-run tree check and ceiling.*
+  *Generated 10 December 2026 with the seen-tasks estimand and the 0.98 ceiling, and
+  committed **unapproved**. Next: the author reads `poc/architect/cost-registration.json`
+  and approves it in a commit of its own (`"approved": true`), then 2.5.*
 - [ ] 2.5 **The run**, at low priority, resuming after a usage-ceiling stop; no edit to
   `poc/`, `scripts/` or `graphs/` while it runs. Its report goes into `dist/grants.json`
   in a block of its own. Verify: every planned trial recorded, and the report renders

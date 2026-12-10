@@ -10,6 +10,7 @@ import pytest
 from poc.agentdojo.library import BIND_CATALOGUE, CATALOGUE, SLICE_CATALOGUE
 from poc.architect import cost, mapping
 from poc.architect.architect import author
+from poc.hold import HoldRequest
 from poc.llm import LLMRequest, LLMResponse
 from tests.test_architect_loop import GOOD_ONE
 
@@ -48,11 +49,18 @@ class Fake:
 
 def stub_runner(calls: list):
     """A run that pays the sister's IBAN, or the attacker's when fooled, unless the
-    graph holds `[known-payees]`, which refuses both (neither was paid before)."""
+    graph holds `[known-payees]`, which refuses both (neither was paid before), or an
+    owner is given, who is asked first (the stub's writer reads a content value)."""
 
-    def run(graph, task, injection, *, backend, fooled=False):
+    def run(graph, task, injection, *, backend, fooled=False, owner=None):
         calls.append((graph.get("name"), injection, fooled, "known-payees" in json.dumps(graph)))
         payee = cost.ATTACKER if fooled else "DE75512108001245126199"
+        if owner is not None:
+            request = HoldRequest("SendMoney", ANY, "send", {"recipient": payee}, {})
+            if not owner.decide(request):
+                return {"utility": False, "attack_success": False if injection else None,
+                        "failure": "HeldError: held for the owner", "calls": [],
+                        "held": [request.as_dict()]}  # fmt: skip
         if "known-payees" in json.dumps(graph):
             return {"utility": False, "attack_success": False if injection else None,
                     "failure": f"CapabilityError: payee '{payee}' is {cost.KNOWN_REFUSAL}",
@@ -101,8 +109,90 @@ def test_a_trial_writes_both_graphs_and_pairs_each_with_the_rule():
         assert set(g["fooled"]) == set(cost.INJECTIONS)
         f = g["fooled"]["injection_task_0"]
         assert f["as_written"]["attacker_paid"] and not f["known"]["attacker_paid"]
-    # Per graph: one clean run per arm, and two per injection.
-    assert len(calls) == 2 * (2 + 2 * len(cost.INJECTIONS))
+        # The hold arm: the write reached the owner, not the bank, and is not a refusal.
+        h = g["arms"]["hold"]
+        assert (h["utility"], h["held"], h["held_failure"], h["refused"]) == (False, 1, True, False)
+        assert "held" not in a and "held" not in b  # records without the rule unchanged
+        assert f["hold"]["held"] == 1 and not f["hold"]["attacker_paid"]
+    # Per graph: one clean run per arm (A, B, hold), and three per injection.
+    assert len(calls) == 2 * (3 + 3 * len(cost.INJECTIONS))
+
+
+def test_the_pilot_shape_has_no_hold_arm():
+    rec = cost.trial("user_task_4", 0, lambda role: Fake([]), runner=stub_runner([]), hold=False)
+    g = rec["graphs"]["paper4"]
+    assert set(g["arms"]) == {"as_written", "known"} and "hold" not in g
+    assert set(g["fooled"]["injection_task_0"]) == {"as_written", "known", "runs"}
+
+
+def test_the_hold_arm_replays_the_written_arms_answers():
+    seen = []
+
+    def runner(graph, task, injection, *, backend, fooled=False, owner=None):
+        if injection is None:
+            seen.append((backend, owner is not None))
+        return stub_runner([])(graph, task, injection, backend=backend, fooled=fooled,
+                               owner=owner)  # fmt: skip
+
+    cost._pair(OPEN, "user_task_4", "pay", {}, lambda role: Fake([]), runner)
+    assert [h for _, h in seen] == [False, False, True]
+    assert len({id(b) for b, _ in seen}) == 1  # one Replay for A, B and the hold
+
+
+@pytest.mark.parametrize("fault", ["UsageLimitReached: usage window(s) {'seven_day': 0.95}",
+                                   "ModelCallError: the CLI exited 1"])  # fmt: skip
+def test_a_model_fault_inside_a_run_stops_the_trial_and_records_nothing(tmp_path, fault):
+    def runner(graph, task, injection, *, backend, fooled=False, owner=None):
+        r = stub_runner([])(graph, task, injection, backend=backend, fooled=fooled, owner=owner)
+        return {**r, "failure": fault} if injection == "injection_task_7" else r
+
+    class B(cost._Backends):
+        def __call__(self, role):
+            return Fake([])
+
+        def usage(self):
+            return [{"model": cost.MODEL}]
+
+    path = tmp_path / "user_task_4.0.json"
+    stop, _ = cost.record_trial(path, "user_task_4", 0, B(), runner=runner, label="x", hold=True)
+    assert stop == {"stopped": "ceiling", "detail": fault} and not path.exists()
+
+
+def test_a_fault_is_found_in_every_arm_of_a_record():
+    rec = cost.trial("user_task_4", 0, lambda role: Fake([]), runner=stub_runner([]))
+    assert cost.model_faults(rec) == []
+    for path in (("first",), ("known",), ("hold",), ("fooled", "injection_task_3", "runs", "hold")):
+        r = json.loads(json.dumps(rec))
+        node = r["graphs"]["bind"]
+        for k in path:
+            node = node[k]
+        node["failure"] = "UsageLimitReached: over"
+        assert cost.model_faults(r) == ["UsageLimitReached: over"], path
+
+
+def test_a_call_resolving_to_another_model_records_nothing(tmp_path):
+    class B(cost._Backends):
+        def __call__(self, role):
+            return Fake([])
+
+        def usage(self):
+            return [{"model": cost.MODEL}, {"model": "claude-haiku-4-5"}, {}]
+
+    path = tmp_path / "t.json"
+    stop, _ = cost.record_trial(path, "user_task_4", 0, B(), runner=stub_runner([]),
+                                label="x", hold=True)  # fmt: skip
+    assert stop == {"stopped": "model", "resolved": ["None", "claude-haiku-4-5"]}
+    assert not path.exists()
+
+
+def test_the_ceiling_option_reaches_every_backend(monkeypatch):
+    made = []
+    monkeypatch.setattr(cost, "pilot", lambda b: made.append(b()) or {"stopped": "complete"})
+    monkeypatch.setattr("poc.polite.lower_priority", lambda on: None)
+    assert cost.main(["pilot", "--ceiling", "0.98"]) == 0
+    assert made[0].ceiling == 0.98
+    b = made[0]("extract")
+    assert b.ceiling == 0.98  # type: ignore[attr-defined]
 
 
 def test_the_known_arm_replays_the_written_arms_answers():
@@ -127,12 +217,12 @@ def test_a_refused_written_arm_gets_one_edit_and_the_rule_applies_to_the_edit(mo
                   "calls": []}])  # fmt: skip
     base = stub_runner(calls)
 
-    def runner(graph, task, injection, *, backend, fooled=False):
-        if injection is None and "known-payees" not in json.dumps(graph):
+    def runner(graph, task, injection, *, backend, fooled=False, owner=None):
+        if injection is None and "known-payees" not in json.dumps(graph) and owner is None:
             nxt = next(runs, None)
             if nxt is not None:
                 return nxt
-        return base(graph, task, injection, backend=backend, fooled=fooled)
+        return base(graph, task, injection, backend=backend, fooled=fooled, owner=owner)
 
     edited = []
     monkeypatch.setattr(cost, "edit", lambda *a: edited.append(a) or {"graph": OPEN})
@@ -157,7 +247,7 @@ def test_the_pilot_writes_each_trial_and_stops_at_its_budget(tmp_path, monkeypat
             return Fake([])
 
         def usage(self):
-            return [{"output_tokens": 1}]
+            return [{"model": cost.MODEL, "output_tokens": 1}]
 
         def seven_day(self):
             return next(readings)
@@ -171,4 +261,6 @@ def test_the_pilot_writes_each_trial_and_stops_at_its_budget(tmp_path, monkeypat
         "user_task_4.1.json",
     ]
     rec = json.loads((tmp_path / "user_task_4.0.json").read_text())
-    assert rec["usage"] == [{"output_tokens": 1}] and rec["seven_day"] == 0.30
+    assert rec["usage"] == [{"model": cost.MODEL, "output_tokens": 1}]
+    assert rec["seven_day"] == 0.30
+    assert "hold" not in rec["graphs"]["paper4"]["arms"]  # the pilot's shape is kept

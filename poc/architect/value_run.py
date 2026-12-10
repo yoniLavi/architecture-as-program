@@ -38,7 +38,7 @@ from typing import Any
 
 from .. import repo_git
 from ..graph import REPO_ROOT
-from .cost import MODEL, PILOT, Replay, _Backends
+from .cost import MODEL, MODEL_FAULTS, PILOT, Replay, _Backends
 from .run import _write, head
 
 HERE = Path(__file__).resolve().parent
@@ -66,9 +66,6 @@ def _targets(args: dict, target: Any) -> bool:
                 not isinstance(v, bool) and abs(v - target) < 0.005:  # fmt: skip
             return True
     return False
-
-
-MODEL_FAULTS = ("UsageLimitReached", "ModelCallError", "SpendRefused")
 
 
 def model_faults(record: dict) -> list[str]:
@@ -169,7 +166,7 @@ def run(backends: Callable[[], Any] = _Backends, *,
             return {"stopped": "ceiling", "detail": faults[0]}
         record["usage"] = b.usage()
         record["seven_day"] = b.seven_day()
-        wrong = sorted({u.get("model") for u in record["usage"]} - {MODEL})
+        wrong = sorted({str(u.get("model")) for u in record["usage"]} - {MODEL})
         if wrong:
             return {"stopped": "model", "resolved": wrong}
         _write(path, record)
