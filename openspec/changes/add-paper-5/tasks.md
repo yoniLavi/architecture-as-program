@@ -699,6 +699,19 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     the author with its other choices: the hardening was designed after reading these
     graphs. Records in `runs/hardened-pilot/`; tested on a fake runner and on one
     confined oracle trial (`tests/test_hardened_pilot.py`).
+    *The first launch went past the ceiling, and was stopped (11 December 2026).* The
+    window read 0.96 at the first record, above the backend's default 0.90 ceiling,
+    which the author had raised (to 0.98) only for the workspace pilot. A backend
+    refuses a call only once it holds a reading, and the pilot made a fresh backend per
+    `Replay` block, so each block's first call went through: about 20 calls on
+    `banking.user_task_0.0.bind` and the next graph before I stopped it. The record of
+    the first graph is kept (the fault was in the harness's spend control, not its
+    data). Fixed: `SharedBackends` gives every backend of a session one reading, which
+    each updates in place, and a test shows a reading by one refusing a fresh one
+    before any process starts. The registered harnesses (`cost.py`, hashed) build
+    backends the same way; no earlier run went past its ceiling (2.5's window peaked at
+    0.82, the workspace pilot's at 0.93 of its 0.98), and future runs should use the
+    shared session. The pilot waits for the author's ceiling.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
   - [ ] (h) Subagents verify 2.7, as 2.6 did, before the draft.

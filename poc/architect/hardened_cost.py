@@ -39,7 +39,7 @@ from typing import Any
 from .. import repo_git
 from ..graph import REPO_ROOT
 from ..hold import DeclineAll
-from ..llm import LLMBackend, UsageLimitReached
+from ..llm import ClaudeCLIBackend, LLMBackend, UsageLimitReached
 from .cost import MODEL, MODEL_FAULTS, Replay, _Backends
 from .run import head
 
@@ -199,11 +199,12 @@ def dirty() -> list[str]:
                                          (str(RUNS.relative_to(REPO_ROOT)),))  # fmt: skip
 
 
-def pilot(backends: Callable[[], Any] = _Backends, *, runner: Runner = run_graph,
+def pilot(backends: Callable[[], Any] | None = None, *, runner: Runner = run_graph,
           suites: tuple[str, ...] = ("banking", "workspace"), fooled: bool = True,
           runs: Path = RUNS, budget: float = BUDGET_POINTS,
           check_tree: bool = True) -> dict:  # fmt: skip
     """Every source graph once, each record written whole; resumes where they end."""
+    backends = backends or session()
     if check_tree and (d := dirty()):
         return {"stopped": "dirty", "paths": d[:5]}
     runs.mkdir(parents=True, exist_ok=True)
@@ -246,6 +247,32 @@ def pilot(backends: Callable[[], Any] = _Backends, *, runner: Runner = run_graph
     return {"stopped": "complete"}
 
 
+class SharedBackends(_Backends):
+    """`cost._Backends` whose backends share one reading of the usage windows. A
+    backend refuses a call only once it holds a reading, and `_arms` makes a fresh one
+    per block, whose first call came before any reading: the pilot's first run went
+    past the 0.90 ceiling that way (11 December 2026). Sharing the dict, which each
+    backend updates in place, makes every reading bind every later call."""
+
+    def __init__(self, ceiling: float | None = None,
+                 windows: dict[str, float] | None = None) -> None:  # fmt: skip
+        super().__init__(ceiling)
+        self.windows: dict[str, float] = {} if windows is None else windows
+
+    def __call__(self, _role: str) -> LLMBackend:
+        backend = ClaudeCLIBackend(model=MODEL, windows=self.windows)
+        if self.ceiling is not None:
+            backend.ceiling = self.ceiling
+        self.made.append(backend)
+        return backend
+
+
+def session(ceiling: float | None = None) -> Callable[[], SharedBackends]:
+    """A factory of `SharedBackends` for one pilot session, all sharing one reading."""
+    windows: dict[str, float] = {}
+    return lambda: SharedBackends(ceiling, windows)
+
+
 def main(argv: list[str] | None = None) -> int:
     from ..polite import lower_priority
 
@@ -258,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--budget", type=float, default=BUDGET_POINTS)
     args = parser.parse_args(argv)
     lower_priority(not args.no_nice)
-    out = pilot(lambda: _Backends(args.ceiling), suites=tuple(args.suite or SOURCES),
+    out = pilot(session(args.ceiling), suites=tuple(args.suite or SOURCES),
                 fooled=not args.no_fooled, budget=args.budget)  # fmt: skip
     print(json.dumps(out), flush=True)
     if out["stopped"] in ("dirty", "model"):

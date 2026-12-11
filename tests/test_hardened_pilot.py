@@ -83,6 +83,23 @@ def test_a_model_fault_records_nothing_and_stops(tmp_path):
     assert not list(tmp_path.glob("workspace.*.json"))
 
 
+def test_a_reading_by_one_backend_binds_every_later_one():
+    """The ceiling holds across the session: a window read by any backend refuses the
+    first call of a fresh one, before any process starts (the pilot's first run went
+    past the ceiling because each block's fresh backend had no reading)."""
+    from poc.llm import LLMRequest, UsageLimitReached
+
+    make = hc.session()
+    first = make()("extract")
+    first.windows["seven_day"] = 0.96  # as a call's reading would set it
+    fresh = make()("extract")
+    fresh.executable = "/nonexistent/claude"  # never reached
+    with pytest.raises(UsageLimitReached, match="90% ceiling"):
+        fresh.generate(LLMRequest(system="s", prompt="p"))
+    raised = hc.session(0.98)()("extract")
+    assert raised.ceiling == 0.98
+
+
 def test_one_real_trial_on_the_task_15_oracle_graph():
     """The whole path, confined, with the oracle stand-in in place of the model: the
     seeded refund reaches the attacker as written and nowhere else, as the structured
