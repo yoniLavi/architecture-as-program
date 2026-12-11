@@ -282,6 +282,15 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     - **A gap found:** the library's graph check does not type a `=` path, so a value
       put where a list goes is caught at run time, after the repair loop, and the
       architect never sees it. Banking's check is the same code.
+    *Fixed and rerun (the author, 11 December 2026, through the questions tool):* the
+    check refuses a list field given a single value (a constant or a whole `=` path
+    naming a scalar), and a scalar field given a list; `Compose` resolves `=` items
+    inside a list, so `["=in1.email"]` is a list of one, and the recipient tracer traces
+    each item (an item from an extractor is content). The second was the author's
+    choice too: without it the only repair routes the address through `Extract`, which
+    would raise the hold's measured cost for a reason that is the library's. Banking's
+    records have no list field, so the check cannot fire there. The first run's
+    records moved to `runs/workspace-pilot/before-list-check/`, with a note.
 - [ ] 2.3v **Value provenance (design D9; approved by the author on 27 November 2026,
   to be built in a new session).** Comes before 2.4, because it adds an arm to the
   registered run. Do it before 2.3w (c)–(e): workspace's library should be built with

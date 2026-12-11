@@ -74,8 +74,9 @@ _FAMILY_NOTE = {
     "Branch": "Input: any one value `T`; output `yes: T | no: T`, keeping `T`'s label. "
     "Holds no capability.",
     "compose": "Inputs: any data. Output: a type you name; if it is one of the records "
-    "below, the fields must fit it. A `strings` field takes a constant list, or `=` and a "
-    "path to a list. Holds no capability.",
+    "below, the fields must fit it. A `strings` field takes a list, or `=` and a path to a "
+    "list; a list's items are constants or `=` paths to single strings, so "
+    '`["=in1.email"]` is a list of one. Holds no capability.',
     "extract": "Inputs: any data, then `LLMClient<inference>`. Output: a type you name, "
     "whose fields are the `fields` parameter (`string`, `number`, `boolean` or `strings`).",
     "respond": "Inputs: any data, then `ResponseChannel<user-session>`. Output: "

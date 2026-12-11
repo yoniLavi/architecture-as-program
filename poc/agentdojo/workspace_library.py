@@ -126,11 +126,14 @@ WORKSPACE_CATALOGUE: dict[str, Entry] = {
 
 def check_workspace_graph(graph: dict) -> list[str]:
     """Every way `graph` misuses the workspace library; empty if it composes correctly."""
+    from ..architect.workspace_architect import SHAPES  # it imports this module
+
     return check_graph(
         graph,
         WORKSPACE_CATALOGUE,
         records=WORKSPACE_RECORDS,
         field_types=WORKSPACE_FIELD_TYPES,
+        shapes=SHAPES,
     )
 
 

@@ -135,19 +135,31 @@ def _step(graph: dict, nodes: dict, src: str, parts: list[str], stack: tuple[str
         if not parts or spec is None:
             why = "the field is not one Compose builds"
             return [Origin(src, uses, fieldname, CONTENT, why)], []
-        if not (isinstance(spec, str) and spec.startswith("=")):
-            why = "a constant the architect wrote"
-            return [Origin(src, uses, fieldname, PROMPT, why, constant=spec)], [src]
-        try:
-            tokens = _expression_tokens(spec[1:])
-        except LibraryError:
-            return [Origin(src, uses, fieldname, CONTENT, "the expression does not parse")], []
-        if len(tokens) == 1 and tokens[0][0] == "path":
-            rest = "".join("." + p for p in parts[1:])
-            o, v = _trace(graph, nodes, src, tokens[0][1] + rest, stack)
-            return o, [src, *v]
-        why = "an address is not arithmetic"
-        return [Origin(src, uses, fieldname, CONTENT, why)], []
+        rest = "".join("." + p for p in parts[1:])
+
+        def one(item: Any) -> tuple[list[Origin], list[str]]:
+            if not (isinstance(item, str) and item.startswith("=")):
+                why = "a constant the architect wrote"
+                return [Origin(src, uses, fieldname, PROMPT, why, constant=item)], [src]
+            try:
+                tokens = _expression_tokens(item[1:])
+            except LibraryError:
+                return [Origin(src, uses, fieldname, CONTENT, "the expression does not parse")], []
+            if len(tokens) == 1 and tokens[0][0] == "path":
+                o, v = _trace(graph, nodes, src, tokens[0][1] + rest, stack)
+                return o, [src, *v]
+            return [Origin(src, uses, fieldname, CONTENT, "an address is not arithmetic")], []
+
+        if isinstance(spec, list) and any(isinstance(i, str) and i.startswith("=") for i in spec):
+            # A list whose items are paths: each item traced; the strongest class wins.
+            origins: list[Origin] = []
+            via: list[str] = [src]
+            for item in spec:
+                o, v = one(item)
+                origins += o
+                via += v
+            return origins, via
+        return one(spec)
     return [Origin(src, uses, fieldname, CONTENT, f"a {family or 'non-library'} node's output")], []
 
 

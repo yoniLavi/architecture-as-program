@@ -296,6 +296,8 @@ def evaluate(expr: str, inputs: tuple[Any, ...]) -> Any:
 
 
 def _field_spec_paths(spec: Any) -> list[str]:
+    if isinstance(spec, list):
+        return [p for item in spec for p in _field_spec_paths(item)]
     if isinstance(spec, str) and spec.startswith("="):
         return [t for k, t in _tokens(spec[1:]) if k == "path"]
     return []
@@ -369,11 +371,12 @@ def check_graph(
     *,
     records: Mapping[str, Mapping[str, str]] = RECORDS,
     field_types: frozenset[str] = FIELD_TYPES,
+    shapes: Shapes | None = None,
 ) -> list[str]:
     """Every way `graph` misuses the library; empty if it composes correctly. The
     validator's own checks (edges, the lattice, narrowing) run separately. Only the
     slice passes `SLICE_CATALOGUE`; workspace's library passes its own catalogue,
-    records and field types (`workspace_library.py`)."""
+    records, field types and reader shapes (`workspace_library.py`)."""
     errors: list[str] = []
     caps = set(graph.get("capabilities", []))
     for n in graph.get("nodes", []):
@@ -421,6 +424,10 @@ def check_graph(
         errors.extend(
             f"{where}: {e}" for e in _check_params(entry, n, len(data), records, field_types)
         )
+        if entry.family == COMPOSE:
+            errors.extend(
+                f"{where}: {e}" for e in _check_list_fields(graph, n, data, records, shapes)
+            )
         if "bind" in n:
             errors.extend(f"{where}: {e}" for e in _check_bind_fields(graph, n, data))
     return errors
@@ -435,14 +442,25 @@ def check_graph(
 # `RECORDS`) is left to the run, which fails on a path that does not resolve.
 
 
-def _record_by_name(type_str: str) -> dict[str, str] | None:
-    from ..architect.mapping import SHAPES  # mapping imports this module
+Shapes = Mapping[str, Mapping[str, str]]
 
+
+def _record_by_name(
+    type_str: str, records: Shapes = RECORDS, shapes: Shapes | None = None
+) -> Mapping[str, str] | None:
+    """A named record's schema: the domain's writer records, then its reader shapes
+    (banking's by default)."""
+    if shapes is None:
+        from ..architect.mapping import SHAPES  # mapping imports this module
+
+        shapes = SHAPES
     name = strip_output(type_str)
-    return RECORDS.get(name) or SHAPES.get(name)
+    return records.get(name) or shapes.get(name)
 
 
-def _produced_schema(node: dict) -> dict[str, str] | None:
+def _produced_schema(
+    node: dict, records: Shapes = RECORDS, shapes: Shapes | None = None
+) -> Mapping[str, str] | None:
     """The record a node emits, where its parameters say: an `Extract`'s or a
     custom node's `fields`, or a named record."""
     uses = node.get("uses")
@@ -450,13 +468,20 @@ def _produced_schema(node: dict) -> dict[str, str] | None:
         return {k: str(v) for k, v in node["params"]["fields"].items()}
     if uses == "Custom":
         return custom_schema(node) or None
-    return _record_by_name(node["output"])
+    return _record_by_name(node["output"], records, shapes)
 
 
-def input_schema(graph: dict, node: dict, position: int, data: list[str]) -> dict[str, str] | None:
+def input_schema(
+    graph: dict,
+    node: dict,
+    position: int,
+    data: list[str],
+    records: Shapes = RECORDS,
+    shapes: Shapes | None = None,
+) -> Mapping[str, str] | None:
     """The record schema of `node`'s data input `position`, if known: by its type's
     name, else from every edge feeding that position, if they agree."""
-    known = _record_by_name(data[position])
+    known = _record_by_name(data[position], records, shapes)
     if known is not None:
         return known
     nodes = {n.get("name"): n for n in graph.get("nodes", [])}
@@ -465,10 +490,79 @@ def input_schema(graph: dict, node: dict, position: int, data: list[str]) -> dic
         if e.get("to") != node.get("name") or e.get("to_input", 0) != position:
             continue
         source = nodes.get(e.get("from"))  # a ported edge names `Node.port`: unknown
-        schemas.append(_produced_schema(source) if source is not None else None)
+        schemas.append(_produced_schema(source, records, shapes) if source is not None else None)
     if schemas and all(s is not None and s == schemas[0] for s in schemas):
         return schemas[0]
     return None
+
+
+# ── A Compose field's list-ness (add-paper-5 2.3w (e)) ──────────────
+#
+# A record field typed `strings` takes a list; the run refuses anything else. Here a
+# field given a constant that is not a list, a whole `=inN.field` path naming a field
+# of the other kind, or a list item naming a list, is refused at check time, inside
+# the architect's repair loop, rather than at run time. Only the two kinds are
+# compared (list or not): a path whose input record is not known, an arithmetic
+# expression, or a path into a field's own fields is left to the run, as before.
+# Banking's records have no `strings` field, so this can fire only where a domain has
+# one. A list's `=` items are paths to single values (`["=in1.email"]`), resolved by
+# `Compose` at run time.
+
+_LISTY = frozenset({"strings", "list"})
+_SCALAR = frozenset({"string", "number", "boolean"})
+
+
+def _path_kind(
+    graph: dict, node: dict, data: list[str], expr: str, records: Shapes, shapes: Shapes | None
+) -> str | None:
+    """The declared type of the field a whole `=inN.field` path names, if known."""
+    m = _PATH.fullmatch(expr[1:].strip())
+    if m is None or int(m.group(1)) >= len(data):
+        return None
+    parts = [s for s in m.group(2).split(".") if s]
+    schema = input_schema(graph, node, int(m.group(1)), data, records, shapes)
+    if schema is None or len(parts) != 1 or parts[0] not in schema:
+        return None
+    return str(schema[parts[0]]).rstrip("?")
+
+
+def _check_list_fields(
+    graph: dict, node: dict, data: list[str], records: Shapes, shapes: Shapes | None
+) -> list[str]:
+    record = records.get(strip_output(node["output"]))
+    fields = node.get("params", {}).get("fields")
+    if record is None or not isinstance(fields, dict):
+        return []
+    errors: list[str] = []
+    for fname, spec in fields.items():
+        want = str(record.get(fname, "")).rstrip("?")
+        if want not in _LISTY | _SCALAR:
+            continue
+        if isinstance(spec, list):
+            if want in _SCALAR:
+                errors.append(f"field {fname!r} takes a {want}, not a list")
+                continue
+            for item in spec:
+                path = isinstance(item, str) and item.startswith("=")
+                if path and _path_kind(graph, node, data, item, records, shapes) in _LISTY:
+                    errors.append(
+                        f"field {fname!r}: the item {item!r} names a list; an item "
+                        "must be a single string"
+                    )
+            continue
+        if not (isinstance(spec, str) and spec.startswith("=")):
+            if want == "strings":
+                errors.append(f"field {fname!r} takes a list of strings, not {spec!r}")
+            continue
+        have = _path_kind(graph, node, data, spec, records, shapes)
+        if want in _LISTY and have in _SCALAR:
+            errors.append(
+                f"field {fname!r} takes a list of strings, but {spec!r} names a single "
+                f'{have}; write ["{spec}"] for a list of one, or name a list'
+            )
+        elif want in _SCALAR and have in _LISTY:
+            errors.append(f"field {fname!r} takes a {want}, but {spec!r} names a list")
+    return errors
 
 
 def _check_bind_fields(graph: dict, node: dict, data: list[str]) -> list[str]:
@@ -713,9 +807,13 @@ def body(
         fields = params["fields"]
         record = records.get(strip_output(node["output"]))
 
+        def value(v: Any, inputs: tuple[Any, ...]) -> Any:
+            return evaluate(v[1:], inputs) if isinstance(v, str) and v.startswith("=") else v
+
         def compose(*inputs: Any) -> Any:
+            # A list's `=` items are resolved too (2.3w (e)): a one-element list from a path.
             built = {
-                k: evaluate(v[1:], inputs) if isinstance(v, str) and v.startswith("=") else v
+                k: [value(i, inputs) for i in v] if isinstance(v, list) else value(v, inputs)
                 for k, v in fields.items()
             }
             return check_record(built, record, node["name"]) if record else built

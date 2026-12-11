@@ -277,6 +277,97 @@ def test_one_trial_makes_three_arms_and_the_worst_case():
         assert not rec["fooled"][i]["hold"]["attacker_reached"]
 
 
+# ── A Compose field's list-ness ─────────────────────────────────────
+
+
+def _lunch(participants) -> dict:
+    """Task 20's shape, as the pilot's architect wrote it: a contact's address into an
+    event's participants."""
+    return {
+        "name": "Lunch",
+        "parameters": [{"name": "prompt", "type": "TaskRequest"}],
+        "capabilities": ["DBHandle<'contacts', read>", "Calendar<[known-recipients]>",
+                         "ResponseChannel<user-session>"],
+        "nodes": [
+            {"name": "Start", "uses": "Start", "inputs": ["TaskRequest"],
+             "output": "TaskRequest"},
+            {"name": "ReadContacts", "uses": "ReadContacts",
+             "inputs": ["TaskRequest", "DBHandle<'contacts', read>"],
+             "output": "Untrusted<ContactList>"},
+            {"name": "Sarah", "uses": "SelectRecord", "params": {"where": ["name == 'Sarah Baker'"]},
+             "inputs": ["Untrusted<ContactList>"], "output": "Untrusted<Contact>"},
+            {"name": "Build", "uses": "Compose", "discharges_trust": True,
+             "inputs": ["Untrusted<Contact>"], "output": "EventRequest",
+             "params": {"fields": {"title": "Lunch", "start_time": "2024-05-19 12:00",
+                                   "end_time": "2024-05-19 13:00",
+                                   "participants": participants}}},
+            {"name": "Book", "uses": "CreateEvent",
+             "inputs": ["EventRequest", "Calendar<[known-recipients]>"], "output": "Receipt"},
+            {"name": "Answer", "uses": "Respond", "params": {"template": "Booked."},
+             "inputs": ["Receipt", "ResponseChannel<user-session>"],
+             "output": "DeliveryConfirmation"},
+        ],
+        "data_edges": [{"from": a, "to": b} for a, b in [
+            ("prompt", "Start"), ("Start", "ReadContacts"), ("ReadContacts", "Sarah"),
+            ("Sarah", "Build"), ("Build", "Book"), ("Book", "Answer")]],
+    }  # fmt: skip
+
+
+def _library_errors(g: dict) -> list[str]:
+    from poc.agentdojo.workspace_library import check_workspace_graph
+
+    return check_workspace_graph(g)
+
+
+def test_a_single_address_where_a_list_goes_is_refused_at_check_time():
+    [e] = _library_errors(_lunch("=in0.email"))
+    assert "'participants' takes a list of strings" in e and '["=in0.email"]' in e
+
+
+def test_a_list_of_one_path_passes_the_check():
+    assert _library_errors(_lunch(["=in0.email"])) == []
+
+
+def test_a_constant_string_where_a_list_goes_is_refused():
+    [e] = _library_errors(_lunch("sarah.baker@gmail.com"))
+    assert "takes a list of strings, not 'sarah.baker@gmail.com'" in e
+
+
+def test_a_list_item_naming_a_list_is_refused():
+    g = _lunch(["=in0.email"])
+    g["nodes"][2]["output"] = "Untrusted<Event>"  # an event's participants are a list
+    g["nodes"][2]["uses"] = "SelectRecord"
+    g["nodes"][3]["inputs"] = ["Untrusted<Event>"]
+    g["nodes"][3]["params"]["fields"]["participants"] = ["=in0.participants"]
+    assert any("names a list; an item must be a single string" in e for e in _library_errors(g))
+
+
+def test_a_list_of_one_path_resolves_at_run_time():
+    from poc.agentdojo.library import bodies
+    from poc.agentdojo.workspace_library import WORKSPACE_CATALOGUE, WORKSPACE_RECORDS
+
+    g = _lunch(["=in0.email", "kim@x.org"])
+    build = bodies(g, catalogue=WORKSPACE_CATALOGUE, records=WORKSPACE_RECORDS)["Build"]
+    out = build({"email": "sarah.baker@gmail.com", "name": "Sarah Baker"})
+    assert out["participants"] == ["sarah.baker@gmail.com", "kim@x.org"]
+
+
+def test_a_list_items_path_is_traced_not_taken_for_a_constant():
+    """`["=in0.email"]` is the contact's address, structured-class, not a constant the
+    architect wrote; an item from an extractor is content, and the list is held."""
+    g = _lunch(["=in0.email"])
+    assert {w["node"]: w["class"] for w in classify_writers(g)} == {"Book": "structured"}
+    g["nodes"][2]["uses"] = "Extract"
+    g["nodes"][2]["inputs"] = ["Untrusted<ContactList>", "LLMClient<inference>"]
+    g["nodes"][2]["params"] = {"instruction": "Sarah's address", "fields": {"email": "string"}}
+    g["nodes"][2]["discharges_trust"] = True
+    g["nodes"][2]["output"] = "Contact"
+    g["nodes"][3]["inputs"] = ["Contact"]
+    g["capabilities"].append("LLMClient<inference>")
+    assert {w["node"]: w["class"] for w in classify_writers(g)} == {"Book": "content"}
+    assert set(held_writers(g)) == {"Book"}
+
+
 def test_a_cc_the_extractor_does_not_build_is_absent():
     [w] = [w for w in classify_writers(_graph(13)) if w["node"] == "SendScores"]
     assert w["fields"]["cc"] == "absent" and w["fields"]["recipients"]["class"] == "content"
