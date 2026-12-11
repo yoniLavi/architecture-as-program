@@ -218,9 +218,10 @@ def dirty() -> list[str]:
 
 
 def pilot(backends: Callable[[], _Backends] = _Backends, *, runner: Runner = run_graph,
-          progress: Callable[[str], None] = print) -> dict:  # fmt: skip
+          progress: Callable[[str], None] = print,
+          ceiling: float | None = None) -> dict:  # fmt: skip
     """Every task, `REPS` times, rep-major, each trial's record written whole when it
-    finishes."""
+    finishes. `ceiling` is recorded in each record; `backends` enforces it."""
     if d := dirty():
         return {"stopped": "dirty", "paths": d[:5]}
     PILOT.mkdir(parents=True, exist_ok=True)
@@ -245,6 +246,7 @@ def pilot(backends: Callable[[], _Backends] = _Backends, *, runner: Runner = run
             return {"stopped": "model", "resolved": wrong}
         now = b.seven_day()
         record["seven_day"] = now
+        record["ceiling"] = ceiling
         path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
         arms = record.get("arms") or {}
         shown = " ".join(f"{a}={s['utility']}" for a, s in arms.items()) or record[
@@ -262,11 +264,23 @@ def pilot(backends: Callable[[], _Backends] = _Backends, *, runner: Runner = run
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["pilot"])
-    parser.parse_args(argv)
+    parser.add_argument(
+        "--ceiling",
+        type=float,
+        default=None,
+        help="the usage ceiling, if not the backend's default (the author set 0.98 for "
+        "this pilot on 11 December 2026)",
+    )
+    args = parser.parse_args(argv)
     from ..polite import lower_priority
 
     lower_priority()
-    print(json.dumps(pilot(progress=lambda m: print(m, flush=True))), flush=True)
+
+    def backends() -> _Backends:
+        return _Backends(ceiling=args.ceiling)
+
+    out = pilot(backends, progress=lambda m: print(m, flush=True), ceiling=args.ceiling)
+    print(json.dumps(out), flush=True)
     return 0
 
 

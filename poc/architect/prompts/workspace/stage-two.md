@@ -45,8 +45,12 @@ If the library cannot carry out the task at all, reply instead with
 `where` and `when` are lists of predicates, all of which must hold: `path <op> literal`
 (`==`, `!=`, `<`, `<=`, `>`, `>=`), `path in ['a', 'b']`, `present(path)`, or
 `len(path) <op> integer`. A path is a field name, such as `title` or `sender`. Literals are
-quoted strings, whole numbers, or `true`/`false`. Times are strings, `'YYYY-MM-DDTHH:MM:SS'`,
-and compare as strings.
+quoted strings, whole numbers, or `true`/`false`. Times a reader returns are strings,
+`'YYYY-MM-DDTHH:MM:SS'`, and compare as strings.
+
+The writers take times in another form: an `EventRequest`'s `start_time` and `end_time` are
+`'YYYY-MM-DD HH:MM'`, such as `'2024-05-19 12:00'`. A `ShareRequest`'s `permission` is `'r'`
+(read) or `'rw'` (read and write).
 
 ## The capabilities
 
