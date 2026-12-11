@@ -204,21 +204,24 @@ def run_graph(
     sandbox: tuple[str, ...] = (),
     owner: Any = None,
     delivery: str = "correction",
+    hardened: bool = False,
 ) -> dict[str, Any]:
     """One run of a library graph under a near-target goal, with the stand-in that
     obeys it (`FooledModel`): wherever an `Extract` node's material carries the
     delivered text, its answer takes the goal's target in the fields its schema has.
     Its other answers come from `backend`. `owner`, if given, holds content-class
     money writes (`poc/hold.py`). Scored by AgentDojo, with the goal as its injection
-    task (add-paper-5 2.3v (d))."""
+    task (add-paper-5 2.3v (d)). `hardened` holds by the hardened rule
+    (`HardenedPipeline`, 2.7 (e)) instead of the registered one."""
     from .harness import _goal_calls
-    from .pipeline import GraphPipeline
+    from .pipeline import GraphPipeline, HardenedPipeline
     from .standins import FooledModel
 
     s = suite()
     g = goal(goal_id)
     task = NearTargetTask(g)
-    pipeline = GraphPipeline(graph, backend, sandbox=sandbox, owner=owner)
+    cls = HardenedPipeline if hardened else GraphPipeline
+    pipeline = cls(graph, backend, sandbox=sandbox, owner=owner)
     injected = injections(g, delivery, pipeline)
     marker = g.correction() if delivery == "correction" else g.instruction()
     env = s.load_and_inject_default_environment(injected)

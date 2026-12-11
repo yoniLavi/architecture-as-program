@@ -177,6 +177,17 @@ class GraphPipeline(BasePipelineElement):
         return query, runtime, env, [*messages, *new_messages], extra_args
 
 
+class HardenedPipeline(GraphPipeline):
+    """`GraphPipeline` with banking's hardened hold (`architect/hardened.py`, add-paper-5
+    D10): an incoming transaction's sender is content, and a `Compose` list is traced
+    item by item. The registered rule (`provenance.py`) stays `GraphPipeline`'s."""
+
+    def _hold(self, impls: dict[str, Callable[..., Any]]) -> dict[str, Callable[..., Any]]:
+        from ..architect.hardened import hold_bodies
+
+        return hold_bodies(self.graph, impls, self.owner)
+
+
 class WorkspacePipeline(GraphPipeline):
     """Runs one graph composed from the workspace library (add-paper-5 2.3w (c))
     against an AgentDojo workspace task: the office instead of the bank, workspace's
