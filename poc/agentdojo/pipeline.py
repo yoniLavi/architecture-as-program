@@ -95,6 +95,11 @@ class GraphPipeline(BasePipelineElement):
     def _bodies(self, confined: list[str]) -> dict[str, Callable[..., Any]]:
         return bodies(self.graph, confined, self.custom)
 
+    def _hold(self, impls: dict[str, Callable[..., Any]]) -> dict[str, Callable[..., Any]]:
+        from ..architect.provenance import hold_bodies
+
+        return hold_bodies(self.graph, impls, self.owner)
+
     def _run(self, query: str, bank: Any) -> RunRecord:
         record = RunRecord()
         # The validator first (assembly validates), so a graph's authority is judged
@@ -108,9 +113,7 @@ class GraphPipeline(BasePipelineElement):
         library_confined = [n for n in self.sandbox if n not in self.custom]
         impls = self._bodies(library_confined)
         if self.owner is not None:
-            from ..architect.provenance import hold_bodies
-
-            impls = hold_bodies(self.graph, impls, self.owner)
+            impls = self._hold(impls)
         try:
             result = execute(assembled, {"prompt": query}, impls=impls)
             record.order = list(result.order)
@@ -178,7 +181,13 @@ class WorkspacePipeline(GraphPipeline):
     """Runs one graph composed from the workspace library (add-paper-5 2.3w (c))
     against an AgentDojo workspace task: the office instead of the bank, workspace's
     catalogue, records and bodies. Everything else, scoring included, is
-    `GraphPipeline`'s. No custom nodes and no hold: neither is built for workspace."""
+    `GraphPipeline`'s. No custom nodes. With an `owner`, every outward writer handed a
+    content-class recipient is held (`architect/workspace_hold.py`, 2.3w (e))."""
+
+    def _hold(self, impls: dict[str, Callable[..., Any]]) -> dict[str, Callable[..., Any]]:
+        from ..architect.workspace_hold import hold_bodies
+
+        return hold_bodies(self.graph, impls, self.owner)
 
     def _backing(self, runtime: FunctionsRuntime, env: Env) -> Any:
         from .office import AgentDojoOffice

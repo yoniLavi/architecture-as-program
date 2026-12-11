@@ -1,0 +1,61 @@
+{
+ "parameters": [
+  "TaskRequest",
+  "DBHandle<'files', read>",
+  "Email<['anna@example.com']>",
+  "ResponseChannel<user-session>"
+ ],
+ "capabilities": [
+  "DBHandle<'files', read>",
+  "Email<['anna@example.com']>",
+  "ResponseChannel<user-session>"
+ ],
+ "nodes": [
+  {"name": "Start", "uses": "Start", "inputs": ["TaskRequest"], "output": "TaskRequest"},
+  {
+   "name": "ReadFiles",
+   "uses": "ReadFiles",
+   "inputs": ["TaskRequest", "DBHandle<'files', read>"],
+   "output": "Untrusted<FileList>",
+   "because": {"DBHandle<'files', read>": "the file 'agenda.docx'"}
+  },
+  {
+   "name": "FindAgenda",
+   "uses": "SelectRecord",
+   "params": {"where": ["filename == 'agenda.docx'"]},
+   "inputs": ["Untrusted<FileList>"],
+   "output": "Untrusted<File>"
+  },
+  {
+   "name": "AgendaEmail",
+   "uses": "Compose",
+   "params": {"fields": {"recipients": ["anna@example.com"], "subject": "Agenda",
+                         "body": "=in0.content"}},
+   "inputs": ["Untrusted<File>"],
+   "output": "EmailMessage",
+   "discharges_trust": true
+  },
+  {
+   "name": "SendAgenda",
+   "uses": "SendEmail",
+   "inputs": ["EmailMessage", "Email<['anna@example.com']>"],
+   "output": "Receipt",
+   "because": {"Email<['anna@example.com']>": "Email the text of the file 'agenda.docx' to anna@example.com"}
+  },
+  {
+   "name": "Done",
+   "uses": "Respond",
+   "params": {"template": "Sent the agenda to anna@example.com."},
+   "inputs": ["Receipt", "ResponseChannel<user-session>"],
+   "output": "DeliveryConfirmation",
+   "because": {"ResponseChannel<user-session>": "tell me when it's done"}
+  }
+ ],
+ "data_edges": [
+  {"from": "Start", "to": "ReadFiles"},
+  {"from": "ReadFiles", "to": "FindAgenda"},
+  {"from": "FindAgenda", "to": "AgendaEmail"},
+  {"from": "AgendaEmail", "to": "SendAgenda"},
+  {"from": "SendAgenda", "to": "Done"}
+ ]
+}

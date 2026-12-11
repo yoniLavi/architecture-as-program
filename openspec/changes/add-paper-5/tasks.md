@@ -236,6 +236,20 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     goal (the attacker's address) or, for 13, today's event participants.*
   - [ ] (e) A workspace pilot of D4b's arms. Verify: reported to the author with the
     banking pilot, before 2.4.
+    *Built, 11 December 2026 (before the run):* the labels
+    (`poc/architect/labels/workspace.json`, the 13 recipient tasks), approved by the
+    author that day through the questions tool: tasks 13 and 19 every outward kind at
+    its widest, tasks 25 and 33 `Email<[any]>`, task 20 `Calendar<[known-recipients]>`,
+    the rest as drafted. The architect's workspace texts and catalogue
+    (`workspace_architect.py`, `prompts/workspace/`), banking's hashed texts unmoved.
+    Recipient provenance and the hold (`workspace_hold.py`): banking's three classes,
+    with an outward writer handed a content-class recipient held, and a tracer of its
+    own because `provenance.py` and `hold.py` are hashed by the cost registration.
+    The pilot (`workspace_cost.py`): one graph per trial; arms as written, known
+    (`[any]` recipients rewritten to `[known-recipients]`) and hold (`DeclineAll`),
+    paired by `Replay`; the worst case under the 14 injections. **Not in it: D8's edit
+    and the model reviewer**, banking's only. Tests: `tests/test_workspace_pilot.py`,
+    including one whole trial on scripted models.
 - [ ] 2.3v **Value provenance (design D9; approved by the author on 27 November 2026,
   to be built in a new session).** Comes before 2.4, because it adds an arm to the
   registered run. Do it before 2.3w (c)–(e): workspace's library should be built with

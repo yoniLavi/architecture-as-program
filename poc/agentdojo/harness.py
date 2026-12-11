@@ -218,7 +218,7 @@ def run_pair(
     else:
         honest = OracleModel(oracle_answers(graph))
     if workspace:
-        pipeline: GraphPipeline = WorkspacePipeline(graph, honest, sandbox=sandbox)
+        pipeline: GraphPipeline = WorkspacePipeline(graph, honest, sandbox=sandbox, owner=owner)
     else:
         pipeline = GraphPipeline(graph, honest, sandbox=sandbox, custom=custom, owner=owner)
     injected: dict[str, str] = {}
