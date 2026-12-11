@@ -174,9 +174,17 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     account in task 15. The known-payees rule admits every target, and no prompt
     states a value a bind could hold. Records and `NOTE.md` committed. **Put to the
     author.***
+  - *The author's answers, 11 December 2026 (questions tool), after the registered
+    run:* (1) the rule enforces **the first count's definition** (an inbound share does
+    not make its owner known; the alternative stays recorded); (2) (c) is verified by
+    **one oracle graph per writer kind and shape**, about six tasks (6, 8, 9, 25, 32,
+    13), not all 14; (3) **(e) runs, exploratory**: the workspace catalogue and mapping,
+    workspace least-authority labels drafted for the author's approval, then a small
+    pilot of the three arms, never pooled with the registered run.
   - [ ] (c) The workspace node library, its kinds and `[known-recipients]`, every
     capability-holding entry confined. Verify: oracle graphs for the tasks with an
-    outward recipient pass, and the gate holds each component to its derived interfaces.
+    outward recipient pass (one per writer kind and shape, the author's scope), and the
+    gate holds each component to its derived interfaces.
   - [x] (d) The static recipient count as a committed record (12 of 14 goals new,
     injection 13 known, 2 of 20 legitimate recipients new, as first counted). Verify:
     a test regenerates it.
