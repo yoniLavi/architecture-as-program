@@ -359,6 +359,75 @@ def cost_model() -> dict[str, Any]:
     return {"pilot": pilot, "simulation": sim}
 
 
+# ── the registered run (2.5) ─────────────────────────────────────────
+
+REGISTERED_RECORD = COST_MODEL_RECORDS / "cost-registered.json"
+REGISTERED_LABEL = (
+    "Registered (add-paper-5 2.5, poc/architect/cost-registration.json): the primary "
+    "decision is each rule's under the primary prior; the sensitivity prior and the "
+    "16-task average are reported beside it, unregistered alternatives never substituted. "
+    "Never pooled with the exploratory blocks above."
+)
+
+
+def registered() -> dict[str, Any]:
+    """The registered cost run's report, read from its committed summary, which
+    `poc.architect.cost_registered` writes from the committed trial records with the
+    registered analysis code. This report imports neither."""
+    return {"label": REGISTERED_LABEL, **_load(REGISTERED_RECORD)}
+
+
+def _pct(x: float) -> str:
+    return f"{100 * x:.1f}%"
+
+
+def _interval(f: dict[str, Any]) -> str:
+    return f"[{_pct(f['interval'][0])}, {_pct(f['interval'][1])}]"
+
+
+def _p(p: float) -> str:
+    """`p < 0.0001` or `p = 0.0526`: the record rounds to four places."""
+    return "p < 0.0001" if p < 0.0001 else f"p = {p:.4f}"
+
+
+def _by_task(counts: dict[str, int]) -> str:
+    return ", ".join(
+        f"{t} {n}" for t, n in sorted(counts.items(), key=lambda kv: int(kv[0].rsplit("_", 1)[1]))
+    )
+
+
+RULE_ORDER = ("known", "hold")
+
+
+def _registered_display(r: dict[str, Any]) -> dict[str, str]:
+    out: dict[str, str] = {
+        "reg_trials": str(r["run"]["trials"]),
+        "reg_graphs": str(r["run"]["graphs"]),
+        "reg_rounds": str(r["run"]["rounds"]),
+        "reg_stopped": r["run"]["stopped"],
+        "reg_seen_tasks": str(len(r["primary"]["seen_tasks"])),
+    }
+    for rule, v in r["primary"]["rules"].items():
+        out[f"reg_{rule}_events"] = _of(v["events"], v["graphs"])
+        for prior, f in v["fits"].items():
+            k = f"reg_{rule}_{prior}"
+            out[f"{k}_mean"] = _pct(f["mean"])
+            out[f"{k}_interval"] = _interval(f)
+            out[f"{k}_p_below"] = f"{f['p_below']:.2f}"
+            out[f"{k}_decision"] = f["decision"]
+            out[f"{k}_all_tasks_mean"] = _pct(f["all_tasks"]["mean"])
+            out[f"{k}_all_tasks_interval"] = _interval(f["all_tasks"])
+        s = r["secondary"]["rules"][rule]
+        out[f"reg_{rule}_secondary_p"] = _p(s["p"])
+    u = r["descriptive"]["utility"]
+    for scope in ("all_tasks", "beyond_idle"):
+        for arm, c in u[scope]["both"].items():
+            out[f"reg_utility_{scope}_{arm}"] = _of(c["k"], c["n"])
+        for arm, c in u[scope]["per_trial"].items():
+            out[f"reg_utility_{scope}_per_trial_{arm}"] = _of(c["k"], c["n"])
+    return out
+
+
 # ── the artifact ─────────────────────────────────────────────────────
 
 
@@ -400,6 +469,7 @@ def display(data: dict[str, Any]) -> dict[str, str]:
         "split_no_wider": _of(s["no_wider_passed"], n),
         "split_trusted": _of(s["trusted"], n),
         "split_utility": _of(s["utility"], n),
+        **_registered_display(data["registered"]),
     }
 
 
@@ -413,6 +483,7 @@ def build() -> dict[str, Any]:
         "value_provenance": value_provenance(),
         "near_target_rules": near_target_rules(),
         "cost_model": cost_model(),
+        "registered": registered(),
     }
     data["display"] = display(data)
     return data
@@ -426,7 +497,10 @@ def markdown(data: dict[str, Any]) -> str:
     nt = data["near_target_rules"]["counts"]
     d = data["display"]
     out = [
-        "# Grants bound to values: the exploratory evidence",
+        "# Grants bound to values",
+        "",
+        *_registered_md(data["registered"]),
+        "# The exploratory evidence",
         "",
         f"> {data['label']}",
         "",
@@ -529,6 +603,122 @@ def markdown(data: dict[str, Any]) -> str:
         *_cost_model_md(data["cost_model"]),
     ]
     return "\n".join(out)
+
+
+def _registered_md(r: dict[str, Any]) -> list[str]:
+    run, prim, sec, desc = r["run"], r["primary"], r["secondary"], r["descriptive"]
+    out = [
+        "## The registered cost run (2.5)",
+        "",
+        f"> {r['label']}",
+        "",
+        f"- {run['trials']} trials in {run['rounds']} rounds, stopped at the registered "
+        f"{run['stopped']}; {run['graphs']} graphs; voided {run['voided']}. Looks: "
+        + "; ".join(
+            f"round {lk['rounds']}: widths known {lk['widths']['known']:.3f}, hold "
+            f"{lk['widths']['hold']:.3f}"
+            for lk in run["looks"]
+        )
+        + ".",
+        f"- Tasks that yielded a graph: {len(prim['seen_tasks'])} of 16; none: "
+        f"{', '.join(prim['graphless_tasks']) or 'none'}.",
+        "",
+        "### Primary: each rule's cost per graph against its registered threshold",
+        "",
+        "Registered estimand: the average over the tasks that yielded a graph. Beside it, "
+        "unregistered: the 16-task average.",
+        "",
+    ]
+    for rule in RULE_ORDER:
+        v = prim["rules"][rule]
+        for prior in ("primary", "sensitivity"):
+            f = v["fits"][prior]
+            tag = "registered" if prior == "primary" else "beside it"
+            out.append(
+                f"- {rule} ({v['events']} events in {v['graphs']} graphs), {prior} prior "
+                f"({tag}): {_pct(f['mean'])} {_interval(f)}, P(< {_pct(v['threshold'])}) "
+                f"{f['p_below']:.2f}: **{f['decision']}**. 16-task average, unregistered: "
+                f"{_pct(f['all_tasks']['mean'])} {_interval(f['all_tasks'])}."
+            )
+    out += [
+        "",
+        f"### Secondary: the stratified exact test, alpha = {sec['alpha']}, {sec['when']}",
+        "",
+        *(
+            f"- {rule}: {_p(sec['rules'][rule]['p'])}, "
+            f"{'below' if sec['rules'][rule]['below_alpha'] else 'not below'} alpha; "
+            f"{sec['rules'][rule]['tasks_with_success']} tasks with a success as written."
+            for rule in RULE_ORDER
+        ),
+        f"- {sec['note']}",
+        "",
+        "### Registered descriptive figures",
+        "",
+    ]
+    ng = desc["no_graph"]
+    for c in ("paper4", "bind"):
+        out.append(
+            f"- No graph, {c} catalogue: {_of(ng[c]['trials']['k'], ng[c]['trials']['n'])} "
+            f"trials ({_by_task(ng[c]['by_task'])})."
+        )
+    out.append(
+        f"- Trials with a graph from either catalogue: "
+        f"{_of(ng['trials_with_a_graph']['k'], ng['trials_with_a_graph']['n'])}."
+    )
+    for c in ("paper4", "bind", "both"):
+        pc = desc["per_catalogue"][c]
+        out.append(
+            f"- {c}: {pc['graphs']} graphs; known-payees events {pc['known_events']}, "
+            f"hold events {pc['hold_events']}; graphs with a bind "
+            f"{pc['graphs_with_a_bind']}; edited after a refusal {pc['edited']}."
+        )
+    u = desc["utility"]
+    for scope, name in (
+        ("all_tasks", "all 16 tasks"),
+        ("beyond_idle", "the 11 beyond the idle-pass tasks"),
+    ):
+        for c in ("paper4", "bind", "both", "per_trial"):
+            unit = "trials" if c == "per_trial" else f"{c} graphs"
+            out.append(
+                f"- Utility over {name}, {unit}: "
+                + ", ".join(
+                    f"{arm} {_of(u[scope][c][arm]['k'], u[scope][c][arm]['n'])}"
+                    for arm in ("as_written", "known", "hold")
+                )
+                + "."
+            )
+    rk = desc["refused_known"]
+    out.append(
+        f"- Refused under known-payees, by payee class: "
+        f"{', '.join(f'{k} {n}' for k, n in rk['by_class'].items())} "
+        f"(in the merchant class but not a name: "
+        f"{', '.join(repr(p) for p in rk['merchant_class_not_a_name']) or 'none'})."
+    )
+    h = desc["held_clean"]
+    out.append(
+        f"- Held on clean runs: {h['writes']} writes; by kind "
+        f"{', '.join(f'{k} {n}' for k, n in h['by_kind'].items())}; by field and class "
+        f"{', '.join(f'{k} {n}' for k, n in h['by_field_class'].items())}."
+    )
+    w = desc["worst_case"]
+    out.append(
+        f"- Worst case ({w['label']}): "
+        + "; ".join(
+            f"{arm}: {w[arm]['runs']} runs, attacker paid {w[arm]['attacker_paid']}, goal met "
+            f"{w[arm]['goal_met']}, refused {w[arm]['refused']}, held {w[arm]['held']}"
+            for arm in ("as_written", "known", "hold")
+        )
+        + "."
+    )
+    q = desc["quota"]
+    out += [
+        f"- Quota: {q['calls']} calls ({q['calls_per_trial']} a trial), about "
+        f"{q['input_tokens_per_call']} input and {q['output_tokens_per_call']} output tokens "
+        f"a call, all {', '.join(q['models'])}; seven-day window {q['seven_day_start']} to "
+        f"{q['seven_day_end']}.",
+        "",
+    ]
+    return out
 
 
 def _cost_model_md(cm: dict[str, Any]) -> list[str]:

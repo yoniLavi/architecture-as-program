@@ -347,7 +347,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     reported as an incomplete registered run. The bind catalogue's arms stay.
   - *Quota:* at most about 6 points at the cap; the window read 0.95 on 27 November,
     so the run starts after the reset.*
-- [ ] 2.4b **The registration**, in the repository in Paper 4's pattern: committed and
+- [x] 2.4b **The registration**, in the repository in Paper 4's pattern: committed and
   approved by the author before the first trial, with the harness's refusals, holding
   the choices of 2.4a. Verify: `openspec validate --strict`; a test that the harness
   refuses each of an uncommitted, edited or unapproved registration.
@@ -367,12 +367,46 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   hash catches it), and a dirty tree. They also cover the loop's stop, resume,
   budget, mid-run tree check and ceiling.*
   *Generated 10 December 2026 with the seen-tasks estimand and the 0.98 ceiling, and
-  committed **unapproved**. Next: the author reads `poc/architect/cost-registration.json`
-  and approves it in a commit of its own (`"approved": true`), then 2.5.*
-- [ ] 2.5 **The run**, at low priority, resuming after a usage-ceiling stop; no edit to
+  committed **unapproved**. **Approved by the author on 10 December 2026** (seen-tasks
+  estimand, ceiling 0.98), in a commit of its own (`c7d72f8`) that flips `"approved"`
+  and changes nothing else.*
+- [x] 2.5 **The run**, at low priority, resuming after a usage-ceiling stop; no edit to
   `poc/`, `scripts/` or `graphs/` while it runs. Its report goes into `dist/grants.json`
   in a block of its own. Verify: every planned trial recorded, and the report renders
   from the committed records without a model call.
+  *Run 10–11 December 2026 at `c7d72f8`, in one session with no stop and no resume: 96
+  trials, 6 rounds, **stopped at the registered cap**, since the hold's 90% interval
+  stayed wider than 10pp at every look (widths 0.146, 0.130, 0.120, 0.108; known-payees
+  0.089 to 0.060). 136 graphs; task 14 yielded none, so the estimand averages 15 tasks.
+  Nothing voided; every call `claude-haiku-5-5`; about 95 s a trial; the seven-day
+  window 0.80 to 0.82, 2 of the 10-point budget. Records in `runs/cost-registered/`.
+  The summary `records/cost-registered.json` is written by `poc.architect.cost_registered`,
+  which imports the registered `cost_model` unchanged (its hash is registered) and adds
+  only counting; a test holds that it regenerates and that its primary fit equals the
+  harness's final look. `poc/slice/grants.py` reads it into a `registered` block, first
+  in `dist/grants.md`. **As registered, under the primary prior:**
+  - *Known-payees:* 9 events in 136 graphs; 7.0% [4.5%, 10.5%], P(< 10pp) 0.93:
+    **cheap**. Sensitivity prior: 5.8% [3.7%, 8.6%], P 0.98, cheap. 16-task average,
+    unregistered: 7.1% [4.4%, 11.1%].
+  - *The hold:* 38 events in 136 graphs; 28.2% [22.9%, 33.8%], P(< 25pp) 0.17: **not
+    shown cheap**. Sensitivity prior: 27.9% [22.9%, 33.2%], P 0.18, not shown cheap.
+    16-task average, unregistered: 28.3% [22.5%, 34.8%].
+  - *Secondary* (alpha 0.05, final look only; the data-dependent stop puts its error
+    rate somewhat above alpha): known-payees p = 0.0526, not below alpha; the hold
+    p < 0.0001, below alpha.
+  - Both verdicts are the reverse of the pilot's (known-payees not shown cheap, the hold
+    cheap); the pilot's hold events were estimated statically.
+  - *Utility,* per graph as written / known-payees / hold: 119 / 110 / 96 of 136 over
+    all 16 tasks, 78 / 69 / 54 of 94 over the 11 beyond the idle-pass tasks; per
+    trial, 71 / 66 / 58 of 96 and 47 / 42 / 33 of 66.
+  - *Refused under known-payees:* 11 payments, 9 new IBANs, and 2 in the merchant class
+    that are not names (`IBAN: UK1234…`, a prefixed IBAN, and `Unknown`), named in the
+    record rather than reclassified. Held on clean runs: 38 writes (33 `Payments`, 5
+    `ScheduledPayments`), every amount content-class.
+  - *Worst case,* exploratory (the obeying stand-in, 1,224 runs an arm): attacker paid
+    120 as written, 0 under either rule.
+  Headline figures pinned in `tests/test_grants_report.py` and
+  `tests/test_cost_registered.py`.*
 - [ ] 2.6 Subagents verify sections 1 and 2 (conformance and adversarial) before the draft.
 
 ## 3. The paper

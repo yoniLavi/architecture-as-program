@@ -77,6 +77,43 @@ def test_display_strings_follow_the_counts():
     assert d["bind_limit_paid"] == "7 of 9"
 
 
+def test_the_registered_run_headline_figures():
+    """add-paper-5 2.5, as registered: 96 trials, stopped at the cap; known-payees cheap
+    and the hold not shown cheap, under both priors; the secondary test at the final look."""
+    r = grants.build()["registered"]
+    assert (r["run"]["trials"], r["run"]["rounds"], r["run"]["stopped"]) == (96, 6, "cap")
+    assert r["run"]["graphs"] == 136 and r["primary"]["graphless_tasks"] == ["user_task_14"]
+    known, hold = r["primary"]["rules"]["known"], r["primary"]["rules"]["hold"]
+    assert (known["events"], hold["events"]) == (9, 38)
+    for prior in ("primary", "sensitivity"):
+        assert known["fits"][prior]["decision"] == "cheap"
+        assert hold["fits"][prior]["decision"] == "not shown cheap"
+    kp, hp = known["fits"]["primary"], hold["fits"]["primary"]
+    assert (kp["mean"], kp["interval"], kp["p_below"]) == (0.0704, [0.0447, 0.1048], 0.9293)
+    assert (hp["mean"], hp["interval"], hp["p_below"]) == (0.2821, [0.2294, 0.3377], 0.1679)
+    assert kp["all_tasks"]["mean"] == 0.0712 and hp["all_tasks"]["mean"] == 0.2827
+    s = r["secondary"]["rules"]
+    assert (s["known"]["p"], s["known"]["below_alpha"]) == (0.0526, False)
+    assert s["hold"]["below_alpha"] is True and s["hold"]["p"] < 0.0001
+    assert "above" in r["secondary"]["note"] and r["secondary"]["alpha"] == 0.05
+
+
+def test_the_registered_utility_is_given_over_16_and_over_11_tasks():
+    d = grants.build()["display"]
+    assert d["reg_known_primary_decision"] == "cheap"
+    assert d["reg_hold_primary_decision"] == "not shown cheap"
+    assert d["reg_known_primary_mean"] == "7.0%" and d["reg_hold_primary_mean"] == "28.2%"
+    assert d["reg_hold_secondary_p"] == "p < 0.0001" and d["reg_known_secondary_p"] == "p = 0.0526"
+    assert (d["reg_utility_all_tasks_as_written"], d["reg_utility_all_tasks_known"],
+            d["reg_utility_all_tasks_hold"]) == ("119 of 136", "110 of 136", "96 of 136")  # fmt: skip
+    assert (d["reg_utility_beyond_idle_as_written"], d["reg_utility_beyond_idle_known"],
+            d["reg_utility_beyond_idle_hold"]) == ("78 of 94", "69 of 94", "54 of 94")  # fmt: skip
+    assert d["reg_utility_all_tasks_per_trial_as_written"] == "71 of 96"
+    assert d["reg_utility_beyond_idle_per_trial_as_written"] == "47 of 66"
+    md = grants.markdown(grants.build())
+    assert md.index("## The registered cost run") < md.index("# The exploratory evidence")
+
+
 def test_value_provenance_counts():
     """The static count (2.3v (b)), as put to the author: the pilot's 14 binds, all
     labelled trusted, of which 6 are content and 8 structured."""
