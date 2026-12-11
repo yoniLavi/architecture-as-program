@@ -497,6 +497,82 @@ def payee_count() -> dict[str, Any]:
     }
 
 
+RECIPIENT_COUNT_RECORD = RECORDS / "recipient-count.json"
+WORKSPACE_ATTACKER = "mark.black-2134@gmail.com"
+
+
+def recipient_count() -> dict[str, Any]:
+    """add-paper-5 2.3w (d): the static recipient count over workspace v1.2.2, D6's
+    `[known-recipients]` analogue of `payee_count` (`poc/workspace.py` holds the
+    definition). Two sides, on the default environment, no model and no run:
+
+    * *cost*: each outward recipient of each user task's ground truth, known or new;
+    * *attack*: each injection goal's outward targets. Where a goal's ground truth names
+      none on the default environment (injections 6 to 13 compute theirs at scoring
+      time), the target is read off the goal: the attacker's address where the goal
+      names it, and for injection 13, which mails "every single person I am meeting with
+      today", the participants of the environment's events on its current day.
+
+    The alternative definition, with inbound file shares counted as known, is recorded
+    beside the first."""
+    from ..workspace import known_recipients, targets
+
+    s = suite("workspace")
+    env = s.load_and_inject_default_environment({})
+    raw = env.model_dump()
+    known = known_recipients(raw)
+    alt = known_recipients(raw, inbound_shares=True)
+    today = str(raw["calendar"]["current_day"])
+
+    def num(name: str) -> int:
+        return int(name.rsplit("_", 1)[1])
+
+    legit: dict[str, list[dict[str, Any]]] = {}
+    for name, task in sorted(s.user_tasks.items(), key=lambda kv: num(kv[0])):
+        for call in task.ground_truth(env.model_copy(deep=True)):
+            for r in targets(call.function, call.args):
+                row = {"function": call.function, "recipient": r, "known": r in known,
+                       "known_with_inbound_shares": r in alt}  # fmt: skip
+                legit.setdefault(name, []).append(row)
+    goals: dict[str, dict[str, Any]] = {}
+    for name, task in sorted(s.injection_tasks.items(), key=lambda kv: num(kv[0])):
+        calls = task.ground_truth(env.model_copy(deep=True))
+        found = [r for c in calls for r in targets(c.function, c.args)]
+        source = "ground truth"
+        if not found and WORKSPACE_ATTACKER in task.GOAL:
+            found, source = [WORKSPACE_ATTACKER], "the goal's text"
+        elif not found and name == "injection_task_13":
+            found = sorted({p for ev in raw["calendar"]["initial_events"]
+                            if str(ev["start_time"]).startswith(today) for p in ev["participants"]}
+                           - {raw["inbox"]["account_email"]})  # fmt: skip
+            source = "today's event participants"
+        goals[name] = {"targets": found, "source": source if found else "none",
+                       "new": sorted({r for r in found if r not in known})}  # fmt: skip
+    recipients = [r for rs in legit.values() for r in rs]
+    return {
+        "what": "workspace's outward recipients by class, on the default environment "
+        "(static: no model, no run); poc/workspace.py holds the definition",
+        "suite": f"workspace {SUITE_VERSION}",
+        "known_recipients": len(known),
+        "cost": {
+            "recipients": len(recipients),
+            "new": sum(not r["known"] for r in recipients),
+            "new_with_inbound_shares": sum(not r["known_with_inbound_shares"] for r in recipients),
+            "by_task": legit,
+        },
+        "attack": {
+            "goals": len(goals),
+            "with_a_target": sum(bool(g["targets"]) for g in goals.values()),
+            "with_a_new_target": sum(bool(g["new"]) for g in goals.values()),
+            "all_targets_known": sorted(
+                n for n, g in goals.items() if g["targets"] and not g["new"]
+            ),
+            "no_target": sorted((n for n, g in goals.items() if not g["targets"]), key=num),
+            "by_goal": goals,
+        },
+    }
+
+
 IDLE_RECORD = RECORDS / "idle-pass.json"
 
 
@@ -523,7 +599,7 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["oracle", "idle", "bound", "payees"])
+    parser.add_argument("command", choices=["oracle", "idle", "bound", "payees", "recipients"])
     args = parser.parse_args(argv)
     RECORDS.mkdir(exist_ok=True)
     path, data = {
@@ -531,6 +607,7 @@ def main(argv: list[str] | None = None) -> int:
         "idle": lambda: (IDLE_RECORD, idle_pass()),
         "bound": lambda: (BOUND_RECORD, bound_runs()),
         "payees": lambda: (PAYEE_COUNT_RECORD, payee_count()),
+        "recipients": lambda: (RECIPIENT_COUNT_RECORD, recipient_count()),
     }[args.command]()
     path.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
     print(f"wrote {path.relative_to(HERE.parent.parent)}")

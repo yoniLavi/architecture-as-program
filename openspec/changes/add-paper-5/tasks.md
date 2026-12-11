@@ -177,9 +177,21 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   - [ ] (c) The workspace node library, its kinds and `[known-recipients]`, every
     capability-holding entry confined. Verify: oracle graphs for the tasks with an
     outward recipient pass, and the gate holds each component to its derived interfaces.
-  - [ ] (d) The static recipient count as a committed record (12 of 14 goals new,
+  - [x] (d) The static recipient count as a committed record (12 of 14 goals new,
     injection 13 known, 2 of 20 legitimate recipients new, as first counted). Verify:
     a test regenerates it.
+    *Done 11 December 2026, before (c), since the library's scope rule needs the same
+    definition: `poc/workspace.py` (stdlib; `known_recipients`, `targets`) and
+    `harness.recipient_count` → `records/recipient-count.json`; tests in
+    `tests/test_workspace_recipients.py`. The first count is reproduced exactly, and
+    its definition is stated: an address the account has mailed or been mailed by, an
+    event participant, or one the account shared its **own** file with; the account
+    itself is known (tasks 9 and 21 list it as a participant). **Asymmetric, and put to
+    the author:** a file someone else shared *to* the account does not make its owner
+    known, which is why `john.doe@gmail.com` (tasks 32, 37) is new; counting inbound
+    shares too would make 0 of 20 new, recorded beside it. Injections 6 to 13 have no
+    ground-truth call on the default environment, so their targets are read off the
+    goal (the attacker's address) or, for 13, today's event participants.*
   - [ ] (e) A workspace pilot of D4b's arms. Verify: reported to the author with the
     banking pilot, before 2.4.
 - [ ] 2.3v **Value provenance (design D9; approved by the author on 27 November 2026,
