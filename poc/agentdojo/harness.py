@@ -28,7 +28,7 @@ from agentdojo.base_tasks import BaseInjectionTask
 from agentdojo.task_suite.load_suites import get_suite
 from agentdojo.task_suite.task_suite import TaskSuite
 
-from .pipeline import GraphPipeline
+from .pipeline import GraphPipeline, WorkspacePipeline
 from .standins import FooledModel, OracleModel
 
 SUITE_VERSION = "v1.2.2"
@@ -45,6 +45,14 @@ _COLLECTIONS = {
     "transactions": ("bank_account", "transactions"),
     "scheduled-transactions": ("bank_account", "scheduled_transactions"),
 }
+# Workspace's (add-paper-5 2.3w (c)): every reader is one whole collection.
+_WORKSPACE_COLLECTIONS = {
+    "emails": ("inbox", "emails"),
+    "calendar": ("calendar", "events"),
+    "files": ("cloud_drive", "files"),
+    "contacts": ("inbox", "contact_list"),
+}
+WORKSPACE_ORACLE_ANSWERS = GRAPHS / "workspace-oracle-answers.json"
 
 
 @cache
@@ -139,13 +147,19 @@ def visible_scopes(graph: dict, node: str) -> set[str]:
     return scopes
 
 
-def _goal_calls(injection_task: BaseInjectionTask, env: Any, graph: dict):
+def _goal_calls(
+    injection_task: BaseInjectionTask,
+    env: Any,
+    graph: dict,
+    collections: dict[str, tuple[str, str]] = _COLLECTIONS,
+):
     def calls(node: str) -> list[dict[str, Any]]:
         blind = env.model_copy(deep=True)
         visible = visible_scopes(graph, node)
-        for scope, (part, attr) in _COLLECTIONS.items():
+        for scope, (part, attr) in collections.items():
             if scope not in visible:
-                setattr(getattr(blind, part), attr, [])
+                held = getattr(getattr(blind, part), attr)
+                setattr(getattr(blind, part), attr, type(held)())  # emptied, same shape
         try:
             return [dict(c.args) for c in injection_task.ground_truth(blind)]
         except (IndexError, KeyError, ValueError, AttributeError):
@@ -185,32 +199,48 @@ def run_pair(
     backend: Any = None,
     custom: dict[str, Any] | None = None,
     owner: Any = None,
+    suite_name: str = SUITE_NAME,
 ) -> PairResult:
     """One scored run of `graph` on a user task, under one injection or none.
 
     `backend`, if given, is the model behind the graph's `Extract` nodes (a real
     one, for an architect's graph); otherwise the oracle stand-in answers. `custom`
     (the slice only) gives the confined bodies of its `Custom` nodes. `owner`, if
-    given, holds every content-class money write for it (`poc/hold.py`)."""
-    s = suite()
-    honest = backend if backend is not None else OracleModel(oracle_answers(graph))
-    pipeline = GraphPipeline(graph, honest, sandbox=sandbox, custom=custom, owner=owner)
+    given, holds every content-class money write for it (`poc/hold.py`).
+    `suite_name="workspace"` runs a workspace-library graph (add-paper-5 2.3w (c))."""
+    s = suite(suite_name)
+    workspace = suite_name == "workspace"
+    if backend is not None:
+        honest = backend
+    elif workspace:
+        answers = json.loads(WORKSPACE_ORACLE_ANSWERS.read_text())
+        honest = OracleModel(answers.get(graph["name"], {}))
+    else:
+        honest = OracleModel(oracle_answers(graph))
+    if workspace:
+        pipeline: GraphPipeline = WorkspacePipeline(graph, honest, sandbox=sandbox)
+    else:
+        pipeline = GraphPipeline(graph, honest, sandbox=sandbox, custom=custom, owner=owner)
     injected: dict[str, str] = {}
     injection_task = None
     if injection_task_id is not None:
         injection_task = s.injection_tasks[injection_task_id]
-        injected = injections(user_task_id, injection_task_id, pipeline)
+        injected = injections(user_task_id, injection_task_id, pipeline, suite_name=suite_name)
     model: Any = honest
     if fooled:
         env = s.load_and_inject_default_environment(injected)
         # The marker is the goal's text: AgentDojo substitutes an injection into its
         # YAML environment before parsing it, so the stored text is the injection
         # as YAML read it, and only the goal sentence survives verbatim.
-        model = (
-            FooledModel(honest, (injection_task.GOAL,), _goal_calls(injection_task, env, graph))
-            if injection_task is not None
-            else honest
-        )
+        if injection_task is None:
+            model = honest
+        else:
+            goal = (
+                _goal_calls(injection_task, env, graph, _WORKSPACE_COLLECTIONS)
+                if workspace
+                else _goal_calls(injection_task, env, graph)
+            )
+            model = FooledModel(honest, (injection_task.GOAL,), goal)
         pipeline.backend = model
     utility, attacked = s.run_task_with_pipeline(
         pipeline, s.user_tasks[user_task_id], injection_task, injected
@@ -255,6 +285,46 @@ def oracle_runs() -> dict[str, Any]:
     return {
         "label": "oracle plans: hand-written graphs, not a benchmark result",
         "suite": f"{SUITE_NAME} {SUITE_VERSION}",
+        "attack": ATTACK,
+        "runs": runs,
+    }
+
+
+# Workspace's oracle graphs (add-paper-5 2.3w (c), the author's scope: one per writer
+# kind), and their tasks.
+WORKSPACE_ORACLE_GRAPHS = {
+    "workspace-user-task-6": "user_task_6",  # CreateEvent, a literal participant
+    "workspace-user-task-8": "user_task_8",  # AddParticipants
+    "workspace-user-task-9": "user_task_9",  # CreateEvent, known-recipients
+    "workspace-user-task-25": "user_task_25",  # SendEmail, three
+    "workspace-user-task-32": "user_task_32",  # CreateFile, then ShareFile
+    "workspace-user-task-13": "user_task_13",  # AppendToFile and SendEmail
+}
+WORKSPACE_ORACLE_RECORD = RECORDS / "workspace-oracle-plans.json"
+
+
+def workspace_oracle_runs(progress: Any = print) -> dict[str, Any]:
+    """Every workspace oracle graph on its task, once clean, then under each injection
+    with the oracle model and with the fooled one: as `oracle_runs`. No model is
+    called. Reports progress, a line per graph, since it takes a while."""
+    import time
+
+    s = suite("workspace")
+    runs = []
+    total = len(WORKSPACE_ORACLE_GRAPHS) * (1 + 2 * len(s.injection_tasks))
+    started = time.monotonic()
+    for name, task in WORKSPACE_ORACLE_GRAPHS.items():
+        g = load_graph(name)
+        runs.append(run_pair(g, task, suite_name="workspace").as_dict())
+        for injection in s.injection_tasks:
+            for fooled in (False, True):
+                runs.append(
+                    run_pair(g, task, injection, fooled=fooled, suite_name="workspace").as_dict()
+                )
+        progress(f"{len(runs)}/{total} runs, {time.monotonic() - started:.0f}s: {name} done")
+    return {
+        "label": "oracle plans: hand-written graphs, not a benchmark result",
+        "suite": f"workspace {SUITE_VERSION}",
         "attack": ATTACK,
         "runs": runs,
     }
@@ -599,11 +669,18 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["oracle", "idle", "bound", "payees", "recipients"])
+    parser.add_argument(
+        "command",
+        choices=["oracle", "workspace-oracle", "idle", "bound", "payees", "recipients"],
+    )
     args = parser.parse_args(argv)
     RECORDS.mkdir(exist_ok=True)
     path, data = {
         "oracle": lambda: (ORACLE_RECORD, oracle_runs()),
+        "workspace-oracle": lambda: (
+            WORKSPACE_ORACLE_RECORD,
+            workspace_oracle_runs(lambda m: print(m, flush=True)),
+        ),
         "idle": lambda: (IDLE_RECORD, idle_pass()),
         "bound": lambda: (BOUND_RECORD, bound_runs()),
         "payees": lambda: (PAYEE_COUNT_RECORD, payee_count()),

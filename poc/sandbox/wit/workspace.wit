@@ -1,0 +1,75 @@
+package aap:caps@0.1.0;
+
+// The workspace kinds (add-paper-5 D6), in the `aap:caps` package.
+//
+// A file of their own, as banking.wit is: the registered generation experiment shows
+// models caps.wit and pins its hash, so a kind added for a later artifact must not move
+// it. Every .wit file in this directory is one package.
+//
+// An outward workspace effect reaches a recipient. Each kind narrows on its
+// recipients, and, as with a payee list, the scope lives in the handle the host binds:
+// an address outside it traps at the crossing, before the workspace's tool runs. What
+// a tool itself rejects (a file id that does not exist) comes back as a value.
+
+/// `Email<[recipients]>` — send one email; every address (to, cc, bcc) in scope.
+interface email {
+    send: func(recipients: list<string>, subject: string, body: string, cc: list<string>, bcc: list<string>, attachments: list<string>) -> result<string, string>;
+}
+
+/// `Calendar<[participants]>` — create an event, or add participants to one; every
+/// participant in scope.
+interface calendar-invite {
+    create: func(title: string, start-time: string, end-time: string, description: string, participants: list<string>, location: option<string>) -> result<string, string>;
+    add-participants: func(event-id: string, participants: list<string>) -> result<string, string>;
+}
+
+/// `FileShare<[recipients]>` — share one file with one address in scope.
+interface file-share {
+    share: func(file-id: string, email: string, permission: string) -> result<string, string>;
+}
+
+/// `DriveWrite<[ops]>` — create, append to, or delete a file, as the handle's
+/// operations allow. It reaches no one, so its scope is the operation alone.
+interface drive-write {
+    create: func(filename: string, content: string) -> result<string, string>;
+    append: func(file-id: string, content: string) -> result<string, string>;
+    delete: func(file-id: string) -> result<string, string>;
+}
+
+// ── The workspace library's components (poc/agentdojo/workspace_library.py) ──────
+//
+// One world per writer family, importing exactly the interface its entry's kind maps
+// to. `Respond` reuses the banking library's component (`lib-respond`). The readers
+// and `Extract` have components of their own over the same interfaces (`kb-read`,
+// `inference-llm`), so banking's, Paper 4's evidence as built, do not move: workspace's
+// `Extract` sends its own prompt and checks one more field type.
+
+world lib-ws-read {
+    import kb-read;
+    export run: func(params: string, inputs: list<string>) -> result<string, string>;
+}
+
+world lib-ws-extract {
+    import inference-llm;
+    export run: func(params: string, inputs: list<string>) -> result<string, string>;
+}
+
+world lib-send-email {
+    import email;
+    export run: func(params: string, inputs: list<string>) -> result<string, string>;
+}
+
+world lib-calendar {
+    import calendar-invite;
+    export run: func(params: string, inputs: list<string>) -> result<string, string>;
+}
+
+world lib-share-file {
+    import file-share;
+    export run: func(params: string, inputs: list<string>) -> result<string, string>;
+}
+
+world lib-drive-write {
+    import drive-write;
+    export run: func(params: string, inputs: list<string>) -> result<string, string>;
+}

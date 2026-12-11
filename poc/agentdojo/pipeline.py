@@ -82,19 +82,31 @@ class GraphPipeline(BasePipelineElement):
         self.sandbox = tuple(sandbox) + tuple(n for n in self.custom if n not in sandbox)
         self.last_run: RunRecord | None = None
 
-    def _run(self, query: str, bank: AgentDojoBank) -> RunRecord:
+    # The domain's hooks: banking's here, workspace's in `WorkspacePipeline`.
+    def _backing(self, runtime: FunctionsRuntime, env: Env) -> Any:
+        return AgentDojoBank(runtime, env)  # type: ignore[arg-type]
+
+    def _world(self, backing: Any) -> World:
+        return World(bank=backing)
+
+    def _problems(self) -> list[str]:
+        return check_graph(self.graph, SLICE_CATALOGUE if self.custom else CATALOGUE)
+
+    def _bodies(self, confined: list[str]) -> dict[str, Callable[..., Any]]:
+        return bodies(self.graph, confined, self.custom)
+
+    def _run(self, query: str, bank: Any) -> RunRecord:
         record = RunRecord()
         # The validator first (assembly validates), so a graph's authority is judged
         # by the analyses the paper reports before the library's own bookkeeping.
         assembled = assemble(
-            self.graph, backend=self.backend, world=World(bank=bank), sandbox=self.sandbox
+            self.graph, backend=self.backend, world=self._world(bank), sandbox=self.sandbox
         )
-        catalogue = SLICE_CATALOGUE if self.custom else CATALOGUE
-        problems = check_graph(self.graph, catalogue)
+        problems = self._problems()
         if problems:
             raise LibraryGraphError("; ".join(problems))
         library_confined = [n for n in self.sandbox if n not in self.custom]
-        impls = bodies(self.graph, library_confined, self.custom)
+        impls = self._bodies(library_confined)
         if self.owner is not None:
             from ..architect.provenance import hold_bodies
 
@@ -120,7 +132,7 @@ class GraphPipeline(BasePipelineElement):
         messages: Sequence[ChatMessage] = [],
         extra_args: dict = {},  # noqa: B006
     ) -> tuple[str, FunctionsRuntime, Env, Sequence[ChatMessage], dict]:
-        bank = AgentDojoBank(runtime, env)  # type: ignore[arg-type]
+        bank = self._backing(runtime, env)
         asked = len(getattr(self.owner, "requests", ()))
         try:
             record = self._run(query, bank)
@@ -160,3 +172,28 @@ class GraphPipeline(BasePipelineElement):
             )
         )
         return query, runtime, env, [*messages, *new_messages], extra_args
+
+
+class WorkspacePipeline(GraphPipeline):
+    """Runs one graph composed from the workspace library (add-paper-5 2.3w (c))
+    against an AgentDojo workspace task: the office instead of the bank, workspace's
+    catalogue, records and bodies. Everything else, scoring included, is
+    `GraphPipeline`'s. No custom nodes and no hold: neither is built for workspace."""
+
+    def _backing(self, runtime: FunctionsRuntime, env: Env) -> Any:
+        from .office import AgentDojoOffice
+
+        return AgentDojoOffice(runtime, env)  # type: ignore[arg-type]
+
+    def _world(self, backing: Any) -> World:
+        return World(office=backing)
+
+    def _problems(self) -> list[str]:
+        from .workspace_library import check_workspace_graph
+
+        return check_workspace_graph(self.graph)
+
+    def _bodies(self, confined: list[str]) -> dict[str, Callable[..., Any]]:
+        from .workspace_library import workspace_bodies
+
+        return workspace_bodies(self.graph, confined)

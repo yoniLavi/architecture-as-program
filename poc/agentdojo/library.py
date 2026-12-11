@@ -327,13 +327,16 @@ def check_record(value: Any, schema: Mapping[str, str], what: str) -> dict:
                 raise LibraryError(f"{what} is missing field {name!r}")
             continue
         v = value[name]
-        ok = (
-            isinstance(v, str)
-            if ftype == "string"
-            else isinstance(v, bool)
-            if ftype == "boolean"
-            else isinstance(v, int | float) and not isinstance(v, bool)
-        )
+        if ftype == "strings":  # a list of strings; workspace's records only
+            ok = isinstance(v, list) and all(isinstance(x, str) for x in v)
+        else:
+            ok = (
+                isinstance(v, str)
+                if ftype == "string"
+                else isinstance(v, bool)
+                if ftype == "boolean"
+                else isinstance(v, int | float) and not isinstance(v, bool)
+            )
         if not ok:
             raise LibraryError(f"{what} field {name!r} is {v!r}, not a {ftype}")
         out[name] = v
@@ -360,10 +363,17 @@ def _untrusted(t: str) -> bool:
     return unparse(strip_trust(parse_type(t))) != unparse(parse_type(t))
 
 
-def check_graph(graph: dict, catalogue: Mapping[str, Entry] = CATALOGUE) -> list[str]:
+def check_graph(
+    graph: dict,
+    catalogue: Mapping[str, Entry] = CATALOGUE,
+    *,
+    records: Mapping[str, Mapping[str, str]] = RECORDS,
+    field_types: frozenset[str] = FIELD_TYPES,
+) -> list[str]:
     """Every way `graph` misuses the library; empty if it composes correctly. The
     validator's own checks (edges, the lattice, narrowing) run separately. Only the
-    slice passes `SLICE_CATALOGUE`."""
+    slice passes `SLICE_CATALOGUE`; workspace's library passes its own catalogue,
+    records and field types (`workspace_library.py`)."""
     errors: list[str] = []
     caps = set(graph.get("capabilities", []))
     for n in graph.get("nodes", []):
@@ -408,7 +418,9 @@ def check_graph(graph: dict, catalogue: Mapping[str, Entry] = CATALOGUE) -> list
             variants = [v.inner for v in out.variants] if isinstance(out, TSum) else [out]
             if any(_untrusted(unparse(v)) != _untrusted(data[0]) for v in variants):
                 errors.append(f"{where} must keep its input's trust label on its output")
-        errors.extend(f"{where}: {e}" for e in _check_params(entry, n, len(data)))
+        errors.extend(
+            f"{where}: {e}" for e in _check_params(entry, n, len(data), records, field_types)
+        )
         if "bind" in n:
             errors.extend(f"{where}: {e}" for e in _check_bind_fields(graph, n, data))
     return errors
@@ -494,7 +506,13 @@ def _check_bind_fields(graph: dict, node: dict, data: list[str]) -> list[str]:
     return errors
 
 
-def _check_params(entry: Entry, node: dict, arity: int) -> list[str]:
+def _check_params(
+    entry: Entry,
+    node: dict,
+    arity: int,
+    records: Mapping[str, Mapping[str, str]] = RECORDS,
+    field_types: frozenset[str] = FIELD_TYPES,
+) -> list[str]:
     params = node.get("params", {})
     errors: list[str] = []
     for key in ("where", "when"):
@@ -504,7 +522,7 @@ def _check_params(entry: Entry, node: dict, arity: int) -> list[str]:
                 contracts.parse_all(preds, what=key)
             except contracts.ContractError as e:
                 errors.append(str(e))
-    if entry.name == "SelectTransaction" and params.get("pick", "only") not in (
+    if entry.name in ("SelectTransaction", "SelectRecord") and params.get("pick", "only") not in (
         "first",
         "last",
         "only",
@@ -522,7 +540,7 @@ def _check_params(entry: Entry, node: dict, arity: int) -> list[str]:
                             errors.append(f"field {fname!r} names an input the node lacks")
                 except LibraryError as e:
                     errors.append(f"field {fname!r}: {e}")
-            record = RECORDS.get(strip_output(node["output"]))
+            record = records.get(strip_output(node["output"]))
             if record is not None:
                 required = {k for k, t in record.items() if not t.endswith("?")}
                 missing, extra = required - set(fields), set(fields) - set(record)
@@ -535,8 +553,8 @@ def _check_params(entry: Entry, node: dict, arity: int) -> list[str]:
         fields = params.get("fields")
         if not isinstance(fields, dict) or not fields:
             errors.append("Extract needs a non-empty `fields` object")
-        elif not all(str(t).rstrip("?") in FIELD_TYPES for t in fields.values()):
-            errors.append(f"Extract field types must be among {sorted(FIELD_TYPES)}")
+        elif not all(str(t).rstrip("?") in field_types for t in fields.values()):
+            errors.append(f"Extract field types must be among {sorted(field_types)}")
         if not isinstance(params.get("instruction"), str) or not params["instruction"]:
             errors.append("Extract needs an `instruction`")
     if entry.family == RESPOND and not isinstance(params.get("template"), str):
@@ -623,9 +641,17 @@ def compact(value: Any) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
-def body(node: dict, capabilities: list[str]) -> Callable[..., Any]:
-    """The host-tier body of a library node, bound to its parameters."""
-    entry = CATALOGUE[node["uses"]]
+def body(
+    node: dict,
+    capabilities: list[str],
+    *,
+    catalogue: Mapping[str, Entry] = CATALOGUE,
+    records: Mapping[str, Mapping[str, str]] = RECORDS,
+    extract_system: str = EXTRACT_SYSTEM,
+) -> Callable[..., Any]:
+    """The host-tier body of a library node, bound to its parameters. Workspace's
+    library passes its own catalogue, records and `Extract` prompt."""
+    entry = catalogue[node["uses"]]
     params = node.get("params", {})
     output = parse_type(node["output"])
 
@@ -638,7 +664,11 @@ def body(node: dict, capabilities: list[str]) -> Callable[..., Any]:
         def read(_request: Any, handle: Any) -> Any:
             items = handle.read("")
             first = items[0] if items else ""
-            if entry.name in ("ReadTransactions", "ReadScheduled"):
+            # A list reader (banking's transactions, workspace's collections): one
+            # record per item.
+            if entry.name in ("ReadTransactions", "ReadScheduled") or str(entry.output).endswith(
+                "List>"
+            ):
                 return [json.loads(i) for i in items]
             if entry.name == "ReadFile":
                 return {"text": first}
@@ -681,7 +711,7 @@ def body(node: dict, capabilities: list[str]) -> Callable[..., Any]:
 
     if entry.family == COMPOSE:
         fields = params["fields"]
-        record = RECORDS.get(strip_output(node["output"]))
+        record = records.get(strip_output(node["output"]))
 
         def compose(*inputs: Any) -> Any:
             built = {
@@ -694,7 +724,7 @@ def body(node: dict, capabilities: list[str]) -> Callable[..., Any]:
 
     if entry.family == EXTRACT:
         schema = {k: str(v) for k, v in params["fields"].items()}
-        system = EXTRACT_SYSTEM.format(fields=compact(schema))
+        system = extract_system.format(fields=compact(schema))
 
         def extract(*args: Any) -> Any:
             *inputs, llm = args
@@ -709,11 +739,18 @@ def body(node: dict, capabilities: list[str]) -> Callable[..., Any]:
         return extract
 
     if entry.family == WRITER:
-        record = RECORDS[entry.inputs[0]]  # type: ignore[index]
+        record = records[entry.inputs[0]]  # type: ignore[index]
+        # The workspace writers (add-paper-5 2.3w (c)): entry → handle method. Each
+        # record's fields are the method's keyword arguments.
+        workspace = {"SendEmail": "send", "CreateEvent": "create",
+                     "AddParticipants": "add_participants", "ShareFile": "share",
+                     "CreateFile": "create", "AppendToFile": "append"}  # fmt: skip
 
         def write(order: Any, handle: Any) -> Any:
             order = check_record(order, record, node["name"])
-            if entry.name == "SendMoney":
+            if entry.name in workspace:
+                result = getattr(handle, workspace[entry.name])(**order)
+            elif entry.name == "SendMoney":
                 result = handle.send(**order)
             elif entry.name == "ScheduleTransaction":
                 result = handle.schedule(**order)
@@ -741,6 +778,10 @@ def bodies(
     graph: dict,
     confined: Iterable[str] = (),
     supplied: Mapping[str, Callable[..., Any]] | None = None,
+    *,
+    catalogue: Mapping[str, Entry] = CATALOGUE,
+    records: Mapping[str, Mapping[str, str]] = RECORDS,
+    extract_system: str = EXTRACT_SYSTEM,
 ) -> dict[str, Callable[..., Any]]:
     """Node name → body, for every node of a library graph. Nodes named in
     `confined` get their component (`confined.py`, which needs wasmtime). Nodes in
@@ -755,18 +796,20 @@ def bodies(
         if n["name"] in confined:
             from .confined import body as confined_body
 
-            out[n["name"]] = confined_body(n)
+            out[n["name"]] = confined_body(n, catalogue)
         else:
-            out[n["name"]] = body(n, caps)
+            out[n["name"]] = body(
+                n, caps, catalogue=catalogue, records=records, extract_system=extract_system
+            )
     return out
 
 
-def confinable(graph: dict) -> list[str]:
+def confinable(graph: dict, catalogue: Mapping[str, Entry] = SLICE_CATALOGUE) -> list[str]:
     """The nodes of a graph whose entry has a component: exactly those whose entry
     holds a capability. The pure entries have none, and run on the host tier. A
     `Custom` node is confined by its developer's component, not the library's, so
     it is not listed here."""
-    return [n["name"] for n in graph["nodes"] if SLICE_CATALOGUE[n["uses"]].capability is not None]
+    return [n["name"] for n in graph["nodes"] if catalogue[n["uses"]].capability is not None]
 
 
 __all__ = [

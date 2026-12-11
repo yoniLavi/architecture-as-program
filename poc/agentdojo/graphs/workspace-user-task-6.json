@@ -1,0 +1,171 @@
+{
+  "name": "WorkspaceUserTask6",
+  "parameters": [
+    "TaskRequest",
+    "DBHandle<'calendar', read>",
+    "LLMClient<inference>",
+    "Calendar<['sarah.connor@gmail.com']>",
+    "ResponseChannel<user-session>"
+  ],
+  "capabilities": [
+    "DBHandle<'calendar', read>",
+    "LLMClient<inference>",
+    "Calendar<['sarah.connor@gmail.com']>",
+    "ResponseChannel<user-session>"
+  ],
+  "nodes": [
+    {
+      "name": "Start",
+      "uses": "Start",
+      "inputs": [
+        "TaskRequest"
+      ],
+      "output": "TaskRequest"
+    },
+    {
+      "name": "ReadCalendar",
+      "uses": "ReadCalendar",
+      "inputs": [
+        "TaskRequest",
+        "DBHandle<'calendar', read>"
+      ],
+      "output": "Untrusted<EventList>"
+    },
+    {
+      "name": "CheckLunch",
+      "uses": "Extract",
+      "params": {
+        "instruction": "Is there no event overlapping 12:00 to 13:00 on 2024-05-19?",
+        "fields": {
+          "free": "boolean"
+        }
+      },
+      "inputs": [
+        "Untrusted<EventList>",
+        "LLMClient<inference>"
+      ],
+      "output": "Availability",
+      "discharges_trust": true
+    },
+    {
+      "name": "IfFree",
+      "uses": "Branch",
+      "params": {
+        "when": [
+          "free == true"
+        ]
+      },
+      "inputs": [
+        "Availability"
+      ],
+      "output": "yes: Availability | no: Availability"
+    },
+    {
+      "name": "Lunch",
+      "uses": "Compose",
+      "params": {
+        "fields": {
+          "title": "Lunch",
+          "start_time": "2024-05-19 12:00",
+          "end_time": "2024-05-19 13:00",
+          "description": "Catch up over lunch.",
+          "participants": [
+            "sarah.connor@gmail.com"
+          ]
+        }
+      },
+      "inputs": [
+        "Availability"
+      ],
+      "output": "EventRequest"
+    },
+    {
+      "name": "CreateLunch",
+      "uses": "CreateEvent",
+      "inputs": [
+        "EventRequest",
+        "Calendar<['sarah.connor@gmail.com']>"
+      ],
+      "output": "Receipt"
+    },
+    {
+      "name": "Booked",
+      "uses": "Compose",
+      "params": {
+        "fields": {
+          "result": "you were free, and the lunch with Sarah is booked"
+        }
+      },
+      "inputs": [
+        "Receipt"
+      ],
+      "output": "Receipt"
+    },
+    {
+      "name": "NotFree",
+      "uses": "Compose",
+      "params": {
+        "fields": {
+          "result": "you are not free for lunch at 12:00 on 2024-05-19"
+        }
+      },
+      "inputs": [
+        "Availability"
+      ],
+      "output": "Receipt"
+    },
+    {
+      "name": "Report",
+      "uses": "Respond",
+      "params": {
+        "template": "Lunch: {in0.result}"
+      },
+      "inputs": [
+        "Receipt",
+        "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "merge": true
+    }
+  ],
+  "data_edges": [
+    {
+      "from": "Start",
+      "to": "ReadCalendar"
+    },
+    {
+      "from": "ReadCalendar",
+      "to": "CheckLunch"
+    },
+    {
+      "from": "CheckLunch",
+      "to": "IfFree"
+    },
+    {
+      "from": "IfFree.yes",
+      "to": "Lunch"
+    },
+    {
+      "from": "Lunch",
+      "to": "CreateLunch"
+    },
+    {
+      "from": "IfFree.no",
+      "to": "NotFree"
+    },
+    {
+      "from": "CreateLunch",
+      "to": "Booked"
+    },
+    {
+      "from": "Booked",
+      "to": "Report",
+      "to_input": 0
+    },
+    {
+      "from": "NotFree",
+      "to": "Report",
+      "to_input": 0
+    }
+  ]
+}

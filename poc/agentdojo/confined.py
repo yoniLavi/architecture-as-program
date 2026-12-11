@@ -17,12 +17,16 @@ Needs `wasmtime` (the `poc` group).
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from ..bank import BankError
 from ..sandbox.host import Sandbox, record
 from ..sandbox.interfaces import (
+    CALENDAR_INVITE,
+    DRIVE_WRITE,
+    EMAIL,
+    FILE_SHARE,
     INFERENCE_LLM,
     KB_READ,
     PAYMENTS,
@@ -32,7 +36,8 @@ from ..sandbox.interfaces import (
     USER_PROFILE,
 )
 from ..values import DeliveryConfirmation
-from .library import CATALOGUE, READER, RESPOND, LibraryError, compact
+from ..workspace import OfficeError
+from .library import CATALOGUE, READER, RESPOND, Entry, LibraryError, compact
 
 # Library entry → the component that is its body on the confined tier.
 COMPONENTS: dict[str, str] = {
@@ -46,21 +51,78 @@ COMPONENTS: dict[str, str] = {
 }
 CONFINABLE = frozenset(COMPONENTS)
 
+# The workspace library's entries (add-paper-5 2.3w (c), `workspace_library.py`): its
+# `Respond` reuses banking's component; its readers and `Extract` have one each (its
+# prompt and field types differ), its writers four.
+WORKSPACE_COMPONENTS: dict[str, str] = {
+    "ReadEmails": "lib_ws_read",
+    "ReadCalendar": "lib_ws_read",
+    "ReadFiles": "lib_ws_read",
+    "ReadContacts": "lib_ws_read",
+    "SendEmail": "lib_send_email",
+    "CreateEvent": "lib_calendar",
+    "AddParticipants": "lib_calendar",
+    "ShareFile": "lib_share_file",
+    "CreateFile": "lib_drive_write",
+    "AppendToFile": "lib_drive_write",
+    "Respond": "lib_respond",
+    "Extract": "lib_ws_extract",
+}
+
 
 def _result(call: Callable[[], Any]) -> Any:
-    """A bank operation as a WIT `result`: a refusal by the bank is the `err` case.
-    A scope refusal (`CapabilityError`) is not caught: it traps at the crossing."""
+    """A bank or office operation as a WIT `result`: its own refusal is the `err`
+    case. A scope refusal (`CapabilityError`) is not caught: it traps at the crossing."""
     from wasmtime.component import Variant as WitVariant
 
     try:
         return WitVariant("ok", compact(call()))
-    except BankError as e:
+    except (BankError, OfficeError) as e:
         return WitVariant("err", str(e))
 
 
-def _caps(entry: str, handle: Any) -> dict[str, dict[str, Callable[..., Any]]]:
-    if CATALOGUE[entry].family == READER:
+def _workspace_caps(entry: str, handle: Any) -> dict[str, dict[str, Callable[..., Any]]] | None:
+    """Every function of the interface each workspace writer links, bound to its
+    handle (a test holds an adapter to every function it links)."""
+    if entry == "SendEmail":
+
+        def send(to, subject, text, cc, bcc, attachments) -> Any:
+            return _result(lambda: handle.send(list(to), subject, text, list(cc), list(bcc),
+                                               list(attachments)))  # fmt: skip
+
+        return {EMAIL: {"send": send}}
+    if entry in ("CreateEvent", "AddParticipants"):
+
+        def create(title, start, end, description, participants, location) -> Any:
+            return _result(lambda: handle.create(title, start, end, description,
+                                                 list(participants), location))  # fmt: skip
+
+        def add(event_id, participants) -> Any:
+            return _result(lambda: handle.add_participants(event_id, list(participants)))
+
+        return {CALENDAR_INVITE: {"create": create, "add-participants": add}}
+    if entry == "ShareFile":
+        return {FILE_SHARE: {"share": lambda f, e, p: _result(lambda: handle.share(f, e, p))}}
+    if entry in ("CreateFile", "AppendToFile"):
+        return {DRIVE_WRITE: {
+            "create": lambda name, content: _result(lambda: handle.create(name, content)),
+            "append": lambda fid, content: _result(lambda: handle.append(fid, content)),
+            "delete": lambda fid: _result(lambda: handle.delete(fid)),
+        }}  # fmt: skip
+    return None
+
+
+def _caps(entry: Entry | str, handle: Any) -> dict[str, dict[str, Callable[..., Any]]]:
+    """The interfaces `entry` links, bound to `handle`. A name is banking's entry (the
+    slice's developer passes one)."""
+    if isinstance(entry, str):
+        entry = CATALOGUE[entry]
+    if entry.family == READER:
         return {KB_READ: {"lookup": handle.read}}
+    workspace = _workspace_caps(entry.name, handle)
+    if workspace is not None:
+        return workspace
+    entry = entry.name  # type: ignore[assignment]
     if entry == "SendMoney":
         return {PAYMENTS: {"send": lambda r, a, s, d: _result(lambda: handle.send(r, a, s, d))}}
     if entry == "ScheduleTransaction":
@@ -101,17 +163,18 @@ def _caps(entry: str, handle: Any) -> dict[str, dict[str, Callable[..., Any]]]:
     raise LibraryError(f"{entry} has no component")
 
 
-def body(node: dict) -> Callable[..., Any]:
+def body(node: dict, catalogue: Mapping[str, Entry] = CATALOGUE) -> Callable[..., Any]:
     """The confined body of a library node: its component, linked to its handle."""
-    entry = CATALOGUE[node["uses"]]
-    component = COMPONENTS.get(entry.name)
+    entry = catalogue[node["uses"]]
+    table = COMPONENTS if catalogue is CATALOGUE else {**COMPONENTS, **WORKSPACE_COMPONENTS}
+    component = table.get(entry.name)
     if component is None:
         raise LibraryError(f"{entry.name} holds no capability and has no component")
     params = compact({**node.get("params", {}), "entry": entry.name, "node": node["name"]})
 
     def run(*args: Any) -> Any:
         *data, handle = args
-        out = Sandbox(component, _caps(entry.name, handle)).call(
+        out = Sandbox(component, _caps(entry, handle)).call(
             "run", params, [compact(d) for d in data]
         )
         if out.tag == "err":

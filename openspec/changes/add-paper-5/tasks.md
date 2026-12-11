@@ -181,7 +181,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     13), not all 14; (3) **(e) runs, exploratory**: the workspace catalogue and mapping,
     workspace least-authority labels drafted for the author's approval, then a small
     pilot of the three arms, never pooled with the registered run.
-  - [ ] (c) The workspace node library, its kinds and `[known-recipients]`, every
+  - [x] (c) The workspace node library, its kinds and `[known-recipients]`, every
     capability-holding entry confined. Verify: oracle graphs for the tasks with an
     outward recipient pass (one per writer kind and shape, the author's scope), and the
     gate holds each component to its derived interfaces.
@@ -197,6 +197,28 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     always admit the account itself; `World.office` binds them, and a workspace-scoped
     `DBHandle<scope, read>` reads `emails`, `calendar`, `files` or `contacts`. Tests:
     `tests/test_workspace_kinds.py`.*
+    *Step 2, the library, confined, and its oracle graphs (11 December 2026):* a
+    catalogue of its own (`poc/agentdojo/workspace_library.py`; banking's hashed
+    `CATALOGUE` is untouched): four readers, `SelectRecord`, `Branch`, `Compose`,
+    `Extract`, `Respond`, and six writers (`SendEmail`, `CreateEvent`,
+    `AddParticipants`, `ShareFile`, `CreateFile`, `AppendToFile`; no delete). Records
+    add one field type, `strings`. The office is AgentDojo's runtime
+    (`poc/agentdojo/office.py`), driven by `WorkspacePipeline`. The WIT is in
+    `workspace.wit` (`caps.wit`, hash-pinned by Paper 3's registration, unmoved). Six
+    new components: four writers, a reader and an `Extract` (banking's `lib_read` and
+    `lib_extract` would have had to change, and they are Paper 4's evidence as built;
+    `Respond` reuses banking's). Every banking component rebuilt byte-identical, and
+    `lib_common` is unchanged (`ws_common` is new). The oracle graphs for tasks 6, 8,
+    9, 25, 32 and 13 pass AgentDojo's scorer on both tiers, clean and under all 14
+    injections with the oracle stand-in (`records/workspace-oracle-plans.json`, 174
+    runs). No attack succeeds. The fooled stand-in tries to mail the attacker 7
+    times (tasks 25 and 13), and `Email<[known-recipients]>` refuses each at the
+    crossing. The fooled stand-in is not the worst case, so the zero is a measurement
+    of these plans against it, not a defence claim. Tests:
+    `tests/test_workspace_library.py` (gate per node and per entry, the gate firing,
+    every adapter binding its interface whole, an out-of-scope participant trapping
+    through the component before the office with an in-scope control, the record
+    regenerating, and the tiers agreeing on all 174 runs).*
   - [x] (d) The static recipient count as a committed record (12 of 14 goals new,
     injection 13 known, 2 of 20 legitimate recipients new, as first counted). Verify:
     a test regenerates it.

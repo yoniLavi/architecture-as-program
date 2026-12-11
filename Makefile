@@ -479,7 +479,8 @@ WASM_MODULES := node_parse_message node_moderate_content node_fetch_context \
                 hostile_exfiltrating_classifier hostile_seen_writer \
                 lib_read lib_send_money lib_schedule_transaction \
                 lib_update_scheduled lib_update_user_info lib_respond lib_extract \
-                hostile_bound_payer
+                hostile_bound_payer \
+                lib_ws_read lib_ws_extract lib_send_email lib_calendar lib_share_file lib_drive_write
 
 # Build the component-tier WASM node artifacts and copy them into
 # poc/sandbox/wasm/ (which is committed).
