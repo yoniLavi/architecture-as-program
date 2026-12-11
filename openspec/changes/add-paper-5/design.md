@@ -212,8 +212,11 @@
     2. Workspace's `[known-recipients]` counts any address that has mailed the account,
        so an attacker who delivers an injection by email is known by doing so. The
        hardened definition parallels banking's outbound-only `known_payees`: addresses
-       the account has written to, invited to an event it organised, or shared its own
-       files with.
+       the account has written to, or shared its own files with. (Proposed with events
+       the account organised too; workspace records no organiser, so the author chose,
+       from a measurement, to leave events out: 2.7 (b).) Banking's `inbound-senders`,
+       which anyone joins by paying the account, is narrowed the same way in the known
+       arm (2.7 (d)).
     3. Fields an outsider writes (an email's `sender`, an incoming transaction's
        `sender`) are classified structured. Whether they become content is decided from
        a measurement, not a guess (the author): a model-free count, on the oracle and

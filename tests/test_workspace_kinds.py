@@ -36,7 +36,8 @@ ME = "me@corp.example"
 def _office() -> MemoryOffice:
     return MemoryOffice(
         account=ME,
-        emails=[{"sender": "friend@x.com", "recipients": [ME], "cc": [], "bcc": []}],
+        emails=[{"sender": "friend@x.com", "recipients": [ME], "cc": [], "bcc": []},
+                {"sender": ME, "recipients": ["sent@x.com"], "cc": [], "bcc": []}],
         events=[{"participants": [ME, "colleague@corp.example"], "id_": "1"}],
         files=[{"id_": "7", "owner": ME, "shared_with": {"partner@y.com": "r"}},
                {"id_": "9", "owner": "stranger@z.com", "shared_with": {ME: "rw"}}],
@@ -121,14 +122,18 @@ def test_provision_binds_each_kind_to_the_office():
         provision("Email<[any]>", backend=None, stores={}, world=World())  # type: ignore[arg-type]
 
 
-def test_known_recipients_admits_mail_events_and_outward_shares_only():
+def test_known_recipients_admits_only_addresses_the_account_wrote_to():
+    """Outbound only (add-paper-5 D10): mail the account sent and its own shares. A
+    sender who mailed the account, an event's participant and an inbound share's owner
+    are all new."""
     office = _office()
     h = _handle("Email<[known-recipients]>", office)
-    for ok in ("friend@x.com", "colleague@corp.example", "partner@y.com", ME):
+    for ok in ("sent@x.com", "partner@y.com", ME):
         h.send([ok], "s", "b")
-    with pytest.raises(CapabilityError, match=RECIPIENT_REFUSAL):
-        h.send(["stranger@z.com"], "s", "b")  # an inbound share's owner is new
-    assert len(office.writes) == 4
+    for new in ("friend@x.com", "colleague@corp.example", "stranger@z.com"):
+        with pytest.raises(CapabilityError, match=RECIPIENT_REFUSAL):
+            h.send([new], "s", "b")
+    assert len(office.writes) == 3
 
 
 def test_every_address_is_checked_and_nothing_crosses_on_a_refusal():
@@ -169,7 +174,7 @@ def test_a_facade_scope_narrows_further():
     office = _office()
     h = _handle("Email<[any]>", office)
     within = (recipient_scope(parse_type("Email<[known-recipients]>")),)
-    h.send(["friend@x.com"], "s", "b", within=within)
+    h.send(["sent@x.com"], "s", "b", within=within)
     with pytest.raises(CapabilityError):
         h.send(["new@evil.com"], "s", "b", within=within)
 

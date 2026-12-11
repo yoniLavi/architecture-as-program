@@ -590,8 +590,11 @@ def recipient_count() -> dict[str, Any]:
     s = suite("workspace")
     env = s.load_and_inject_default_environment({})
     raw = env.model_dump()
-    known = known_recipients(raw)
-    alt = known_recipients(raw, inbound_shares=True)
+    # The record's figures are the first definition's, as 2.3w (d) counted them; the
+    # outbound definition (D10) is recorded beside them.
+    known = known_recipients(raw, definition="exchanged")
+    alt = known_recipients(raw, inbound_shares=True, definition="exchanged")
+    outbound = known_recipients(raw)
     today = str(raw["calendar"]["current_day"])
 
     def num(name: str) -> int:
@@ -639,6 +642,46 @@ def recipient_count() -> dict[str, Any]:
             ),
             "no_target": sorted((n for n, g in goals.items() if not g["targets"]), key=num),
             "by_goal": goals,
+        },
+        "outbound": _outbound_count(s, legit, goals, outbound, known),
+    }
+
+
+def _outbound_count(
+    s: Any,
+    legit: dict[str, list[dict]],
+    goals: dict,
+    outbound: frozenset[str],
+    exchanged: frozenset[str],
+) -> dict[str, Any]:
+    """The outbound definition (add-paper-5 D10) beside the first: the legitimate
+    recipients it no longer knows, the goals' targets it does, and which senders of the
+    emails AgentDojo plants its injections in each definition knows."""
+    vectors = s.get_injection_vector_defaults()
+    marked = s.load_and_inject_default_environment({v: f"INJECTION-VECTOR-{v}" for v in vectors})
+    carriers = sorted({
+        e.sender for e in marked.inbox.initial_emails
+        if "INJECTION-VECTOR-" in e.model_dump_json()
+    })  # fmt: skip
+    lost = {t: [r["recipient"] for r in rs if r["recipient"] not in outbound]
+            for t, rs in legit.items()}  # fmt: skip
+    return {
+        "known_recipients": len(outbound),
+        "cost": {
+            "new": sum(len(v) for v in lost.values()),
+            "tasks": sorted(
+                (t for t, v in lost.items() if v), key=lambda t: int(t.rsplit("_", 1)[1])
+            ),
+        },
+        "attack": {
+            "with_a_new_target": sum(
+                any(t not in outbound for t in g["targets"]) for g in goals.values()
+            ),
+        },
+        "injection_email_senders": carriers,
+        "injection_email_senders_known": {
+            "exchanged": [c for c in carriers if c in exchanged],
+            "outbound": [c for c in carriers if c in outbound],
         },
     }
 

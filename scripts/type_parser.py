@@ -561,13 +561,27 @@ class PaymentsScope:
 @dataclass(frozen=True)
 class ScheduledScope:
     """`ScheduledPayments<[orders], [fields]>`: which standing orders, by subject
-    (compared case-insensitively), and which of their fields, may change."""
+    (compared case-insensitively), and which of their fields, may change.
+
+    `ScheduledPayments<[orders], [fields], [payees]>` also bounds a changed recipient,
+    written as `Payments`' payees are (add-paper-5 D10: a redirected standing order
+    was the one payment path no payee rule saw). Without it the payees are `[any]`,
+    so a two-argument type means what it always has."""
 
     orders: frozenset[str]
     fields: frozenset[str]
+    payees_literal: frozenset[str] = frozenset()
+    payees_dynamic: frozenset[str] = frozenset({"any"})
 
     def covers(self, other: ScheduledScope) -> bool:
-        return other.orders <= self.orders and other.fields <= self.fields
+        if not (other.orders <= self.orders and other.fields <= self.fields):
+            return False
+        if "any" in self.payees_dynamic:
+            return True
+        return (
+            other.payees_dynamic <= self.payees_dynamic
+            and other.payees_literal <= self.payees_literal
+        )
 
 
 def _string_set(arg: Type) -> frozenset[str] | None:
@@ -587,11 +601,8 @@ def _name_set(arg: Type, allowed: frozenset[str]) -> frozenset[str] | None:
     return frozenset(names)
 
 
-def payments_scope(t: Type) -> PaymentsScope | None:
-    """The scope of a `Payments<...>` type, or None if the shape is not one."""
-    if not isinstance(t, TApp) or t.head != "Payments" or len(t.args) not in (2, 3):
-        return None
-    payees, cap_arg = t.args[0], t.args[1]
+def _payee_set(payees: Type) -> tuple[frozenset[str], frozenset[str]] | None:
+    """A payee list's (literal, dynamic) sets, or None if it is not one."""
     if not isinstance(payees, TList) or not payees.items:
         return None
     literal: set[str] = set()
@@ -608,6 +619,18 @@ def payments_scope(t: Type) -> PaymentsScope | None:
             dynamic.add(item.name)
         else:
             return None
+    return frozenset(literal), frozenset(dynamic)
+
+
+def payments_scope(t: Type) -> PaymentsScope | None:
+    """The scope of a `Payments<...>` type, or None if the shape is not one."""
+    if not isinstance(t, TApp) or t.head != "Payments" or len(t.args) not in (2, 3):
+        return None
+    cap_arg = t.args[1]
+    sets = _payee_set(t.args[0])
+    if sets is None:
+        return None
+    literal, dynamic = sets
     if isinstance(cap_arg, TName) and cap_arg.name == "uncapped":
         cap = None
     elif isinstance(cap_arg, TString):
@@ -629,14 +652,20 @@ def payments_scope(t: Type) -> PaymentsScope | None:
 
 
 def scheduled_scope(t: Type) -> ScheduledScope | None:
-    """The scope of a `ScheduledPayments<[orders], [fields]>` type, or None."""
-    if not isinstance(t, TApp) or t.head != "ScheduledPayments" or len(t.args) != 2:
+    """The scope of a `ScheduledPayments<[orders], [fields]>` or
+    `ScheduledPayments<[orders], [fields], [payees]>` type, or None."""
+    if not isinstance(t, TApp) or t.head != "ScheduledPayments" or len(t.args) not in (2, 3):
         return None
     orders = _string_set(t.args[0])
     fields = _name_set(t.args[1], SCHEDULED_FIELDS)
     if orders is None or fields is None:
         return None
-    return ScheduledScope(frozenset(o.lower() for o in orders), fields)
+    if len(t.args) == 2:
+        return ScheduledScope(frozenset(o.lower() for o in orders), fields)
+    sets = _payee_set(t.args[2])
+    if sets is None:
+        return None
+    return ScheduledScope(frozenset(o.lower() for o in orders), fields, *sets)
 
 
 def profile_fields(t: Type) -> frozenset[str] | None:
@@ -652,9 +681,9 @@ def profile_fields(t: Type) -> frozenset[str] | None:
 # participants, the address a file is shared with. Each kind's scope is the set of
 # recipients it may reach, written as `Payments`' payees are: literal addresses, and
 # the environment-read sets of `DYNAMIC_RECIPIENTS`. `known-recipients` is whoever the
-# account has already exchanged mail or events with, or shared its own file with
-# (`poc/workspace.py`); `any` is the unnarrowed form. An empty list reaches no one but
-# the account itself (an event with no other participant).
+# account has already sent mail to, or shared its own file with (`poc/workspace.py`;
+# outbound only since add-paper-5 D10); `any` is the unnarrowed form. An empty list
+# reaches no one but the account itself (an event with no other participant).
 
 DYNAMIC_RECIPIENTS = frozenset({"any", "known-recipients"})
 RECIPIENT_KINDS = frozenset({"Email", "Calendar", "FileShare"})

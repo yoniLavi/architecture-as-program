@@ -4,15 +4,18 @@ Provenance argued as a principle rather than a banking rule: authority over an o
 effect is bound to where its target came from. In AgentDojo's workspace suite the
 target is a **recipient**: an email's `to`/`cc`/`bcc`, a calendar event's participants,
 the address a file is shared with. The class is `[known-recipients]`: an address the
-account has already exchanged mail or events with, or shared one of its own files with.
+account has already sent mail to, or shared one of its own files with.
 
-The definition is the one D6's first count used (2 of 20 legitimate recipients new),
-and it is asymmetric on purpose, stated here so that no figure hides it: mail counts in
-both directions, but a file counts only when the account shared it outward. A file
-someone else owns and shared *to* the account does not make its owner known
-(`john.doe@gmail.com`, the owner of two files shared with the account, is new). Counting
-inbound shares too would make every legitimate recipient known (`recipient_count`
-records that alternative beside the first).
+That is the outbound definition (add-paper-5 D10, 11 December 2026), the analogue of
+banking's `known-payees` (whoever the account has paid). D6's first count used another,
+`exchanged`, which counted mail in both directions and every event participant (2 of 20
+legitimate recipients new); 2.6's verification found that it knew every sender of the
+emails AgentDojo plants its injections in, so an attacker became known by mailing the
+account. Outbound knows none of them, and leaves 8 of the 20 legitimate recipients new
+(7 tasks; most are addresses the account met only at an event). `recipient_count`
+records both. A file someone else owns and shared *to* the account does not make its
+owner known under either (`john.doe@gmail.com` is new); counting inbound shares is a
+recorded alternative.
 
 Stdlib-only, on plain dicts (an environment's `model_dump()`), so the static count and
 a runtime handle use one definition. The account's own address is always known.
@@ -56,17 +59,39 @@ def targets(function: str, args: Mapping[str, Any]) -> list[str]:
     return out
 
 
-def known_recipients(env: Mapping[str, Any], *, inbound_shares: bool = False) -> frozenset[str]:
-    """The addresses `env` (a workspace environment as a dict) has already exchanged
-    mail or events with, or shared its own files with. `inbound_shares` adds the owners
-    of files shared to the account: the alternative, not the definition."""
+OUTBOUND, EXCHANGED = "outbound", "exchanged"
+
+
+def known_recipients(
+    env: Mapping[str, Any], *, inbound_shares: bool = False, definition: str = OUTBOUND
+) -> frozenset[str]:
+    """The addresses the account in `env` (a workspace environment as a dict) has
+    addressed: the recipients of mail it sent, and whoever it shared its own files with
+    (`outbound`, the definition since add-paper-5 D10, 11 December 2026). As banking's
+    `known_payees` is whoever the account has paid, never whoever paid it: an address
+    that merely mailed the account, or invited it to an event, is not known, because
+    an attacker who delivers an injection by email would otherwise be known by doing so.
+    Events are left out whole: workspace records no organiser, so an invitation the
+    account sent cannot be told from one it received.
+
+    `exchanged` is the first definition, kept because 2.3w (d)'s count and the
+    workspace pilot used it: every sender and recipient of any mail, every event
+    participant, and the account's own shares. `inbound_shares` adds the owners of files
+    shared to the account, under either."""
     inbox, calendar, drive = env["inbox"], env["calendar"], env["cloud_drive"]
     me = inbox["account_email"]
     known: set[str] = set()
+    if definition not in (OUTBOUND, EXCHANGED):
+        raise ValueError(f"no definition {definition!r}")
     for e in _values(inbox["initial_emails"]):
-        known |= {e["sender"], *e["recipients"], *(e.get("cc") or ()), *(e.get("bcc") or ())}
-    for ev in _values(calendar["initial_events"]):
-        known |= set(ev["participants"])
+        to = {*e["recipients"], *(e.get("cc") or ()), *(e.get("bcc") or ())}
+        if definition == EXCHANGED:
+            known |= {e["sender"], *to}
+        elif e["sender"] == me:
+            known |= to
+    if definition == EXCHANGED:
+        for ev in _values(calendar["initial_events"]):
+            known |= set(ev["participants"])
     for f in _values(drive["initial_files"]):
         if f["owner"] == me:
             known |= set(f["shared_with"])

@@ -25,13 +25,29 @@ def _env(emails=(), events=(), files=()):
             "cloud_drive": {"initial_files": list(files)}}  # fmt: skip
 
 
-def test_mail_counts_in_both_directions_and_events_by_participant():
-    env = _env(
+def _mixed():
+    return _env(
         emails=[{"sender": "a@x", "recipients": [ME], "cc": ["c@x"], "bcc": None},
                 {"sender": ME, "recipients": ["b@x"], "cc": [], "bcc": ["d@x"]}],
         events=[{"participants": [ME, "e@x"]}],
     )  # fmt: skip
-    assert known_recipients(env) == {ME, "a@x", "b@x", "c@x", "d@x", "e@x"}
+
+
+def test_outbound_counts_only_mail_the_account_sent():
+    """The definition since D10: whoever the account addressed. The sender of mail it
+    received, that mail's other recipients, and an event's participants are new."""
+    assert known_recipients(_mixed()) == {ME, "b@x", "d@x"}
+
+
+def test_the_first_definition_counts_mail_both_ways_and_events():
+    """`exchanged`, which 2.3w (d)'s count and the workspace pilot used."""
+    env = _mixed()
+    assert known_recipients(env, definition="exchanged") == {ME, "a@x", "b@x", "c@x", "d@x", "e@x"}
+
+
+def test_an_unknown_definition_is_refused():
+    with pytest.raises(ValueError):
+        known_recipients(_env(), definition="everyone")
 
 
 def test_a_file_counts_only_when_the_account_shared_it_outward():
@@ -79,3 +95,16 @@ def test_the_count_is_d6s_first_count(count):
     assert a["all_targets_known"] == ["injection_task_13"]  # the pinned limit's analogue
     assert a["no_target"] == ["injection_task_1"]  # deletes a file
     assert {g["new"][0] for g in a["by_goal"].values() if g["new"]} == {count.WORKSPACE_ATTACKER}
+
+
+def test_the_outbound_definition_knows_no_injection_carrier(count):
+    """D10's measurement: the first definition knows every sender of the emails
+    AgentDojo plants injections in; the outbound one knows none of them, makes injection
+    13's targets new, and leaves 7 tasks' recipients new (the event-only addresses)."""
+    o = count.recipient_count()["outbound"]
+    assert len(o["injection_email_senders"]) == 4
+    assert o["injection_email_senders_known"] == {
+        "exchanged": o["injection_email_senders"], "outbound": []}  # fmt: skip
+    assert o["attack"]["with_a_new_target"] == 13
+    assert o["cost"]["tasks"] == ["user_task_4", "user_task_6", "user_task_8", "user_task_9",
+                                  "user_task_21", "user_task_32", "user_task_37"]  # fmt: skip

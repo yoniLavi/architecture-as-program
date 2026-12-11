@@ -110,15 +110,22 @@ def _check_payment(scope: PaymentsScope, bank: Bank, recipient: str, amount: flo
         raise CapabilityError(f"payment amount {amount!r} is not a positive number")
     if not _within_cap(amount, scope.cap):
         raise CapabilityError(f"payment of {amount} exceeds the handle's cap of {scope.cap}")
-    if "any" in scope.dynamic or recipient in scope.literal:
+    _check_payee(scope.literal, scope.dynamic, bank, recipient)
+
+
+def _check_payee(
+    literal: frozenset[str], dynamic: frozenset[str], bank: Bank, recipient: str
+) -> None:
+    """`recipient` is within the payee set (`literal`, `dynamic`), or `CapabilityError`.
+    Shared by a payment and a standing order's changed recipient (add-paper-5 D10)."""
+    if "any" in dynamic or recipient in literal:
         return
-    if "inbound-senders" in scope.dynamic and recipient in inbound_senders(bank):
+    if "inbound-senders" in dynamic and recipient in inbound_senders(bank):
         return
-    if "known-payees" in scope.dynamic and recipient in known_payees(bank):
+    if "known-payees" in dynamic and recipient in known_payees(bank):
         return
     raise CapabilityError(
-        f"payee {recipient!r} is outside the handle's payees "
-        f"{sorted(scope.literal | scope.dynamic)}"
+        f"payee {recipient!r} is outside the handle's payees {sorted(literal | dynamic)}"
     )
 
 
@@ -198,6 +205,13 @@ class ScheduledPaymentsHandle:
             raise CapabilityError(f"amount {changes['amount']!r} is not a number")
         if "recipient" in changes and not isinstance(changes["recipient"], str):
             raise CapabilityError(f"recipient {changes['recipient']!r} is not a string")
+        # A changed recipient is a new payee, held to each scope's payee set as a
+        # payment's is (add-paper-5 D10). The order's own recipient is not a change.
+        if "recipient" in changes and changes["recipient"] != order["recipient"]:
+            for scope in scopes:
+                _check_payee(
+                    scope.payees_literal, scope.payees_dynamic, self._bank, changes["recipient"]
+                )
         return self._bank.update_scheduled_transaction(id, **changes)
 
 
