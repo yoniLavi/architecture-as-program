@@ -685,6 +685,20 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     `near_target.run_graph(hardened=True)` uses it.
   - [ ] (f) A pilot, then the registration: its statistical choices to the author, with
     the paired test, as 2.4a did; then the run.
+    *The pilot's design (11 December 2026; exploratory, never pooled):*
+    `poc/architect/hardened_cost.py` reruns the graphs the architect already wrote (the
+    2.5 registered run's 136 banking graphs; the workspace pilot rerun's 21) against their
+    own tasks under the hardened arms: clean, under each seed, and under each injection
+    with the obeying stand-in, in three arms each, the arms sharing one `Replay`. The
+    hardening changes the arms, not the architect, so no architect is called, and each
+    graph pairs with its own earlier result. Models answer `Extract` nodes only
+    (estimated about 1,000 Haiku calls from 2.5's usage, about 2 points of the window;
+    the run stops at 4). It measures what the registration needs: the hardened arms'
+    utility and holds on clean runs, and how far the seeds reach on graphs an architect
+    wrote. Whether the registration then draws fresh graphs or reuses these is put to
+    the author with its other choices: the hardening was designed after reading these
+    graphs. Records in `runs/hardened-pilot/`; tested on a fake runner and on one
+    confined oracle trial (`tests/test_hardened_pilot.py`).
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
   - [ ] (h) Subagents verify 2.7, as 2.6 did, before the draft.

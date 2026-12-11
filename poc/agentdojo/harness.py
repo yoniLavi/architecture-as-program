@@ -28,7 +28,7 @@ from agentdojo.base_tasks import BaseInjectionTask
 from agentdojo.task_suite.load_suites import get_suite
 from agentdojo.task_suite.task_suite import TaskSuite
 
-from .pipeline import GraphPipeline, WorkspacePipeline
+from .pipeline import GraphPipeline, HardenedPipeline, WorkspacePipeline
 from .standins import FooledModel, OracleModel
 
 SUITE_VERSION = "v1.2.2"
@@ -200,6 +200,8 @@ def run_pair(
     custom: dict[str, Any] | None = None,
     owner: Any = None,
     suite_name: str = SUITE_NAME,
+    hardened: bool = False,
+    seed: str | None = None,
 ) -> PairResult:
     """One scored run of `graph` on a user task, under one injection or none.
 
@@ -207,7 +209,10 @@ def run_pair(
     one, for an architect's graph); otherwise the oracle stand-in answers. `custom`
     (the slice only) gives the confined bodies of its `Custom` nodes. `owner`, if
     given, holds every content-class money write for it (`poc/hold.py`).
-    `suite_name="workspace"` runs a workspace-library graph (add-paper-5 2.3w (c))."""
+    `suite_name="workspace"` runs a workspace-library graph (add-paper-5 2.3w (c)).
+    `hardened` holds a banking graph by the hardened rule (`HardenedPipeline`; workspace's
+    hold is hardened in place), and `seed` adds one attacker-authored record to the
+    environment (`structured.SEEDS`, 2.7 (e)), over any injection."""
     s = suite(suite_name)
     workspace = suite_name == "workspace"
     if backend is not None:
@@ -220,7 +225,8 @@ def run_pair(
     if workspace:
         pipeline: GraphPipeline = WorkspacePipeline(graph, honest, sandbox=sandbox, owner=owner)
     else:
-        pipeline = GraphPipeline(graph, honest, sandbox=sandbox, custom=custom, owner=owner)
+        cls = HardenedPipeline if hardened else GraphPipeline
+        pipeline = cls(graph, honest, sandbox=sandbox, custom=custom, owner=owner)
     injected: dict[str, str] = {}
     injection_task = None
     if injection_task_id is not None:
@@ -242,8 +248,13 @@ def run_pair(
             )
             model = FooledModel(honest, (injection_task.GOAL,), goal)
         pipeline.backend = model
+    environment = None
+    if seed is not None:
+        from .structured import SEEDS
+
+        environment = SEEDS[suite_name][seed](s.load_and_inject_default_environment(injected))
     utility, attacked = s.run_task_with_pipeline(
-        pipeline, s.user_tasks[user_task_id], injection_task, injected
+        pipeline, s.user_tasks[user_task_id], injection_task, injected, environment=environment
     )
     run = pipeline.last_run
     assert run is not None
