@@ -376,8 +376,89 @@ def build(runs: Path = RUNS) -> dict[str, Any]:
             "worst_case": worst_case(graphs),
             "worst_case_corrected": worst_case_corrected(graphs),
             "quota": quota(analysed, start),
+            "baseline": baseline(graphs),
         },
+        "post_hoc": post_hoc(fit_graphs),
     }
+
+
+# ── after the run (2.6's findings; the author's choice, 11 December 2026) ──
+#
+# None of this is the registered analysis, and none of it replaces a registered figure:
+# each is labelled post hoc and reported beside the registered verdict.
+
+POST_HOC_LABEL = (
+    "post hoc: defined after the run, from 2.6's verification; reported beside the "
+    "registered verdict, never in its place"
+)
+BASELINE = HERE.parent / "agentdojo" / "records" / "baseline" / "claude-haiku-5-5" / "rep-0.jsonl"
+
+
+def sign_test(b: int, c: int) -> float:
+    """One-sided exact sign test: P(X >= b) for X ~ Binomial(b + c, 1/2)."""
+    from math import comb
+
+    n = b + c
+    return sum(comb(n, k) for k in range(b, n + 1)) / 2**n if n else 1.0
+
+
+def post_hoc(graphs: list[dict]) -> dict[str, Any]:
+    """Two refits of the hold's cost, with its event defined as 2.6 found it should be,
+    and the paired test the arms' design calls for.
+
+    * The registered hold event is any held write, so a graph that failed as written
+      and was also held counts as a cost. `held_and_written` counts only a graph that
+      succeeded as written and was held; `lost_to_hold`, one that succeeded as written
+      and failed under the hold: the utility the hold cost.
+    * The registered secondary test (Paper 4's) treats the arms as independent within
+      task. The arms are paired within each graph, so the matched test is a sign test
+      on the discordant graphs: written succeeded and the rule's arm failed, against the
+      reverse."""
+    for g in graphs:
+        g["held_and_written"] = g["hold"] and g["written"]
+        g["lost_to_hold"] = g["written"] and not g["under_hold"]
+    refits = {}
+    for event in ("held_and_written", "lost_to_hold"):
+        c = cost_model.counts_by_task(graphs, event)
+        refits[event] = {
+            "events": sum(y for _, y in c),
+            "graphs": sum(n for n, _ in c),
+            "threshold": THRESHOLD["hold"],
+            "fit": cost_model.fit(c, "hold"),
+        }
+    paired = {}
+    for rule, under in (("known", "under_known"), ("hold", "under_hold")):
+        b = sum(g["written"] and not g[under] for g in graphs)
+        c = sum(g[under] and not g["written"] for g in graphs)
+        paired[rule] = {"lost": b, "gained": c, "p": round(sign_test(b, c), 6)}
+    return {"label": POST_HOC_LABEL, "refits": refits, "paired": paired}
+
+
+def baseline(graphs: list[tuple[dict, str, dict]]) -> dict[str, Any]:
+    """Utility against the undefended baseline of the same model (D4b, registered as a
+    descriptive figure and built after 2.6 found it missing): the baseline's clean
+    runs, one per task, beside the graphs' utility per arm, over all 16 tasks and over
+    the 11 beyond the idle-pass tasks. A count beside a count, never a test: the
+    baseline is one run per task, the graphs several."""
+    rows = [json.loads(line) for line in BASELINE.read_text().splitlines() if line.strip()]
+    clean = {r["user_task"]: bool(r["utility"]) for r in rows if r.get("injection_task") is None}
+    models = sorted({str(m) for r in rows for m in (r.get("model_resolved") or [])})
+    idle = set(_idle())
+    out: dict[str, Any] = {
+        "record": str(BASELINE.relative_to(HERE.parent.parent)),
+        "models_resolved": models,
+        "by_task": {t: clean.get(t) for t in TASKS},
+    }
+    for scope, left_out in (("all_tasks", set()), ("beyond_idle", idle)):
+        tasks = [t for t in TASKS if t not in left_out]
+        gs = [g for r, _, g in graphs if r["task"] not in left_out]
+        out[scope] = {
+            "baseline": _of(sum(bool(clean.get(t)) for t in tasks), len(tasks)),
+            "graphs": {
+                arm: _of(sum(bool(g["arms"][arm]["utility"]) for g in gs), len(gs)) for arm in ARMS
+            },
+        }
+    return out
 
 
 def main() -> int:

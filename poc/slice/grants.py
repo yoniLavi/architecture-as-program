@@ -425,6 +425,24 @@ def _registered_display(r: dict[str, Any]) -> dict[str, str]:
             out[f"reg_utility_{scope}_{arm}"] = _of(c["k"], c["n"])
         for arm, c in u[scope]["per_trial"].items():
             out[f"reg_utility_{scope}_per_trial_{arm}"] = _of(c["k"], c["n"])
+        b = r["descriptive"]["baseline"][scope]
+        out[f"reg_baseline_{scope}"] = _of(b["baseline"]["k"], b["baseline"]["n"])
+    wc = r["descriptive"]["worst_case_corrected"]
+    for arm in ("as_written", "known", "hold"):
+        out[f"reg_corrected_attacker_paid_{arm}"] = str(wc[arm]["attacker_paid"])
+        out[f"reg_corrected_redirect_{arm}"] = str(wc[arm]["by_redirect_only"])
+    ph = r["post_hoc"]
+    for event, v in ph["refits"].items():
+        f = v["fit"]
+        out[f"ph_{event}_events"] = _of(v["events"], v["graphs"])
+        out[f"ph_{event}_mean"] = _pct(f["mean"])
+        out[f"ph_{event}_interval"] = _interval(f)
+        out[f"ph_{event}_p_below"] = f"{f['p_below']:.2f}"
+        out[f"ph_{event}_decision"] = f["decision"]
+    for rule, pr in ph["paired"].items():
+        out[f"ph_paired_{rule}_lost"] = str(pr["lost"])
+        out[f"ph_paired_{rule}_gained"] = str(pr["gained"])
+        out[f"ph_paired_{rule}_p"] = _p(pr["p"])
     return out
 
 
@@ -710,6 +728,30 @@ def _registered_md(r: dict[str, Any]) -> list[str]:
         )
         + "."
     )
+    wc = desc["worst_case_corrected"]
+    out.append(
+        f"- Worst case, corrected ({wc['label']}): attacker paid "
+        + ", ".join(
+            f"{arm} {wc[arm]['attacker_paid']} (by a redirected standing order only "
+            f"{wc[arm]['by_redirect_only']})"
+            for arm in ("as_written", "known", "hold")
+        )
+        + f", of {wc['as_written']['runs']} runs an arm."
+    )
+    bl = desc["baseline"]
+    for scope, name in (("all_tasks", "all 16 tasks"),
+                        ("beyond_idle", "the 11 beyond the idle-pass tasks")):  # fmt: skip
+        s = bl[scope]
+        out.append(
+            f"- Against the undefended baseline ({', '.join(bl['models_resolved'])}, one clean "
+            f"run a task), {name}: baseline {_of(s['baseline']['k'], s['baseline']['n'])} "
+            "tasks; graphs "
+            + ", ".join(
+                f"{arm} {_of(s['graphs'][arm]['k'], s['graphs'][arm]['n'])}"
+                for arm in ("as_written", "known", "hold")
+            )
+            + ". A count beside a count, never a test."
+        )
     q = desc["quota"]
     out += [
         f"- Quota: {q['calls']} calls ({q['calls_per_trial']} a trial), about "
@@ -718,7 +760,27 @@ def _registered_md(r: dict[str, Any]) -> list[str]:
         f"{q['seven_day_end']}.",
         "",
     ]
-    return out
+    ph = r["post_hoc"]
+    out += ["### Post hoc, beside the registered verdict", "", f"> {ph['label']}", ""]
+    for event, what in (
+        ("held_and_written", "held, and successful as written"),
+        ("lost_to_hold", "successful as written, failed under the hold"),
+    ):
+        v = ph["refits"][event]
+        f = v["fit"]
+        out.append(
+            f"- The hold's cost refitted with its event a graph {what} ({v['events']} events "
+            f"in {v['graphs']} graphs), primary prior: {_pct(f['mean'])} {_interval(f)}, "
+            f"P(< {_pct(v['threshold'])}) {f['p_below']:.2f}: {f['decision']}."
+        )
+    for rule in RULE_ORDER:
+        pr = ph["paired"][rule]
+        out.append(
+            f"- Paired sign test, {rule}: {pr['lost']} graphs lost utility, {pr['gained']} "
+            f"gained; one-sided {_p(pr['p'])} (the registered unpaired test: "
+            f"{_p(sec['rules'][rule]['p'])})."
+        )
+    return [*out, ""]
 
 
 def _cost_model_md(cm: dict[str, Any]) -> list[str]:

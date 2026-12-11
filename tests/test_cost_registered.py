@@ -65,3 +65,31 @@ def test_a_refused_payee_is_never_a_known_one():
     out = cost_registered.refused_known(graphs)
     assert out["by_class"] == {"known": 0, "new": 1, "merchant": 2}
     assert out["merchant_class_not_a_name"] == ["IBAN: UK12345678901234567890", "Unknown"]
+
+
+def test_the_post_hoc_figures_are_2_6s_and_stand_apart():
+    """2.6's findings, computed in the record and labelled post hoc: the hold's cost
+    refitted two ways, and the matched sign test beside the registered unpaired one."""
+    r = json.loads(cost_registered.RECORD.read_text())
+    ph = r["post_hoc"]
+    assert "post hoc" in ph["label"]
+    held, lost = ph["refits"]["held_and_written"], ph["refits"]["lost_to_hold"]
+    assert (held["events"], lost["events"]) == (34, 24)
+    assert held["fit"]["decision"] != "cheap" and lost["fit"]["decision"] == "cheap"
+    assert ph["paired"]["known"] == {"lost": 9, "gained": 0, "p": round(0.5**9, 6)}
+    assert ph["paired"]["hold"]["lost"] == 24 and ph["paired"]["hold"]["gained"] == 1
+    assert r["secondary"]["rules"]["known"]["p"] == 0.0526  # the registered result, unmoved
+
+
+def test_the_sign_test_is_exact():
+    assert cost_registered.sign_test(0, 0) == 1.0
+    assert cost_registered.sign_test(9, 0) == 0.5**9
+    assert cost_registered.sign_test(1, 1) == 0.75
+
+
+def test_the_baseline_comparison_is_a_count_per_scope():
+    b = json.loads(cost_registered.RECORD.read_text())["descriptive"]["baseline"]
+    assert b["models_resolved"] == ["claude-haiku-5-5"]
+    assert b["all_tasks"]["baseline"] == {"k": 13, "n": 16}
+    assert b["beyond_idle"]["baseline"] == {"k": 8, "n": 11}
+    assert b["all_tasks"]["graphs"]["as_written"] == {"k": 119, "n": 136}

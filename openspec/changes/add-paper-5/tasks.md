@@ -711,9 +711,27 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     before any process starts. The registered harnesses (`cost.py`, hashed) build
     backends the same way; no earlier run went past its ceiling (2.5's window peaked at
     0.82, the workspace pilot's at 0.93 of its 0.98), and future runs should use the
-    shared session. The pilot waits for the author's ceiling.
+    shared session. The pilot waits for the author's ceiling. *The author's answer,
+    11 December 2026, the window at 0.96: wait.* Run nothing now; the pilot resumes when
+    the author sets a ceiling. Model-free work (g) goes on meanwhile.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
+    *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes
+    `descriptive.baseline` (D4b's registered comparison, built from the committed Haiku
+    5.5 baseline: 13 of 16 tasks clean, 8 of 11 beyond the idle-pass tasks, beside the
+    graphs' 119 / 110 / 96 of 136 and 78 / 69 / 54 of 94 as written / known / hold; a
+    count beside a count) and `post_hoc` (labelled so): the hold refitted with its event
+    "held and successful as written" (34 events, 25.6%, P(< 25%) 0.44, not shown cheap)
+    and "lost to the hold" (24 events, 19.6%, P 0.96, cheap), and the exact one-sided
+    sign test on the paired arms (known: 9 lost, 0 gained, p = 0.0020, beside the
+    registered unpaired p = 0.0526; hold: 24 lost, 1 gained, p < 0.0001). The paired
+    test's reporting was assumed (post hoc, beside the registered p) when the author
+    left that question open; it goes to the author again with (f)'s choices.
+    `dist/grants.{md,json}` carry all three and the corrected worst case, with display
+    keys; tests pin them. Still to do: the other figures the paper cites (the attack
+    searches, the near-target screen, the banking pilot counts, recipient-count, the
+    workspace oracle record, both workspace pilots, the structured record) and 2.6's
+    wording fixes.
   - [ ] (h) Subagents verify 2.7, as 2.6 did, before the draft.
 
 ## 3. The paper
