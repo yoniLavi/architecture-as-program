@@ -27,9 +27,11 @@ from type_parser import (
     TList,
     TName,
     TString,
+    drive_ops,
     parse_type,
     payments_scope,
     profile_fields,
+    recipient_scope,
     scheduled_scope,
 )
 
@@ -91,7 +93,16 @@ PAPER2_KINDS: tuple[str, ...] = (
 # caught by the gate like any other ungranted import; the validator refuses any
 # graph that grants it, so no node is ever entitled to it.
 BANKING_KINDS: tuple[str, ...] = ("Payments", "ScheduledPayments", "UserProfile", "Credentials")
-CAPABILITY_KINDS: tuple[str, ...] = (*PAPER2_KINDS, "StateHandle", *BANKING_KINDS)
+# The workspace kinds (add-paper-5 D6), as banking's: each scope lives in the handle.
+# Three narrow on recipients, `DriveWrite` on its operations. Their WIT is
+# `workspace.wit`, never `caps.wit` (whose hash the registered generation run pins).
+WORKSPACE_KINDS: tuple[str, ...] = ("Email", "Calendar", "FileShare", "DriveWrite")
+CAPABILITY_KINDS: tuple[str, ...] = (
+    *PAPER2_KINDS,
+    "StateHandle",
+    *BANKING_KINDS,
+    *WORKSPACE_KINDS,
+)
 
 STATE_READ = _iface("state-read")  # StateHandle<'name', read>
 STATE_RW = _iface("state-rw")  # StateHandle<'name', read-write>
@@ -104,6 +115,11 @@ CREDENTIALS = _iface("credentials")  # Credentials, never granted
 BANKING_INTERFACES = frozenset(
     {PAYMENTS, PAYMENTS_RECURRING, SCHEDULED_PAYMENTS, USER_PROFILE, CREDENTIALS}
 )
+EMAIL = _iface("email")  # Email<[recipients]>
+CALENDAR_INVITE = _iface("calendar-invite")  # Calendar<[participants]>
+FILE_SHARE = _iface("file-share")  # FileShare<[recipients]>
+DRIVE_WRITE = _iface("drive-write")  # DriveWrite<[ops]>
+WORKSPACE_INTERFACES = frozenset({EMAIL, CALENDAR_INVITE, FILE_SHARE, DRIVE_WRITE})
 
 # The shared domain vocabulary: records, enums and variants, and *no functions*.
 # Every component imports it, and it grants no authority — it is how the two sides
@@ -126,7 +142,9 @@ PAPER2_INTERFACES = frozenset(
         CLOCK,
     }
 )
-CAPABILITY_INTERFACES = PAPER2_INTERFACES | {STATE_READ, STATE_RW} | BANKING_INTERFACES
+CAPABILITY_INTERFACES = (
+    PAPER2_INTERFACES | {STATE_READ, STATE_RW} | BANKING_INTERFACES | WORKSPACE_INTERFACES
+)
 
 
 class UnmappedCapability(ValueError):
@@ -233,6 +251,19 @@ def interface_for(cap_type: str) -> str:
         if profile_fields(ast) is None:
             raise UnmappedCapability(f"unrecognised UserProfile shape: {cap_type!r}")
         return USER_PROFILE
+
+    # The workspace kinds: one interface each. `Calendar` creates an event and adds
+    # participants to one; both reach recipients, under the one scope.
+    workspace = {"Email": EMAIL, "Calendar": CALENDAR_INVITE, "FileShare": FILE_SHARE}
+    if ast.head in workspace:
+        if recipient_scope(ast) is None:
+            raise UnmappedCapability(f"unrecognised {ast.head} shape: {cap_type!r}")
+        return workspace[ast.head]
+
+    if ast.head == "DriveWrite":
+        if drive_ops(ast) is None:
+            raise UnmappedCapability(f"unrecognised DriveWrite shape: {cap_type!r}")
+        return DRIVE_WRITE
 
     raise UnmappedCapability(f"unknown capability kind: {cap_type!r}")
 

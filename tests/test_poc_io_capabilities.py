@@ -43,6 +43,7 @@ from poc.sandbox.interfaces import (
     PAPER2_KINDS,
     STATE_READ,
     STATE_RW,
+    WORKSPACE_INTERFACES,
     interface_for,
 )
 from tests.feed_fixtures import ok, redirect, serving, slow
@@ -80,7 +81,8 @@ def test_paper_2s_vocabulary_is_unmoved_by_the_new_kind():
     counted apart, so a figure in a paper that never exercised it cannot move."""
     assert len(PAPER2_KINDS) == 7 and "StateHandle" not in PAPER2_KINDS
     assert len(PAPER2_INTERFACES) == 8
-    assert {STATE_READ, STATE_RW} == CAPABILITY_INTERFACES - PAPER2_INTERFACES - BANKING_INTERFACES
+    later = BANKING_INTERFACES | WORKSPACE_INTERFACES
+    assert {STATE_READ, STATE_RW} == CAPABILITY_INTERFACES - PAPER2_INTERFACES - later
 
 
 def _composition(parent_cap: str, child_cap: str) -> list[str]:

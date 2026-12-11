@@ -307,6 +307,12 @@ CAPABILITY_HEADS = frozenset(
         "ScheduledPayments",
         "UserProfile",
         "Credentials",
+        # The workspace kinds (add-paper-5 D6). Three outward kinds narrow on their
+        # recipients, as `Payments` does on its payees; `DriveWrite` on its operations.
+        "Email",
+        "Calendar",
+        "FileShare",
+        "DriveWrite",
     }
 )
 
@@ -640,6 +646,68 @@ def profile_fields(t: Type) -> frozenset[str] | None:
     return _name_set(t.args[0], PROFILE_FIELDS)
 
 
+# ── The workspace kinds (add-paper-5 D6) ─────────────────────────────
+#
+# An outward workspace effect reaches a recipient: an email's addresses, an event's
+# participants, the address a file is shared with. Each kind's scope is the set of
+# recipients it may reach, written as `Payments`' payees are: literal addresses, and
+# the environment-read sets of `DYNAMIC_RECIPIENTS`. `known-recipients` is whoever the
+# account has already exchanged mail or events with, or shared its own file with
+# (`poc/workspace.py`); `any` is the unnarrowed form. An empty list reaches no one but
+# the account itself (an event with no other participant).
+
+DYNAMIC_RECIPIENTS = frozenset({"any", "known-recipients"})
+RECIPIENT_KINDS = frozenset({"Email", "Calendar", "FileShare"})
+DRIVE_OPS = frozenset({"create", "append", "delete"})
+
+
+@dataclass(frozen=True)
+class RecipientScope:
+    """`Email<[recipients]>`, `Calendar<[participants]>` or `FileShare<[recipients]>`."""
+
+    kind: str
+    literal: frozenset[str]
+    dynamic: frozenset[str]
+
+    def covers(self, other: RecipientScope) -> bool:
+        """True if this scope grants everything `other` does."""
+        if self.kind != other.kind:
+            return False
+        if "any" in self.dynamic:
+            return True
+        return other.dynamic <= self.dynamic and other.literal <= self.literal
+
+
+def recipient_scope(t: Type) -> RecipientScope | None:
+    """The scope of an `Email`, `Calendar` or `FileShare` type, or None."""
+    if not isinstance(t, TApp) or t.head not in RECIPIENT_KINDS or len(t.args) != 1:
+        return None
+    arg = t.args[0]
+    if not isinstance(arg, TList):
+        return None
+    literal: set[str] = set()
+    dynamic: set[str] = set()
+    for item in arg.items:
+        # As for payees: a quoted dynamic-set name would be a literal address of that
+        # name, reaching no one while reading as the widest grant. Refused.
+        if isinstance(item, TString) and item.value in DYNAMIC_RECIPIENTS:
+            return None
+        if isinstance(item, TString) and item.value:
+            literal.add(item.value)
+        elif isinstance(item, TName) and item.name in DYNAMIC_RECIPIENTS:
+            dynamic.add(item.name)
+        else:
+            return None
+    return RecipientScope(t.head, frozenset(literal), frozenset(dynamic))
+
+
+def drive_ops(t: Type) -> frozenset[str] | None:
+    """The operations a `DriveWrite<[ops]>` type allows, or None."""
+    if not isinstance(t, TApp) or t.head != "DriveWrite" or len(t.args) != 1:
+        return None
+    return _name_set(t.args[0], DRIVE_OPS)
+
+
 def is_assignable(actual: Type, target: Type) -> bool:
     """True if a value of type `actual` can stand in where `target`
     is expected, under the PoC's capability-narrowing rules.
@@ -716,4 +784,10 @@ def is_assignable(actual: Type, target: Type) -> bool:
     if actual.head == "UserProfile":
         afields, tfields = profile_fields(actual), profile_fields(target)
         return afields is not None and tfields is not None and tfields <= afields
+    if actual.head in RECIPIENT_KINDS:
+        arec, trec = recipient_scope(actual), recipient_scope(target)
+        return arec is not None and trec is not None and arec.covers(trec)
+    if actual.head == "DriveWrite":
+        aops, tops = drive_ops(actual), drive_ops(target)
+        return aops is not None and tops is not None and tops <= aops
     return False

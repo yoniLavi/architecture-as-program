@@ -185,6 +185,18 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     capability-holding entry confined. Verify: oracle graphs for the tasks with an
     outward recipient pass (one per writer kind and shape, the author's scope), and the
     gate holds each component to its derived interfaces.
+    *Step 1, the kinds (11 December 2026):* `Email<[recipients]>`,
+    `Calendar<[participants]>`, `FileShare<[recipients]>` (literal addresses, `any`,
+    `known-recipients`; an empty list reaches only the account) and
+    `DriveWrite<[create|append|delete]>`, parsed in `type_parser`
+    (`recipient_scope`, `drive_ops`), narrowed by set inclusion, refused by the
+    validator when unreadable, and mapped to four interfaces in `interfaces.py`
+    (`WORKSPACE_KINDS`, never in Paper 2's sets). The handles in `poc/workspace.py`
+    check every address at the crossing, read `known-recipients` from the environment
+    as shipped (so an earlier send in the run cannot make an address known), and
+    always admit the account itself; `World.office` binds them, and a workspace-scoped
+    `DBHandle<scope, read>` reads `emails`, `calendar`, `files` or `contacts`. Tests:
+    `tests/test_workspace_kinds.py`.*
   - [x] (d) The static recipient count as a committed record (12 of 14 goals new,
     injection 13 known, 2 of 20 legitimate recipients new, as first counted). Verify:
     a test regenerates it.

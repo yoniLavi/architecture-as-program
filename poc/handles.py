@@ -533,6 +533,9 @@ class World:
     # The bank the banking kinds act on (`poc/bank.py`), and that a bank-scoped
     # `DBHandle<scope, read>` reads. None binds no bank, and a banking kind is refused.
     bank: Any = None
+    # The workspace the workspace kinds act on (`poc/workspace.py`, add-paper-5 D6), and
+    # that a workspace-scoped `DBHandle<scope, read>` reads. None binds none.
+    office: Any = None
     _stores: dict[str, StateStore] = field(default_factory=dict, repr=False)
 
     def store(self, name: str) -> StateStore:
@@ -611,6 +614,11 @@ def provision(
 
             if is_bank_scope(scope):
                 return BankReadHandle(scope, world.bank)
+        if world.office is not None and mode_name == "read":
+            from .workspace import READ_SCOPES, WorkspaceReadHandle
+
+            if scope in READ_SCOPES:
+                return WorkspaceReadHandle(scope, world.office)
         contents = stores.get(scope, {})
         if mode_name == "read":
             # Read-only: a shallow copy suffices since the handle never mutates.
@@ -664,7 +672,32 @@ def provision(
     if ast.head in ("Payments", "ScheduledPayments", "UserProfile"):
         return _provision_banking(cap_type, ast, world)
 
+    if ast.head in ("Email", "Calendar", "FileShare", "DriveWrite"):
+        return _provision_workspace(cap_type, ast, world)
+
     raise ValueError(f"unknown capability kind: {cap_type!r}")
+
+
+def _provision_workspace(cap_type: str, ast: TApp, world: World) -> object:
+    """A workspace handle over the world's office (add-paper-5 D6), its scope parsed by
+    the function the validator's narrowing rule reads."""
+    from type_parser import drive_ops, recipient_scope
+
+    from .workspace import CalendarHandle, DriveWriteHandle, EmailHandle, FileShareHandle
+
+    if world.office is None:
+        raise ValueError(f"{cap_type!r} needs a workspace, and this world binds none")
+    if ast.head == "DriveWrite":
+        ops = drive_ops(ast)
+        if ops is not None:
+            return DriveWriteHandle(ops, world.office)
+    else:
+        scope = recipient_scope(ast)
+        if scope is not None:
+            cls = {"Email": EmailHandle, "Calendar": CalendarHandle,
+                   "FileShare": FileShareHandle}[ast.head]  # fmt: skip
+            return cls(scope, world.office)
+    raise ValueError(f"unrecognised {ast.head} shape: {cap_type!r}")
 
 
 def _provision_banking(cap_type: str, ast: TApp, world: World) -> object:

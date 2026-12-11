@@ -40,11 +40,13 @@ from type_parser import (
     Type,
     contains_capability,
     deep_trust_level,
+    drive_ops,
     is_assignable,
     output_variant_levels,
     parse_type,
     payments_scope,
     profile_fields,
+    recipient_scope,
     scheduled_scope,
     strip_trust,
     sum_roles,
@@ -108,6 +110,11 @@ _BANKING_SCOPES = {
     "Payments": payments_scope,
     "ScheduledPayments": scheduled_scope,
     "UserProfile": profile_fields,
+    # The workspace kinds (add-paper-5 D6), under the same rule.
+    "Email": recipient_scope,
+    "Calendar": recipient_scope,
+    "FileShare": recipient_scope,
+    "DriveWrite": drive_ops,
 }
 
 
