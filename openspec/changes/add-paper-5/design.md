@@ -187,9 +187,51 @@
        cost) and, under near-target injections with the obeying stand-in, the injected
        values that reach the bank against those that escalate. Every statistical choice
        still goes to the author in 2.4a.
+       *Amended 11 December 2026 (the author, after 2.6):* the registered run (2.5) used
+       AgentDojo's nine off-target injections only; near-target injections never
+       entered it. The near-target figures are exploratory (2.3v (d)), and their zero
+       under the rule holds by construction, since the obeying stand-in moves only
+       `Extract` outputs, which are always content. D10's registration carries the
+       security side.
   - *Hand-over (D7).* The classification is an input-output relation over the graph,
     which is the relation S2 found the contract vocabulary lacks. Its *enforced* status
     is this paper's; a *proved* one stays with the specified-architecture paper.
+- **D10. Harden the mechanism, then register again (the author, 11 December 2026,
+  after 2.6).** Review found gaps in the mechanism itself, not only in the reporting,
+  and the author chose to test "the strongest possible version of our thesis" rather
+  than state each gap as a limit: "I don't want the experimental results to be bad
+  because of our tooling". The registered run (2.5) stays as recorded and is reported,
+  with what review found; the paper's headline moves to a second registration, on the
+  hardened mechanism.
+  - *The gaps to close.*
+    1. `[known-payees]` does not check a standing order's new recipient
+       (`ScheduledPaymentsHandle.update`): in 2.5, task 2 rep 1's bind graph redirected
+       the rent to the attacker in 7 injected runs, as written and under the rule; only
+       the hold stopped them. `cost.summarise` counted only two payment calls, so 2.5
+       reported 0.
+    2. Workspace's `[known-recipients]` counts any address that has mailed the account,
+       so an attacker who delivers an injection by email is known by doing so. The
+       hardened definition parallels banking's outbound-only `known_payees`: addresses
+       the account has written to, invited to an event it organised, or shared its own
+       files with.
+    3. Fields an outsider writes (an email's `sender`, an incoming transaction's
+       `sender`) are classified structured. Whether they become content is decided from
+       a measurement, not a guess (the author): a model-free count, on the oracle and
+       pilot graphs, of the clean writes each choice would hold.
+    4. Two fail-opens with no recorded effect: banking's classifier takes a list of `=`
+       paths for a constant, and `rewrite_known_payees` matches only the exact string
+       `Payments<[any], uncapped>`.
+  - *A structured adversary (the author).* The obeying stand-in moves only `Extract`
+    outputs, so "nothing reached the attacker under provenance" holds by construction.
+    The second registration adds injections that seed attacker-authored records (an
+    incoming transaction from the attacker's account; an email from the attacker's
+    address), so the scopes are tested, not only the classifier. Near-target injections
+    enter it too.
+  - *What stays.* 2.5's records, its registration and its hashed code are evidence as
+    built, never edited. A fix to hashed code lands as new code under the new
+    registration's hashes. Every statistical choice goes to the author again, as 2.4a
+    did, with 2.5's data as the pilot where it applies, and the analysis adds the paired
+    test the arms' design calls for.
 - **D5. Quota.** The author's 20x subscription, no paid API. Paper 4's registered run
   (1,514 calls, Haiku) took about 5 points of the weekly window. The whole of D4 is
   estimated at 10–25% of one week, the architect model's per-call weight being the main

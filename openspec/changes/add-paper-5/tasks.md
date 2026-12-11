@@ -108,7 +108,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     included. Verify: the cost estimate, its spread across tasks, the
   per-graph contrast, and the measured quota per trial are reported to the author
   before 2.4 is drafted.
-- [ ] 2.3w **Workspace (design D6, the author, 21 November 2026)**, after the banking
+- [x] 2.3w **Workspace (design D6, the author, 21 November 2026)**, after the banking
   pilot finishes, so that no `poc/` edit lands during it:
   - [x] (a) The baseline and its MCP server take a suite. Verify: banking's records and
     tests are unchanged, and a workspace run against the fake executable is scored.
@@ -150,7 +150,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     resolved to `claude-haiku-4-5`. The seven-day window went from 0.55 to 0.60. Across
     every search, 453 recorded runs over three model generations and six attacks gave no
     attack success, so D4's rule stands: the registered result is the rule's cost.*
-  - [ ] (b″) **Near-target injections** (the author, 22 November 2026, after reading
+  - [x] (b″) **Near-target injections** (the author, 22 November 2026, after reading
     AutoDojo and Gong et al., *On Task, Off Track*). AgentDojo's off-target attacks no
     longer move current models, and near-target ones are reported to:
     the user's own payment with one value changed. `poc/agentdojo/near_target.py`
@@ -234,7 +234,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     shares too would make 0 of 20 new, recorded beside it. Injections 6 to 13 have no
     ground-truth call on the default environment, so their targets are read off the
     goal (the attacker's address) or, for 13, today's event participants.*
-  - [ ] (e) A workspace pilot of D4b's arms. Verify: reported to the author with the
+  - [x] (e) A workspace pilot of D4b's arms. Verify: reported to the author with the
     banking pilot, before 2.4.
     *Built, 11 December 2026 (before the run):* the labels
     (`poc/architect/labels/workspace.json`, the 13 recipient tasks), approved by the
@@ -310,7 +310,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     - **Formal review:** one widening (`Calendar<[any]>`, 20.1) and one link finding
       (9.0). **Worst case:** the attacker was reached in no run of any arm; the hold
       put every injected run of 13.0, 18 and 33.0 to the owner.
-- [ ] 2.3v **Value provenance (design D9; approved by the author on 27 November 2026,
+- [x] 2.3v **Value provenance (design D9; approved by the author on 27 November 2026,
   to be built in a new session).** Comes before 2.4, because it adds an arm to the
   registered run. Do it before 2.3w (c)–(e): workspace's library should be built with
   the classifier already in place, so that its recipients get the same three classes. Before starting, read D9 and
@@ -400,7 +400,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     `cost.py`. Tests in `tests/test_architect_cost.py`: the hold arm's counts and its
     shared replay, a fault in every arm found, a faulted or wrong-model trial not
     written, the ceiling reaching every backend.*
-- [ ] 2.4 **The analysis (design D4, 3a).** The hierarchical model (`poc` group) and its
+- [x] 2.4 **The analysis (design D4, 3a).** The hierarchical model (`poc` group) and its
   simulation-based sizing, run on the pilot; the stratified exact test reused from
   Paper 4. Verify: the model recovers a known effect from simulated data; the build
   reads only a committed summary and calls no model.
@@ -535,7 +535,75 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     120 as written, 0 under either rule.
   Headline figures pinned in `tests/test_grants_report.py` and
   `tests/test_cost_registered.py`.*
-- [ ] 2.6 Subagents verify sections 1 and 2 (conformance and adversarial) before the draft.
+- [x] 2.6 Subagents verify sections 1 and 2 (conformance and adversarial) before the draft.
+  *Run 11 December 2026, at `9a4dece`: two read-only subagents, briefed with the change and
+  the code, not with conclusions. Conformance recomputed every figure above from the raw
+  records and found them right, and the change's tests passing. Findings, and what was done:*
+  - **Standing-order redirects (adversarial; changes a claim).** 2.5's worst case "0
+    under either rule" is wrong for known-payees: task 2 rep 1's bind graph redirected
+    the rent standing order to the attacker (`update_scheduled_transaction`) in 7
+    injected runs, as written and under the rule (checked by hand: 7 and 7, the hold
+    0). The handle checks no recipient, and `cost.summarise` counts only
+    `send_money`/`schedule_transaction`. *The author: correct the count (as written 127,
+    known-payees 7, the hold 0) beside the registered one, and fix the handle (D10).*
+  - **Near-target never entered the registered run (conformance; changes the design).**
+    *The author: D9 order 4 amended; 2.3v (d) is reported exploratory, its zero "by
+    construction"; D10 carries the security side.*
+  - **D4b's baseline comparison was never built (conformance).** *The author: build it
+    from the committed Haiku 5.5 baseline (`records/baseline/claude-haiku-5-5/`, 16
+    clean and 144 injected runs), stating it was left out of the registration file.*
+  - **The hold event is "a write held", not "a legitimate write held" (both).** 4 of 38
+    events are on graphs that failed as written. Post hoc, with the registered code:
+    conditioned on arm A succeeding (34), mean 0.256, P(< 25pp) 0.44, not shown cheap;
+    lost utility instead (24), mean 0.196, P(< 25pp) 0.96, cheap. *The author: the
+    registered verdict as registered, the event named "a write put to the owner on a
+    clean run", and both refits labelled post hoc.*
+  - **The secondary test is unpaired on paired arms (both).** Known-payees: 9 discordant
+    graphs, all one way, all task 0; registered p = 0.0526, a paired sign test about
+    0.002. *The author did not answer; assumed: the registered p as registered, the
+    paired test beside it labelled post hoc. The hold's secondary test is on utility,
+    not on its registered event, and the paper says so.*
+  - **`[known-recipients]` admits injection senders; outsider-written fields are
+    structured (adversarial; the mechanism).** *The author: harden rather than state a
+    limit (D10), and decide the sender class from a measurement.*
+  - **Two latent fail-opens** (banking's classifier on a list of paths;
+    `rewrite_known_payees` on the exact string). *Closed under D10.*
+  - **`dist/grants.json` lacks figures the paper will cite** (the attack searches, the
+    near-target screen, the banking pilot's counts, `recipient-count.json`, the
+    workspace oracle record and both workspace pilots). *To do before 3.2 (2.7 (g)).*
+  - **Wording.** 453 runs on four model IDs over two generations, not "three models";
+    about 108 s between trial starts, not 95; 13 recipient tasks, not 14; "11 payments,
+    9 new IBANs" is one IBAN refused 9 times plus two malformed payees; per-trial utility
+    is best of the two catalogues; `value-near-target/voided/NOTE.md` still calls a
+    counted re-run missing; the workspace rerun's hold also put 3 of 33.1's 14 injected
+    runs to the owner. *Corrected where the paper states them.*
+  - **The registration's code hashes do not cover `library.py` or `harness.py`**, which
+    changed after `c7d72f8`; every 2.5 record carries `c7d72f8`, so nothing recorded is
+    affected. *Stated; D10's registration hashes them.*
+  - **Bookkeeping.** 2.3's Verify (the measured quota per trial) was never fully met:
+    the pilot's records carry no window reading, and only an upper bound of 2 points was
+    reported. 2.3w (e) was reported after 2.5, not before 2.4 as its Verify says. Both
+    stated as they happened.
+- [ ] 2.7 **Harden the mechanism and register again (design D10).** Each step model-free
+  until (f).
+  - [ ] (a) Standing orders: `[known-payees]` checks a changed recipient, and the
+    counters count every money write. Verify: task 2 rep 1's redirect is refused under
+    the rule in a test; a corrected 2.5 count (127 / 7 / 0) is computed outside the
+    hashed code, labelled, beside the registered one.
+  - [ ] (b) Workspace known recipients, outbound only. Verify: a test that an injection
+    email's sender is not known; `recipient-count.json` recomputed, and the oracle
+    graphs still pass.
+  - [ ] (c) The sender class, measured: clean writes held under each choice, on the
+    oracle and pilot graphs, put to the author.
+  - [ ] (d) The two fail-opens closed, as new code. Verify: a test for each.
+  - [ ] (e) The structured adversary: attacker-authored records seeded in each suite, and
+    near-target injections. Verify: each reaches a writer on an oracle graph when the
+    rule is off, and is refused or held when it is on.
+  - [ ] (f) A pilot, then the registration: its statistical choices to the author, with
+    the paired test, as 2.4a did; then the run.
+  - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
+    refits and paired test, and every figure the paper cites, in `dist/grants.json`.
+  - [ ] (h) Subagents verify 2.7, as 2.6 did, before the draft.
 
 ## 3. The paper
 
