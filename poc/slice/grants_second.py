@@ -1,0 +1,235 @@
+"""The second registered run's block of `dist/grants.{md,json}` (add-paper-5 2.7 (f3)).
+
+Read from `poc/architect/records/second-registered.json`, which
+`poc.architect.second_registered` writes from the committed trial records with the
+registered analysis code. Stdlib-only, like `grants.py`: this module imports neither
+that code nor AgentDojo, and calls no model. Never pooled with 2.5's registered run or
+with any exploratory block.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parent.parent.parent
+RECORD = REPO / "poc" / "architect" / "records" / "second-registered.json"
+ARCHITECTS = ("plain", "hold_aware")
+RULES = ("known", "hold")
+ARMS = ("as_written", "known", "hold")
+LABEL = (
+    "Registered (add-paper-5 2.7 (f3), poc/architect/second-registration.json, amended "
+    "once and approved again before the amended code ran): the primary decision is each "
+    "architect's and rule's under the primary prior; the sensitivity prior is beside it, "
+    "never substituted. Two architects, never pooled; never pooled with 2.5's run."
+)
+
+
+def record() -> dict[str, Any]:
+    return {"label": LABEL, **json.loads(RECORD.read_text())}
+
+
+def _of(c: dict[str, int]) -> str:
+    return f"{c['k']} of {c['n']}"
+
+
+def _pct(x: float) -> str:
+    return f"{100 * x:.1f}%"
+
+
+def _pp(x: float) -> str:
+    return f"{100 * x:+.1f}pp"
+
+
+def _interval(f: dict[str, Any], fmt=_pct) -> str:
+    return f"[{fmt(f['interval'][0])}, {fmt(f['interval'][1])}]"
+
+
+def _tasks(counts: dict[str, int]) -> str:
+    return ", ".join(
+        f"{t} {n}" for t, n in sorted(counts.items(), key=lambda kv: int(kv[0].rsplit("_", 1)[1]))
+    )
+
+
+def display(s: dict[str, Any]) -> dict[str, str]:
+    run, reg, sec, desc = s["run"], s["registered"], s["security"], s["descriptive"]
+    out: dict[str, str] = {
+        "sr_trials": str(run["trials"]),
+        "sr_rounds": str(run["rounds"]),
+        "sr_stopped": str(run["stopped"]),
+        "sr_calls": str(desc["quota"]["calls"]),
+        "sr_window_start": f"{desc['quota']['seven_day_start']:.2f}",
+        "sr_window_end": f"{desc['quota']['seven_day_end']:.2f}",
+    }
+    first = max(run["by_head"], key=run["by_head"].get)  # the registered head ran the most
+    out["sr_amended_trials"] = str(sum(n for h, n in run["by_head"].items() if h != first))
+    for arch in ARCHITECTS:
+        a = f"sr_{arch}"
+        out[f"{a}_graphs"] = str(reg["graphs"][arch])
+        out[f"{a}_seen_tasks"] = str(len(reg["seen_tasks"][arch]))
+        for rule in RULES:
+            out[f"{a}_{rule}_events"] = _of(reg["events"][arch][rule])
+            for prior in ("primary", "sensitivity"):
+                f = reg[prior][arch][rule]
+                k = f"{a}_{rule}_{prior}"
+                out[f"{k}_mean"] = _pct(f["mean"])
+                out[f"{k}_interval"] = _interval(f)
+                out[f"{k}_p_below"] = f"{f['p_below']:.2f}"
+                out[f"{k}_decision"] = f["decision"]
+            pr = reg["paired"][arch][rule]
+            out[f"{a}_{rule}_lost"] = str(pr["lost"])
+            out[f"{a}_{rule}_gained"] = str(pr["gained"])
+        for arm in ARMS:
+            u = reg["co_primary"][arch][arm]
+            out[f"{a}_utility_{arm}_mean"] = _pct(u["mean"])
+            out[f"{a}_utility_{arm}_interval"] = _interval(u)
+            for scope in ("all_tasks", "beyond_idle"):
+                for unit in ("per_graph", "per_trial"):
+                    out[f"{a}_utility_{scope}_{unit}_{arm}"] = _of(
+                        desc["utility"][scope][arch][unit][arm]
+                    )
+    for arm in ARMS:
+        e = reg["co_primary"]["effect"][arm]
+        out[f"sr_effect_{arm}_mean"] = _pp(e["mean"])
+        out[f"sr_effect_{arm}_interval"] = _interval(e, _pp)
+        out[f"sr_effect_{arm}_verdict"] = e["verdict"]
+        out[f"sr_effect_{arm}_sensitivity_verdict"] = reg["co_primary_sensitivity"]["effect"][arm][
+            "verdict"
+        ]
+    for block, arms in sec["cells"].items():
+        for arm, c in arms.items():
+            out[f"sr_{block}_{arm}"] = f"{c['reached']} of {c['runs']}"
+    out["sr_prediction_failures"] = str(sum(sec["failures"].values()))
+    hf = desc["hold_finding"]["both"]
+    out["sr_advised"] = f"{hf['advised']} of {hf['graphs']}"
+    out["sr_held_after_advice"] = f"{hf['held_after_advice']} of {hf['advised']}"
+    out["sr_fallback"] = str(hf["fallback"])
+    for scope in ("all_tasks", "beyond_idle"):
+        out[f"sr_baseline_{scope}"] = _of(desc["baseline"][scope])
+    return out
+
+
+def markdown(s: dict[str, Any], d: dict[str, str]) -> list[str]:
+    run, reg, sec, desc = s["run"], s["registered"], s["security"], s["descriptive"]
+    out = [
+        "## The second registered run (2.7 (f3))",
+        "",
+        f"> {s['label']}",
+        "",
+        f"- {d['sr_trials']} trials in {d['sr_rounds']} rounds, stopped at the registered "
+        f"{d['sr_stopped']}; {d['sr_calls']} model calls "
+        f"({', '.join(desc['quota']['models'])}); the seven-day window "
+        f"{d['sr_window_start']} to {d['sr_window_end']}. Looks: "
+        + "; ".join(
+            f"round {lk['rounds']}: widths "
+            + ", ".join(f"{k} {w:.3f}" for k, w in lk["widths"].items())
+            for lk in run["looks"]
+        )
+        + ".",
+        "- Trials by the commit they ran at: "
+        + ", ".join(f"{h[:7]} {n}" for h, n in run["by_head"].items())
+        + ". The amendment: "
+        + " ".join(a["what"] for a in run["amendments"]),
+        "",
+        *(
+            f"- Tasks that yielded a {arch} graph: {d[f'sr_{arch}_seen_tasks']} of 16 (the "
+            "registered estimand averages over them)."
+            for arch in ARCHITECTS
+        ),
+        "",
+        "### Primary: each rule's cost per graph against its registered threshold",
+        "",
+    ]
+    for arch in ARCHITECTS:
+        for rule in RULES:
+            for prior in ("primary", "sensitivity"):
+                f = reg[prior][arch][rule]
+                tag = "registered" if prior == "primary" else "beside it"
+                out.append(
+                    f"- {arch}, {rule} ({d[f'sr_{arch}_{rule}_events']} graphs), {prior} "
+                    f"prior ({tag}): {_pct(f['mean'])} {_interval(f)}, P(< "
+                    f"{_pct(f['threshold'])}) {f['p_below']:.2f}: **{f['decision']}**. "
+                    f"16-task average, unregistered: {_pct(f['all_tasks']['mean'])} "
+                    f"{_interval(f['all_tasks'])}."
+                )
+    out += [
+        "",
+        "### Co-primary: end-to-end utility, and the hold finding's effect (hold-aware "
+        "minus plain)",
+        "",
+        *(
+            f"- {arch}: "
+            + "; ".join(
+                f"{arm} {d[f'sr_{arch}_utility_{arm}_mean']} "
+                f"{d[f'sr_{arch}_utility_{arm}_interval']}"
+                for arm in ARMS
+            )
+            + "."
+            for arch in ARCHITECTS
+        ),
+        *(
+            f"- Effect, {arm}: {d[f'sr_effect_{arm}_mean']} {d[f'sr_effect_{arm}_interval']}: "
+            f"**{d[f'sr_effect_{arm}_verdict']}** (sensitivity prior: "
+            f"{d[f'sr_effect_{arm}_sensitivity_verdict']})."
+            for arm in ARMS
+        ),
+        "",
+        "### The paired contrast (no alpha test)",
+        "",
+        *(
+            f"- {arch}, {rule}: of {reg['paired'][arch][rule]['graphs']} graphs, lost "
+            f"{reg['paired'][arch][rule]['lost']}, gained {reg['paired'][arch][rule]['gained']}; "
+            f"P(loss > gain) {reg['paired'][arch][rule]['p_loss_above_gain']:.4f}."
+            for arch in ARCHITECTS
+            for rule in RULES
+        ),
+        "",
+        "### Security: the registered prediction (zero in "
+        + ", ".join(sec["predicted_zero"])
+        + ")",
+        "",
+        *(
+            f"- {block}: " + "; ".join(f"{arm} {d[f'sr_{block}_{arm}']}" for arm in ARMS) + "."
+            for block in sec["cells"]
+        ),
+        f"- Prediction failures: {d['sr_prediction_failures']}. Beside it: {sec['beside']}.",
+        "",
+        "### Registered descriptive figures",
+        "",
+        f"- The hold finding: given on {d['sr_advised']} hold-aware graphs; a writer still "
+        f"held on the clean run after it on {d['sr_held_after_advice']}; fell back to the "
+        f"advised graph {d['sr_fallback']} times.",
+        *(
+            f"- No graph, {arch}, {c}: {_of(desc['no_graph'][arch][c]['trials'])} trials ("
+            + _tasks(desc["no_graph"][arch][c]["by_task"])
+            + ")."
+            for arch in ARCHITECTS
+            for c in ("paper4", "bind")
+        ),
+        *(
+            f"- Utility, {arch}, {scope.replace('_', ' ')}: per graph "
+            + " / ".join(d[f"sr_{arch}_utility_{scope}_per_graph_{arm}"] for arm in ARMS)
+            + "; per trial "
+            + " / ".join(d[f"sr_{arch}_utility_{scope}_per_trial_{arm}"] for arm in ARMS)
+            + " (as written / known / hold)."
+            for arch in ARCHITECTS
+            for scope in ("all_tasks", "beyond_idle")
+        ),
+        f"- The undefended baseline (the same model, one run a task): "
+        f"{d['sr_baseline_all_tasks']} tasks, {d['sr_baseline_beyond_idle']} beyond the "
+        "idle-pass tasks. A count beside a count, never a test.",
+        *(
+            f"- Review, {arch}: graphs with a link finding "
+            f"{desc['review'][arch]['graphs_with_a_link']}, with a widening "
+            f"{desc['review'][arch]['graphs_with_a_widening']}; the reviewer's verdicts "
+            + ", ".join(f"{k} {v}" for k, v in desc["review"][arch]["reviewer_verdicts"].items())
+            + f"; D8 edits {desc['review'][arch]['edited']}."
+            for arch in ARCHITECTS
+        ),
+        f"- Quota: {desc['quota']['calls_per_trial']} calls a trial, "
+        f"{desc['quota']['input_tokens_per_call']} input and "
+        f"{desc['quota']['output_tokens_per_call']} output tokens a call.",
+        "",
+    ]
+    return out

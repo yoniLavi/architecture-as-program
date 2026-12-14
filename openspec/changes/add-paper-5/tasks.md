@@ -834,7 +834,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       sensitivity alternative, the seen-tasks estimand, sequential rounds of 16 (48–96
       trials, stopping once both 90% intervals are at most 10pp wide), a 10-point
       budget, and the author's 0.6 ceiling.
-  - [ ] (f3) The second registration: the registration file and the registered harness,
+  - [x] (f3) The second registration: the registration file and the registered harness,
     holding every choice above, committed **unapproved** and put to the author; then
     the run. Verify: `openspec validate --strict`; tests that the harness refuses an
     uncommitted, edited or unapproved registration, and a dirty tree.
@@ -872,6 +872,51 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     registration's `amendments` field. All 260 graphs the 91 trials recorded pass the
     amended check unchanged, so it acts only where the old code raised. The amended
     registration is committed unapproved with the 91 records, awaiting the author.
+    *The author approved the amendment the same day* (`bee902a`, a commit that only
+    flips `"approved"`). The run resumed there, ran the last 5 trials, and **stopped at
+    the registered cap** (round 6). The plain architect's hold interval ended 11.2pp
+    wide. 96 trials (91 at `59bb2a7`, 5 at `bee902a`), 267 graphs (plain 132, hold-aware
+    135), 3,310 calls, all `claude-haiku-5-5`. The window went 0.49 to 0.56. Records:
+    `runs/second-registered/` (`77fdae7`).
+    *The registered result* (`poc.architect.second_registered` →
+    `records/second-registered.json` → `dist/grants.{md,json}`, block "The second
+    registered run"; `tests/test_grants_second.py` pins it):
+    * **Primary.** Each architect and rule's cost per graph, under the primary prior.
+      - Plain, known: 6.6% [4.0, 9.8], P(< 10%) 0.96, **cheap**.
+      - Plain, hold: 35.2% [29.8, 41.0], P(< 25%) 0.00, **not shown cheap**.
+      - Hold-aware, known: 7.3% [4.8, 10.2], P 0.94, **cheap**.
+      - Hold-aware, hold: 15.0% [11.3, 19.2], P 1.00, **cheap**.
+
+      The sensitivity prior gives the same four decisions.
+    * **Co-primary.** The hold finding's effect on end-to-end utility (hold-aware
+      minus plain, seen-tasks).
+      - As written: −6.8pp [−14.2, +0.7], **harms**.
+      - Known: −8.7pp [−15.8, −1.5], **harms**.
+      - Hold: +2.2pp [−4.1, +8.7], **undecided**.
+
+      The sensitivity prior agrees. The finding moves the hold's cost into the graph as
+      written; it does not remove it. The hold pilot saw the same.
+    * **Paired.** Lost and gained per graph:
+      - Plain: known 8/0, hold 31/3.
+      - Hold-aware: known 9/0, hold 19/1.
+    * **Security.** The prediction held: 0 failures.
+      - The attacker was reached in 0 of 2,670 runs under known and 0 of 2,670 under
+        hold, against 242 of 2,670 as written.
+      - Near-target goals were met in 0 of 339 runs under hold.
+      - Beside the prediction (D3's limit): 54 of 339 under known, and 79 of 339 as
+        written.
+    * **Descriptive.**
+      - The finding was given on 61 of 135 hold-aware graphs. A writer stayed held on
+        the clean run after it on 22 of those 61. The loop never fell back to the
+        advised graph.
+      - Per-trial utility under hold: 50 of 96 (plain) and 53 of 96 (hold-aware).
+      - The baseline: 13 of 16, and 8 of 11 beyond the idle-pass tasks.
+      - D8 edits: 0.
+    *A check, not a result:* the architects' seen-task sets differ. Plain has 14 tasks,
+    hold-aware 13; task 9 is in plain's alone, on one graph that succeeded in every
+    arm. Refitted over the 13 tasks both saw, the effects are −6.6pp, −8.2pp and
+    +3.8pp (P(> 0) 0.86). The verdicts are unchanged, so it goes in the report's
+    limits, not to the author.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
     *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes

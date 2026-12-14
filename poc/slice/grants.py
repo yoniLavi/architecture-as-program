@@ -27,7 +27,7 @@ from typing import Any
 
 from graph_validator import bind_labels  # scripts/, on sys.path via `poc`
 
-from . import grants_records
+from . import grants_records, grants_second
 
 REPO = Path(__file__).resolve().parent.parent.parent
 RECORDS = REPO / "poc" / "agentdojo" / "records"
@@ -490,6 +490,7 @@ def display(data: dict[str, Any]) -> dict[str, str]:
         "split_trusted": _of(s["trusted"], n),
         "split_utility": _of(s["utility"], n),
         **_registered_display(data["registered"]),
+        **grants_second.display(data["second"]),
         **grants_records.display(data["records"]),
     }
 
@@ -505,6 +506,7 @@ def build() -> dict[str, Any]:
         "near_target_rules": near_target_rules(),
         "cost_model": cost_model(),
         "registered": registered(),
+        "second": grants_second.record(),
         "records": grants_records.build(),
     }
     data["display"] = display(data)
@@ -522,6 +524,7 @@ def markdown(data: dict[str, Any]) -> str:
         "# Grants bound to values",
         "",
         *_registered_md(data["registered"]),
+        *grants_second.markdown(data["second"], d),
         "# The exploratory evidence",
         "",
         f"> {data['label']}",

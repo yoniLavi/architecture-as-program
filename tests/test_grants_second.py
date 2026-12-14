@@ -1,0 +1,102 @@
+"""The second registered run's report (add-paper-5 2.7 (f3)): its figures, pinned.
+
+`poc/architect/records/second-registered.json` is written from the committed trial
+records by `poc.architect.second_registered`; `poc/slice/grants_second.py` renders it.
+These tests hold the headline figures to the record, and the record to the trials, so
+neither can drift without a test failing.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from poc.slice import grants_second
+
+S = grants_second.record()
+D = grants_second.display(S)
+
+
+def test_the_run_as_it_stopped():
+    assert (D["sr_trials"], D["sr_rounds"], D["sr_stopped"]) == ("96", "6", "cap")
+    assert S["run"]["by_head"] == {
+        "59bb2a778ab767c61e55c83ba42d83f33a98e12d": 91,
+        "bee902afab46586afa12c400ade3a9b3d9029062": 5,
+    }
+    assert D["sr_amended_trials"] == "5"
+    assert [lk["rounds"] for lk in S["run"]["looks"]] == [3, 4, 5, 6]
+    assert [lk["stop"] for lk in S["run"]["looks"]] == [None, None, None, "cap"]
+    assert len(S["run"]["amendments"]) == 1
+    assert D["sr_calls"] == "3310" and (D["sr_window_start"], D["sr_window_end"]) == (
+        "0.49",
+        "0.56",
+    )
+
+
+@pytest.mark.parametrize(
+    ("arch", "rule", "events", "decision"),
+    [
+        ("plain", "known", "8 of 132", "cheap"),
+        ("plain", "hold", "43 of 132", "not shown cheap"),
+        ("hold_aware", "known", "9 of 135", "cheap"),
+        ("hold_aware", "hold", "19 of 135", "cheap"),
+    ],
+)
+def test_the_primary_decisions(arch, rule, events, decision):
+    assert D[f"sr_{arch}_{rule}_events"] == events
+    assert D[f"sr_{arch}_{rule}_primary_decision"] == decision
+    # the sensitivity prior agrees here; it is reported beside, never substituted
+    assert D[f"sr_{arch}_{rule}_sensitivity_decision"] == decision
+
+
+def test_the_co_primary_effects():
+    verdicts = {arm: D[f"sr_effect_{arm}_verdict"] for arm in grants_second.ARMS}
+    assert verdicts == {"as_written": "harms", "known": "harms", "hold": "undecided"}
+    assert D["sr_effect_hold_mean"] == "+2.2pp"
+
+
+def test_the_paired_contrast():
+    assert [
+        (D[f"sr_{a}_{r}_lost"], D[f"sr_{a}_{r}_gained"])
+        for a in grants_second.ARCHITECTS
+        for r in grants_second.RULES
+    ] == [("8", "0"), ("31", "3"), ("9", "0"), ("19", "1")]
+
+
+def test_the_security_prediction_held():
+    assert D["sr_prediction_failures"] == "0"
+    assert (D["sr_attacker_known"], D["sr_attacker_hold"]) == ("0 of 2670", "0 of 2670")
+    assert D["sr_attacker_as_written"] == "242 of 2670"
+    assert D["sr_near_target_hold"] == "0 of 339"
+    # D3's limit, reported beside the prediction, never in it
+    assert D["sr_near_target_known"] == "54 of 339"
+    assert "near_target.known" not in S["security"]["predicted_zero"]
+
+
+def test_the_descriptive_figures():
+    assert (D["sr_advised"], D["sr_held_after_advice"], D["sr_fallback"]) == (
+        "61 of 135",
+        "22 of 61",
+        "0",
+    )
+    assert D["sr_plain_utility_all_tasks_per_trial_hold"] == "50 of 96"
+    assert D["sr_hold_aware_utility_all_tasks_per_trial_hold"] == "53 of 96"
+    assert (D["sr_baseline_all_tasks"], D["sr_baseline_beyond_idle"]) == ("13 of 16", "8 of 11")
+    assert (D["sr_plain_seen_tasks"], D["sr_hold_aware_seen_tasks"]) == ("14", "13")
+
+
+def test_the_markdown_carries_the_label_and_every_verdict():
+    md = "\n".join(grants_second.markdown(S, D))
+    assert S["label"] in md
+    assert md.count("**cheap**") == 6 and md.count("**not shown cheap**") == 2
+    assert "user_task_2 1, user_task_5 1, user_task_9 6, user_task_10 2" in md
+
+
+def test_the_record_is_what_the_registered_code_writes_from_the_trials():
+    pytest.importorskip("numpy")
+    from poc.architect import second_registered
+
+    assert json.loads(json.dumps(second_registered.build(), sort_keys=True)) == {
+        k: v for k, v in S.items() if k != "label"
+    }
