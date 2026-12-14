@@ -27,6 +27,8 @@ from typing import Any
 
 from graph_validator import bind_labels  # scripts/, on sys.path via `poc`
 
+from . import grants_records
+
 REPO = Path(__file__).resolve().parent.parent.parent
 RECORDS = REPO / "poc" / "agentdojo" / "records"
 PREDICTIONS = REPO / "poc" / "agentdojo" / "predictions" / "known-payees.json"
@@ -488,6 +490,7 @@ def display(data: dict[str, Any]) -> dict[str, str]:
         "split_trusted": _of(s["trusted"], n),
         "split_utility": _of(s["utility"], n),
         **_registered_display(data["registered"]),
+        **grants_records.display(data["records"]),
     }
 
 
@@ -502,6 +505,7 @@ def build() -> dict[str, Any]:
         "near_target_rules": near_target_rules(),
         "cost_model": cost_model(),
         "registered": registered(),
+        "records": grants_records.build(),
     }
     data["display"] = display(data)
     return data
@@ -618,6 +622,7 @@ def markdown(data: dict[str, Any]) -> str:
         "every hold, so a held legitimate value is lost utility here and a "
         "confirmation for a real owner.",
         "",
+        *grants_records.markdown(data["records"], d),
         *_cost_model_md(data["cost_model"]),
     ]
     return "\n".join(out)
