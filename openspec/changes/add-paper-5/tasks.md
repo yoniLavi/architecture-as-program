@@ -824,6 +824,20 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       rule's paired cost now reads lower, while what a user gets may not have
       improved. Reported as such, never as the rule having become cheap.
     - Seeded: reached 0 in every arm, as written included.
+    *The author's decisions after the hold pilot, 14 December 2026 (questions tool):*
+    - **Both architects, paired.** Each registered trial writes graphs with and without
+      the hold finding, for each catalogue (four graphs a trial). End-to-end utility
+      per arm is registered as a co-primary Bayesian estimate beside the paired costs,
+      so that a cheaper-looking rule cannot hide a worse system. About 4–5 points at
+      the 96-trial cap.
+    - **2.4a's remaining choices carried over unchanged:** the priors and their
+      sensitivity alternative, the seen-tasks estimand, sequential rounds of 16 (48–96
+      trials, stopping once both 90% intervals are at most 10pp wide), a 10-point
+      budget, and the author's 0.6 ceiling.
+  - [ ] (f3) The second registration: the registration file and the registered harness,
+    holding every choice above, committed **unapproved** and put to the author; then
+    the run. Verify: `openspec validate --strict`; tests that the harness refuses an
+    uncommitted, edited or unapproved registration, and a dirty tree.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
     *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes
