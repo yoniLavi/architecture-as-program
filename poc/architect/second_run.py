@@ -245,7 +245,9 @@ def registered(backends: Callable[[], Any] | None = None, *, runner: Runner = ha
     start_file = runs / "start.json"
     start = json.loads(start_file.read_text())["seven_day"] if start_file.exists() else None
     total = seq["max_rounds"] * len(reg["tasks"])
-    looks: list[dict] = []
+    # A resumed run keeps the looks it made live, and never makes one twice.
+    looks_file = runs / "looks.json"
+    looks: list[dict] = json.loads(looks_file.read_text()) if looks_file.exists() else []
     made, began = 0, time.monotonic()
     for rep in range(seq["max_rounds"]):
         for task in reg["tasks"]:
@@ -279,6 +281,11 @@ def registered(backends: Callable[[], Any] | None = None, *, runner: Runner = ha
             if now is not None and start is not None and now - start >= seq["budget_points"]:
                 return {"stopped": "budget", "seven_day": now, "start": start, "incomplete": True}
         rounds = rep + 1
+        made_live = next((lk for lk in looks if lk["rounds"] == rounds), None)
+        if made_live is not None:
+            if made_live["stop"]:
+                return {"stopped": made_live["stop"], "rounds": rounds}
+            continue
         if rounds >= seq["min_rounds"]:
             records = [json.loads(p.read_text()) for p in sorted(runs.glob("user_task_*.json"))]
             looks.append(second_model.look_at(records, rounds))
@@ -286,7 +293,7 @@ def registered(backends: Callable[[], Any] | None = None, *, runner: Runner = ha
                 f"{a}.{r} {f['mean']:.3f} width {f['width']:.3f}"
                 for a, fits in looks[-1]["fits"].items() for r, f in fits.items())
                 + f"; stop: {looks[-1]['stop']}", flush=True)  # fmt: skip
-            (runs / "looks.json").write_text(json.dumps(looks, indent=1) + "\n")
+            looks_file.write_text(json.dumps(looks, indent=1) + "\n")
             if looks[-1]["stop"]:
                 return {"stopped": looks[-1]["stop"], "rounds": rounds}
     return {"stopped": "cap", "rounds": seq["max_rounds"]}

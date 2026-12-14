@@ -263,3 +263,38 @@ def test_the_paired_posterior_counts_disagreements_only():
            "hold_ok": w} for w, k in [(True, False)] * 5 + [(True, True)] * 10]  # fmt: skip
     p = second_model.paired(gs)["plain"]["known"]
     assert (p["lost"], p["gained"]) == (5, 0) and p["p_loss_above_gain"] > 0.95
+
+
+# ── The amendment (14 December 2026) ────────────────────────────────
+
+
+def test_an_unparseable_type_is_a_repair_reason_not_a_crash():
+    from poc.architect import verdicts
+
+    graph = json.loads(CLEAN)
+    graph["name"] = "X"
+    bad = "Purchase {recipient: string, amount: number}"
+    node = next(n for n in graph["nodes"] if n.get("uses") == "Compose")
+    old, node["output"] = node["output"], bad
+    for n in graph["nodes"]:
+        n["inputs"] = [bad if i == old else i for i in n["inputs"]]
+    reasons = verdicts.check(graph)
+    assert reasons and any("cannot parse" in r.detail for r in reasons)
+
+
+def test_a_resumed_run_keeps_its_live_looks_and_makes_none_twice(tmp_path, monkeypatch):
+    _ready(monkeypatch)
+    first = second_run.registered(_Plain, runs=tmp_path, ready=lambda: "abc",
+                                  check_tree=lambda: None)  # fmt: skip
+    looks = json.loads((tmp_path / "looks.json").read_text())
+    # drop the last round's trials, as a crash mid-round would
+    last = first["rounds"] - 1
+    for p in tmp_path.glob(f"user_task_*.{last}.json"):
+        p.unlink()
+    looks = [lk for lk in looks if lk["rounds"] <= last]
+    (tmp_path / "looks.json").write_text(json.dumps(looks))
+    again = second_run.registered(_Plain, runs=tmp_path, ready=lambda: "abc",
+                                  check_tree=lambda: None)  # fmt: skip
+    after = json.loads((tmp_path / "looks.json").read_text())
+    assert [lk["rounds"] for lk in after] == sorted({lk["rounds"] for lk in after})
+    assert after[: len(looks)] == looks and again == first

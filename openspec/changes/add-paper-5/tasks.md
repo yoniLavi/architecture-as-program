@@ -858,6 +858,20 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     *Estimate:* about 4–6 minutes a trial (four graphs), so 5–10 hours for 48–96
     trials, at about 2 points of the window per 48 trials (2.5 took 2 for 96 trials of
     two graphs). The window is 0.48 against the 0.6 ceiling.
+    *Approved by the author on 14 December 2026* (`59bb2a7`, a commit that only flips
+    `"approved"`), and run the same day. **It stopped at 91 of 96 trials**, on a
+    harness fault in trial `user_task_11.5`, which wrote nothing. An architect's graph
+    declared `Purchase {recipient: string, amount: number}`, and the library's
+    list-field check raised `ParseError` mid-check instead of returning a reason.
+    Looks after rounds 3, 4 and 5 did not stop (the plain architect's hold interval
+    stayed above 10pp: 0.151, 0.128, 0.117). The window went 0.48 to 0.55. *The
+    author's choice (questions tool): fix, amend, resume.* `verdicts.check` now catches
+    `ParseError` beside the exceptions it already caught, so the type goes back to
+    the architect as the validator's reasons. `second_run.registered` keeps the looks a
+    resumed run made live. `verdicts.py` joins the hashed code. The amendment is in the
+    registration's `amendments` field. All 260 graphs the 91 trials recorded pass the
+    amended check unchanged, so it acts only where the old code raised. The amended
+    registration is committed unapproved with the 91 records, awaiting the author.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
     *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes

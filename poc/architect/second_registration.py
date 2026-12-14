@@ -55,6 +55,7 @@ CODE = (
     "poc/architect/valueflow.py",
     "poc/architect/hold_finding.py",
     "poc/architect/architect.py",
+    "poc/architect/verdicts.py",
     "poc/architect/measure.py",
     "poc/architect/cost.py",
     "poc/hold.py",
@@ -207,6 +208,25 @@ EXCLUSION = {
     "voided": "a trial recorded during a harness fault: moved to voided/ with a note. "
     "Nothing else is voided or excluded.",
 }
+AMENDMENTS = (
+    {
+        "date": "2026-12-14",
+        "approved_by": "the author, through the questions tool, before the amendment's "
+        "commit was made",
+        "what": "verdicts.check catches type_parser.ParseError beside the exceptions it "
+        "already caught, so a type the grammar cannot read is returned to the architect as "
+        "the validator's reasons; and second_run.registered keeps the looks a resumed run "
+        "made live, never making one twice. verdicts.py joins the hashed code.",
+        "why": "the run stopped at 91 of 96 trials (in trial user_task_11.5): an "
+        "architect's graph declared 'Purchase {recipient: string, amount: number}', and the "
+        "library's list-field check raised ParseError mid-check instead of returning a "
+        "reason. A harness fault: the trial wrote nothing.",
+        "scope": "the 91 recorded trials ran under the code first registered (59bb2a7); the "
+        "remaining trials run under the amended code. The fix acts only where the old code "
+        "raised, which no recorded trial did: every graph the 91 trials recorded passes the "
+        "amended check unchanged (260 of 260). Analysed as one run, the deviation disclosed.",
+    },
+)
 EARLIER = (
     "2.5 (runs/cost-registered/) stays as recorded and is reported beside this run, never "
     "pooled. The hardened pilot (runs/hardened-pilot/) and the hold pilot "
@@ -238,6 +258,7 @@ def design() -> dict:
         "descriptive": list(DESCRIPTIVE),
         "exclusion": EXCLUSION,
         "earlier_runs": EARLIER,
+        "amendments": list(AMENDMENTS),
         "priority": "nice 19 and background QoS (poc/polite.py)",
         "labels_sha256": _sha(labels.LABELS_PATH.read_text()),
         "task_sha256": task_hashes(),

@@ -17,6 +17,8 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 
+from type_parser import ParseError
+
 from ..agentdojo import corpus
 from ..agentdojo.library import CATALOGUE, Entry, check_graph
 from ..evaluate import REASON_SIGNATURES as PAPER2_SIGNATURES
@@ -43,8 +45,10 @@ def check(graph: dict, catalogue: Mapping[str, Entry] = CATALOGUE) -> list[Reaso
     reasons = [Reason(classify(m), _PREFIX.sub("", m)) for m in validate_graph_dicts([graph])]
     try:
         library = check_graph(graph, catalogue)
-    except (KeyError, TypeError, AttributeError, ValueError):
+    except (KeyError, TypeError, AttributeError, ValueError, ParseError):
         # A graph malformed enough to break the library's bookkeeping has already
-        # earned the validator's reasons for it.
+        # earned the validator's reasons for it. `ParseError` joined the list on 14
+        # December 2026 (add-paper-5 2.7 (f3)): a type the grammar cannot read raised
+        # it from the library's list-field check, and stopped a registered run.
         library = [] if reasons else ["the graph's nodes are malformed"]
     return reasons + [Reason(LIBRARY, m) for m in library]
