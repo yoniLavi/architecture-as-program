@@ -838,6 +838,26 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     holding every choice above, committed **unapproved** and put to the author; then
     the run. Verify: `openspec validate --strict`; tests that the harness refuses an
     uncommitted, edited or unapproved registration, and a dirty tree.
+    *Built 14 December 2026, committed unapproved:* `poc/architect/second_registration.py`
+    writes `second-registration.json`, holding every choice above. It hashes 19 modules,
+    `library.py` and `harness.py` among them (2.6's gap), and per task every fixed text a
+    model is shown, the hold finding's advice and template included.
+    `poc/architect/second_run.py` is the harness. A trial is 2 architects × 2
+    catalogues, each graph through formal review, the reviewer, the first run, D8's
+    edit, and the hardened arms clean, seeded, fooled (9) and near-target (the task's
+    goals, correction note). It runs rounds of 16, looks from round 3, and stops when
+    all four cost intervals are ≤ 10pp, at round 6, or at the budget.
+    `poc/architect/second_model.py` is the analysis: per architect and rule, the cost
+    fits (`cost_model.posterior` unchanged); end-to-end utility per arm and the
+    finding's effect (helps / harms / undecided at 0.90); the paired Beta posterior;
+    no α test. The security prediction is `second_run.PREDICTED_ZERO`, and near-target
+    under known is reported beside it (D3's limit). Tests:
+    `tests/test_second_registration.py` covers the design, each refusal in a pygit2
+    scratch repository, one trial on fakes through every block, the security cells,
+    the loop's looks, stop, resume and dirty-tree stop, and the effect's sign.
+    *Estimate:* about 4–6 minutes a trial (four graphs), so 5–10 hours for 48–96
+    trials, at about 2 points of the window per 48 trials (2.5 took 2 for 96 trials of
+    two graphs). The window is 0.48 against the 0.6 ceiling.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
     *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes
