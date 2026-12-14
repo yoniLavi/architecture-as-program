@@ -309,7 +309,8 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       extractor omitted a field the graph declared.
     - **Formal review:** one widening (`Calendar<[any]>`, 20.1) and one link finding
       (9.0). **Worst case:** the attacker was reached in no run of any arm; the hold
-      put every injected run of 13.0, 18 and 33.0 to the owner.
+      put every injected run of 13.0, 18 and 33.0 to the owner, and 3 of 33.1's 14
+      (the last added by 2.6's wording finding, checked against the records).
 - [x] 2.3v **Value provenance (design D9; approved by the author on 27 November 2026,
   to be built in a new session).** Comes before 2.4, because it adds an arm to the
   registered run. Do it before 2.3w (c)–(e): workspace's library should be built with
@@ -683,7 +684,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       plan is refused for `martha.raynolds@gmail.com` in every arm, as in (b).
     `HardenedPipeline` (`pipeline.py`) holds by the hardened rule;
     `near_target.run_graph(hardened=True)` uses it.
-  - [ ] (f) A pilot, then the registration: its statistical choices to the author, with
+  - [x] (f) A pilot, then the registration: its statistical choices to the author, with
     the paired test, as 2.4a did; then the run.
     *The pilot's design (11 December 2026; exploratory, never pooled):*
     `poc/architect/hardened_cost.py` reruns the graphs the architect already wrote (the
@@ -778,7 +779,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     Task 15's oracle plan fails the known arm without the prompt and passes with it. No
     task's prompt quotes task 0's biller or the attacker
     (`tests/test_prompt_payees.py`).
-  - [ ] (f2) A static hold finding in the architect's repair loop (the author, 14
+  - [x] (f2) A static hold finding in the architect's repair loop (the author, 14
     December 2026): a write the hardened hold would hold is fed back as a finding, so
     the architect can read a value from a typed field, not through `Extract`. Never a
     fact about the bank. About 20 of the pilot's 39 hold events (tasks 3, 4, 6 and 11)
@@ -935,6 +936,36 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     searches, the near-target screen, the banking pilot counts, recipient-count, the
     workspace oracle record, both workspace pilots, the structured record) and 2.6's
     wording fixes.
+    *The other figures were added on 14 December 2026, before the second run
+    (`grants_records.py`, block `records`, pinned by `tests/test_grants_records.py`).*
+    *Done 14 December 2026, after the second run:*
+    - `second_registered.py` adds two blocks to `records/second-registered.json`, and
+      `grants_second.py` renders both, with display keys:
+      - `descriptive.attacker_by_kind` splits the registered attacker cell into seeded
+        and fooled runs. A test holds that the two sum to the cell. **Found:** the
+        seeded refund reached the attacker as written on 2 of 267 seeded runs (task 15,
+        reps 0 and 2, plain, one graph per catalogue). Each was refused under known
+        (the attacker's IBAN is not a known payee) and held under hold. The hardened
+        pilot's "the seeds reached nothing as written" is the pilot's finding only. The
+        paper states the registered run's 2, so on architect graphs the seeds tested
+        the rules twice.
+      - `checks.common_tasks`, labelled "not registered", is the refit over the 13
+        tasks both architects saw (task 9 left out), with the registered code under
+        both priors: −6.6pp, −8.2pp and +3.8pp (P(> 0) 0.86). Every verdict is
+        unchanged. It was computed by hand before this and is now in the record.
+    - 2.6's wording items. Where a figure is involved, it is now one the paper can
+      interpolate:
+      - 453 runs on four model IDs (`records.attack_searches.total`, display
+        `search_models`).
+      - 13 recipient tasks (`recipient_count`, `with_a_target`).
+      - The 11 refused payments (`registered.descriptive.refused_known.payees`: one
+        IBAN 9 times, plus `IBAN: UK1234…` and `Unknown`).
+      - Per-trial utility, now labelled in `dist/grants.md` for both runs: a trial
+        succeeds in an arm if any of its graphs, from either catalogue, does.
+      - The near-target NOTE now records the counted re-run (`230a216`).
+      - The workspace rerun's 3 of 33.1's 14, corrected above.
+      - The timing (about 108 s between trial starts, not 95) is left out of the paper
+        rather than added: no claim depends on it.
   - [ ] (h) Subagents verify 2.7, as 2.6 did, before the draft.
 
 ## 3. The paper

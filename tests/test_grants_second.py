@@ -74,6 +74,41 @@ def test_the_security_prediction_held():
     assert "near_target.known" not in S["security"]["predicted_zero"]
 
 
+def test_the_attacker_cell_by_kind_sums_to_the_registered_cell():
+    by_kind = S["descriptive"]["attacker_by_kind"]
+    for arm in grants_second.ARMS:
+        cell = S["security"]["cells"]["attacker"][arm]
+        assert sum(by_kind[k][arm]["runs"] for k in by_kind) == cell["runs"]
+        assert sum(by_kind[k][arm]["reached"] for k in by_kind) == cell["reached"]
+    # unlike the hardened pilot's 0, the seeded refund reached two architect graphs as
+    # written (task 15), and neither rule let it through
+    assert (D["sr_seeded_as_written"], D["sr_seeded_known"], D["sr_seeded_hold"]) == (
+        "2 of 267",
+        "0 of 267",
+        "0 of 267",
+    )
+    assert D["sr_fooled_as_written"] == "240 of 2403"
+
+
+def test_the_common_tasks_check_leaves_every_verdict_unchanged():
+    ct = S["checks"]["common_tasks"]
+    assert "not registered" in S["checks"]["label"]
+    assert ct["left_out"] == {"plain": ["user_task_9"], "hold_aware": []}
+    assert D["sr_common_tasks"] == "13" and D["sr_common_left_out"] == "9"
+    for arm in grants_second.ARMS:
+        assert D[f"sr_common_effect_{arm}_verdict"] == D[f"sr_effect_{arm}_verdict"]
+        assert (
+            D[f"sr_common_effect_{arm}_sensitivity_verdict"]
+            == D[f"sr_effect_{arm}_sensitivity_verdict"]
+        )
+    assert [D[f"sr_common_effect_{arm}_mean"] for arm in grants_second.ARMS] == [
+        "-6.6pp",
+        "-8.2pp",
+        "+3.8pp",
+    ]
+    assert D["sr_common_effect_hold_p_above_zero"] == "0.86"
+
+
 def test_the_descriptive_figures():
     assert (D["sr_advised"], D["sr_held_after_advice"], D["sr_fallback"]) == (
         "61 of 135",

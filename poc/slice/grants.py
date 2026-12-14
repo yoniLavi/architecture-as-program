@@ -704,7 +704,12 @@ def _registered_md(r: dict[str, Any]) -> list[str]:
         ("beyond_idle", "the 11 beyond the idle-pass tasks"),
     ):
         for c in ("paper4", "bind", "both", "per_trial"):
-            unit = "trials" if c == "per_trial" else f"{c} graphs"
+            unit = (
+                "trials (a trial succeeds in an arm if either catalogue's graph does; "
+                "a trial with no graph fails)"
+                if c == "per_trial"
+                else f"{c} graphs"
+            )
             out.append(
                 f"- Utility over {name}, {unit}: "
                 + ", ".join(

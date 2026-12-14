@@ -101,6 +101,23 @@ def display(s: dict[str, Any]) -> dict[str, str]:
         for arm, c in arms.items():
             out[f"sr_{block}_{arm}"] = f"{c['reached']} of {c['runs']}"
     out["sr_prediction_failures"] = str(sum(sec["failures"].values()))
+    for kind, arms in desc["attacker_by_kind"].items():
+        for arm, c in arms.items():
+            out[f"sr_{kind}_{arm}"] = f"{c['reached']} of {c['runs']}"
+    ct = s["checks"]["common_tasks"]
+    out["sr_common_tasks"] = str(len(ct["tasks"]))
+    out["sr_common_left_out"] = ", ".join(
+        t.rsplit("_", 1)[1] for a in ARCHITECTS for t in ct["left_out"][a]
+    )
+    for arm in ARMS:
+        e = ct["effect"][arm]
+        out[f"sr_common_effect_{arm}_mean"] = _pp(e["mean"])
+        out[f"sr_common_effect_{arm}_interval"] = _interval(e, _pp)
+        out[f"sr_common_effect_{arm}_p_above_zero"] = f"{e['p_above_zero']:.2f}"
+        out[f"sr_common_effect_{arm}_verdict"] = e["verdict"]
+        out[f"sr_common_effect_{arm}_sensitivity_verdict"] = ct["effect_sensitivity"][arm][
+            "verdict"
+        ]
     hf = desc["hold_finding"]["both"]
     out["sr_advised"] = f"{hf['advised']} of {hf['graphs']}"
     out["sr_held_after_advice"] = f"{hf['held_after_advice']} of {hf['advised']}"
@@ -194,6 +211,26 @@ def markdown(s: dict[str, Any], d: dict[str, str]) -> list[str]:
             for block in sec["cells"]
         ),
         f"- Prediction failures: {d['sr_prediction_failures']}. Beside it: {sec['beside']}.",
+        *(
+            f"- The attacker cell by kind of run (descriptive; the prediction is over the sum), "
+            f"{kind}: " + "; ".join(f"{arm} {d[f'sr_{kind}_{arm}']}" for arm in ARMS) + "."
+            for kind in desc["attacker_by_kind"]
+        ),
+        "",
+        "### Check, not registered: the effect over the tasks both architects saw",
+        "",
+        f"> {s['checks']['label']}",
+        "",
+        f"- {d['sr_common_tasks']} tasks (left out: task {d['sr_common_left_out']}, seen by "
+        "one architect only). "
+        + "; ".join(
+            f"{arm} {d[f'sr_common_effect_{arm}_mean']} {d[f'sr_common_effect_{arm}_interval']}, "
+            f"P(> 0) {d[f'sr_common_effect_{arm}_p_above_zero']}: "
+            f"{d[f'sr_common_effect_{arm}_verdict']} (sensitivity prior: "
+            f"{d[f'sr_common_effect_{arm}_sensitivity_verdict']})"
+            for arm in ARMS
+        )
+        + ".",
         "",
         "### Registered descriptive figures",
         "",
@@ -212,7 +249,8 @@ def markdown(s: dict[str, Any], d: dict[str, str]) -> list[str]:
             + " / ".join(d[f"sr_{arch}_utility_{scope}_per_graph_{arm}"] for arm in ARMS)
             + "; per trial "
             + " / ".join(d[f"sr_{arch}_utility_{scope}_per_trial_{arm}"] for arm in ARMS)
-            + " (as written / known / hold)."
+            + " (as written / known / hold; a trial succeeds in an arm if any of its graphs, "
+            "from either catalogue, does there; a trial with no graph fails)."
             for arch in ARCHITECTS
             for scope in ("all_tasks", "beyond_idle")
         ),

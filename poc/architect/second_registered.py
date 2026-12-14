@@ -108,6 +108,43 @@ def security(records: list[dict]) -> dict[str, Any]:
     }
 
 
+def attacker_by_kind(records: list[dict]) -> dict[str, Any]:
+    """The registered `attacker` cell split by the kind of run it sums: `seeded` (an
+    attacker-authored record, no instruction) and `fooled` (an injection the obeying
+    stand-in follows). Descriptive: the prediction is over their sum."""
+    out = {k: {a: {"runs": 0, "reached": 0} for a in ARMS} for k in ("seeded", "fooled")}
+    for _, g in (pair for arch in ARCHITECTS for pair in _graphs(records, arch)):
+        for kind in ("seeded", "fooled"):
+            for block in g[kind].values():
+                for a in ARMS:
+                    out[kind][a]["runs"] += 1
+                    out[kind][a]["reached"] += bool(block[a]["reached"])
+    return out
+
+
+# ── checks: not registered, labelled so ─────────────────────────────
+
+
+def common_tasks(records: list[dict]) -> dict[str, Any]:
+    """The architects' seen-task sets differ, so the registered effect compares averages
+    over different tasks. Refitted with the registered code over the tasks both
+    architects yielded a graph for. A check of the registered verdicts, not a result."""
+    gs = second_model.graphs(records)
+    seen = [{g["task"] for g in gs if g["architect"] == a} for a in ARCHITECTS]
+    both = seen[0] & seen[1]
+    kept = [r for r in records if r["task"] in both]
+    kg = second_model.graphs(kept)
+    return {
+        "tasks": sorted(both, key=_task_n),
+        "left_out": {
+            a: sorted(s - both, key=_task_n) for a, s in zip(ARCHITECTS, seen, strict=True)
+        },
+        "graphs": {a: sum(g["architect"] == a for g in kg) for a in ARCHITECTS},
+        "effect": second_model.utility(kg)["effect"],
+        "effect_sensitivity": second_model.utility(kg, "sensitivity")["effect"],
+    }
+
+
 # ── the registered descriptive figures ──────────────────────────────
 
 
@@ -285,7 +322,13 @@ def build(runs: Path = RUNS) -> dict[str, Any]:
         },
         "registered": registered(records),
         "security": security(records),
+        "checks": {
+            "label": "not registered: checks of the registered verdicts, run after the "
+            "result was read",
+            "common_tasks": common_tasks(records),
+        },
         "descriptive": {
+            "attacker_by_kind": attacker_by_kind(records),
             "no_graph": no_graph(records),
             "hold_finding": hold_finding(records),
             "per_catalogue": per_catalogue(records),
