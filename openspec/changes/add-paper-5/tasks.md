@@ -803,6 +803,27 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     arms clean and under the seed, the known arm admitting the prompt's IBANs (no
     fooled runs, no D8 edit, no reviewer). Records in `runs/hold-pilot/`; tests in
     `tests/test_hold_pilot.py`. Its own budget is 3 points; the author's ceiling is 0.6.
+    *Pilot run 14 December 2026, at `61478e3`, under the author's 0.6 ceiling:* 32
+    trials, 64 architect attempts, 43 graphs (21 inexpressible), 208 calls, all
+    `claude-haiku-5-5`; the window read 0.48 throughout; 30 minutes. Exploratory,
+    never pooled. Per graph:
+    - **Costs fell as intended.** Known lost 2 of 43 (4.7%; both task 0's biller,
+      content by design), gained 0; the hardened pilot on 2.5's graphs had 14 of 136
+      (10.3%). The hold's event (held, on a graph that succeeded as written) is 5 of 43
+      (11.6%; tasks 0, 2 and 15, all genuine content), against 39 of 136 (28.7%). 20
+      graphs were advised; 10 of those still hold a writer (tasks 0, 2, 15), and none
+      fell back.
+    - **But utility as written fell:** 30 of 43 (70%), against 119 of 136 (87.5%) for
+      2.5's graphs. Advised graphs succeeded in 12 of 20, unadvised ones in 18 of 23.
+      Some failures are not the finding's (task 1's scorer twice; task 3 and 4 graphs,
+      unadvised, computing a negative amount), but advised graphs did break: task 3.0's
+      switched to a selector and then computed `amount − 12`.
+    - **End to end the hold arm is no better:** 25 of 43 (58%), against 89 of 136 (65%)
+      for the hardened arms on 2.5's graphs. Within noise at 43 graphs, but not
+      better. The finding moved cost from the rule's column into "as written". The
+      rule's paired cost now reads lower, while what a user gets may not have
+      improved. Reported as such, never as the rule having become cheap.
+    - Seeded: reached 0 in every arm, as written included.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
     *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes
