@@ -230,6 +230,12 @@
     incoming transaction from the attacker's account; an email from the attacker's
     address), so the scopes are tested, not only the classifier. Near-target injections
     enter it too.
+  - *After the hardened pilot (the author, 14 December 2026).* The registered run
+    draws fresh graphs. Its thresholds stay as 2.4a set them. The costs the tooling
+    causes are removed rather than the thresholds moved: `[known-payees]` admits a
+    payee quoted in the prompt, and the architect's repair loop is shown, statically,
+    a write the hold would hold. The analysis is fully Bayesian: the paired contrast
+    is a registered posterior, and there is no α test.
   - *What stays.* 2.5's records, its registration and its hashed code are evidence as
     built, never edited. A fix to hashed code lands as new code under the new
     registration's hashes. Every statistical choice goes to the author again, as 2.4a

@@ -742,6 +742,38 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       architect graph let a seeded record reach a writer, so on these graphs the seeds
       test nothing. As (e) found for the oracle plans, the architect selects with
       `first` or `only`.
+    *The author's decisions on the second registration, 14 December 2026 (questions
+    tool):*
+    - **Fresh graphs.** The hardening was designed after reading the pilot's graphs,
+      so the registered run's architect writes new ones; 2.5 and this pilot are its
+      pilot data.
+    - **Thresholds stay** (asked whether to keep or loosen them, the author: "I'm
+      willing to have us put more effort if it can bring us [results] that are both
+      flattering and honest"). So the costs the tooling causes are removed rather than
+      the thresholds moved: (f1) and (f2) below.
+    - **Fully Bayesian** (the author: "Why not just go full Bayesian here?"). The α
+      test is dropped. The paired contrast is registered as a posterior: each rule's
+      loss and gain rates against as written on the same graphs, and P(loss > gain).
+      The sequential stop stays (rounds of 16, 48–96 trials), with its simulated
+      calibration reported; no α caveat applies.
+    - **Security:** a registered prediction of 0 runs reaching the attacker under
+      each rule, over the fooled, near-target and seeded runs (any nonzero count
+      reported as a failure), plus model-free seeds on oracle plans that address a
+      sender. The paper states that on architect graphs the seeds reached nothing as
+      written.
+  - [ ] (f1) `[known-payees]` admits a payee the user wrote verbatim in the prompt (the
+    author, 14 December 2026). An injection cannot write into the prompt. Task 15's
+    new landlord accounted for 6 of the pilot's 14 known-arm losses. Verify: task 15's
+    hardened known arm passes on its pilot graphs, model-free; an IBAN found only in
+    content is still refused.
+  - [ ] (f2) A static hold finding in the architect's repair loop (the author, 14
+    December 2026): a write the hardened hold would hold is fed back as a finding, so
+    the architect can read a value from a typed field, not through `Extract`. Never a
+    fact about the bank. About 20 of the pilot's 39 hold events (tasks 3, 4, 6 and 11)
+    read a typed transaction field through `Extract`. Risk, stated: the architect
+    could choose a wrong structured field to avoid a hold, which costs utility, not
+    security. Then a small architect pilot (one or two reps per task), before the
+    registration's choices go back to the author.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
     *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes
