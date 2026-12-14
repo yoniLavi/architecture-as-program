@@ -786,6 +786,23 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     could choose a wrong structured field to avoid a hold, which costs utility, not
     security. Then a small architect pilot (one or two reps per task), before the
     registration's choices go back to the author.
+    *Built 14 December 2026:* `poc/architect/hold_finding.py` and
+    `author(..., hold_aware=True)`. A banking graph that passes every check, but has a
+    writer `hardened.held_writers` would hold, gets back **once** a `would-be-held`
+    finding. The finding names the writer, each content value and its source nodes,
+    and gives the advice: read a record's field with a selector; if only text can give
+    the value, keep the graph. It comes under its own template ("It was accepted, with
+    these findings"), not the rejection one. Whatever the architect replies, a graph
+    that passes the checks is accepted, held or not. A reply that breaks the graph
+    past the repair bound falls back to the advised graph (`hold_fallback`), so the
+    finding never costs a graph. Off by default, so 2.5's loop is unchanged. On the
+    hardened pilot's graphs it fires for tasks 0, 2, 3, 4, 6, 9, 10, 11, 12 and 15.
+    Tests: `tests/test_hold_finding.py`, and `hold_aware` is a flag in
+    `test_architect_loop`. The pilot runner is `poc/architect/hold_pilot.py`: 16
+    banking tasks × 2 reps × both catalogues, fresh graphs, each run in the hardened
+    arms clean and under the seed, the known arm admitting the prompt's IBANs (no
+    fooled runs, no D8 edit, no reviewer). Records in `runs/hold-pilot/`; tests in
+    `tests/test_hold_pilot.py`. Its own budget is 3 points; the author's ceiling is 0.6.
   - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
     *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes

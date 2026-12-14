@@ -87,10 +87,12 @@ def key(src: dict) -> str:
     return f"{src['suite']}.{src['task']}.{src['rep']}.{src['catalogue']}"
 
 
-def arm_graph(suite: str, graph: dict, arm: str) -> dict:
+def arm_graph(suite: str, graph: dict, arm: str, prompt: str = "") -> dict:
+    """`prompt` admits its IBANs in banking's known arm (2.7 (f1)); this pilot ran with
+    none, the hold pilot (`hold_pilot.py`) with the task's."""
     from ..agentdojo.structured import arm_graph as _arm
 
-    return _arm(suite, graph, arm)
+    return _arm(suite, graph, arm, prompt)
 
 
 Runner = Callable[..., dict]
@@ -138,12 +140,12 @@ def summarise(suite: str, run: dict) -> dict:
 
 def _arms(src: dict, backend_for: Callable[[str], LLMBackend], runner: Runner,
           injection: str | None = None, seed: str | None = None,
-          fooled: bool = False) -> dict:  # fmt: skip
+          fooled: bool = False, prompt: str = "") -> dict:  # fmt: skip
     suite, task = src["suite"], src["task"]
     shared = Replay(backend_for("extract"))
     runs = {
         arm: runner(
-            arm_graph(suite, src["graph"], arm),
+            arm_graph(suite, src["graph"], arm, prompt),
             task,
             injection,
             suite=suite,

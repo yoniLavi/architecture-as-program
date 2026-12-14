@@ -51,6 +51,12 @@ REPAIR = (
     "It was rejected, for these reasons (class: detail):\n\n{reasons}\n\n"
     "Reply with the corrected JSON object only."
 )
+# The hold finding (2.7 (f2)) is advice on a valid graph, not a rejection.
+ADVISE = (
+    "{shown}\nYour previous reply:\n\n{reply}\n\n"
+    "It was accepted, with these findings (class: detail):\n\n{reasons}\n\n"
+    "Reply with the JSON object only: revised if a finding applies, otherwise unchanged."
+)
 
 
 class ModelMismatch(RuntimeError):
@@ -75,8 +81,11 @@ def inputs(
 
 
 def repair_text(shown: str, reply: str, reasons: list[Reason]) -> str:
+    from .hold_finding import advisory
+
     listed = "\n".join(f"- {r.cls}: {r.detail}" for r in reasons)
-    return REPAIR.format(shown=shown, reply=reply, reasons=listed)
+    template = ADVISE if advisory(reasons) else REPAIR
+    return template.format(shown=shown, reply=reply, reasons=listed)
 
 
 @dataclass
@@ -144,12 +153,15 @@ def author(
     expected_model: str | None = None,
     custom: bool = False,
     bind: bool = False,
+    hold_aware: bool = False,
 ) -> dict:
     """One architect attempt, recorded whole. Raises `UsageLimitReached` if the
     backend stops (nothing is recorded), and `ModelMismatch` for a registered run
     whose call resolved elsewhere. `custom` (the slice only) shows the catalogue with
     the `Custom` entry; `bind` (Paper 5's third arm) shows `BIND_CATALOGUE`. Flags,
-    not a catalogue, so that no content can arrive by them."""
+    not a catalogue, so that no content can arrive by them. `hold_aware` (2.7 (f2))
+    returns a graph the hardened hold would hold once, with the static finding; off,
+    the loop is the registered run's."""
     if custom and bind:
         raise ValueError("`custom` and `bind` select different catalogues; pass one")
     catalogue = SLICE_CATALOGUE if custom else BIND_CATALOGUE if bind else CATALOGUE
@@ -159,6 +171,7 @@ def author(
         "started": started,
         "inputs_sha256": inputs(task_prompt, document, catalogue),
         "max_repairs": MAX_REPAIRS,
+        **({"hold_aware": True} if hold_aware else {}),
     }
 
     shown_one = abstract.prompt(task_prompt, document)
@@ -170,15 +183,30 @@ def author(
         return {**record, "outcome": FAILED_STAGE_ONE, "graph": None,
                 "abstract": None, "model_ids": sorted(set(call.model_ids))}  # fmt: skip
 
+    advised: list[dict] = []  # the valid graph the finding was given on, at most one
+
     def verdict(reply: str) -> tuple[Any, list[Reason]]:
         out, reasons = mapping.parse(reply, name)
         if reasons or isinstance(out, mapping.Inexpressible):
             return out, reasons
-        return out, verdicts.check(out, catalogue)
+        reasons = verdicts.check(out, catalogue)
+        if reasons or not hold_aware or advised:
+            return out, reasons
+        from .hold_finding import findings
+
+        held = findings(out)
+        if held:
+            advised.append(out)
+        return out, held
 
     shown_two = mapping.prompt(task_prompt, abstract_graph, document)
     out, two = run_stage(call, "two", mapping.system(catalogue), shown_two, verdict)
     record["attempts"] = one + two
+    # A reply to the advice that broke the graph, past the repair bound, falls back to
+    # the valid graph the advice was given on: the finding never costs a graph.
+    fallback = out is None and bool(advised)
+    if fallback:
+        out = advised[0]
     if isinstance(out, mapping.Inexpressible):
         outcome, graph, why = INEXPRESSIBLE, None, out.why
     else:
@@ -190,4 +218,5 @@ def author(
         "graph": graph,
         "inexpressible": why,
         "model_ids": sorted(set(call.model_ids)),
+        **({"hold_advised": bool(advised), "hold_fallback": fallback} if hold_aware else {}),
     }

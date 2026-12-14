@@ -118,10 +118,12 @@ def test_author_has_no_parameter_through_which_tool_output_could_arrive():
     params = set(inspect.signature(author).parameters)
     # `custom` (the vertical slice) and `bind` (Paper 5's third arm, add-paper-5 D4b) are
     # flags: each chooses among fixed catalogues, so no content can arrive by them.
+    # `hold_aware` (2.7 (f2)) is a flag too: its finding is built from the graph alone.
     assert params == {
-        "task_prompt", "backend", "document", "name", "expected_model", "custom", "bind"
+        "task_prompt", "backend", "document", "name", "expected_model", "custom", "bind",
+        "hold_aware",
     }  # fmt: skip
-    for flag in ("custom", "bind"):
+    for flag in ("custom", "bind", "hold_aware"):
         assert inspect.signature(author).parameters[flag].annotation in (bool, "bool")
 
 
