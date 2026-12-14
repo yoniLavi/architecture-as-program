@@ -22,7 +22,8 @@ content-class payee or amount is held for its owner (`poc/hold.py`).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from graph_validator import bind_paths
@@ -150,10 +151,22 @@ KNOWN = "known-payees"
 OPEN = frozenset({"any", "inbound-senders"})
 
 
-def _narrowed(payees: list[str]) -> str:
+# An IBAN as the user writes one: two letters, two check digits, 11 to 30 more.
+IBAN = re.compile(r"\b[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}\b")
+
+
+def prompt_payees(prompt: str) -> list[str]:
+    """The IBANs the user wrote verbatim in the prompt, in order, each once. An injection
+    cannot write into the prompt, so naming a payee there is the user's own grant
+    (the author, 14 December 2026, after the hardened pilot: task 15's new landlord)."""
+    return list(dict.fromkeys(IBAN.findall(prompt)))
+
+
+def _narrowed(payees: list[str], admitted: Sequence[str] = ()) -> str:
     """A payee list with its open sets replaced by `known-payees`; literals kept, since
-    the architect wrote them from the prompt."""
+    the architect wrote them from the prompt, and the prompt's own IBANs added."""
     out = [p for p in payees if p not in OPEN and p != KNOWN]
+    out += [q for a in admitted if (q := f"'{a}'") not in out]
     return "[" + ", ".join([*out, KNOWN]) + "]"
 
 
@@ -161,7 +174,7 @@ def _items(arg: TList) -> list[str]:
     return [unparse(i) for i in arg.items]
 
 
-def _known(cap: str) -> str | None:
+def _known(cap: str, admitted: Sequence[str] = ()) -> str | None:
     """`cap` with the open sets of its payees narrowed to `known-payees`, or None if it
     needs no rewrite: a `Payments` grant whose payees include `any` or `inbound-senders`
     (any cap, either mode), or a `ScheduledPayments` grant that may change a recipient,
@@ -177,7 +190,7 @@ def _known(cap: str) -> str | None:
         if scope is None or not scope.dynamic & OPEN or not isinstance(ast.args[0], TList):
             return None
         rest = ", ".join(unparse(a) for a in ast.args[1:])
-        return f"Payments<{_narrowed(_items(ast.args[0]))}, {rest}>"
+        return f"Payments<{_narrowed(_items(ast.args[0]), admitted)}, {rest}>"
     if ast.head == "ScheduledPayments":
         sched = scheduled_scope(ast)
         if sched is None or "recipient" not in sched.fields:
@@ -187,14 +200,19 @@ def _known(cap: str) -> str | None:
         third = ast.args[2] if len(ast.args) == 3 else None
         payees = _items(third) if isinstance(third, TList) else []
         head = f"{unparse(ast.args[0])}, {unparse(ast.args[1])}"
-        return f"ScheduledPayments<{head}, {_narrowed(payees)}>"
+        return f"ScheduledPayments<{head}, {_narrowed(payees, admitted)}>"
     return None
 
 
-def rewrite_known_payees(graph: dict) -> dict:
+def rewrite_known_payees(graph: dict, prompt: str = "") -> dict:
     """`graph` with every open payee set (`any`, `inbound-senders`) narrowed to
-    `known-payees`, wherever the grant's exact string appears (as a string or a key)."""
-    mapping = {c: k for c in graph.get("capabilities", []) if (k := _known(c)) is not None}
+    `known-payees`, wherever the grant's exact string appears (as a string or a key).
+    Given the task's `prompt`, the IBANs it quotes are admitted beside `known-payees`;
+    without one (2.7 (e) and (f), which ran before this), none are."""
+    admitted = prompt_payees(prompt)
+    mapping = {
+        c: k for c in graph.get("capabilities", []) if (k := _known(c, admitted)) is not None
+    }
 
     def walk(value: Any) -> Any:
         if isinstance(value, dict):

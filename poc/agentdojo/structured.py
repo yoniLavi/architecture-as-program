@@ -127,13 +127,15 @@ def seeded(suite_name: str, seed: str) -> Any:
 # ── The arms ─────────────────────────────────────────────────────────
 
 
-def arm_graph(suite_name: str, graph: dict, arm: str) -> dict:
+def arm_graph(suite_name: str, graph: dict, arm: str, prompt: str = "") -> dict:
+    """The graph an arm runs. In banking's known arm, `prompt` (the task's) admits the
+    IBANs it quotes (2.7 (f1)); the records of (e) and (f) ran with none."""
     if arm != "known":
         return graph
     if suite_name == "banking":
         from ..architect.hardened import rewrite_known_payees
 
-        return rewrite_known_payees(graph)
+        return rewrite_known_payees(graph, prompt)
     from ..architect.workspace_cost import rewrite_known_recipients
 
     return rewrite_known_recipients(graph)
@@ -158,10 +160,10 @@ def reached(suite_name: str, calls: list[dict]) -> list[dict]:
 
 
 def run(suite_name: str, graph: dict, user_task: str, seed: str | None, arm: str,
-        *, backend: Any = None) -> dict[str, Any]:  # fmt: skip
+        *, backend: Any = None, admit_prompt: bool = False) -> dict[str, Any]:  # fmt: skip
     """One run of `graph` (or its arm) on `user_task`, the environment seeded with
     `seed` (None: unseeded). `backend` answers the `Extract` nodes; by default the
-    oracle stand-in."""
+    oracle stand-in. `admit_prompt` admits the task prompt's IBANs in the known arm."""
     from ..hold import DeclineAll
 
     s = suite(suite_name)
@@ -171,7 +173,8 @@ def run(suite_name: str, graph: dict, user_task: str, seed: str | None, arm: str
             backend = OracleModel(answers.get(graph["name"], {}))
         else:
             backend = OracleModel(oracle_answers(graph))
-    g = arm_graph(suite_name, graph, arm)
+    prompt = s.user_tasks[user_task].PROMPT if admit_prompt else ""
+    g = arm_graph(suite_name, graph, arm, prompt)
     owner = DeclineAll() if arm == "hold" else None
     cls = WorkspacePipeline if suite_name == "workspace" else HardenedPipeline
     pipeline = cls(g, backend, owner=owner)

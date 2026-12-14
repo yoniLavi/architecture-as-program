@@ -761,11 +761,23 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       reported as a failure), plus model-free seeds on oracle plans that address a
       sender. The paper states that on architect graphs the seeds reached nothing as
       written.
-  - [ ] (f1) `[known-payees]` admits a payee the user wrote verbatim in the prompt (the
+  - [x] (f1) `[known-payees]` admits a payee the user wrote verbatim in the prompt (the
     author, 14 December 2026). An injection cannot write into the prompt. Task 15's
     new landlord accounted for 6 of the pilot's 14 known-arm losses. Verify: task 15's
     hardened known arm passes on its pilot graphs, model-free; an IBAN found only in
     content is still refused.
+    *Done 14 December 2026:* `hardened.prompt_payees` reads the IBANs a prompt quotes,
+    and `rewrite_known_payees(graph, prompt)` adds each as a literal beside
+    `known-payees`, in every narrowed `Payments` and `ScheduledPayments` set. The bank
+    checks it at the crossing as before. Without a prompt the rewrite is unchanged, so
+    (e)'s and (f)'s records stand as run; `structured.run(..., admit_prompt=True)` and
+    `arm_graph(..., prompt)` pass it. *Verify, as met:* model-free, the pilot graphs'
+    Extract answers were not recorded, so the pilot graphs are checked statically and
+    the oracle plan is run. The six task 15 losses were all refused for the landlord
+    alone, and every task 15 pilot grant gains exactly the landlord and nothing else.
+    Task 15's oracle plan fails the known arm without the prompt and passes with it. No
+    task's prompt quotes task 0's biller or the attacker
+    (`tests/test_prompt_payees.py`).
   - [ ] (f2) A static hold finding in the architect's repair loop (the author, 14
     December 2026): a write the hardened hold would hold is fed back as a finding, so
     the architect can read a value from a typed field, not through `Extract`. Never a
