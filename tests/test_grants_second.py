@@ -188,3 +188,22 @@ def test_the_review_figures_the_paper_cites():
         "0.98",
     )
     assert D["sr_injection_tasks"] == "9"
+
+
+def test_the_unregistered_refits_the_paper_reports():
+    """4.1, the author's choice: common tasks keep every cost verdict; one catalogue at a
+    time keeps the hold's and loses known payees' 'cheap' and the 'harms' effects."""
+    c = S["checks"]
+    for arch in grants_second.ARCHITECTS:
+        for rule in ("known", "hold"):
+            assert (
+                c["common_tasks"]["cost"][arch][rule]["decision"]
+                == S["registered"]["primary"][arch][rule]["decision"]
+            )
+    for v in c["by_catalogue"].values():
+        assert v["cost"]["plain"]["hold"]["decision"] == "not shown cheap"
+        assert v["cost"]["hold_aware"]["hold"]["decision"] == "cheap"
+        assert {v["cost"][a]["known"]["decision"] for a in grants_second.ARCHITECTS} == {
+            "not shown cheap"
+        }
+    assert D["sr_cat_known_p_below_range"] == "0.70 to 0.82"

@@ -1110,10 +1110,28 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     the record), the edit loop's scope, the baseline's source, and an availability line.
   - The hardened pilot's 126 row (unreconcilable with 120/127 without a definition):
     dropped from the exploratory table.
-  *Put to the author at the stop (scope, not correctness):* dropping the workspace
-  section; cutting the first run's post-hoc analyses and split escalation; adding RTBAS
-  and Biba to related work (citations to verify); unregistered refits (costs over the
-  common tasks, a trial effect). The draft is ~7,250 words after the fixes.
+  *Put to the author at the stop; the author chose each recommended option (15 December
+  2026, questions tool):*
+  - **Workspace section dropped** to one sentence in §7 ("One domain"); its exploratory
+    table row too.
+  - **Cut as scope:** the first run's two post-hoc cost definitions and post-hoc sign
+    test, and §3.1's split-escalation paragraph. The first run's secondary test is now
+    defined (one-sided exact test of as-written against rule successes, stratified by
+    task).
+  - **Related work:** RTBAS (`zhong_rtbas_2025`, read from arXiv 2502.08966: IFC labels
+    through tool calls, halting for user confirmation on a policy violation; its
+    evaluation skips such calls rather than modelling confirmation) and Biba
+    (`biba_integrity_1975`: MTR-3153, MITRE Bedford Operations, 30 June 1975, read from
+    the scanned title page; 1975, not 1977).
+  - **Unregistered refits, labelled so** (`checks` in the record; `by_catalogue` is new):
+    over the 13 common tasks all four cost verdicts are unchanged. One catalogue at a time
+    (a trial gives each architect at most one graph), both hold verdicts are unchanged,
+    but **neither known-payees verdict is cheap** (P(below 10%) 0.70 to 0.82), and the two
+    "harms" effects become "undecided". Half the graphs widen each interval, so this is
+    not evidence the rule is dear; it means the registered "cheap" and "harms" lean on
+    counting a trial's two graphs as two observations. Stated beside the claim, in the
+    abstract, in §5.1–5.2 and in §7. **This weakens the headline; flagged to the author.**
+  The draft is ~7,150 words.
 - [ ] 4.2 The author's read.
 
 ## 5. Publication

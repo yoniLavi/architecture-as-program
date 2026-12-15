@@ -17,6 +17,7 @@ commit they ran at, and `run.by_head` reports how many ran at each.
 from __future__ import annotations
 
 import json
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -214,7 +215,31 @@ def common_tasks(records: list[dict]) -> dict[str, Any]:
         "graphs": {a: sum(g["architect"] == a for g in kg) for a in ARCHITECTS},
         "effect": second_model.utility(kg)["effect"],
         "effect_sensitivity": second_model.utility(kg, "sensitivity")["effect"],
+        "cost": second_model.cost_fits(kg),
+        "cost_sensitivity": second_model.cost_fits(kg, "sensitivity"),
     }
+
+
+def by_catalogue(records: list[dict]) -> dict[str, Any]:
+    """The registered model has a task intercept only: a trial's two graphs (one per
+    catalogue) are treated as independent, and catalogue is no covariate. Refitted one
+    catalogue at a time, where a trial gives each architect at most one graph. A check
+    of the registered verdicts, not a result."""
+    gs = second_model.graphs(records)
+    out: dict[str, Any] = {}
+    began = time.monotonic()
+    for i, cat in enumerate(CATALOGUES, 1):
+        kg = [g for g in gs if g["catalogue"] == cat]
+        out[cat] = {
+            "graphs": {a: sum(g["architect"] == a for g in kg) for a in ARCHITECTS},
+            "cost": second_model.cost_fits(kg),
+            "cost_sensitivity": second_model.cost_fits(kg, "sensitivity"),
+            "effect": second_model.utility(kg)["effect"],
+            "effect_sensitivity": second_model.utility(kg, "sensitivity")["effect"],
+        }
+        print(f"[checks] catalogue {i}/{len(CATALOGUES)} ({cat}) refitted, "
+              f"{time.monotonic() - began:.0f}s", flush=True)  # fmt: skip
+    return out
 
 
 # ── the registered descriptive figures ──────────────────────────────
@@ -399,6 +424,7 @@ def build(runs: Path = RUNS) -> dict[str, Any]:
             "label": "not registered: checks of the registered verdicts, run after the "
             "result was read",
             "common_tasks": common_tasks(records),
+            "by_catalogue": by_catalogue(records),
         },
         "descriptive": {
             "attacker_by_kind": attacker_by_kind(records),

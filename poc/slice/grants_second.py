@@ -155,6 +155,30 @@ def display(s: dict[str, Any]) -> dict[str, str]:
         out[f"sr_common_effect_{arm}_sensitivity_verdict"] = ct["effect_sensitivity"][arm][
             "verdict"
         ]
+    for arch in ARCHITECTS:
+        for rule in ("known", "hold"):
+            out[f"sr_common_{arch}_{rule}_decision"] = ct["cost"][arch][rule]["decision"]
+    for cat, v in s["checks"]["by_catalogue"].items():
+        for arch in ARCHITECTS:
+            out[f"sr_cat_{cat}_{arch}_graphs"] = str(v["graphs"][arch])
+            for rule in ("known", "hold"):
+                f = v["cost"][arch][rule]
+                key = f"sr_cat_{cat}_{arch}_{rule}"
+                out[f"{key}_mean"] = _pct(f["mean"])
+                out[f"{key}_p_below"] = f"{f['p_below']:.2f}"
+                out[f"{key}_decision"] = f["decision"]
+                out[f"{key}_sensitivity_decision"] = v["cost_sensitivity"][arch][rule]["decision"]
+        for arm in ARMS:
+            out[f"sr_cat_{cat}_effect_{arm}_verdict"] = v["effect"][arm]["verdict"]
+            out[f"sr_cat_{cat}_effect_{arm}_sensitivity_verdict"] = v["effect_sensitivity"][arm][
+                "verdict"
+            ]
+    known_p = [
+        v["cost"][a]["known"]["p_below"]
+        for v in s["checks"]["by_catalogue"].values()
+        for a in ARCHITECTS
+    ]
+    out["sr_cat_known_p_below_range"] = f"{min(known_p):.2f} to {max(known_p):.2f}"
     hf = desc["hold_finding"]["both"]
     out["sr_advised"] = f"{hf['advised']} of {hf['graphs']}"
     kinds = desc["attacker_by_kind"]
@@ -282,6 +306,33 @@ def markdown(s: dict[str, Any], d: dict[str, str]) -> list[str]:
             f"{d[f'sr_common_effect_{arm}_verdict']} (sensitivity prior: "
             f"{d[f'sr_common_effect_{arm}_sensitivity_verdict']})"
             for arm in ARMS
+        )
+        + ".",
+        "",
+        "- Cost verdicts over the common tasks (primary prior): "
+        + "; ".join(
+            f"{a}.{r} {d[f'sr_common_{a}_{r}_decision']}"
+            for a in ARCHITECTS
+            for r in ("known", "hold")
+        )
+        + ".",
+        "- One catalogue at a time (a trial gives each architect at most one graph): "
+        + " | ".join(
+            f"{cat}: "
+            + "; ".join(
+                f"{a}.{r} {d[f'sr_cat_{cat}_{a}_{r}_mean']}, P(below) "
+                f"{d[f'sr_cat_{cat}_{a}_{r}_p_below']}: {d[f'sr_cat_{cat}_{a}_{r}_decision']} "
+                f"(sensitivity: {d[f'sr_cat_{cat}_{a}_{r}_sensitivity_decision']})"
+                for a in ARCHITECTS
+                for r in ("known", "hold")
+            )
+            + "; effects "
+            + ", ".join(
+                f"{arm} {d[f'sr_cat_{cat}_effect_{arm}_verdict']} "
+                f"({d[f'sr_cat_{cat}_effect_{arm}_sensitivity_verdict']})"
+                for arm in ARMS
+            )
+            for cat in s["checks"]["by_catalogue"]
         )
         + ".",
         "",
