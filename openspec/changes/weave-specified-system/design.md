@@ -36,7 +36,8 @@
 
 **D1. The experiment bounds the build.** A strand is in scope only if the experiment
 designed at task 0.2 needs it, or it makes a property of the claim checkable or
-measurable. Strands 5's Anneal check and 6 (reflection) are kept only if 0.2 needs them.
+measurable. Strand 6 (reflection) is kept only if 0.2 needs it; the Anneal check is
+dropped (D12).
 
 **D2. Instrumentation first.** Every later strand is verified through the effect log and
 coverage reports, so they are built before anything that would be measured by them. The
@@ -48,8 +49,8 @@ log's completeness is itself checked by replay (strand 1), not by review.
 - Anneal proves the native compilation; we ship wasm. A proof through Anneal is about a
   different compilation of the same source, and is stated so. Through Aeneas, too, a proof
   is about the Rust source: `rustc` and `wit-bindgen` are in the trusted base.
-- So the gate keeps the Aeneas route. Task 5.4 checks whether Anneal can prove the spiked
-  cores; if it can, a core proved both ways has two independent verifiers.
+- So the gate keeps the Aeneas route. Anneal was to be tried as a second verifier; it is
+  dropped and watched instead (D12).
 - The receipt is adopted regardless: per node, generated statements, what is proven, what
   is checked, and what is assumed (the trusted base, any unproved shell).
 
@@ -163,3 +164,56 @@ Put to the author with the questions tool at task 0.1:
 5. **Principals:** out of scope (recommended, since the claim does not need it), or a
    strand binding a handle to the run's principal, as Paper 1's confused-deputy argument
    requires?
+
+**All five answered by the author on 15 December 2026, with the questions tool, each on
+its recommended option** (recorded in `tasks.md` 0.1; the change itself is not yet
+approved). Two recommendations changed during the discussion, and the decisions below
+record why:
+
+**D9. Proofs earn receipts, never a skipped check** (question 2, changed from the
+original recommendation). Every run-time check stays, proved or not. A run-time check
+that fires on a proved property is then a detector for a trusted-base fault, the escape
+class D6 must report. Skipping a check would buy only performance, which nothing here
+measures. The contract-composition requirement that a discharged edge keeps its run-time
+check is extended to proofs.
+
+**D10. Proofs are opt-in; staleness is not.** `make proofs` runs the prover. `make build`
+checks that each committed proof was made against the statement generated from the
+current graph, so a stale proof fails the build. A proof broken by toolchain drift alone is
+caught when `make proofs` runs, which every strand's verification does.
+
+**D11. After the spiked three, the banking library's writers are proved** (question 2).
+They carry the claim's motivating property: "every payment's recipient is its input's
+IBAN", stated with the relational atom, for every model reply. `Extract` gets a call bound
+and an output shape only, since its real failure (reading the wrong value) is outside any
+statement. The feed-triage nodes S3 proved are reused for the second domain (D7).
+
+**D12. Anneal is dropped, and watched** (question 3, changed from "check only"). It models
+no host-interface calls, and the writers chosen in D11, like `GenerateResponse`'s
+`Host`-quantified core, are mostly host calls. It proves a native x86-64 build while we
+ship wasm, and it is alpha. A `docs/PRIOR-ART.md` entry records what would change the
+answer: a host-call model, or its planned Aeneas bridge. Its receipt format is adopted
+regardless (D3). The cost: the Charon/Aeneas translation stays a single point of trust,
+named in the claim's trusted base.
+
+**D13. The early proof probe** (question 1). The strand order stands. But right after
+instrumentation, the gate moves out of the spike (P1.1), and one banking writer is proved
+against a hand-written statement that does not wait for the relational atom. Proofs are
+the riskiest strand, and this tests their feasibility before budgets and composition are
+built around them. If the probe fails, task 0.2's design scales proofs back.
+
+**D14. The experiment's direction** (question 4; task 0.2 designs it in full):
+- **Outcome:** coverage first, with the differential measure beside it (D6).
+- **Readers:** Claude models on the subscription, labelled a proxy for "a human reading".
+  The author reads a small sample as a calibration, reported as one person's reading, not
+  a study. A reader from another family stays an option needing a spend approval, not a
+  plan. Seeded defects have a denominator known by construction, so readers define the
+  defect set only for agent-written bodies.
+- **Domains:** banking first, with the feed-triage graph as a second domain run without
+  models (D7). The two domains' results are never pooled.
+
+**D15. Principals are out of scope, and named** (question 5). The claim's authority is
+per node, not per user, and the claim says so. Every domain here has one user, so a
+binding could be shown only by construction. Binding a handle to a principal is the
+named next candidate after the weave, in a domain with several users. Until then, no
+paper may imply that Paper 1's confused-deputy argument was tested.

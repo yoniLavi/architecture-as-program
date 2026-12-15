@@ -35,3 +35,17 @@ Where a node's proved call bound is smaller than its declared `Calls` budget, th
 #### Scenario: A proved bound below the declared budget
 - **WHEN** a node declares `Calls<'5'>` and its proof bounds it at 3
 - **THEN** the node runs under a meter of 3
+
+### Requirement: A proof never removes a run-time check
+A proved node SHALL keep every run-time check it would have without the proof: its `requires`, its `ensures`, its budget meters and its scope checks. A check that fails on a proved property SHALL be reported as a trusted-base fault, apart from an ordinary contract failure.
+
+#### Scenario: A proved property fails at run time
+- **WHEN** a node's `ensures` is proved and its run-time check of that `ensures` fails
+- **THEN** the run fails, and the effect log classes the failure as a trusted-base fault naming the node and its proof
+
+### Requirement: A stale proof fails the build
+`make build` SHALL fail when a committed proof's statement hash differs from the statement generated from the current graph. Running the prover itself SHALL be opt-in (`make proofs`).
+
+#### Scenario: A contract edited after its proof
+- **WHEN** a proved node's contract is edited and `make build` runs without `make proofs`
+- **THEN** the build fails, naming the node whose proof is stale

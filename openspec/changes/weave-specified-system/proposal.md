@@ -5,7 +5,8 @@
 > and never started: `add-resource-budgets`, `add-contract-composition-check` and
 > `add-proved-cores` (all 18 November 2026), and `try-agent-language-experiments`
 > (15 December 2026). Their last text is at the git tag `open-changes-before-weave`.
-> Revised the same day after a critical review, which the author accepted: the claim is
+> Its open questions were answered by the author the same day (design D9–D15). Revised
+> the same day after a critical review, which the author accepted: the claim is
 > scoped to what it can establish, the experiment is designed first, a provenance strand
 > is added, and Paper 1's thesis is checked against the strands (design, "Against Paper
 > 1"). Nothing is implemented before task 0.1, and nothing outside `openspec/` and `docs/`
@@ -35,6 +36,9 @@ It is bounded, in the claim and not after it, by four things:
   the free-text residual.
 - **Who reads.** "A human reading" is the claim. An experiment whose code readers are
   models measures a proxy for it, and says so.
+- **On whose behalf.** Authority is per node, not per user: no handle is bound to a
+  principal, so a confused deputy acting for the wrong user is outside the claim (design
+  D15).
 
 **Inside the vocabulary the claim mostly holds by construction.** If a property is stated
 and proved, reading the code adds nothing about it, and an escape could only be a fault in
@@ -84,9 +88,11 @@ Then seven strands, built in this order, each verified before the next leans on 
 5. **Proved cores** (was `add-proved-cores`), plus:
    - **receipts**, after Anneal's: per node, what is proven, what is checked, what is
      assumed and what is not. This is the artifact a human reads instead of the code;
-   - **an Anneal check**, kept only if task 0.2 needs it: whether google/anneal (alpha)
-     can prove the spiked cores, as a second verifier. Aeneas stays the primary route
-     (design D3).
+   - **the banking library's writers proved** after the spiked three, with an early
+     feasibility probe right after instrumentation (design D11, D13);
+   - **every run-time check kept**, proved or not, so a check that fires on a proved
+     property exposes a trusted-base fault (design D9).
+   google/anneal is not tried; a watch entry records what would change that (design D12).
 6. **Reflection for developer agents** (the useful part of `try-agent-language-experiments`),
    kept only if task 0.2 needs it: a per-node module generated from the graph, describing
    authority and never granting it.

@@ -126,6 +126,21 @@ Paper 5 is published.
   - graph and type-system evolution;
   - a proof of the graph-to-wasm compilation.
 
+**Its five open questions, answered the same day** (design D9–D15; approval still
+pending):
+- **Order and the early proof probe.** The strand order stands, but right after
+  instrumentation one banking writer is proved, to test the riskiest strand first.
+- **Proofs.** They earn receipts and never a skipped check, so a check that fires on a
+  proved property exposes a trusted-base fault. The prover is opt-in, with a staleness
+  check in `make build`. The banking writers are proved after the spiked three.
+- **Anneal** is dropped, and a watch entry records what would change that.
+- **The experiment:**
+  - coverage first, with the differential measure beside it;
+  - Claude readers labelled a proxy, plus a sample the author reads;
+  - banking plus the feed-triage graph, which runs without models.
+- **Principals** are out of scope, said so in the claim, and are the next candidate
+  change.
+
 Before Paper 5's DOI, its second registered run was recounted from the raw call logs by
 code sharing nothing with the harness (`add-paper-5` 4.1a): 32 of 32 figures agree.
 

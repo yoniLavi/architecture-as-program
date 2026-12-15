@@ -11,6 +11,16 @@ recorded here, before the next strand leans on it.
 
 - [ ] 0.1 The author approves this change and answers `design.md`'s open questions with
   the questions tool. Verify: the answers are recorded here.
+  - **Answered 15 December 2026, each on its recommended option** (design D9–D15); the
+    approval itself is still pending.
+    1. Strand order as written, plus an early proof probe after instrumentation (1.8; D13).
+    2. Proofs earn receipts and never a skipped check (D9); `make proofs` opt-in, with a
+       staleness check in `make build` (D10); the banking writers next (D11).
+    3. Anneal dropped; a watch entry instead (D12).
+    4. Coverage primary with the differential beside it; Claude readers, labelled a
+       proxy, plus the author's own calibration sample; banking plus the feed-triage graph
+       as a second domain run without models (D14).
+    5. Principals out of scope, named in the claim; the next candidate change (D15).
 - [ ] 0.2 **Design the experiment before the build** (design D1, D6, D7). Write
   `experiment.md` in this change: the domain or domains, the defect corpus (seeded defects
   by class, and how agent-written ones are drawn), the code readers and what they are
@@ -51,6 +61,11 @@ recorded here, before the next strand leans on it.
   outputs through the whole harness with no model call. Verify: no exception escapes as a
   harness fault.
 - [ ] 1.7 Verify the strand (two subagents).
+- [ ] 1.8 **The early proof probe** (design D13): move the hardened gate out of the spike
+  (P1.1, done here rather than in strand 5), and prove one banking writer against a
+  hand-written statement that every payment's recipient and amount are its input's, for
+  every `Host`. Verify: the gate accepts it, or the obstacle is written up and put to
+  the author before strand 2 begins.
 
 ## 2. Budgets as capability scopes (was `add-resource-budgets`)
 
@@ -121,7 +136,7 @@ recorded here, before the next strand leans on it.
 
 ## 5. Proved cores, receipts and the Anneal check (was `add-proved-cores`)
 
-- [ ] P1.1 Move the hardened gate and `Audit.lean` out of the spike, with the sandbox
+- [ ] P1.1 *(Done under 1.8, design D13; text kept.)* Move the hardened gate and `Audit.lean` out of the spike, with the sandbox
   property for Linux (D2). Verify, as tests:
   - the review's attacks are refused (a `macro_rules` rewrite of `#print axioms`,
     `sorryAx`, and a build-time `#eval` write);
@@ -142,12 +157,18 @@ recorded here, before the next strand leans on it.
   and what is assumed (the trusted base named in the claim, `rustc` and `wit-bindgen`
   included, and any unproved shell), rendered from the gate's audit. Verify: a node with
   no proof has a receipt that says so, and the inspector can show it.
-- [ ] 5.2 The nodes that task 0.2 names beyond the spiked three (open question 2), split
-  and proved as P2.1–P2.2. Verify: as P2.1–P2.2.
-- [ ] 5.4 *(only if task 0.2 keeps it)* The Anneal check (D3): try google/anneal on the
-  spiked cores, pinned at a commit. Record what it proves, what it refuses and why.
-  Verify: a `RESULT.md` with the commit, and no change to the gate unless the author
-  chooses (open question 3).
+- [ ] 5.2 The banking library's writers (design D11), and any further nodes task 0.2
+  names, split and proved as P2.1–P2.2, their statements generated with the relational
+  atom; `Extract` gets a call bound and an output shape only. Verify: as P2.1–P2.2.
+- [ ] 5.3 Proofs are opt-in, staleness is not (design D10): `make proofs` runs the gate
+  over every committed proof; `make build` fails if a committed proof's statement hash
+  differs from the statement generated from the current graph. Every run-time check stays
+  whether or not its property is proved (D9). Verify: editing a proved node's contract
+  fails `make build` until the proof is redone; a proved node still evaluates its
+  `requires` and `ensures` at run time.
+- [ ] 5.4 The Anneal watch entry in `docs/PRIOR-ART.md` (design D12): what it offers,
+  why it is not used here (no host-call model, native target, alpha), and what would
+  change that. Verify: the entry names the version read and the date.
 - [ ] 5.9 Verify the strand (two subagents).
 
 ## 6. Reflection for developer agents (only if task 0.2 keeps it)
