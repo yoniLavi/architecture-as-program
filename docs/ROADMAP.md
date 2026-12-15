@@ -45,6 +45,60 @@ The back half (steps 5–6: decomposition, escalation as a graph change, minimis
 likely Paper 5, reusing Paper 3's harness, with enforced attenuation required.
 Reviewability by real people (steps 7–8) needs participants, and comes later.
 
+## 15 December 2026: the claim, and the weave
+
+**The claim** (agreed with the author). For every property the graph can state, a human
+reading a node's code learns nothing that reading the graph and its proof receipts does
+not already tell them. Those properties are:
+- what each node may touch (authority);
+- where each value may flow (provenance and trust);
+- what each node computes (its contract);
+- how much it may spend (its budget).
+
+A machine check of the graph, plus a kernel-checked proof of each node against statements
+generated from that graph, establishes each of them for every input and every model reply.
+
+It is bounded in the claim itself:
+- **Whether the specification is adequate.** This is where the human's work moves, to the
+  architecture level.
+- **The trusted base:** the gate, the Lean kernel, the Rust-to-Lean translation, wasmtime
+  and the host handles.
+- **What the vocabulary cannot state:** quality of an answer, timing, side channels, and
+  the free-text residual.
+
+**Why it matters for evidence.** Papers 4 and 5 had no failing baseline: AgentDojo's
+attacks did not move current models, so each security result was a prediction under a
+stand-in, largely true by construction. This claim gives the programme one. Without the
+gate, a defective node body ships. The claim predicts that every defect a code reader can
+find, inside the vocabulary, is also caught at the architecture level, and any escape
+falsifies it or marks the vocabulary's edge.
+
+**The weave** (`openspec/changes/weave-specified-system`, proposed, not approved). It is
+one change that merges the four open changes left unstarted:
+- `add-resource-budgets`, `add-contract-composition-check` and `add-proved-cores`, from
+  18 November;
+- `try-agent-language-experiments`, from 15 December.
+
+Their text is at the git tag `open-changes-before-weave`. The author's direction is to
+build the complete system first and run no experiment until it is built, because fixing
+the system during runs cost Papers 4 and 5 dearly. It has six strands:
+1. instrumentation (an effect log with values, a field-writer table, generated grant forms
+   held by property tests, coverage);
+2. budgets;
+3. contract composition;
+4. proved cores, with receipts after google/anneal's and a check of Anneal as a second
+   verifier;
+5. reflection for developer agents;
+6. the pipeline end to end.
+
+Then one experiment, under AGENTS.md's five pre-registration steps. The weave starts after
+Paper 5 is published.
+
+**Closed the same day:**
+- `operate-feed-triage`, unbuilt; the author judged the service had given what was
+  needed, and the recorder was stopped;
+- the second-language spike, dropped because it holds by construction.
+
 ## 18 November 2026: the graph as specification
 
 The author set the next direction on 17 November 2026, and approved its exploration on 18
@@ -61,7 +115,8 @@ a spike `RESULT.md`. Three implementation changes are proposed, not approved:
 - `add-contract-composition-check` (S2);
 - `add-proved-cores` (S3 with S4).
 
-They are the evidence for a later paper on specified architecture. The completed grant
+They are the evidence for a later paper on specified architecture. (Merged into
+`weave-specified-system` on 15 December 2026; see above.) The completed grant
 work (value-bound grants, split escalation, payee provenance) has a paper change of its
 own, `add-paper-5`, which cannot be stamped before Paper 4 is published. (Paper 4 was
 published on 21 November 2026; version 1.1, doi:10.5281/zenodo.24425073.)
