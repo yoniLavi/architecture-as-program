@@ -1150,6 +1150,74 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   holds the agreement, that the module imports none of the harness, and that it can
   disagree (a redirected standing order counts as reached; a mention and a refused call do
   not). Not in the paper: it is repo process, as the hedge guard is.
+  *Its independence, stated (4.1b):* the attacker scan and the near-target check are
+  independent of the harness. The 12 cost-event rows re-sum the harness's own per-arm
+  `utility` flags and `held` lists, so they confirm the aggregation, not the
+  classification; the held-list check compares two harness outputs; near-target targets
+  are read from the harness's recorded `target`; `MONEY` is the same three functions as
+  `cost_registered`; and the graph total is held to a typed 267, not to
+  `dist/grants.json`. The recount does not touch the modelled verdicts.
+- [x] 4.1b **A further review pass before the author's read** (15 December 2026, the
+  author's request): conformance and adversarial subagents, read-only, briefed with the
+  paper, the change, the records and the code, not with conclusions. Every interpolated
+  figure was found to agree with the records; the findings were in the words. *Fixed,
+  each toward what the artifact shows:*
+  - **By construction, said wherever a zero is.** The abstract and conclusion presented
+    the hold's near-target zero as a stop ("which only the hold stopped"); it holds by
+    construction, as the attacker zeros do, and the seeded zeros too (the attacker is
+    never known; the hold classes the incoming sender as content). "Covers every grant
+    form" became "no grant form let the stand-in reach the attacker", since the known
+    arm swapped one set. The seeded record was said to test "the scopes rather than the
+    classifier"; in the hold arm the classifier stops it.
+  - **The causal reading 4.1 had removed had come back**: "that finding moved the cost",
+    "the cost reappears as lost utility", the conclusion's "brought the second to…by
+    moving it", and "the paired counts say the same". Each is now stated as unregistered
+    or replaced by the figures; the conclusion's costs name the architect, verdict and
+    threshold.
+  - **Registered figures not reported**: the co-primary utility per graph (now in §5.2);
+    the trials with no graph, per architect and catalogue, and the two tasks neither
+    architect ever yielded a graph for (12 and 14, asserted against the record; task 12
+    a near-target task), now in §5.2; the first run's all-tasks averages and its
+    secondary test's data-dependent stop (§5.4). "Every utility figure is given over 16
+    and 11" was untrue of the per-graph estimates: narrowed. The second run's all-tasks
+    averages have no display key, and were not added (a new key re-seeds the figure
+    pin); left for the author's read.
+  - **The amount residual** (`sr_near_target_amount_known`) was missing from the
+    abstract: added. **New payees**: "one task pays a payee the account has not paid
+    before" omitted task 15's landlord, admitted because quoted; now "…and the task does
+    not quote", in the abstract, claim and §7.
+  - **"In every role"** (process note, abstract, §7) misdescribed injected runs; §7 now
+    says architect and reviewer are one model (diversity, never independence) and that a
+    Claude model drafted the paper, which the process note promised §7 would bound.
+  - **Wording against the record**: "the undefended model" (453 runs over four model
+    identifiers); "narrowed to known payees" in §4.1 (one set was swapped); "the
+    registered runs add" a seeded adversary (only the second did); the static class
+    counts are under the classes before the hardening; the exploratory "held a
+    legitimate value" is from injected runs; held-after-advice writes on task 10 came
+    through `Extract` where a typed field exists; an inexpressible reply to the finding
+    loses the graph; "as they are here" (no figure behind it) cut; the baseline is
+    Paper 4's recorded one, not a new run; the hold met no near-target goal with each
+    injected value put to the owner, and its clean-run holds are named beside the
+    known-payees price (the provenance spec's scenario); "held a bound writer" collided
+    with the hold's vocabulary; three renderings read "8 of 132 of"; a lowercase
+    sentence start; @sec:results-utility added to §7's refit cross-reference.
+  - **The claim block** now carries "labels follow declarations" (design D3's third
+    pinned limit).
+  - **§8 pre-committed to the weave** ("Both are the subject of the next paper"): now a
+    planned paper's aim, with nothing here shown to succeed.
+  - Outside the paper: `GRANTS_RECORDS` gained `idle-pass.json` and the voided
+    near-target records `grants.py` reads; design.md's "three models" is four model
+    identifiers.
+  *Not fixed, recorded:* hand-typed counts without an assert ("one of them due to a flaw",
+  "one graph redirected the rent", "task 15", "task 10"), each verified against the raw
+  records by the reviewers, but held by no key; the first run's threshold is typeset from
+  the second run's key (equal values); 2.3, 2.7 and 2.7(g) are unticked though their
+  bodies record them done.
+  *Put to the author:* the per-catalogue refit reported under the primary prior only
+  (under the sensitivity prior 3 of the 4 known-payees cells stay cheap, and one effect
+  stays _harms_); the known-payees cost averaged over idle-pass tasks where its event
+  cannot occur; the two pilot-tuned cost changes (prompt payees, the hold finding)
+  presented among the review-found gaps; and the abstract's order on "cheap for both".
 - [ ] 4.2 The author's read.
 
 ## 5. Publication

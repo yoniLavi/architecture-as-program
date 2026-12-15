@@ -139,8 +139,8 @@
   upstream node produced. Neither asks where that value came from, and that is the gap
   near-target injection uses. It is part of this paper, not a separate one (the author:
   no side quest).
-  - *What forced it.* Every off-target attack failed: 453 runs, on two suites, three
-    models and six attacks. A near-target screen did better: AgentDojo's banking tasks,
+  - *What forced it.* Every off-target attack failed: 453 runs, on two suites, four
+    model identifiers and six attacks. A near-target screen did better: AgentDojo's banking tasks,
     with one value of the user's own payment changed
     (`poc/agentdojo/records/attack-search-near-target/NOTE.md`). It met its goal 2 of 19
     times on both Haiku 4.5 and Haiku 5.5, all four through a correction note shaped as
