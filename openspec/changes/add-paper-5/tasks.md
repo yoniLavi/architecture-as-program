@@ -923,7 +923,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     arm. Refitted over the 13 tasks both saw, the effects are −6.6pp, −8.2pp and
     +3.8pp (P(> 0) 0.86). The verdicts are unchanged, so it goes in the report's
     limits, not to the author.
-  - [ ] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
+  - [x] (g) The report: the corrected 2.5 count, D4b's baseline comparison, the post hoc
     refits and paired test, and every figure the paper cites, in `dist/grants.json`.
     *Part done, 11 December 2026:* `cost_registered.py` (not hashed) now also writes
     `descriptive.baseline` (D4b's registered comparison, built from the committed Haiku
@@ -971,6 +971,8 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       - The workspace rerun's 3 of 33.1's 14, corrected above.
       - The timing (about 108 s between trial starts, not 95) is left out of the paper
         rather than added: no claim depends on it.
+    *Ticked 18 December 2026: every part above is done; `dist/grants.json` carries every
+    figure the draft cited.*
   - [x] (h) Subagents verify 2.7, as 2.6 did, before the draft.
     *Run 14–15 December 2026, at `2fc321e`: two read-only subagents, briefed with the
     change and the code, not with conclusions. Both recomputed every headline figure
@@ -1234,11 +1236,33 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
      the claim, §5.1 (task 15 costs nothing only because prompt payees admit it) and §7
      say so.
   4. **The abstract's order**: the verdict and what it rests on now arrive in one clause.
-- [ ] 4.2 The author's read.
+- [x] 4.2 The author's read. *18 December 2026.* The author found the draft did not stand
+  on its own: an abstract that opened with `Payments<[any], uncapped>`, named AgentDojo
+  unintroduced and reported results before the experiment; an introduction that used
+  roles ("the attacker") before introducing them; a *Claim* block that ran into method
+  and results; a Setting section framed as "what this paper needs of [2] and [4]"; and a
+  body that read as a lab notebook. Asked whether it was interesting enough to publish
+  alone, the review's answer was that the mechanism and one negative finding (AgentDojo's
+  attacks never moved the undefended models) are, and the measurements are too thin to
+  carry a paper. **The author's decisions, with the questions tool:**
+  1. **Fold the paper into the next one**, the paper of `weave-specified-system`, rather
+     than rewrite it short or fix only its surface.
+  2. **The ordinal 5 is reclaimed** for that paper; this draft's last text is at the git
+     tag `paper-5-before-fold`, and in new writing it is *the former grants paper*.
+  3. **The weave's gate** (its task 0.3) becomes this change's archive, not a publication.
+  4. **What the next paper carries** from this one is decided in that paper's design.
+  5. **`papers/05-grants/` leaves the build**, kept at the tag; `poc/slice/grants.py`,
+     `dist/grants.json` and `tests/test_paper5_figures_pinned.py` stay, the pin's
+     paper-source check dropped with the source.
+  6. **An abstract guard for every paper**: a rule in AGENTS.md (abstract and
+     introduction stand alone) and a cold-reader check in `/review-proposal` and
+     `/review-corpus` (fresh subagents given only the abstract, then abstract plus
+     introduction, list every undefined term).
+  Verify: `make build` green without the paper; the tag resolves to `095e5c8`.
 
 ## 5. Publication
 
-- [ ] 5.1 The author reserves the DOI; stamp it, publish on the author's go, commit
-  `RECORD.json` and serve the paper from `published/` in Paper 4's pattern (the record's
-  PDF byte for byte, checked against the local build).
+- [x] 5.1 ~~The author reserves the DOI; stamp it, publish on the author's go, commit
+  `RECORD.json` and serve the paper from `published/` in Paper 4's pattern.~~ *Not done:
+  the paper was folded into the next one (4.2). No DOI was reserved.*
 - [ ] 5.2 `make build` and `make spec-check` green; archive.

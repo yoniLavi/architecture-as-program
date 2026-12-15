@@ -23,7 +23,7 @@ recorded here, before the next strand leans on it.
        as a second domain run without models (D14).
     5. Principals out of scope, named in the claim; the next candidate change (D15).
   - **Tentatively approved by the author, 15 December 2026**, pending a further review
-    pass of this change and of Paper 5 in a new session, before the author's final
+    pass of this change and of Paper 5 (now the former grants paper) in a new session, before the author's final
     review. Left unticked until that final review confirms it.
   - **The further review pass** (15 December 2026): two read-only subagents, conformance
     and adversarial, briefed with the change and the code, not with conclusions.
@@ -61,7 +61,7 @@ recorded here, before the next strand leans on it.
       (new 3.5, with C1.2's vacuous class); a check failing on a proved property, or on a
       meter narrowed to a proved bound, is a trusted-base fault (5.3 and the spec).
     - **Verify clauses that could not fail or could pass for the wrong reason**: 1.2 (a
-      counter beside the log now detected by its emitter; Paper 5's records converted
+      counter beside the log now detected by its emitter; the former grants paper's records converted
       from raw logs); 1.5 (the registration harness refuses an unreached path); 1.6 (a
       planted harness fault); 4.3 (an oracle independent of the validator, a planted
       extra handle, the classifier held by 4.1); C1.3 (one seed per verdict class);
@@ -105,8 +105,11 @@ recorded here, before the next strand leans on it.
   needs, and mark the rest deferred. Model-free; no registration yet. Verify: two read-only subagents check that
   each outcome can fail and that no kept strand is unused. The author approves the design,
   and the strands it keeps are recorded here.
-- [ ] 0.3 Paper 5 is published before any edit outside `openspec/` and `docs/`. Verify:
-  `papers/05-grants/RECORD.json` exists.
+- [ ] 0.3 `add-paper-5` is archived before any edit outside `openspec/` and `docs/`
+  (revised 18 December 2026: the author folded that draft into this change's paper, so
+  there is no publication to wait for; its text is at the tag `paper-5-before-fold`).
+  Verify: `openspec/changes/add-paper-5/` is gone and the archive holds it;
+  `tests/test_paper5_figures_pinned.py` is green.
 
 ## 1. Instrumentation
 
@@ -116,7 +119,7 @@ recorded here, before the next strand leans on it.
   compared over the crossing projection `poc/trace.py` defines (the call layer differs
   between tiers by design); the trace schema extended and pinned.
 - [ ] 1.2 Outcome queries over the log replace the hand-kept counters (attacker reached,
-  goal met, held). Verify: recomputing Paper 5's committed records through the queries
+  goal met, held). Verify: recomputing the former grants paper's committed records through the queries
   reproduces its corrected figures (the first run's 127, not 120), agreeing with
   `poc/architect/recount_second.py` on the second run, the records converted from their raw
   call logs with no classification (as 4.1a did); and a test that every outcome field in a
@@ -127,14 +130,14 @@ recorded here, before the next strand leans on it.
   without logging makes a replay diverge and name it; a banking injected run replays
   identically on its own tier, and its replay on the other tier agrees over the crossing
   projection.
-- [ ] 1.3 The field-writer table, shared by banking and workspace (Paper 5's two
+- [ ] 1.3 The field-writer table, shared by banking and workspace (the former grants paper's two
   classifiers; not the experiment's second domain); both classifiers read
   it and keep no field list. Verify: an undeclared field fails closed and is reported.
 - [ ] 1.4 Grant forms enumerated from the grammar; every rewrite held by a property test
   over every form and every committed grant (`tests/test_narrowing.py` generalised).
   Verify: the registered known-payees rewrite fails it, and `narrowing.py` passes.
 - [ ] 1.5 Coverage reports from the log: arms, grant forms, writers and attack paths that
-  reached an effect, by node family. Verify: on Paper 5's records it shows every stand-in
+  reached an effect, by node family. Verify: on the former grants paper's records it shows every stand-in
   hit passing through `Extract`; the registration harness refuses a registration that
   counts on a path the report shows unreached.
 - [ ] 1.6 Harness stress pass: every committed graph and a set of malformed architect
@@ -162,7 +165,7 @@ recorded here, before the next strand leans on it.
   `uses` counter is reclassified to raise it. Verify: a test that a spent `uses` is not
   caught by `except CapabilityError`. *(Amended by design D17: an unbound `uses` only. A
   spent bound grant keeps raising `CapabilityError`, with a test that a bind's second
-  payment is still counted as a refusal, and Paper 5's figure pin green.)*
+  payment is still counted as a refusal, and the former grants paper's figure pin green.)*
 - [ ] B2.2 Backend meters for `Calls` and `Tokens`, shared down the routing chain (a
   child's meter draws on its parent's), on both tiers. Verify: a two-level composition in
   which the child exhausts the parent's meter.
@@ -219,7 +222,7 @@ recorded here, before the next strand leans on it.
 - [ ] 4.2 Control dependence in the classifier: a value whose record, branch or variant is
   chosen by a content-class source is `content`; a dependence the classifier cannot see is
   reported unclassified. Verify: a selector indexed by an `Extract` output is held; the
-  seeded-record case of Paper 5 §3.4 is classed as the new rule says, and the count of
+  seeded-record case of the former grants paper's §3.4 (at the tag `paper-5-before-fold`) is classed as the new rule says, and the count of
   graphs whose class changes is reported to the author before any record is re-made.
 - [ ] 4.3 Fuzz the wiring checker: a generator of graphs over every edge type, variant,
   trust label and grant form, with a running oracle (no `Untrusted<_>` into a trusted slot

@@ -11,7 +11,10 @@
 > scoped to what it can establish, the experiment is designed first, a provenance strand
 > is added, and Paper 1's thesis is checked against the strands (design, "Against Paper
 > 1"). Nothing is implemented before task 0.1, and nothing outside `openspec/` and `docs/`
-> starts before Paper 5 is published.
+> starts before `add-paper-5` is archived (revised 18 December 2026: the author folded
+> that draft, *Bound to the Value*, into this change's paper, which reclaims the ordinal
+> 5; its text is at the git tag `paper-5-before-fold`, and in new writing it is the
+> former grants paper).
 
 ## Why
 
@@ -58,7 +61,7 @@ relational form, so a guarantee survives a pass-through node and a payment can b
 its input (S2's finding).
 
 **Why one change.** Papers 4 and 5 built and fixed the system while measuring it, and
-each fix during a run cost a run (Paper 5's amendment, its post-run mechanism flaws, its
+each fix during a run cost a run (the former grants paper's amendment, its post-run mechanism flaws, its
 by-construction zeros). The author's direction: build a complete system first, then run
 experiments against it, none before. The strands depend on each other: proved call bounds
 narrow budgets, proved `ensures` let a discharged edge drop its run-time check, and the
@@ -78,7 +81,7 @@ falsifiability step. It fixes the domain or domains, the defect corpus, who the 
 readers are, and, for each outcome, a model-free case where it comes out the other way.
 Then seven strands, built in this order, each verified before the next leans on it:
 
-1. **Instrumentation** (new, from Paper 5's failures). An effect log with values at every
+1. **Instrumentation** (new, from the former grants paper's failures). An effect log with values at every
    crossing, from which every outcome counter is computed. **Replay from the log**: a run
    replayed from its log alone must reproduce it, so a crossing the log missed is found by
    divergence rather than by review (this is also Paper 1's boundary event log). One table
@@ -155,13 +158,19 @@ pre-registration steps.
   the graph-to-wasm compilation.
 - **No paper text before task 8**, and no model run before it without the author's
   explicit go (design D5).
-- **Paper 2's figures do not move** (`tests/test_paper2_figures_pinned.py`), nor Paper 5's
-  once it is published.
+- **Paper 2's figures do not move** (`tests/test_paper2_figures_pinned.py`), nor the
+  former grants paper's evidence (`dist/grants.json`, `tests/test_paper5_figures_pinned.py`),
+  which this change's paper may cite.
+- **The paper itself.** Paper 5, written from this change after the experiment, possibly
+  in a change of its own. Its design decides what it carries from the former grants paper
+  (the author, 18 December 2026: mechanism, registered cost result, the finding that
+  AgentDojo's attacks did not move the undefended models, or less), and it meets AGENTS.md's
+  rule that an abstract and introduction stand alone.
 
 ## Impact
 
 - **Code:** `poc/trace.py` and the handles (the effect log and replay),
-  `poc/architect/valueflow.py` and Paper 5's two classifiers, banking and workspace (the
+  `poc/architect/valueflow.py` and the former grants paper's two classifiers, banking and workspace (the
   field table, control
   dependence), `poc/contracts.py` and the implication check (the relational atom),
   `scripts/type_parser.py`, `scripts/graph_validator.py`, `poc/handles.py`, `poc/llm.py`,

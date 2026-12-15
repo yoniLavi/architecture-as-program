@@ -1,5 +1,11 @@
 # Paper 5: grants bound to values
 
+> **Folded, 18 December 2026.** On the author's first read the draft did not stand on its
+> own, and the author folded it into the next paper (`weave-specified-system`), which
+> reclaims the ordinal 5. Its last text is at the git tag `paper-5-before-fold`; in new
+> writing it is *the former grants paper*. Its mechanism, records and `dist/grants.json`
+> stay; the paper directory left the build. See task 4.2.
+
 > **Status: approved by the author on 21 November 2026** (task 0.1). It was written on 18 November 2026 at the author's
 > request ("write that up as new changes for a follow-up paper"). No paper text is
 > written before task 0.1. **Revised 21 November 2026**, after Paper 4's review 5.7: the

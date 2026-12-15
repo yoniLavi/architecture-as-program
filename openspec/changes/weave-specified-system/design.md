@@ -2,12 +2,12 @@
 
 ## Context
 
-- **What Paper 5 taught** (its tasks 2.7 (h) and 4.1). Six classes of failure reached a
+- **What the former grants paper taught** (its tasks 2.7 (h) and 4.1). Six classes of failure reached a
   registered run: a counter that missed a handle kind, a rewrite that swapped a set, a
   classifier that classed outsider fields as structured, security zeros that held by
   construction, a harness fault mid-run, and a model that treated a trial's two graphs as
   independent. Four of the six were hand-written, per-case code missing a case. Strand 1
-  exists to make those four mechanical. Paper 5's own figures were recounted from its raw
+  exists to make those four mechanical. The former grants paper's own figures were recounted from its raw
   call logs before its DOI (`add-paper-5` 4.1a, 32 of 32 agree), a model-free miniature of
   task 1.2.
 - **The spikes** (`openspec/changes/archive/2026-11-18-explore-specified-architecture`):
@@ -75,7 +75,7 @@ vocabulary can state, what share the architecture-level checks then catch, and w
 stating and proving it cost (statement lines, proof effort, gate refusals). A defect a
 code reader finds inside the vocabulary that the checks miss is a trusted-base fault, and
 is reported as such. Registering "every in-vocabulary defect is caught" as a prediction
-would repeat Paper 5's by-construction zeros. A falsifying case for that prediction exists
+would repeat the former grants paper's by-construction zeros. A falsifying case for that prediction exists
 only as a planted fault in the trusted base, so it is registered as a check of the gate,
 labelled so. **Coverage is fixed before the run** (the author, 15 December 2026). Task 0.2
 must set: (i) a seeding method independent of the vocabulary (mutation operators, or
@@ -105,7 +105,7 @@ Here provenance is held by a noninterference test over generated inputs and by f
 wiring checker. Each receipt says which properties are proved, which are checked and which
 are enforced only. Control dependence is classed `content` where the classifier can see
 it, and reported as unclassified where it cannot. A selector choosing a record by a model's
-answer is the known case. This closes the limit Paper 5 states (the trace follows data,
+answer is the known case. This closes the limit the former grants paper states (the trace follows data,
 not control) for what the classifier can see, and names the rest.
 
 ## Against Paper 1
@@ -128,7 +128,7 @@ Note A, contract incompleteness). How the strands sit against Paper 1, using Pap
 | Trust is not laundered without a declared discharge; injection is structurally attenuated | Partial; Partial | Strand 4: 4.3's oracle over generated graphs, and the noninterference check |
 | A node cannot exceed its declared capabilities; the graph is the sole description of authority | Partial; Partial | Unchanged on the host tier. For proved nodes, strand 5's statements add that every effect lies within the granted scope |
 | Implementations are interchangeable across languages | Partial | Not in this change: the second-language spike is dropped |
-| Well-typed wiring implies noninterference | Conditional | Not this property. Strand 4 checks Paper 5's provenance classes on committed graphs (4.1) and fuzzes the trust lattice (4.3), neither for every well-typed graph (D8) |
+| Well-typed wiring implies noninterference | Conditional | Not this property. Strand 4 checks the former grants paper's provenance classes on committed graphs (4.1) and fuzzes the trust lattice (4.3), neither for every well-typed graph (D8) |
 | Property-based testing of the type system, "fuzzing of the wiring checker" (Technical Note A) | Not attempted | Strand 4 (4.3) |
 | Boundary event log, replay (Phase 2, "time") | Not attempted | Strand 1: replay from the effect log. Time-travel debugging is not built |
 | Graduated migration: opaque nodes first | Partial | Receipts: an unproved node says so |
@@ -263,6 +263,6 @@ probe adds a node with real logic (D13).
 **D17. A spent bound grant stays a refusal** (the author, 15 December 2026, on the
 further review). B2.1, merged from before value-bound grants existed, reclassified every
 `uses` exhaustion as `BudgetExhausted`. A bind's `uses` is its "pay once": a second
-payment is a security refusal, counted as one by every harness and by Paper 5. So a
+payment is a security refusal, counted as one by every harness and by the former grants paper. So a
 spent bound grant keeps raising `CapabilityError`; only metered budgets (`Calls`,
 `Tokens`, `Requests`, `Bytes`, and an unbound `uses`) raise `BudgetExhausted`.

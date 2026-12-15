@@ -1,15 +1,13 @@
-"""Paper 5's figures must not move under it (task 3.3 of `add-paper-5`).
+"""The registered figures of the former Paper 5 must not move.
 
-Paper 5 typesets every figure from one artifact, `dist/grants.json`, which
-`poc/slice/grants.py` renders from committed records. Later work in the same
-repository could shift a count the paper interpolates without touching its source.
-This test holds the whole artifact to a pinned value, as
-`test_paper4_figures_pinned.py` does for Paper 4, and a second test fails if the
-paper reads JSON from anywhere else, so a new interpolation cannot escape the pin.
+The former Paper 5 (*Bound to the Value*, `add-paper-5`) typeset every figure from one
+artifact, `dist/grants.json`, which `poc/slice/grants.py` renders from committed records.
+On 18 December 2026 the author folded that paper into the next one (which reclaims the
+ordinal 5); its last text is at the git tag `paper-5-before-fold`. The next paper may
+interpolate from the same artifact, so the artifact stays pinned: later work, the weave
+included, could shift a count without touching any paper source.
 
-Seeded while Paper 5 is in draft. Re-seed for a deliberate change to the evidence or
-the keys the paper reads, and say so in the commit; once Paper 5 is stamped, only for
-a deliberate revision:
+Re-seed only for a deliberate change to the evidence, and say so in the commit:
 
     uv run python tests/test_paper5_figures_pinned.py --reseed
 """
@@ -17,7 +15,6 @@ a deliberate revision:
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -28,28 +25,20 @@ if str(REPO) not in sys.path:
 from poc.slice import grants  # noqa: E402
 
 PIN_PATH = Path(__file__).parent / "paper5_figures_pin.json"
-PAPER = REPO / "papers" / "05-grants" / "proposal.typ"
 
 
 def paper5_view() -> dict:
     return json.loads(json.dumps(grants.build(), sort_keys=True))
 
 
-def test_every_figure_paper_5_reads_holds_its_pinned_value():
+def test_the_grants_artifact_holds_its_pinned_value():
     pin = json.loads(PIN_PATH.read_text())
     now = paper5_view()
     moved = sorted(k for k in pin.keys() | now.keys() if pin.get(k) != now.get(k))
     assert not moved, (
-        f"data Paper 5 typesets from has moved: {moved}. Re-seed this pin only for a "
+        f"dist/grants.json has moved: {moved}. Re-seed this pin only for a "
         f"deliberate change, and say so in the commit."
     )
-
-
-def test_the_paper_reads_only_the_pinned_artifact():
-    """Any other json() read would be free to drift."""
-    source = re.sub(r"//[^\n]*", "", PAPER.read_text())
-    reads = re.findall(r'json\("([^"]+)"\)', source)
-    assert reads == ["/dist/grants.json"], reads
 
 
 if __name__ == "__main__":

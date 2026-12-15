@@ -31,6 +31,9 @@ These target the bug classes that single-paper review misses because each instan
 ### The history the corpus tells about itself
 - Every claim about what was frozen, built, revised, or published, and in what order — in the paper, `AGENTS.md`, the READMEs, and `METHODOLOGY.md` — is checked against `git log` (for example, the first commit under `poc/`), `papers/01-vision/ERRATA.md`, and `PUBLISHED.json`. This seam has shipped a real error twice: "published and frozen before any of it was built", when only the freeze preceded the build; then "frozen before any of it was built", when a validator running early forms of all six analyses already existed at the freeze commit. "Built" must be checked against what the tree held *at the freeze commit* (`git ls-tree` it), not only against when `poc/` first appears. And "frozen" must be checked against when the freeze was *declared* (the commit adding `check-freeze.py`), not only against the commit it points at: the freeze point was designated two days into building, after the same document had been amended in place.
 
+### Each paper stands alone
+- Run `/review-proposal`'s cold-reader check (abstract alone; abstract plus introduction, each given to a fresh subagent with no context) on every unpublished or draft paper, and report its lists. A published paper's abstract is fixed; note its failures for the next version, do not file them as defects.
+
 ### The two renderers
 - The PDF is built by typst, while the Markdown and HTML are built by pandoc through `scripts/resolve-crossrefs.lua`, so a toolchain upgrade can break one and not the other. Grep the rendered `.md`/`.html` for unresolved references (`§` followed by a letter, `Table`/`Figure` followed by a label, `[sec]`), and spot-check that the tables and the process note survive. Every section reference once rendered as `§open` for weeks.
 

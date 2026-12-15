@@ -60,6 +60,11 @@ Assess on each dimension. For each, give a clear judgement (strong / adequate / 
 - Paper 2: is the two-tier story (migration path, host-tier gap recorded as passing tests) intact?
 
 ### Presentation
+- **The cold-reader check (abstract and introduction).** Apply AGENTS.md's rule that every paper's abstract and introduction stand alone, and do not judge it yourself: you have read the corpus, so you cannot see an undefined term. Spawn two fresh subagents, in parallel, each given **only** the text named here and no repository access or context:
+  1. The abstract alone (rendered text, figures interpolated: take it from `dist/…/proposal.md`).
+  2. The abstract plus the introduction (up to the first section after it).
+
+  Ask each to (a) list every term, name, role, notation or piece of syntax that the text uses before defining it in plain words, quoting where; (b) state in one sentence each the problem, what was done, what was found, and the main limit; (c) say where the order makes it read a result before the experiment that produced it. Any item in (a), an answer to (b) that is wrong or "cannot tell", or any instance of (c) is a **must-fix**. Also count the abstract's words (over ~250 is a must-fix) and check it for code or syntax. Report the subagents' lists verbatim in the review, so the author sees what a cold reader saw.
 - Is the abstract effective (and, for Paper 2, not so dense it buries the lead)?
 - Is the length right? The approved budget is ~12,000 words (see AGENTS.md); each load-bearing point has one primary home and is cross-referenced elsewhere, not restated.
 - Structural or readability issues; the AI-collaboration note's accuracy.

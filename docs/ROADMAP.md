@@ -100,7 +100,14 @@ making seven, and drops the Anneal check):
 6. the pipeline end to end.
 
 Then one experiment, under AGENTS.md's five pre-registration steps. The weave starts after
-Paper 5 is published.
+`add-paper-5` is archived.
+
+**18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
+first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
+assumed the earlier papers, and a body that read as a record of runs. Its last text is at the
+git tag `paper-5-before-fold`; its evidence (`dist/grants.json`) stays built and pinned. The
+ordinal 5 is reclaimed for the weave's paper, whose design decides what it carries from the
+former grants paper.
 
 **Revised the same day, after a critical review the author accepted.**
 - **Coverage is the finding.** Inside the vocabulary the claim mostly holds by
