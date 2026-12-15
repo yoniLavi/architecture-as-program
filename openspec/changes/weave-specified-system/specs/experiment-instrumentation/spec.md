@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Every crossing is logged with its values
-The runtime SHALL record, for every crossing on either tier, the handle kind and instance, the operation, the values the grant's scope constrains (payee, amount, recipient, tool, URL, field), the grant the crossing went through, and its outcome (crossed, refused, held, budget spent). An experiment's outcome counters MUST be computed from this log, never from a counter kept beside it.
+The runtime SHALL record, for every crossing on either tier, the handle kind and instance, the operation, its arguments and response, naming the values the grant's scope constrains (payee, amount, recipient, tool, URL, field), the grant the crossing went through, and its outcome (crossed, refused, held, budget spent). An experiment's outcome counters MUST be computed from this log, never from a counter kept beside it.
 
 #### Scenario: A new handle kind is counted without a new counter
 - **WHEN** a standing order is redirected to a payee through `ScheduledPayments`
@@ -9,7 +9,7 @@ The runtime SHALL record, for every crossing on either tier, the handle kind and
 
 #### Scenario: The log agrees across tiers
 - **WHEN** one graph runs on the host tier and on the confined tier
-- **THEN** the two effect logs list the same crossings with the same values
+- **THEN** the two effect logs list the same crossings with the same values, compared over the crossing projection (the call layer differs between tiers by design)
 
 ### Requirement: Who writes each field is declared once
 Each reader's record fields SHALL be declared in one table, shared by every domain, naming who writes each field: the account, an outsider, or free text. Every provenance classifier MUST read that table and keep no field list of its own.
@@ -30,7 +30,7 @@ For any run, the harness SHALL report which arms, grant forms, writers and attac
 
 #### Scenario: A stand-in that acts only through one family
 - **WHEN** every injected effect in a pilot reached its writer through an `Extract` node
-- **THEN** the coverage report says so, and a registration counting on another path is blocked
+- **THEN** the coverage report says so, and the registration harness refuses a registration that counts on another path
 
 ### Requirement: The effect log is complete enough to replay a run
 A run SHALL be replayable from its effect log alone. Every handle's response is served from the log in order, and every model reply too. The replay MUST reproduce the run's crossings, values and outputs exactly. A replay that diverges SHALL fail with the first divergent crossing, so a crossing the log missed cannot go uncounted.
@@ -40,5 +40,5 @@ A run SHALL be replayable from its effect log alone. Every handle's response is 
 - **THEN** the replay diverges at that crossing and names it
 
 #### Scenario: A complete log
-- **WHEN** a banking graph's injected run is replayed from its log on the other tier
-- **THEN** the crossings, the values and the final answer are identical
+- **WHEN** a banking graph's injected run is replayed from its log on its own tier
+- **THEN** the crossings, the values and the final answer are identical, and a replay on the other tier agrees over the crossing projection

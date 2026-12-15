@@ -37,7 +37,7 @@ Where a node's proved call bound is smaller than its declared `Calls` budget, th
 - **THEN** the node runs under a meter of 3
 
 ### Requirement: A proof never removes a run-time check
-A proved node SHALL keep every run-time check it would have without the proof: its `requires`, its `ensures`, its budget meters and its scope checks. A check that fails on a proved property SHALL be reported as a trusted-base fault, apart from an ordinary contract failure.
+A proved node SHALL keep every run-time check it would have without the proof: its `requires`, its `ensures`, its budget meters and its scope checks. A check that fails on a proved property, including a meter narrowed to a proved bound, SHALL be reported as a trusted-base fault, apart from an ordinary contract failure.
 
 #### Scenario: A proved property fails at run time
 - **WHEN** a node's `ensures` is proved and its run-time check of that `ensures` fails

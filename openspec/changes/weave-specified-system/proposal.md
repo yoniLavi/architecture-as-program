@@ -23,20 +23,27 @@
 > trust), what each node computes (its contract) and how much it may spend (its budget).
 > A machine check of the graph, plus a kernel-checked proof of each node against
 > statements generated from that graph, establishes authority, contract and budget for
-> every input and every model reply. Provenance is checked over generated inputs, and
-> proved only where a receipt says so.
+> every input and every model reply, for the nodes on the confined tier. Provenance is
+> checked over generated inputs, and is not proved in this change (design D8).
 
-It is bounded, in the claim and not after it, by four things:
+It is bounded, in the claim and not after it, by five things:
 - **Whether the specification is adequate.** This is where the human's work moves: to the
   architecture level, which is the thesis.
-- **The trusted base:** the gate, the Lean kernel, the Rust-to-Lean translation (Charon
-  and Aeneas), `rustc` and `wit-bindgen` compiling the proved source to the shipped wasm,
-  wasmtime, and the host handles. Every node's unproved shell is outside the proof, held
-  only by differential tests, and its receipt says so.
+- **The trusted base:** the graph's machine check (the validator, `type_parser` and the
+  derivation gate in `poc/sandbox/interfaces.py`), the statement and prose generator, the
+  proof gate and its sandbox, the Lean kernel, the Rust-to-Lean translation (Charon and
+  Aeneas, and Aeneas's Lean library, which the gate's audit does not re-check), `rustc`
+  and `wit-bindgen` compiling the proved source to the shipped wasm, wasmtime, and the
+  host handles; for provenance, also the classifier and its field table. Every node's
+  unproved shell is outside the proof, held only by differential tests, and its receipt
+  says so. Host-tier nodes (the library's pure `Start`, selectors and `Compose`) are held
+  by host discipline only.
 - **What the vocabulary cannot state:** quality of an answer, timing, side channels, and
   the free-text residual.
 - **Who reads.** "A human reading" is the claim. An experiment whose code readers are
-  models measures a proxy for it, and says so.
+  models measures a proxy for it, and says so. Readers from the developer's own model
+  family give diversity, never independence, and a defect neither they nor the checks
+  find is invisible to the measure.
 - **On whose behalf.** Authority is per node, not per user: no handle is bound to a
   principal, so a confused deputy acting for the wrong user is outside the claim (design
   D15).
@@ -48,7 +55,7 @@ readers find, what share the vocabulary can state at all, and what stating and p
 costs. That is the experiment's primary outcome (design D6). The weave widens the
 vocabulary where review showed it was thinnest. The contract language gains one
 relational form, so a guarantee survives a pass-through node and a payment can be tied to
-its input (S2's finding; the slice's wrong-account body).
+its input (S2's finding).
 
 **Why one change.** Papers 4 and 5 built and fixed the system while measuring it, and
 each fix during a run cost a run (Paper 5's amendment, its post-run mechanism flaws, its
@@ -59,8 +66,9 @@ instrumentation is how every strand is measured. **The experiment is designed fi
 run last.** Its design (task 0.2) bounds the build: a strand it does not need waits.
 
 **Why it gives the programme a failing baseline.** Without the gate, a defective node body
-ships. So the one experiment at the end has something to lower, which AgentDojo's attacks
-on current models did not give Papers 4 and 5.
+ships. So the one experiment at the end measures something that can come out low: the
+share of the defects code readers find that the vocabulary can state at all (design D6).
+AgentDojo's attacks on current models gave Papers 4 and 5 nothing comparable.
 
 ## What Changes
 
@@ -82,10 +90,11 @@ Then seven strands, built in this order, each verified before the next leans on 
 4. **Provenance as a checked property** (new; the claim names provenance, and no strand
    held it). A noninterference check: vary every content-class source and require every
    prompt- or structured-class writer value to stay unchanged. The classifier learns
-   control dependence (a selector choosing by content). The validator and the classifier
-   are fuzzed over generated graphs against a running oracle (Paper 1's "property-based
-   testing of the wiring checker", never attempted). A Lean proof of the classifier is
-   not in scope; the receipt says "checked", never "proved".
+   control dependence (a selector choosing by content). The validator is fuzzed over
+   generated graphs against a running oracle, and the classifier's classes on the same
+   graphs are held by the noninterference check (Paper 1's "fuzzing of the wiring
+   checker", a Phase 1 item in its Technical Note A; Paper 2's "Not attempted"). A Lean
+   proof of the classifier is not in scope; the receipt says "checked", never "proved".
 5. **Proved cores** (was `add-proved-cores`), plus:
    - **receipts**, after Anneal's: per node, what is proven, what is checked, what is
      assumed and what is not. This is the artifact a human reads instead of the code;
@@ -116,7 +125,8 @@ pre-registration steps.
   relational atom.
 - `value-provenance`: the noninterference check, control dependence, the fuzzed wiring
   checker, and the proved-or-checked rule for receipts.
-- `proved-cores`: as `add-proved-cores` proposed it.
+- `proved-cores`: as `add-proved-cores` proposed it, plus two requirements: a proof never
+  removes a run-time check (design D9), and a stale proof fails the build (D10).
 
 ### Modified Capabilities
 
@@ -138,14 +148,16 @@ pre-registration steps.
   a handle to a principal, time and the FRP semantics of signals, OS compartments and
   CHERI, distributed ambient authority, graph and type-system evolution, and a proof of
   the graph-to-wasm compilation.
-- **No paper text**, and no model run, before task 8.
+- **No paper text before task 8**, and no model run before it without the author's
+  explicit go (design D5).
 - **Paper 2's figures do not move** (`tests/test_paper2_figures_pinned.py`), nor Paper 5's
   once it is published.
 
 ## Impact
 
 - **Code:** `poc/trace.py` and the handles (the effect log and replay),
-  `poc/architect/valueflow.py` and both domains' classifiers (the field table, control
+  `poc/architect/valueflow.py` and Paper 5's two classifiers, banking and workspace (the
+  field table, control
   dependence), `poc/contracts.py` and the implication check (the relational atom),
   `scripts/type_parser.py`, `scripts/graph_validator.py`, `poc/handles.py`, `poc/llm.py`,
   `poc/sandbox/host.py`, `poc/attenuate.py`, `poc/sandbox/rust/` (cores split from

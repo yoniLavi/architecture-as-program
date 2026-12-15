@@ -58,6 +58,11 @@ not already tell them. Those properties are:
 A machine check of the graph, plus a kernel-checked proof of each node against statements
 generated from that graph, establishes each of them for every input and every model reply.
 
+*(As first agreed. The revision below scopes it: provenance is checked, not proved;
+authority, contract and budget hold for confined-tier nodes; and two more bounds, who
+reads and on whose behalf, join the three here. The current wording, and the fuller
+trusted base, are in the change's `proposal.md`.)*
+
 It is bounded in the claim itself:
 - **Whether the specification is adequate.** This is where the human's work moves, to the
   architecture level.
@@ -71,9 +76,11 @@ attacks did not move current models, so each security result was a prediction un
 stand-in, largely true by construction. This claim gives the programme one. Without the
 gate, a defective node body ships. The claim predicts that every defect a code reader can
 find, inside the vocabulary, is also caught at the architecture level, and any escape
-falsifies it or marks the vocabulary's edge.
+falsifies it or marks the vocabulary's edge. *(Superseded by the revision below: inside
+the vocabulary that holds by construction, so the outcome is coverage.)*
 
-**The weave** (`openspec/changes/weave-specified-system`, proposed, not approved). It is
+**The weave** (`openspec/changes/weave-specified-system`, tentatively approved 15 December 2026,
+pending the author's final review). It is
 one change that merges the four open changes left unstarted:
 - `add-resource-budgets`, `add-contract-composition-check` and `add-proved-cores`, from
   18 November;
@@ -81,7 +88,8 @@ one change that merges the four open changes left unstarted:
 
 Their text is at the git tag `open-changes-before-weave`. The author's direction is to
 build the complete system first and run no experiment until it is built, because fixing
-the system during runs cost Papers 4 and 5 dearly. It has six strands:
+the system during runs cost Papers 4 and 5 dearly. As first proposed, it had six strands (the revision below adds provenance as strand 4,
+making seven, and drops the Anneal check):
 1. instrumentation (an effect log with values, a field-writer table, generated grant forms
    held by property tests, coverage);
 2. budgets;
@@ -105,8 +113,7 @@ Paper 5 is published.
 - **The experiment is designed first** (task 0.2, model-free) and bounds the build.
   Reflection and the Anneal check stay only if it needs them.
 - **The vocabulary gains a relational atom** (`out.f == in0.g`), so a guarantee survives a
-  pass-through node and a payment can be tied to its input. This is S2's finding, and the
-  slice's wrong-account body.
+  pass-through node and a payment can be tied to its input. This is S2's finding.
 - **Provenance becomes a strand** (`value-provenance`), checked, not proved:
   - a noninterference test over content-class sources;
   - control dependence in the classifier;

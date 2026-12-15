@@ -39,11 +39,11 @@ designed at task 0.2 needs it, or it makes a property of the claim checkable or
 measurable. Strand 6 (reflection) is kept only if 0.2 needs it; the Anneal check is
 dropped (D12).
 
-**D2. Instrumentation first.** Every later strand is verified through the effect log and
-coverage reports, so they are built before anything that would be measured by them. The
+**D2. Instrumentation first.** Every later strand's run-time behaviour is verified through
+the effect log and coverage reports (a proof is verified by the gate), so they are built before anything that would be measured by them. The
 log's completeness is itself checked by replay (strand 1), not by review.
 
-**D3. Aeneas primary; Anneal as a check and as the receipt model.**
+**D3. Aeneas primary; Anneal's receipt adopted** (the Anneal check is dropped, D12).
 - S3's key result, a core correct for every `Host` (every model and knowledge base), needs
   calls to an abstract host interface, which Anneal does not model today.
 - Anneal proves the native compilation; we ship wasm. A proof through Anneal is about a
@@ -84,7 +84,8 @@ graph as a fixture needs no live operation, no recorder and no feeds. The servic
 closed. Task 0.2 decides whether the experiment needs both.
 
 **D8. Provenance is checked, not proved.** A Lean proof of the classifier over a graph
-semantics is track B's work (Paper 1's noninterference obligation), not this change's.
+semantics is later work (Paper 1's noninterference obligation, which its Technical Note A
+leaves to a Phase 3 soundness proof), not this change's.
 Here provenance is held by a noninterference test over generated inputs and by fuzzing the
 wiring checker. Each receipt says which properties are proved, which are checked and which
 are enforced only. Control dependence is classed `content` where the classifier can see
@@ -105,19 +106,22 @@ Note A, contract incompleteness). How the strands sit against Paper 1, using Pap
 
 | Paper 1 | Paper 2's verdict | In the weave |
 |---|---|---|
-| Code as compiled artifact; humans review the graph, not the code | Agent tooling: not attempted (since built in Papers 3–4) | The claim; strands 5 and 7 |
+| Code as compiled artifact; humans review the graph, not the code | No row for the sentence; nearest, agent tooling: not attempted (since built in Papers 3–4) | The claim; strands 5 and 7 |
 | Behavioural contracts, shallow verification (Phase 2) | Partial | Strand 3, and strand 5 goes further, to proofs |
-| Variant correctness ("a `ModerateContent` that always emits `.ok`") | — | Needs the relational atom (strand 3) |
-| Contract incompleteness limits interchangeability | — | D6's differential measure |
-| Well-typed wiring implies noninterference | Conditional | Strand 4, checked not proved (D8) |
-| Property-based testing of the wiring checker | Not attempted | Strand 4 |
+| Variant correctness ("a `ModerateContent` that always emits `.ok`", assigned to Phase 2 shallow verification) | No row; Paper 2 §2 calls it outside the contract vocabulary | Outside the vocabulary, the relational atom included, except where a variant follows a typed input field. A reader-found defect of this kind counts against coverage (D6) |
+| Contract incompleteness limits interchangeability ("latency, resource consumption…") | — | D6's differential measure; strand 2 bounds resource consumption |
+| Trust is not laundered without a declared discharge; injection is structurally attenuated | Partial; Partial | Strand 4: 4.3's oracle over generated graphs, and the noninterference check |
+| A node cannot exceed its declared capabilities; the graph is the sole description of authority | Partial; Partial | Unchanged on the host tier. For proved nodes, strand 5's statements add that every effect lies within the granted scope |
+| Implementations are interchangeable across languages | Partial | Not in this change: the second-language spike is dropped |
+| Well-typed wiring implies noninterference | Conditional | Not this property. Strand 4 checks Paper 5's provenance classes on committed graphs (4.1) and fuzzes the trust lattice (4.3), neither for every well-typed graph (D8) |
+| Property-based testing of the type system, "fuzzing of the wiring checker" (Technical Note A) | Not attempted | Strand 4 (4.3) |
 | Boundary event log, replay (Phase 2, "time") | Not attempted | Strand 1: replay from the effect log. Time-travel debugging is not built |
 | Graduated migration: opaque nodes first | Partial | Receipts: an unproved node says so |
 | Graph-diff review | Visual editor: not attempted | Strand 7: an escalation is shown as a graph diff with receipts. No editor |
 | Compilation preserves the capability signature (Phase 3) | Partial | Unchanged: the derivation gate. A proof of it is out of scope; the compiler is trusted base |
-| User-level authorisation (principals) | Not attempted | **Out of scope** (open question 5) |
+| User-level authorisation (principals) | Not attempted | **Out of scope** (open question 5, D15) |
 | Time as a structural dimension, FRP semantics | — | **Out of scope**: the graphs run once per activation |
-| OS compartments, CHERI, distributed ambient authority | Not attempted, conditional | Out of scope |
+| OS compartments; CHERI; distributed ambient authority | Not attempted; Conditional; no row | Out of scope |
 | Graph and type-system evolution | — | Out of scope |
 
 Two gaps are worth naming beyond the table. **Principals**: the hold asks "the owner", but
@@ -136,7 +140,7 @@ imply were tested.
   the checks miss, inside the vocabulary, falsifies it or indicts the trusted base. More
   likely, coverage is low where it matters most (values read from content), and that is a
   finding, not a failure of the experiment.
-- **Proof effort.** S4's pilot reached gate-accepted proofs in 20 of 29 trials. A node
+- **Proof effort.** S3's pilot reached gate-accepted proofs in 20 of 29 trials. A node
   without a proof keeps its run-time checks; the receipt says it is unproved.
 - **The relational atom widens the vocabulary**, and with it what proofs must state. It is
   one form, decidable by union-find; anything beyond it needs a solver and is refused.
@@ -166,9 +170,9 @@ Put to the author with the questions tool at task 0.1:
    requires?
 
 **All five answered by the author on 15 December 2026, with the questions tool, each on
-its recommended option** (recorded in `tasks.md` 0.1; the change is tentatively approved,
-pending a further review pass and the author's final review). Two recommendations changed during the discussion, and the decisions below
-record why:
+its recommended option, two of them revised in the discussion** (recorded in `tasks.md`
+0.1; the change is tentatively approved, pending a further review pass and the author's
+final review). The decisions below record why the two changed:
 
 **D9. Proofs earn receipts, never a skipped check** (question 2, changed from the
 original recommendation). Every run-time check stays, proved or not. A run-time check
@@ -200,7 +204,8 @@ named in the claim's trusted base.
 instrumentation, the gate moves out of the spike (P1.1), and one banking writer is proved
 against a hand-written statement that does not wait for the relational atom. Proofs are
 the riskiest strand, and this tests their feasibility before budgets and composition are
-built around them. If the probe fails, task 0.2's design scales proofs back.
+built around them. If the probe fails, task 0.2 is reopened with the author, and its
+design scales proofs back.
 
 **D14. The experiment's direction** (question 4; task 0.2 designs it in full):
 - **Outcome:** coverage first, with the differential measure beside it (D6).
@@ -208,7 +213,13 @@ built around them. If the probe fails, task 0.2's design scales proofs back.
   The author reads a small sample as a calibration, reported as one person's reading, not
   a study. A reader from another family stays an option needing a spend approval, not a
   plan. Seeded defects have a denominator known by construction, so readers define the
-  defect set only for agent-written bodies.
+  defect set only for agent-written bodies. Readers of the developer's own family give
+  diversity, never independence (Paper 4's lesson), and the defect set is a lower bound.
+- **Left to 0.2, and written there:** what "differ observably" observes in the
+  differential measure (outputs and scope-constrained values, not prompt text at a model
+  crossing), on which inputs, and who writes the second body; the measure is a lower
+  bound on the statement's slack. For the feed-triage domain, "without models" must say
+  who writes its bodies. A trial and quota estimate for the run.
 - **Domains:** banking first, with the feed-triage graph as a second domain run without
   models (D7). The two domains' results are never pooled.
 
@@ -216,4 +227,5 @@ built around them. If the probe fails, task 0.2's design scales proofs back.
 per node, not per user, and the claim says so. Every domain here has one user, so a
 binding could be shown only by construction. Binding a handle to a principal is the
 named next candidate after the weave, in a domain with several users. Until then, no
-paper may imply that Paper 1's confused-deputy argument was tested.
+paper may imply that Paper 1's confused-deputy argument was tested. The field-writer
+table's trusted class, "the account", assumes the same single principal.
