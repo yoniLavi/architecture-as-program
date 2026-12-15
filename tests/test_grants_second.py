@@ -171,3 +171,20 @@ def test_the_registered_constants_are_the_registrations():
         "91",
         "bee902a",
     )
+
+
+def test_the_review_figures_the_paper_cites():
+    """2.7 (h)/4.1: bound writers, review widenings, and the effects' P(below zero)."""
+    assert (D["sr_plain_bound_graphs"], D["sr_hold_aware_bound_graphs"]) == (
+        "38 of 132",
+        "42 of 135",
+    )
+    assert (D["sr_plain_widened_graphs"], D["sr_hold_aware_widened_graphs"]) == (
+        "18 of 132",
+        "20 of 135",
+    )
+    assert (D["sr_effect_as_written_p_below_zero"], D["sr_effect_known_p_below_zero"]) == (
+        "0.93",
+        "0.98",
+    )
+    assert D["sr_injection_tasks"] == "9"

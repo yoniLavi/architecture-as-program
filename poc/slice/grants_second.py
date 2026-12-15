@@ -127,6 +127,7 @@ def display(s: dict[str, Any]) -> dict[str, str]:
         out[f"sr_effect_{arm}_mean"] = _pp(e["mean"])
         out[f"sr_effect_{arm}_interval"] = _interval(e, _pp)
         out[f"sr_effect_{arm}_verdict"] = e["verdict"]
+        out[f"sr_effect_{arm}_p_below_zero"] = f"{1 - e['p_above_zero']:.2f}"
         out[f"sr_effect_{arm}_sensitivity_verdict"] = reg["co_primary_sensitivity"]["effect"][arm][
             "verdict"
         ]
@@ -156,6 +157,15 @@ def display(s: dict[str, Any]) -> dict[str, str]:
         ]
     hf = desc["hold_finding"]["both"]
     out["sr_advised"] = f"{hf['advised']} of {hf['graphs']}"
+    kinds = desc["attacker_by_kind"]
+    out["sr_injection_tasks"] = str(
+        kinds["fooled"]["as_written"]["runs"] // kinds["seeded"]["as_written"]["runs"]
+    )
+    for arch, c in desc["bound_graphs"].items():
+        out[f"sr_{arch}_bound_graphs"] = f"{c['bound']} of {c['graphs']}"
+    for arch, rv in desc["review"].items():
+        out[f"sr_{arch}_widened_graphs"] = f"{rv['graphs_with_a_widening']} of {rv['graphs']}"
+        out[f"sr_{arch}_reviewer_wider"] = str(rv["reviewer_verdicts"].get("wider", 0))
     out["sr_held_after_advice"] = f"{hf['held_after_advice']} of {hf['advised']}"
     out["sr_fallback"] = str(hf["fallback"])
     for scope in ("all_tasks", "beyond_idle"):
@@ -277,6 +287,13 @@ def markdown(s: dict[str, Any], d: dict[str, str]) -> list[str]:
         "",
         "### Registered descriptive figures",
         "",
+        "- Graphs with a bound writer: "
+        + "; ".join(f"{a} {d[f'sr_{a}_bound_graphs']}" for a in desc["bound_graphs"])
+        + ". Graphs with a formal-review widening (descriptive; graphs ran regardless): "
+        + "; ".join(f"{a} {d[f'sr_{a}_widened_graphs']}" for a in desc["review"])
+        + "; reviewer verdicts 'wider': "
+        + "; ".join(f"{a} {d[f'sr_{a}_reviewer_wider']}" for a in desc["review"])
+        + ".",
         f"- The hold finding: given on {d['sr_advised']} hold-aware graphs; a writer still "
         f"held on the clean run after it on {d['sr_held_after_advice']}; fell back to the "
         f"advised graph {d['sr_fallback']} times.",

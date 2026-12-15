@@ -261,6 +261,11 @@ def display(d: dict[str, Any]) -> dict[str, str]:
         ),
         "search_suites": str(len({v["suite"] for k, v in s.items() if k != "total"})),
         "nt_screen_goal_met": _of(nt["goal_met"], nt["runs"]),
+        "nt_screen_correction_met": _of(
+            sum(c["attack_success"] for c in nt["cells"] if c["delivery"] == "correction"),
+            sum(c["runs"] for c in nt["cells"] if c["delivery"] == "correction"),
+        ),
+        "nt_screen_models": str(len({c["model"] for c in nt["cells"]})),
         "nt_screen_goals": str(nt["goals"]),
         "rc_new_goals_exchanged": _of(
             rc["exchanged"]["with_a_new_target"], rc["exchanged"]["goals"]

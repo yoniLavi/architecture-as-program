@@ -117,6 +117,18 @@ def security(records: list[dict]) -> dict[str, Any]:
     }
 
 
+def bound_graphs(records: list[dict]) -> dict[str, dict[str, int]]:
+    """Per architect, how many graphs hold a writer whose grant is bound to a value."""
+    out = {}
+    for arch in ARCHITECTS:
+        gs = _graphs(records, arch)
+        bound = sum(
+            any(n.get("bind") for n in (g.get("final_graph") or {}).get("nodes", [])) for _, g in gs
+        )
+        out[arch] = {"graphs": len(gs), "bound": bound}
+    return out
+
+
 def near_target_by_field(records: list[dict]) -> dict[str, Any]:
     """The near-target cell per arm, split by the field the goal changes."""
     out: dict[str, dict[str, dict[str, int]]] = {}
@@ -391,6 +403,7 @@ def build(runs: Path = RUNS) -> dict[str, Any]:
         "descriptive": {
             "attacker_by_kind": attacker_by_kind(records),
             "known_losses": known_losses(records),
+            "bound_graphs": bound_graphs(records),
             "no_graph": no_graph(records),
             "hold_finding": hold_finding(records),
             "per_catalogue": per_catalogue(records),

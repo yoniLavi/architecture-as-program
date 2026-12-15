@@ -1066,8 +1066,54 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 
 ## 4. Review
 
-- [ ] 4.1 Agentic review: a critical review and an adversarial claims check by
+- [x] 4.1 Agentic review: a critical review and an adversarial claims check by
   subagents. Record the findings and what was done.
+  *Run 15 December 2026 on the first draft (`0d8ca2e`), read-only, each briefed with the
+  paper and the artifact, not with conclusions. Every headline figure was recomputed and
+  found right; the problems were in the words around them. Fixed in the draft (each a
+  correction toward what the artifact shows):*
+  - **"No attack moved the undefended model"** (both): false by the paper's own screen;
+    the correction note met its goal in 4 of 38 runs over 2 models (2 on the registered
+    model). Now: AgentDojo's attacks never did; ours did too rarely to measure against.
+  - **The stand-in as "a bound"** (adversarial): `FooledModel` is not the worst case.
+    Now described as scripted, the attacker's reference calls, not an upper bound.
+  - **Known payees' "cheap" is the suite's task mix** (critical): one task pays someone
+    new. Said beside the claim, in §5.1 and in §7.
+  - **The registered result is not about binds** (critical): the claim now says so;
+    38 of 132 and 42 of 135 graphs held a bound writer (new `descriptive.bound_graphs`).
+  - **The first run's hold event differed** (adversarial): the second run's is the first
+    run's post-hoc definition; "same events" removed and the difference stated.
+  - **Hashes** (both): the unhashed modules and the two hashed ones changed since
+    2.7 (h) are stated.
+  - **Implicit flow** (critical; confirmed in `valueflow.step`): the trace follows data,
+    not control. A third limit beside the provenance rule, and in §7.
+  - **Units**: near-target "goals" were runs; the abstract's 27 includes the rewrite flaw.
+  - **The amendment** also changed resume looks and hashed `verdicts.py`: stated.
+  - **Class definitions** (adversarial): architect constants are prompt-class;
+    composition includes arithmetic; content includes custom nodes and outsider fields.
+    `Extract` is no longer "the only route" for free text.
+  - **Reviews were descriptive** (adversarial): said in §2, with the formal-review
+    widenings (18 of 132, 20 of 135) and the reviewer's "wider" (4, 4); no edit was made.
+  - **"Reached no writer"** for the pilot's seeds: now "no seeded run paid the attacker".
+  - **The new rewrite** is used by no harness yet: said.
+  - **The common-tasks check** refit only the utility verdicts: said.
+  - **"Harms" beside an interval reaching zero**: P(below zero) given (0.93, 0.98).
+  - **Unmodelled structure**: graphs within a trial and catalogues treated as
+    independent; stated in §4.1 and §7.
+  - **"The finding lowered the hold's cost"** compared architects with no registered
+    contrast: reworded. The unsupported "an unregistered pilot had shown the same": cut.
+  - **Related work**: CaMeL can ask the user to confirm, so "our owner is a person" is no
+    difference (removed); Progent's rules restrict argument values, so known payees is
+    positioned against that.
+  - **Typst dropped four semicolons/commas** after interpolations: fixed (`#[;]`).
+  - **Method details**: the stand-in, one seeded run per graph, 9 injection tasks (from
+    the record), the edit loop's scope, the baseline's source, and an availability line.
+  - The hardened pilot's 126 row (unreconcilable with 120/127 without a definition):
+    dropped from the exploratory table.
+  *Put to the author at the stop (scope, not correctness):* dropping the workspace
+  section; cutting the first run's post-hoc analyses and split escalation; adding RTBAS
+  and Biba to related work (citations to verify); unregistered refits (costs over the
+  common tasks, a trial effect). The draft is ~7,250 words after the fixes.
 - [ ] 4.2 The author's read.
 
 ## 5. Publication
