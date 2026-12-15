@@ -7,11 +7,15 @@
   classifier that classed outsider fields as structured, security zeros that held by
   construction, a harness fault mid-run, and a model that treated a trial's two graphs as
   independent. Four of the six were hand-written, per-case code missing a case. Strand 1
-  exists to make those four mechanical.
+  exists to make those four mechanical. Paper 5's own figures were recounted from its raw
+  call logs before its DOI (`add-paper-5` 4.1a, 32 of 32 agree), a model-free miniature of
+  task 1.2.
 - **The spikes** (`openspec/changes/archive/2026-11-18-explore-specified-architecture`):
   S1 (budgets), S2 (contract composition), S3 and S4 (proofs via Charon/Aeneas into Lean,
   a call bound, a hardened gate). Each has a `RESULT.md`. The three implementation changes
-  were proposed from them and never started.
+  were proposed from them and never started. S2's real finding is that a guarantee does
+  not survive a pass-through node, because the vocabulary cannot relate a node's output to
+  its input; it named a relational atom as the way out.
 - **google/anneal** (read 15 December 2026, alpha, `0.2.0-alpha`): a Rust verifier that
   captures MIR from a pinned `rustc` and transcribes it to Lean 4, with no Aeneas or Charon
   on its core path (an Aeneas bridge is planned). Its trust model is close to our
@@ -22,58 +26,140 @@
   profile (we ship wasm), no model of calls to a host interface (only panic and abort),
   and a small verified subset of Rust. Its threat model states that adversarial spec
   weakening cannot be caught automatically, so spec review is human work.
+- **The review of this change** (15 December 2026, accepted by the author). Inside the
+  vocabulary the claim mostly holds by construction; the vocabulary is thin where the
+  slice's defects lived; the claim named provenance and no strand held it; the trusted
+  base omitted the compiler; the experiment was designed last, so the claim, which is
+  broad, was all that bounded the build.
 
 ## Decisions
 
-**D1. The claim bounds the build.** A strand is in scope only if it adds a property the
-graph can state, or makes one checkable or measurable. Everything else waits.
+**D1. The experiment bounds the build.** A strand is in scope only if the experiment
+designed at task 0.2 needs it, or it makes a property of the claim checkable or
+measurable. Strands 5's Anneal check and 6 (reflection) are kept only if 0.2 needs them.
 
 **D2. Instrumentation first.** Every later strand is verified through the effect log and
-coverage reports, so they are built before anything that would be measured by them.
+coverage reports, so they are built before anything that would be measured by them. The
+log's completeness is itself checked by replay (strand 1), not by review.
 
 **D3. Aeneas primary; Anneal as a check and as the receipt model.**
 - S3's key result, a core correct for every `Host` (every model and knowledge base), needs
   calls to an abstract host interface, which Anneal does not model today.
 - Anneal proves the native compilation; we ship wasm. A proof through Anneal is about a
-  different compilation of the same source, and is stated so.
-- So the gate keeps the Aeneas route. Task 4.4 checks whether Anneal can prove the three
-  spiked cores; if it can, a core proved both ways has two independent verifiers.
-- The receipt is adopted regardless: per node, generated statements, what is proven, and
-  what is assumed (the trusted base, any unproved shell).
+  different compilation of the same source, and is stated so. Through Aeneas, too, a proof
+  is about the Rust source: `rustc` and `wit-bindgen` are in the trusted base.
+- So the gate keeps the Aeneas route. Task 5.4 checks whether Anneal can prove the spiked
+  cores; if it can, a core proved both ways has two independent verifiers.
+- The receipt is adopted regardless: per node, generated statements, what is proven, what
+  is checked, and what is assumed (the trusted base, any unproved shell).
 
 **D4. Merged tasks keep their text.** Each merged change's tasks are carried under its
 strand with its original number (`B` budgets, `C` composition, `P` proofs), so nothing
 approved in them is lost or reworded.
 
-**D5. No experiment before strand 6.** Pilots inside a strand are model-free (stand-ins,
-fixtures, stress passes). Any model call before task 7 needs the author's explicit go.
+**D5. No experiment before the pipeline is built.** Pilots inside a strand are model-free
+(stand-ins, fixtures, stress passes). Any model call before task 8 needs the author's
+explicit go. Designing the experiment (task 0.2) is not running it.
+
+**D6. The primary outcome is coverage, not catch rate inside the vocabulary.** For seeded
+and agent-written defects in node bodies, the experiment measures what share the
+vocabulary can state, what share the architecture-level checks then catch, and what
+stating and proving it cost (statement lines, proof effort, gate refusals). A defect a
+code reader finds inside the vocabulary that the checks miss is a trusted-base fault, and
+is reported as such. Registering "every in-vocabulary defect is caught" as a prediction
+would repeat Paper 5's by-construction zeros. A falsifying case for that prediction exists
+only as a planted fault in the trusted base, so it is registered as a check of the gate,
+labelled so. **A second measure needs no code readers.** Two bodies generated
+independently and both proved against one statement are compared differentially. Where
+they differ observably, the statement leaves slack, and that slack is the vocabulary's
+edge, measured. This is Paper 1's "contract incompleteness" problem (Technical Note A).
+
+**D7. Banking is the primary domain; the feed-triage graph is a candidate second one,
+model-free.** The pipeline, the architect and the provenance classifier all run on
+banking. But banking's motivating defects (a wrong payee read from a bill) are mostly at
+the vocabulary's edge. The feed-triage graph has more properties the vocabulary can state:
+bounded summaries, dedupe, request budgets. Its nodes are where S3 proved cores. Using its
+graph as a fixture needs no live operation, no recorder and no feeds. The service stays
+closed. Task 0.2 decides whether the experiment needs both.
+
+**D8. Provenance is checked, not proved.** A Lean proof of the classifier over a graph
+semantics is track B's work (Paper 1's noninterference obligation), not this change's.
+Here provenance is held by a noninterference test over generated inputs and by fuzzing the
+wiring checker. Each receipt says which properties are proved, which are checked and which
+are enforced only. Control dependence is classed `content` where the classifier can see
+it, and reported as unclassified where it cannot. A selector choosing a record by a model's
+answer is the known case. This closes the limit Paper 5 states (the trace follows data,
+not control) for what the classifier can see, and names the rest.
+
+## Against Paper 1
+
+Paper 1's thesis has four properties: the graph as source of truth, capabilities as
+declared requirements, code as a compiled artifact, and security by construction. Its
+workflow ends: "Routine human review of generated node implementations is not required to
+establish architectural or security properties." **The claim is that sentence made
+falsifiable**, and the weave is its first test. Paper 1 itself bounds it, as the claim
+does: interchangeability holds "up to the expressiveness of those contracts" (Technical
+Note A, contract incompleteness). How the strands sit against Paper 1, using Paper 2's
+§5 verdicts where they exist:
+
+| Paper 1 | Paper 2's verdict | In the weave |
+|---|---|---|
+| Code as compiled artifact; humans review the graph, not the code | Agent tooling: not attempted (since built in Papers 3–4) | The claim; strands 5 and 7 |
+| Behavioural contracts, shallow verification (Phase 2) | Partial | Strand 3, and strand 5 goes further, to proofs |
+| Variant correctness ("a `ModerateContent` that always emits `.ok`") | — | Needs the relational atom (strand 3) |
+| Contract incompleteness limits interchangeability | — | D6's differential measure |
+| Well-typed wiring implies noninterference | Conditional | Strand 4, checked not proved (D8) |
+| Property-based testing of the wiring checker | Not attempted | Strand 4 |
+| Boundary event log, replay (Phase 2, "time") | Not attempted | Strand 1: replay from the effect log. Time-travel debugging is not built |
+| Graduated migration: opaque nodes first | Partial | Receipts: an unproved node says so |
+| Graph-diff review | Visual editor: not attempted | Strand 7: an escalation is shown as a graph diff with receipts. No editor |
+| Compilation preserves the capability signature (Phase 3) | Partial | Unchanged: the derivation gate. A proof of it is out of scope; the compiler is trusted base |
+| User-level authorisation (principals) | Not attempted | **Out of scope** (open question 5) |
+| Time as a structural dimension, FRP semantics | — | **Out of scope**: the graphs run once per activation |
+| OS compartments, CHERI, distributed ambient authority | Not attempted, conditional | Out of scope |
+| Graph and type-system evolution | — | Out of scope |
+
+Two gaps are worth naming beyond the table. **Principals**: the hold asks "the owner", but
+no handle is bound to one, so a confused deputy acting for the wrong user is outside every
+strand. **Time**: Paper 1 founds the thesis on FRP. The artifact has drifted to dataflow
+run once per activation, with state as a capability, and no strand returns to signals over
+time. Neither is needed by the claim as worded. Both are things a later paper must not
+imply were tested.
 
 ## Risks / Trade-offs
 
 - **The weave is large.** It is built strand by strand, each verified, so a stop at any
-  strand leaves a working system. The risk is time, not a broken tree.
+  strand leaves a working system. The risk is time, not a broken tree. Task 0.2 is the
+  lever that keeps it smaller.
 - **The claim may be false in an interesting place.** A defect a code reader finds that
-  the checks miss, inside the vocabulary, falsifies it. That is the experiment's point,
-  and the reason the vocabulary's boundary is stated in the claim.
+  the checks miss, inside the vocabulary, falsifies it or indicts the trusted base. More
+  likely, coverage is low where it matters most (values read from content), and that is a
+  finding, not a failure of the experiment.
 - **Proof effort.** S4's pilot reached gate-accepted proofs in 20 of 29 trials. A node
   without a proof keeps its run-time checks; the receipt says it is unproved.
+- **The relational atom widens the vocabulary**, and with it what proofs must state. It is
+  one form, decidable by union-find; anything beyond it needs a solver and is refused.
 
 ## Open Questions
 
-1. **Strand order after instrumentation:** budgets, composition, proofs, reflection,
-   pipeline (recommended, since proofs narrow budgets and discharge edges)?
-2. **The merged `add-proved-cores` open questions**, put to the author with the questions
-   tool at task 0.1, with their original recommendations:
+Put to the author with the questions tool at task 0.1:
+
+1. **Strand order after instrumentation:** budgets, composition, provenance, proofs,
+   reflection, pipeline (recommended, since proofs narrow budgets and discharge edges, and
+   provenance needs the effect log)?
+2. **The merged `add-proved-cores` open questions**, with their original recommendations:
    - *What does a proof earn in the graph?* Recommended: a proved `requires` on a
      discharged edge may skip its run-time check; every other run-time check stays.
    - *Must `make build` run the prover?* Recommended: no; an opt-in `make proofs`, and
      `make build` checks committed proofs' hashes against their statements.
-   - *Agent-written proofs as evidence?* Recommended then: a registered run. Now folded
-     into the one experiment (task 7.1).
-   - *Which nodes after the three spiked ones?* Recommended then: the feed-triage
-     service's capability holders. With that service archived, this is re-asked: the
-     banking library's writers are the natural next set.
+   - *Agent-written proofs as evidence?* Folded into the one experiment (task 0.2).
+   - *Which nodes after the three spiked ones?* Recommended: the banking library's writers
+     and `Extract`; the feed-triage nodes if task 0.2 takes that domain (D7).
 3. **Anneal:** a check only (recommended), or a commitment to switch if it can prove the
-   cores?
-4. **The experiment's shape** (task 7.1): code readers against the architecture-level
-   checks, over seeded and agent-written defects. Decided after strand 6, not now.
+   cores? Or dropped, if task 0.2 does not need a second verifier?
+4. **The experiment** (task 0.2): coverage primary and the differential measure beside it
+   (D6, recommended); the code readers (models, labelled a proxy, recommended; or people,
+   which needs participants); banking alone or with the feed-triage graph (D7).
+5. **Principals:** out of scope (recommended, since the claim does not need it), or a
+   strand binding a handle to the run's principal, as Paper 1's confused-deputy argument
+   requires?

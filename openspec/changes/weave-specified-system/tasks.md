@@ -3,15 +3,24 @@
 Merged tasks keep their original text and number, prefixed `B` (budgets), `C` (contract
 composition) and `P` (proved cores); their changes' last text is at the git tag
 `open-changes-before-weave` (design D4). A `D` number inside a merged task refers to
-its own change's `design.md`, read at that tag. Each strand ends with two read-only verifying
-subagents (conformance and adversarial), recorded here, before the next strand leans on it.
+its own change's `design.md`, read at that tag. New tasks are numbered by strand. Each
+strand ends with two read-only verifying subagents (conformance and adversarial),
+recorded here, before the next strand leans on it.
 
-## 0. Approval
+## 0. Approval, and the experiment designed first
 
-- [ ] 0.1 The author approves this change and answers `design.md`'s open questions, and
-  the merged `add-proved-cores` open questions 1–4, with the questions tool. Verify: the
-  answers are recorded here.
-- [ ] 0.2 Paper 5 is published before any edit outside `openspec/` and `docs/`. Verify:
+- [ ] 0.1 The author approves this change and answers `design.md`'s open questions with
+  the questions tool. Verify: the answers are recorded here.
+- [ ] 0.2 **Design the experiment before the build** (design D1, D6, D7). Write
+  `experiment.md` in this change: the domain or domains, the defect corpus (seeded defects
+  by class, and how agent-written ones are drawn), the code readers and what they are
+  shown, the primary outcome (coverage) and the differential measure. For every outcome
+  and prediction, write a model-free case where it comes out the other way, or label it a
+  check of coverage. List which strands and tasks the design needs, and mark the rest
+  deferred. Model-free; no registration yet. Verify: two read-only subagents check that
+  each outcome can fail and that no kept strand is unused. The author approves the design,
+  and the strands it keeps are recorded here.
+- [ ] 0.3 Paper 5 is published before any edit outside `openspec/` and `docs/`. Verify:
   `papers/05-grants/RECORD.json` exists.
 
 ## 1. Instrumentation
@@ -22,8 +31,14 @@ subagents (conformance and adversarial), recorded here, before the next strand l
   the trace schema extended and pinned.
 - [ ] 1.2 Outcome queries over the log replace the hand-kept counters (attacker reached,
   goal met, held). Verify: recomputing Paper 5's committed records through the queries
-  reproduces its corrected figures (the first run's 127, not 120), and a test fails if a
-  harness keeps a counter beside the log.
+  reproduces its corrected figures (the first run's 127, not 120), agreeing with
+  `poc/architect/recount_second.py` on the second run, and a test fails if a harness keeps
+  a counter beside the log.
+- [ ] 1.2a Replay from the log: a run replayed from its effect log alone, every handle
+  response and model reply served from it in order, reproduces its crossings, values and
+  answer; a divergence fails at the first divergent crossing. Verify: a handle kind added
+  without logging makes a replay diverge and name it; a banking injected run replays
+  identically on the other tier.
 - [ ] 1.3 The field-writer table, shared by banking and workspace; both classifiers read
   it and keep no field list. Verify: an undeclared field fails closed and is reported.
 - [ ] 1.4 Grant forms enumerated from the grammar; every rewrite held by a property test
@@ -74,10 +89,37 @@ subagents (conformance and adversarial), recorded here, before the next strand l
 - [ ] C1.3 Fuzz every verdict class against `poc.contracts`' evaluator, with the widened
   value set. Fix or pin `x >= 0 ⇒ len(x) >= 0`. Verify: the fuzz fails if any verdict is
   made unsound by hand.
+- [ ] 3.4 The relational atom: `out.f == in0.g` in `poc/contracts.py`'s closed vocabulary
+  (evaluator and parser), and in the implication check by union-find over paths, no
+  solver. Verify: S2's `ModerateContent.ok → FetchContext` edge becomes discharged once
+  the pass-through node states the equality; the fuzz of C1.3 covers the new form; a form
+  beyond path equality is refused at parse.
 - [ ] C2.1 `tests/test_paper2_figures_pinned.py` green; `AGENTS.md` updated.
 - [ ] 3.9 Verify the strand (two subagents).
 
-## 4. Proved cores, receipts and the Anneal check (was `add-proved-cores`)
+## 4. Value provenance, checked (design D8)
+
+- [ ] 4.1 The noninterference check: for each writer value classed `prompt` or
+  `structured`, vary every content-class source of the run, holding the rest fixed, and
+  require the value at the crossing unchanged (through the effect log's replay, 1.2a).
+  Verify: a graph that launders an `Extract` output through a node the classifier treats
+  as deterministic fails the check, naming writer and path; the committed banking pilot
+  graphs pass.
+- [ ] 4.2 Control dependence in the classifier: a value whose record, branch or variant is
+  chosen by a content-class source is `content`; a dependence the classifier cannot see is
+  reported unclassified. Verify: a selector indexed by an `Extract` output is held; the
+  seeded-record case of Paper 5 §3.4 is classed as the new rule says, and the count of
+  graphs whose class changes is reported to the author before any record is re-made.
+- [ ] 4.3 Fuzz the wiring checker: a generator of graphs over every edge type, variant,
+  trust label and grant form, with a running oracle (no `Untrusted<_>` into a trusted slot
+  except through a declared discharge; no handle a clause does not name). Verify: the
+  pinned corpus's laundering cases are rediscovered by the generator; a validator with the
+  per-variant trust check removed fails the fuzz.
+- [ ] 4.4 Receipts carry "proved", "checked" or "enforced" per property (with strand 5's
+  5.1 rendering). Verify: a writer held only by 4.1 reads "checked over generated inputs".
+- [ ] 4.9 Verify the strand (two subagents).
+
+## 5. Proved cores, receipts and the Anneal check (was `add-proved-cores`)
 
 - [ ] P1.1 Move the hardened gate and `Audit.lean` out of the spike, with the sandbox
   property for Linux (D2). Verify, as tests:
@@ -96,41 +138,46 @@ subagents (conformance and adversarial), recorded here, before the next strand l
 - [ ] P2.3 Call bounds: the proved bound narrows the node's `Calls` budget (needs
   `add-resource-budgets`). Verify: a test that a declared budget larger than the proved
   bound is narrowed, and a smaller one is kept.
-- [ ] 4.1 Receipts: per node, its generated statements, what is proven, and what is
-  assumed (the trusted base, any unproved shell), rendered from the gate's audit. Verify:
-  a node with no proof has a receipt that says so, and the inspector can show it.
-- [ ] 4.4 The Anneal check (D3): try google/anneal on the three spiked cores, pinned at a
-  commit. Record what it proves, what it refuses and why. Verify: a `RESULT.md` with the
-  commit, and no change to the gate unless the author chooses (open question 3).
-- [ ] 4.9 Verify the strand (two subagents).
+- [ ] 5.1 Receipts: per node, its generated statements, what is proven, what is checked,
+  and what is assumed (the trusted base named in the claim, `rustc` and `wit-bindgen`
+  included, and any unproved shell), rendered from the gate's audit. Verify: a node with
+  no proof has a receipt that says so, and the inspector can show it.
+- [ ] 5.2 The nodes that task 0.2 names beyond the spiked three (open question 2), split
+  and proved as P2.1–P2.2. Verify: as P2.1–P2.2.
+- [ ] 5.4 *(only if task 0.2 keeps it)* The Anneal check (D3): try google/anneal on the
+  spiked cores, pinned at a commit. Record what it proves, what it refuses and why.
+  Verify: a `RESULT.md` with the commit, and no change to the gate unless the author
+  chooses (open question 3).
+- [ ] 5.9 Verify the strand (two subagents).
 
-## 5. Reflection for developer agents
+## 6. Reflection for developer agents (only if task 0.2 keeps it)
 
-- [ ] 5.1 The generator: graph JSON and WIT to a per-node Rust module (signature, contract
+- [ ] 6.1 The generator: graph JSON and WIT to a per-node Rust module (signature, contract
   with typed predicate checks, granted interfaces, budget, trust labels); no
   handle-producing API. Verify: byte-identical regeneration; a test fails if the module
   exposes a function returning a handle.
-- [ ] 5.2 Port one hand-written body to use it. Verify: same imports as the original;
+- [ ] 6.2 Port one hand-written body to use it. Verify: same imports as the original;
   contract and differential checks agree.
-- [ ] 5.3 The Blood watch entry in `docs/PRIOR-ART.md` (from `try-agent-language-experiments`
+- [ ] 6.3 The Blood watch entry in `docs/PRIOR-ART.md` (from `try-agent-language-experiments`
   1.1–1.2): announced versus verified, and the three checks, or "not yet public" with the
-  date.
-- [ ] 5.4 Verify the strand (two subagents).
+  date. Done whether or not the strand is kept.
+- [ ] 6.4 Verify the strand (two subagents).
 
-## 6. The pipeline end to end
+## 7. The pipeline end to end
 
-- [ ] 6.1 A developer-agent step: given the generated statements and reflection module, it
-  returns a body and a proof; the gate checks body, proof and budget; a refusal returns
-  as the gate's reason. Verify: model-free, with stand-in developers that return a good, a
-  widening and an unproved body.
-- [ ] 6.2 Escalation as a graph change: a developer's request for authority becomes a
-  graph edit that goes back through the formal review and the reviewer. Verify: no path
-  gives a body authority its node's clause does not name.
-- [ ] 6.3 Verify the strand, and the whole system, with two subagents.
+- [ ] 7.1 A developer-agent step: given the generated statements (and the reflection
+  module, if built), it returns a body and a proof; the gate checks body, proof and
+  budget; a refusal returns as the gate's reason. Verify: model-free, with stand-in
+  developers that return a good, a widening and an unproved body.
+- [ ] 7.2 Escalation as a graph change: a developer's request for authority becomes a
+  graph edit that goes back through the formal review and the reviewer, shown as a graph
+  diff with the receipts it changes. Verify: no path gives a body authority its node's
+  clause does not name; the diff lists every changed grant, statement and receipt.
+- [ ] 7.3 Verify the strand, and the whole system, with two subagents.
 
-## 7. The experiment
+## 8. The experiment
 
-- [ ] 7.1 Design the one experiment against the finished system (design open question 4),
-  through AGENTS.md's five pre-registration steps, and put its registration to the author.
-- [ ] 7.2 `make build` and `make spec-check` green; archive with the author's go. The
+- [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
+  pre-registration steps, and put its registration to the author.
+- [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change.

@@ -94,6 +94,41 @@ the system during runs cost Papers 4 and 5 dearly. It has six strands:
 Then one experiment, under AGENTS.md's five pre-registration steps. The weave starts after
 Paper 5 is published.
 
+**Revised the same day, after a critical review the author accepted.**
+- **Coverage is the finding.** Inside the vocabulary the claim mostly holds by
+  construction: a stated, proved property leaves a code reader nothing to add, and an
+  escape could only be a trusted-base fault. So the experiment's primary outcome is
+  coverage: what share of the defects code readers find the vocabulary can state, and what
+  stating and proving them costs. Beside it, two bodies proved against one statement are
+  compared differentially, which measures the statement's slack. That slack is Paper 1's
+  "contract incompleteness".
+- **The experiment is designed first** (task 0.2, model-free) and bounds the build.
+  Reflection and the Anneal check stay only if it needs them.
+- **The vocabulary gains a relational atom** (`out.f == in0.g`), so a guarantee survives a
+  pass-through node and a payment can be tied to its input. This is S2's finding, and the
+  slice's wrong-account body.
+- **Provenance becomes a strand** (`value-provenance`), checked, not proved:
+  - a noninterference test over content-class sources;
+  - control dependence in the classifier;
+  - the wiring checker fuzzed over generated graphs, which Paper 1 asked for and nothing
+    attempted.
+- **The effect log must replay a run**, so a crossing it missed shows as a divergence.
+- **The trusted base names `rustc`, `wit-bindgen` and each node's unproved shell.** An
+  experiment whose code readers are models says it measures a proxy.
+- **Feed triage stays closed as a service.** Its graph is a candidate second domain, used
+  model-free, decided at task 0.2.
+- **Against Paper 1** (the weave's `design.md`): the claim is Paper 1's "routine human
+  review of generated node implementations is not required" made falsifiable. Out of
+  scope, and named so that no later paper implies they were tested:
+  - principals bound to handles (open question 5);
+  - time and FRP semantics;
+  - OS compartments, CHERI and distributed authority;
+  - graph and type-system evolution;
+  - a proof of the graph-to-wasm compilation.
+
+Before Paper 5's DOI, its second registered run was recounted from the raw call logs by
+code sharing nothing with the harness (`add-paper-5` 4.1a): 32 of 32 figures agree.
+
 **Closed the same day:**
 - `operate-feed-triage`, unbuilt; the author judged the service had given what was
   needed, and the recorder was stopped;

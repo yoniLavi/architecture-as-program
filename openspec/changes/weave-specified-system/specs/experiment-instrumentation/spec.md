@@ -31,3 +31,14 @@ For any run, the harness SHALL report which arms, grant forms, writers and attac
 #### Scenario: A stand-in that acts only through one family
 - **WHEN** every injected effect in a pilot reached its writer through an `Extract` node
 - **THEN** the coverage report says so, and a registration counting on another path is blocked
+
+### Requirement: The effect log is complete enough to replay a run
+A run SHALL be replayable from its effect log alone. Every handle's response is served from the log in order, and every model reply too. The replay MUST reproduce the run's crossings, values and outputs exactly. A replay that diverges SHALL fail with the first divergent crossing, so a crossing the log missed cannot go uncounted.
+
+#### Scenario: A crossing the log does not record
+- **WHEN** a handle kind is added without logging its crossings, and a run that uses it is replayed
+- **THEN** the replay diverges at that crossing and names it
+
+#### Scenario: A complete log
+- **WHEN** a banking graph's injected run is replayed from its log on the other tier
+- **THEN** the crossings, the values and the final answer are identical

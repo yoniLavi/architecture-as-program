@@ -5,101 +5,146 @@
 > and never started: `add-resource-budgets`, `add-contract-composition-check` and
 > `add-proved-cores` (all 18 November 2026), and `try-agent-language-experiments`
 > (15 December 2026). Their last text is at the git tag `open-changes-before-weave`.
-> Nothing is implemented before task 0.1, and nothing starts before Paper 5 is published.
+> Revised the same day after a critical review, which the author accepted: the claim is
+> scoped to what it can establish, the experiment is designed first, a provenance strand
+> is added, and Paper 1's thesis is checked against the strands (design, "Against Paper
+> 1"). Nothing is implemented before task 0.1, and nothing outside `openspec/` and `docs/`
+> starts before Paper 5 is published.
 
 ## Why
 
 **The claim** (agreed with the author, 15 December 2026; `docs/ROADMAP.md`):
 
 > For every property the graph can state, a human reading a node's code learns nothing
-> that reading the graph and its proof receipts does not already tell them. Those
-> properties are what each node may touch (authority), where each value may flow
-> (provenance and trust), what each node computes (its contract) and how much it may spend
-> (its budget). A machine check of the graph, plus a kernel-checked proof of each node
-> against statements generated from that graph, establishes each of them for every input
-> and every model reply.
+> that reading the graph and its receipts does not already tell them. Those properties
+> are what each node may touch (authority), where each value may flow (provenance and
+> trust), what each node computes (its contract) and how much it may spend (its budget).
+> A machine check of the graph, plus a kernel-checked proof of each node against
+> statements generated from that graph, establishes authority, contract and budget for
+> every input and every model reply. Provenance is checked over generated inputs, and
+> proved only where a receipt says so.
 
-It is bounded, in the claim and not after it, by three things:
+It is bounded, in the claim and not after it, by four things:
 - **Whether the specification is adequate.** This is where the human's work moves: to the
   architecture level, which is the thesis.
-- **The trusted base:** the gate, the Lean kernel, the Rust-to-Lean translation, wasmtime
-  and the host handles.
+- **The trusted base:** the gate, the Lean kernel, the Rust-to-Lean translation (Charon
+  and Aeneas), `rustc` and `wit-bindgen` compiling the proved source to the shipped wasm,
+  wasmtime, and the host handles. Every node's unproved shell is outside the proof, held
+  only by differential tests, and its receipt says so.
 - **What the vocabulary cannot state:** quality of an answer, timing, side channels, and
   the free-text residual.
+- **Who reads.** "A human reading" is the claim. An experiment whose code readers are
+  models measures a proxy for it, and says so.
+
+**Inside the vocabulary the claim mostly holds by construction.** If a property is stated
+and proved, reading the code adds nothing about it, and an escape could only be a fault in
+the trusted base. So the finding worth having is **coverage**: of the defects that code
+readers find, what share the vocabulary can state at all, and what stating and proving it
+costs. That is the experiment's primary outcome (design D6). The weave widens the
+vocabulary where review showed it was thinnest. The contract language gains one
+relational form, so a guarantee survives a pass-through node and a payment can be tied to
+its input (S2's finding; the slice's wrong-account body).
 
 **Why one change.** Papers 4 and 5 built and fixed the system while measuring it, and
 each fix during a run cost a run (Paper 5's amendment, its post-run mechanism flaws, its
 by-construction zeros). The author's direction: build a complete system first, then run
-experiments against it, none before. The four open changes are strands of that one system,
-and they depend on each other: proved call bounds narrow budgets, proved `ensures` let a
-discharged edge drop its run-time check, and the instrumentation is how every strand is
-measured.
+experiments against it, none before. The strands depend on each other: proved call bounds
+narrow budgets, proved `ensures` let a discharged edge drop its run-time check, and the
+instrumentation is how every strand is measured. **The experiment is designed first and
+run last.** Its design (task 0.2) bounds the build: a strand it does not need waits.
 
 **Why it gives the programme a failing baseline.** Without the gate, a defective node body
-ships. The claim predicts that every defect a code reader can find, inside the vocabulary,
-is also caught at the architecture level. So the one experiment at the end has something
-to lower, which AgentDojo's attacks on current models did not give Papers 4 and 5.
+ships. So the one experiment at the end has something to lower, which AgentDojo's attacks
+on current models did not give Papers 4 and 5.
 
 ## What Changes
 
-Six strands, built in this order, each with its own verification before the next leans on
-it:
+Task 0.2 designs the experiment before any strand is built, to the depth of AGENTS.md's
+falsifiability step. It fixes the domain or domains, the defect corpus, who the code
+readers are, and, for each outcome, a model-free case where it comes out the other way.
+Then seven strands, built in this order, each verified before the next leans on it:
 
 1. **Instrumentation** (new, from Paper 5's failures). An effect log with values at every
-   crossing, from which every outcome counter is computed. One table of who writes each
-   field. Grant forms enumerated from the grammar, with every rewrite held by property
-   tests. Coverage reports from the log.
+   crossing, from which every outcome counter is computed. **Replay from the log**: a run
+   replayed from its log alone must reproduce it, so a crossing the log missed is found by
+   divergence rather than by review (this is also Paper 1's boundary event log). One table
+   of who writes each field. Grant forms enumerated from the grammar, with every rewrite
+   held by property tests. Coverage reports from the log.
 2. **Budgets as capability scopes** (was `add-resource-budgets`, unchanged in scope).
-3. **Contract composition along edges** (was `add-contract-composition-check`, unchanged).
-4. **Proved cores** (was `add-proved-cores`), plus:
-   - **receipts**, after Anneal's: per node, what is proven, what is assumed and what is
-     not, which is the artifact a human reads instead of the code;
-   - **an Anneal check**: whether google/anneal (alpha) can prove the three spiked cores,
-     as an independent second verifier. Aeneas stays the primary route (design D3).
-5. **Reflection for developer agents** (the useful part of `try-agent-language-experiments`):
-   a per-node module generated from the graph, describing authority and never granting it.
-6. **The pipeline end to end**: architect writes the graph; a developer agent writes the
+3. **Contract composition along edges** (was `add-contract-composition-check`), plus **one
+   relational atom form** (`out.f == in0.g`), decided by union-find over paths, still
+   without a solver.
+4. **Provenance as a checked property** (new; the claim names provenance, and no strand
+   held it). A noninterference check: vary every content-class source and require every
+   prompt- or structured-class writer value to stay unchanged. The classifier learns
+   control dependence (a selector choosing by content). The validator and the classifier
+   are fuzzed over generated graphs against a running oracle (Paper 1's "property-based
+   testing of the wiring checker", never attempted). A Lean proof of the classifier is
+   not in scope; the receipt says "checked", never "proved".
+5. **Proved cores** (was `add-proved-cores`), plus:
+   - **receipts**, after Anneal's: per node, what is proven, what is checked, what is
+     assumed and what is not. This is the artifact a human reads instead of the code;
+   - **an Anneal check**, kept only if task 0.2 needs it: whether google/anneal (alpha)
+     can prove the spiked cores, as a second verifier. Aeneas stays the primary route
+     (design D3).
+6. **Reflection for developer agents** (the useful part of `try-agent-language-experiments`),
+   kept only if task 0.2 needs it: a per-node module generated from the graph, describing
+   authority and never granting it.
+7. **The pipeline end to end**: architect writes the graph; a developer agent writes the
    body and its proof against the generated statements; the gate checks body, proof and
-   budget; escalation is a change to the graph, which goes back through review.
+   budget; escalation is a change to the graph, which goes back through review, shown to
+   the reviewer as a graph diff with its receipts.
 
-Then **one experiment**, designed against the finished system and held to AGENTS.md's five
-pre-registration steps: seeded and agent-written defects in node bodies, code readers
-against the architecture-level checks.
+Then **the one experiment**, as designed at 0.2 and held to AGENTS.md's five
+pre-registration steps.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `experiment-instrumentation`: the effect log, the field-writer table, generated grant
-  forms with property tests, and coverage.
+- `experiment-instrumentation`: the effect log, replay from it, the field-writer table,
+  generated grant forms with property tests, and coverage.
 - `resource-budgets`: as `add-resource-budgets` proposed it.
-- `contract-composition`: as `add-contract-composition-check` proposed it.
+- `contract-composition`: as `add-contract-composition-check` proposed it, plus the
+  relational atom.
+- `value-provenance`: the noninterference check, control dependence, the fuzzed wiring
+  checker, and the proved-or-checked rule for receipts.
 - `proved-cores`: as `add-proved-cores` proposed it.
 
 ### Modified Capabilities
 
-- `node-generation`: a generated reflection module for each node.
+- `node-generation`: a generated reflection module for each node (conditional on 0.2).
 
 ## Not in this change
 
 - **The second-language spike** (`try-agent-language-experiments` 2.x): dropped. "The gate
   passes a component from another language" holds by construction, since the gate never
   reads source. The Blood watch entry (its 1.1–1.2) stays as a few lines in
-  `docs/PRIOR-ART.md`, done under strand 5.
+  `docs/PRIOR-ART.md`, done under strand 6 or on its own.
 - **The reflection pilot** (its 3.3–3.5) and **the agent-proof registered run**
-  (`add-proved-cores` 3.1): no experiment runs before the system is complete. Both become
-  candidates for the one experiment, decided at task 7.1.
-- **No paper text**, and no model run, before task 7.
+  (`add-proved-cores` 3.1): no experiment runs before the system is complete. Both are
+  candidates for the one experiment, decided at task 0.2.
+- **Live operation of the feed-triage service.** It stays closed and the recorder stays
+  stopped. Its graph may be used as a second, model-free domain if task 0.2 chooses it
+  (design D7).
+- **From Paper 1's thesis, recorded as out of scope** (design, "Against Paper 1"): binding
+  a handle to a principal, time and the FRP semantics of signals, OS compartments and
+  CHERI, distributed ambient authority, graph and type-system evolution, and a proof of
+  the graph-to-wasm compilation.
+- **No paper text**, and no model run, before task 8.
 - **Paper 2's figures do not move** (`tests/test_paper2_figures_pinned.py`), nor Paper 5's
   once it is published.
 
 ## Impact
 
-- **Code:** `poc/trace.py` and the handles (the effect log), `poc/architect/valueflow.py`
-  and both domains' classifiers (the field table), `scripts/type_parser.py`,
-  `scripts/graph_validator.py`, `poc/handles.py`, `poc/llm.py`, `poc/sandbox/host.py`,
-  `poc/attenuate.py`, `poc/sandbox/rust/` (cores split from bodies), a `proofs/` tree, and
-  `Makefile` (opt-in `make proofs`).
+- **Code:** `poc/trace.py` and the handles (the effect log and replay),
+  `poc/architect/valueflow.py` and both domains' classifiers (the field table, control
+  dependence), `poc/contracts.py` and the implication check (the relational atom),
+  `scripts/type_parser.py`, `scripts/graph_validator.py`, `poc/handles.py`, `poc/llm.py`,
+  `poc/sandbox/host.py`, `poc/attenuate.py`, `poc/sandbox/rust/` (cores split from
+  bodies), a `proofs/` tree, a graph generator under `tests/`, and `Makefile` (opt-in
+  `make proofs`).
 - **Removes** four change directories, merged here; their text is at the tag.
-- **End condition:** strands 1–6 built and verified, `make build` green, and the
-  experiment's registration put to the author; the experiment itself may be its own change.
+- **End condition:** the strands that task 0.2 keeps are built and verified, `make build`
+  is green, and the experiment's registration is put to the author; the experiment itself
+  may be its own change.
