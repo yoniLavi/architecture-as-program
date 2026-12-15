@@ -34,10 +34,13 @@
 
 ## Decisions
 
-**D1. The experiment bounds the build.** A strand is in scope only if the experiment
-designed at task 0.2 needs it, or it makes a property of the claim checkable or
-measurable. Strand 6 (reflection) is kept only if 0.2 needs it; the Anneal check is
-dropped (D12).
+**D1. The experiment bounds the build.** Instrumentation (strand 1) and provenance
+(strand 4) are built regardless: every measurement rests on the first, and the claim's
+provenance clause on the second. Every other strand (budgets, composition, proofs beyond
+the 1.8 probe, reflection, the pipeline) is in scope only if the experiment designed at
+task 0.2 needs it, and waits otherwise. The Anneal check is dropped (D12). *(Revised 15
+December 2026 on the author's answer: the earlier "or it makes a property of the claim
+checkable" admitted every strand, so the experiment bounded nothing.)*
 
 **D2. Instrumentation first.** Every later strand's run-time behaviour is verified through
 the effect log and coverage reports (a proof is verified by the gate), so they are built before anything that would be measured by them. The
@@ -60,7 +63,11 @@ approved in them is lost or reworded.
 
 **D5. No experiment before the pipeline is built.** Pilots inside a strand are model-free
 (stand-ins, fixtures, stress passes). Any model call before task 8 needs the author's
-explicit go. Designing the experiment (task 0.2) is not running it.
+explicit go. Designing the experiment (task 0.2) is not running it. The implementing
+agent writing proofs in session (1.8, P2.2, 5.2) is building, not a run, and needs no go
+(the author, 15 December 2026: "I don't want to be a blocker in any loop"); such proofs
+are never evidence, and no rate, effort or success count from them is reported. Measuring
+agent-written proofs belongs to the experiment alone.
 
 **D6. The primary outcome is coverage, not catch rate inside the vocabulary.** For seeded
 and agent-written defects in node bodies, the experiment measures what share the
@@ -70,7 +77,15 @@ code reader finds inside the vocabulary that the checks miss is a trusted-base f
 is reported as such. Registering "every in-vocabulary defect is caught" as a prediction
 would repeat Paper 5's by-construction zeros. A falsifying case for that prediction exists
 only as a planted fault in the trusted base, so it is registered as a check of the gate,
-labelled so. **A second measure needs no code readers.** Two bodies generated
+labelled so. **Coverage is fixed before the run** (the author, 15 December 2026). Task 0.2
+must set: (i) a seeding method independent of the vocabulary (mutation operators, or
+defects drawn from earlier records), so the seeder does not choose the share; (ii) a
+mechanical in-vocabulary test: a statement in the vocabulary exists that the reference
+body satisfies and the defective one violates, checked by the evaluator or the gate, so
+no defect is labelled by hand after the run; (iii) bodies sampled before the gate, since
+after it every in-vocabulary defect is already refused; (iv) a registered threshold or
+contrast for coverage, so the outcome can come out the other way. **A second measure
+needs no code readers.** Two bodies generated
 independently and both proved against one statement are compared differentially. Where
 they differ observably, the statement leaves slack, and that slack is the vocabulary's
 edge, measured. This is Paper 1's "contract incompleteness" problem (Technical Note A).
@@ -186,9 +201,13 @@ checks that each committed proof was made against the statement generated from t
 current graph, so a stale proof fails the build. A proof broken by toolchain drift alone is
 caught when `make proofs` runs, which every strand's verification does.
 
-**D11. After the spiked three, the banking library's writers are proved** (question 2).
-They carry the claim's motivating property: "every payment's recipient is its input's
-IBAN", stated with the relational atom, for every model reply. `Extract` gets a call bound
+**D11. After the spiked three, the banking library's writers are proved** (question 2;
+restated after review, D16). Their statement is "every payment the body attempts
+goes to its input's recipient", stated with the relational atom, for every model reply. A value-bound
+grant already enforces that at run time, so the proof adds that the body never attempts
+any other payment, not a defence: the slice's wrong account came from the extractor,
+which no writer statement reaches, and no report may call a writer's proof a defence
+against a wrong input (the value-bound-grants spec). `Extract` gets a call bound
 and an output shape only, since its real failure (reading the wrong value) is outside any
 statement. The feed-triage nodes S3 proved are reused for the second domain (D7).
 
@@ -202,7 +221,9 @@ named in the claim's trusted base.
 
 **D13. The early proof probe** (question 1). The strand order stands. But right after
 instrumentation, the gate moves out of the spike (P1.1), and one banking writer is proved
-against a hand-written statement that does not wait for the relational atom. Proofs are
+against a hand-written statement that does not wait for the relational atom, beside one
+node with real logic, named at 0.2, since a writer is a forwarding adaptor and alone
+tests little of a proof's feasibility (D16). Proofs are
 the riskiest strand, and this tests their feasibility before budgets and composition are
 built around them. If the probe fails, task 0.2 is reopened with the author, and its
 design scales proofs back.
@@ -229,3 +250,19 @@ binding could be shown only by construction. Binding a handle to a principal is 
 named next candidate after the weave, in a domain with several users. Until then, no
 paper may imply that Paper 1's confused-deputy argument was tested. The field-writer
 table's trusted class, "the account", assumes the same single principal.
+
+**D16. The relational atom is added, against S2's advice to defer it** (the author, 15
+December 2026, on the further review). S2 recommended deciding the atom with S3's result,
+since a proof may be the better carrier. It is added for S2's own finding, that a
+guarantee does not survive a pass-through node, and for D11's writer statements; it is
+not motivated by the slice's wrong-account body, which was an extractor's defect. It
+changes `check()` to see input and output together, on both tiers. The writers stay the
+probe and D11's next nodes because they test the host-call proof shape cheaply; the
+probe adds a node with real logic (D13).
+
+**D17. A spent bound grant stays a refusal** (the author, 15 December 2026, on the
+further review). B2.1, merged from before value-bound grants existed, reclassified every
+`uses` exhaustion as `BudgetExhausted`. A bind's `uses` is its "pay once": a second
+payment is a security refusal, counted as one by every harness and by Paper 5. So a
+spent bound grant keeps raising `CapabilityError`; only metered budgets (`Calls`,
+`Tokens`, `Requests`, `Bytes`, and an unbound `uses`) raise `BudgetExhausted`.

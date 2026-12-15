@@ -145,6 +145,18 @@ pending):
   - coverage first, with the differential measure beside it;
   - Claude readers labelled a proxy, plus a sample the author reads;
   - banking plus the feed-triage graph, which runs without models.
+
+**A further review pass, the same day** (two read-only subagents; recorded under the
+change's task 0.1). Its defects were fixed in the change; five decisions went to the
+author, who took each recommended option:
+- the writer proofs say the body never attempts another payment, not a defence, and the
+  relational atom is recorded against S2's advice (D16);
+- coverage is fixed before the run: an independent seeding method, a mechanical
+  in-vocabulary test, bodies sampled before the gate, and a registered threshold (D6);
+- instrumentation and provenance are built regardless, and every other strand waits on
+  task 0.2 (D1);
+- a spent bound grant stays a refusal, not a budget event (D17);
+- the implementer's own proof writing needs no go and is never evidence (D5).
 - **Principals** are out of scope, said so in the claim, and are the next candidate
   change.
 

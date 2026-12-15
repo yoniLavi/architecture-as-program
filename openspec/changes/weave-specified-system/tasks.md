@@ -78,13 +78,25 @@ recorded here, before the next strand leans on it.
       run" now cites D5's exception; D15 notes the field table assumes one principal.
     *Put to the author* (decisions, not defects): D11's writer proofs and the relational
     atom; how coverage is measured; D1's scope rule; `uses` under `BudgetExhausted`;
-    whether in-session proof writing is a model call. Answers recorded below when given.
+    whether in-session proof writing is a model call.
+  - **The author's answers to the further review** (15 December 2026, questions tool):
+    1. D11 and the atom kept, restated honestly: writer proofs say the body never
+       attempts another payment, not a defence; the atom recorded against S2's advice
+       (D16); the 1.8 probe adds a node with real logic.
+    2. Coverage fixed before the run: all four parts required of 0.2 (D6).
+    3. D1: instrumentation and provenance built regardless; every other strand
+       conditional on 0.2.
+    4. A spent bound grant stays a `CapabilityError` (D17; B2.1 amended).
+    5. In-session proof writing needs no go and is never evidence (D5): "I don't want to
+       be a blocker in any loop".
 - [ ] 0.2 **Design the experiment before the build** (design D1, D6, D7, D14). Write
   `experiment.md` in this change: the domain or domains, the defect corpus (seeded defects
   by class, and how agent-written ones are drawn), the code readers and what they are
   shown, the primary outcome (coverage) and the differential measure, with what D14 leaves
   to 0.2 (the observation, inputs and second author of the differential; the trial and
-  quota estimate). For every outcome and prediction, write a model-free case where it
+  quota estimate), and coverage's four fixed parts (design D6: a seeding method
+  independent of the vocabulary, a mechanical in-vocabulary test, bodies sampled before
+  the gate, and a registered threshold or contrast). For every outcome and prediction, write a model-free case where it
   comes out the other way, or label it as holding by construction (AGENTS.md's "check of
   coverage", not to be confused with the coverage outcome). Name the experiment's own
   harness (defect seeder, reader harness, adjudication, differential runner) and its run
@@ -133,7 +145,8 @@ recorded here, before the next strand leans on it.
 - [ ] 1.8 **The early proof probe** (design D13): move the hardened gate out of the spike
   (P1.1, done here rather than in strand 5), and prove one banking writer against a
   hand-written statement that every payment's recipient and amount are its input's, for
-  every `Host`. Verify: the gate accepts it, or the obstacle is written up and put to
+  every `Host`, and one node with real logic named at 0.2 (design D16). Verify: the gate
+  accepts both, or the obstacle is written up and put to
   the author before strand 2 begins. The probe is checked by strand 5's subagents (5.9);
   1.7 covers instrumentation only.
 
@@ -147,7 +160,9 @@ recorded here, before the next strand leans on it.
   as a widening scope. Verify: a corpus case pinned to that reason class.
 - [ ] B2.1 `BudgetExhausted`, a sibling of `CapabilityError`, never its subclass. The
   `uses` counter is reclassified to raise it. Verify: a test that a spent `uses` is not
-  caught by `except CapabilityError`.
+  caught by `except CapabilityError`. *(Amended by design D17: an unbound `uses` only. A
+  spent bound grant keeps raising `CapabilityError`, with a test that a bind's second
+  payment is still counted as a refusal, and Paper 5's figure pin green.)*
 - [ ] B2.2 Backend meters for `Calls` and `Tokens`, shared down the routing chain (a
   child's meter draws on its parent's), on both tiers. Verify: a two-level composition in
   which the child exhausts the parent's meter.

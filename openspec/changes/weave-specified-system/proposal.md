@@ -63,7 +63,8 @@ by-construction zeros). The author's direction: build a complete system first, t
 experiments against it, none before. The strands depend on each other: proved call bounds
 narrow budgets, proved `ensures` let a discharged edge drop its run-time check, and the
 instrumentation is how every strand is measured. **The experiment is designed first and
-run last.** Its design (task 0.2) bounds the build: a strand it does not need waits.
+run last.** Its design (task 0.2) bounds the build: instrumentation and provenance are
+built regardless, and any other strand it does not need waits (design D1).
 
 **Why it gives the programme a failing baseline.** Without the gate, a defective node body
 ships. So the one experiment at the end measures something that can come out low: the
@@ -83,7 +84,8 @@ Then seven strands, built in this order, each verified before the next leans on 
    divergence rather than by review (this is also Paper 1's boundary event log). One table
    of who writes each field. Grant forms enumerated from the grammar, with every rewrite
    held by property tests. Coverage reports from the log.
-2. **Budgets as capability scopes** (was `add-resource-budgets`, unchanged in scope).
+2. **Budgets as capability scopes** (was `add-resource-budgets`, unchanged in scope,
+   except that a spent bound grant stays a refusal, design D17).
 3. **Contract composition along edges** (was `add-contract-composition-check`), plus **one
    relational atom form** (`out.f == in0.g`), decided by union-find over paths, still
    without a solver.
@@ -98,8 +100,11 @@ Then seven strands, built in this order, each verified before the next leans on 
 5. **Proved cores** (was `add-proved-cores`), plus:
    - **receipts**, after Anneal's: per node, what is proven, what is checked, what is
      assumed and what is not. This is the artifact a human reads instead of the code;
-   - **the banking library's writers proved** after the spiked three, with an early
-     feasibility probe right after instrumentation (design D11, D13);
+   - **the banking library's writers proved** after the spiked three, for "the body
+     never attempts any other payment" (a bind already enforces the payment at run time;
+     no defence against a wrong input is claimed), with an early feasibility probe right
+     after instrumentation on one writer and one node with real logic (design D11, D13,
+     D16);
    - **every run-time check kept**, proved or not, so a check that fires on a proved
      property exposes a trusted-base fault (design D9).
    google/anneal is not tried; a watch entry records what would change that (design D12).
