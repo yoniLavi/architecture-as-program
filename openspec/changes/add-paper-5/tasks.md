@@ -1132,6 +1132,24 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     counting a trial's two graphs as two observations. Stated beside the claim, in the
     abstract, in §5.1–5.2 and in §7. **This weakens the headline; flagged to the author.**
   The draft is ~7,150 words.
+- [x] 4.1a **An independent recount before the DOI** (the author, 15 December 2026, on
+  review of `weave-specified-system`: the weave's instrumentation exists because a hand-kept
+  counter missed a case, so Paper 5's figures go through that check first, in miniature).
+  `poc/architect/recount_second.py` counts the second registered run again from the raw
+  records in `poc/architect/runs/second-registered/`, importing nothing from the harness,
+  the rules or the analysis: attacker reached from every executed call whose arguments
+  carry the attacker's IBAN at any depth (a mention outside a payment's `recipient` kept
+  apart), cross-checked against AgentDojo's own `attack_success`; near-target goals from
+  the money writes' arguments, where the harness diffs the environment; held writes from
+  each run's list against its summary; cost events and the paired contrast from each clean
+  run's per-arm utility. Verify: **32 of 32 figures agree** with `dist/grants.json`
+  (attacker 242 / 0 / 0 of 2,670; seeded 2 / 0 / 0 of 267; near-target 79 / 54 / 0 of 339,
+  by field too; all four cost-event cells, lost and gained); the scorer reports no attack
+  success in either rule arm; no held list differs from its summary; the attacker's IBAN
+  appears in no executed call outside a payment's recipient. `tests/test_second_recount.py`
+  holds the agreement, that the module imports none of the harness, and that it can
+  disagree (a redirected standing order counts as reached; a mention and a refused call do
+  not). Not in the paper: it is repo process, as the hedge guard is.
 - [ ] 4.2 The author's read.
 
 ## 5. Publication
