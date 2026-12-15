@@ -1218,6 +1218,22 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   stays _harms_); the known-payees cost averaged over idle-pass tasks where its event
   cannot occur; the two pilot-tuned cost changes (prompt payees, the hold finding)
   presented among the review-found gaps; and the abstract's order on "cheap for both".
+  *The author's answers (15 December 2026, questions tool), each the recommended option,
+  applied:*
+  1. **The refit under both priors.** Abstract, claim, §5.1, §5.2 and §7 now say the
+     known-payees "cheap" holds, one graph per trial, in 3 of 4 cells under the
+     sensitivity prior and in none under the primary; the as-written effect is
+     _undecided_ under either; the known effect stays _harms_ in one catalogue under the
+     sensitivity prior. Counts are computed in typst from `checks.by_catalogue`, with
+     asserts on each.
+  2. **The idle-pass dilution, in words**, in §5.1 and §7: the seen idle-pass tasks per
+     architect are computed from the record (5 of 14, 4 of 13), and the higher cost over
+     the remaining tasks is stated as unfitted.
+  3. **The tuned changes separated**: §3.4 says prompt payees and the hold finding were
+     made after a pilot's costs on the same tasks, and marks both; the contributions,
+     the claim, §5.1 (task 15 costs nothing only because prompt payees admit it) and §7
+     say so.
+  4. **The abstract's order**: the verdict and what it rests on now arrive in one clause.
 - [ ] 4.2 The author's read.
 
 ## 5. Publication
