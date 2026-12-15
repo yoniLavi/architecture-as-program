@@ -21,6 +21,9 @@ recorded here, before the next strand leans on it.
        proxy, plus the author's own calibration sample; banking plus the feed-triage graph
        as a second domain run without models (D14).
     5. Principals out of scope, named in the claim; the next candidate change (D15).
+  - **Tentatively approved by the author, 15 December 2026**, pending a further review
+    pass of this change and of Paper 5 in a new session, before the author's final
+    review. Left unticked until that final review confirms it.
 - [ ] 0.2 **Design the experiment before the build** (design D1, D6, D7). Write
   `experiment.md` in this change: the domain or domains, the defect corpus (seeded defects
   by class, and how agent-written ones are drawn), the code readers and what they are

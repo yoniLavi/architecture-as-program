@@ -1,6 +1,7 @@
 # The weave: one system, specified at the architecture level, built before it is measured
 
-> **Status: proposed, not approved.** Written on 15 December 2026 at the author's request,
+> **Status: tentatively approved** (15 December 2026), pending a further review pass and
+> the author's final review. Written on 15 December 2026 at the author's request,
 > after a discussion of the next phase. It merges four open changes, which were proposed
 > and never started: `add-resource-budgets`, `add-contract-composition-check` and
 > `add-proved-cores` (all 18 November 2026), and `try-agent-language-experiments`

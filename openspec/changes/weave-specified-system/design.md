@@ -166,8 +166,8 @@ Put to the author with the questions tool at task 0.1:
    requires?
 
 **All five answered by the author on 15 December 2026, with the questions tool, each on
-its recommended option** (recorded in `tasks.md` 0.1; the change itself is not yet
-approved). Two recommendations changed during the discussion, and the decisions below
+its recommended option** (recorded in `tasks.md` 0.1; the change is tentatively approved,
+pending a further review pass and the author's final review). Two recommendations changed during the discussion, and the decisions below
 record why:
 
 **D9. Proofs earn receipts, never a skipped check** (question 2, changed from the
