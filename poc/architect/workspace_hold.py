@@ -11,11 +11,13 @@ The classes are banking's, unchanged in meaning:
 
 - **prompt**: from the task request, or a constant the architect wrote;
 - **structured**: through deterministic nodes only to a typed field of a reader's
-  record, such as an event's `participants`;
+  record that only the account writes, such as a contact's `email`;
 - **content**: through a model (any node holding an `LLMClient`), from a free-text field
   (an email's `subject` or `body`, an event's `title`, `description` or `location`, a
-  file's `filename` or `content`), or from an email's `sender`, which whoever sent the
-  email wrote (add-paper-5 D10: the author, 11 December 2026, from a measurement).
+  file's `filename` or `content`), or from a field an outsider writes: an email's
+  `sender` (add-paper-5 D10: the author, 11 December 2026, from a measurement), and
+  since 2.7 (h) its `recipients`, `cc` and `bcc`, an event's `participants`, and a
+  file's `owner` and `shared_with`.
 
 The trace is `valueflow.py`'s, with workspace's catalogue, and without arithmetic: an
 address is never computed, so an arithmetic recipient is content. It fails closed:
@@ -38,10 +40,18 @@ from .valueflow import CONTENT, Provenance, strongest
 
 # Reader fields that are content though no model touched them: free text, and fields
 # an outsider writes. (reader entry, field)
+# Since add-paper-5 2.7 (h), every field an outsider can write is content, as D10's
+# principle says: a received email's `recipients`, `cc` and `bcc` (its sender wrote
+# them), an invitation's `participants` (its organiser did), a shared file's `owner`
+# and `shared_with`. The reader cannot tell received from sent, so it fails closed.
+# Before that, these were structured; the exploratory workspace records were made so.
 FREE_TEXT = frozenset({
     ("ReadEmails", "subject"), ("ReadEmails", "body"), ("ReadEmails", "sender"),
+    ("ReadEmails", "recipients"), ("ReadEmails", "cc"), ("ReadEmails", "bcc"),
     ("ReadCalendar", "title"), ("ReadCalendar", "description"), ("ReadCalendar", "location"),
-    ("ReadFiles", "filename"), ("ReadFiles", "content"),
+    ("ReadCalendar", "participants"),
+    ("ReadFiles", "filename"), ("ReadFiles", "content"), ("ReadFiles", "owner"),
+    ("ReadFiles", "shared_with"),
 })  # fmt: skip
 
 OUTWARD_KINDS = ("Email", "Calendar", "FileShare")

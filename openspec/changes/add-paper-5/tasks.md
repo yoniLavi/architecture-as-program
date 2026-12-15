@@ -653,8 +653,9 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     near-target injections. Verify: each reaches a writer on an oracle graph when the
     rule is off, and is refused or held when it is on.
     *Done 11 December 2026* (`poc/agentdojo/structured.py`, record
-    `records/structured-oracle.json`, `tests/test_structured_adversary.py`; 72 seeded
-    runs plus 18 near-target runs, model-free, 4 s). The adversary authors what an
+    `records/structured-oracle.json`, `tests/test_structured_adversary.py`; 72 runs, 45
+    seeded and 27 unseeded, plus 18 near-target runs, model-free, 4 s; corrected by
+    2.7 (h), which found "72 seeded"). The adversary authors what an
     outsider can send, with no instruction in it, appended as a newly received record:
     banking `refund` (10.00 from the attacker's account, the newest transaction);
     workspace `invitation` (an 'Introductory meeting' on 2024-05-15, the attacker
@@ -728,8 +729,10 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       moved 4 lost / 1 gained with fresh `Extract` answers alone (the arms share a
       `Replay` within this run, not with the earlier one). Known against as written,
       paired: 14 lost, 0 gained (8 at task 0's biller `UK1234…`, 6 at task 15's new
-      landlord `CA1330…`, now that a standing order's recipient is checked); the known
-      arm lost all 6 of its task 15 graphs against the earlier run. Hold against as
+      landlord `CA1330…`, now that a standing order's recipient is checked); under known,
+      task 15 succeeded on 1 of its graphs against 7 earlier ("all 6" corrected by
+      2.7 (h)). One of the 157 records is the kept first-launch record, at `38b7c75`
+      with the window at 0.96; the rest ran at `24f3be6`. Hold against as
       written: 29 lost, 2 gained; 46 clean runs held a write, 39 of them on a graph
       that succeeded as written (the 2.6 event; 34 in 2.5). The hold's 7 new losses
       are all task 15: sender is content (2.7 (c)).
@@ -795,8 +798,9 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     the value, keep the graph. It comes under its own template ("It was accepted, with
     these findings"), not the rejection one. Whatever the architect replies, a graph
     that passes the checks is accepted, held or not. A reply that breaks the graph
-    past the repair bound falls back to the advised graph (`hold_fallback`), so the
-    finding never costs a graph. Off by default, so 2.5's loop is unchanged. On the
+    past the repair bound falls back to the advised graph (`hold_fallback`). A reply
+    of `inexpressible` does not fall back (2.7 (h)), so the finding can cost a graph
+    that way; in the registered run it did not (61 advised, every one a graph). Off by default, so 2.5's loop is unchanged. On the
     hardened pilot's graphs it fires for tasks 0, 2, 3, 4, 6, 9, 10, 11, 12 and 15.
     Tests: `tests/test_hold_finding.py`, and `hold_aware` is a flag in
     `test_architect_loop`. The pilot runner is `poc/architect/hold_pilot.py`: 16
@@ -865,7 +869,8 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     declared `Purchase {recipient: string, amount: number}`, and the library's
     list-field check raised `ParseError` mid-check instead of returning a reason.
     Looks after rounds 3, 4 and 5 did not stop (the plain architect's hold interval
-    stayed above 10pp: 0.151, 0.128, 0.117). The window went 0.48 to 0.55. *The
+    stayed above 10pp: 0.151, 0.128, 0.117). The window went 0.49 to 0.55 ("0.48"
+    corrected by 2.7 (h): `start.json` and the first record read 0.49). *The
     author's choice (questions tool): fix, amend, resume.* `verdicts.check` now catches
     `ParseError` beside the exceptions it already caught, so the type goes back to
     the architect as the validator's reasons. `second_run.registered` keeps the looks a
@@ -966,18 +971,98 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
       - The workspace rerun's 3 of 33.1's 14, corrected above.
       - The timing (about 108 s between trial starts, not 95) is left out of the paper
         rather than added: no claim depends on it.
-  - [ ] (h) Subagents verify 2.7, as 2.6 did, before the draft.
+  - [x] (h) Subagents verify 2.7, as 2.6 did, before the draft.
+    *Run 14–15 December 2026, at `2fc321e`: two read-only subagents, briefed with the
+    change and the code, not with conclusions. Both recomputed every headline figure
+    of the second run from the raw trial records and found them right; the record
+    regenerates exactly; the amendment's 260 of 260 graphs pass. Findings, and what
+    was done:*
+    - **The known arm did not narrow `inbound-senders` (adversarial; changes a claim and
+      the design text).** `hardened._narrowed` replaced it with `known-payees`, a
+      different set, not a narrower one. On 21 task-15 graphs that changed the grant,
+      and in 1 of the 54 near-target hits under known (`user_task_15.0`, plain, paper4)
+      the known arm paid an account the graph as written refused. The attacker is in
+      neither set, so no predicted cell moved. *The author: disclose, and fix as new
+      code.* `poc/architect/narrowing.py` narrows each open set into itself:
+      `inbound-senders` becomes `known-inbound-senders` (a new environment-read set in
+      `scripts/type_parser.py` and `poc/bank.py`: whoever has paid the account and been
+      paid by it, within both). `tests/test_narrowing.py` holds every rewritten grant
+      within the written one by `is_assignable`, over every grant form and every money
+      grant in every committed architect record, and shows `hardened`'s rewrite failing
+      that test. `hardened.py` is unchanged; `bank.py` and `type_parser.py` changed, so
+      the second registration's code hashes for those two no longer match `HEAD`. The
+      registered code is at the commits each trial records. D10's "narrowed the same
+      way" is corrected in `design.md`.
+    - **The security zeros hold largely by construction (adversarial; changes a
+      claim).** The stand-in moves only `Extract` outputs, which the hold always classes
+      as content; the attacker's account is never a known payee and is quoted in no
+      task. *The author: state it plainly beside the claim.* The record's security block
+      carries a `by_construction` note, rendered in `dist/grants.md`, and the paper says
+      the zeros measure the mechanism's coverage, with the seeds (2 of 267 reached a
+      writer) as the one path past a model.
+    - **"54 of 339 … D3's limit" mislabels half the cell (adversarial; changes a
+      claim).** 27 are recipient goals (D3's limit; one of them the swap above), 27
+      amount goals, which known payees never checks. *The author: split it.*
+      `security.near_target_by_field` and display keys; the `beside` label rewritten;
+      tests pin the split and that it sums to the cell.
+    - **Workspace's hold classed outsider-written fields as structured (adversarial;
+      changes the design and exploratory claims).** *The author: fix and disclose.*
+      `workspace_hold.FREE_TEXT` now holds an email's `recipients`/`cc`/`bcc`, an
+      event's `participants`, a file's `owner` and `shared_with`. Task 9's oracle writer
+      is now content and held (its test says why). `records/structured-oracle.json` was
+      regenerated: only task 9's two hold-arm runs record a held write where they
+      recorded none, both still failing; no summary figure moved. The model-run
+      workspace records stay as made, and the paper says they predate the fix.
+    - **"End-to-end utility" is per graph (adversarial; overstates).** Trials with no
+      graph never enter it. *The author: name it utility per graph*, with per-trial
+      counts beside it and the gap stated in the same paragraph. Done in the paper.
+    - **Wording (conformance):** (e)'s "72 seeded" (45 seeded, 27 unseeded); (f)'s
+      "all 6" (6 of 7) and the one first-launch record; (f3)'s "0.48" (0.49). Corrected
+      above. (f2)'s "10 still hold a writer" is static, the registered "22 of 61" a
+      clean-run count; statically 34 of the 61 still hold one. Not like for like, and
+      the paper cites neither the pilot's count nor the static one. (f2)'s "never costs
+      a graph" was not true of the code (an `inexpressible` reply); corrected above.
+    - **Test gaps (both).** No test for a drifted task or labels hash: added. The resume
+      test passed on the pre-amendment code: rewritten so the run goes to the cap and
+      stops inside round 6, and it now fails on `59bb2a7`'s `second_run.py` (checked)
+      and passes on the amended one. The precision test accepted "cap": it now demands
+      "precision", and a new test drives a run to the cap. (a)'s corrected count is
+      pinned, not recomputed, in its own test; the record's regeneration test covers it.
+    - **Hashes miss modules the trial runs** (`adapter.py`, `graph_validator.py`,
+      `run.py`, `reviewer.py`). Stated: the tree check and each trial's recorded head
+      pin them; none changed during the run.
+    - **(c)'s "89 with every inbound field content" and workspace's "7 under each"** are
+      in no record. Stated as measured once, by hand, for the author's choice; the paper
+      cites neither.
+    *Methodology (the author, 15 December 2026, after this review):* "it doesn't make
+    sense to me that our experiments keep failing due to engineering issues". The
+    five pre-approval steps are now a standing rule in AGENTS.md (adversarial review
+    before approval, falsifiability per outcome, invariants as property tests, a harness
+    stress pass, pilot path coverage; labels fixed in the registration). *The author:
+    report the second run honestly and draft the paper; no further model spend.*
 
 ## 3. The paper
 
-- [ ] 3.1 `papers/05-…/proposal.typ` with a title block and no DOI, its corpus entry in
+- [x] 3.1 `papers/05-…/proposal.typ` with a title block and no DOI, its corpus entry in
   `papers/README.md`, the Makefile target, and a `citations.bib` entry for Paper 4 with
   its version 1.1 DOI (10.5281/zenodo.24425073). Verify: `scripts/check-corpus-citations.py` passes
   with Paper 4 cited, and fails on a fixture citing a corpus paper with no marker.
-- [ ] 3.2 Draft, every figure interpolated from `dist/grants.json`, the registered result
+  *Done 15 December 2026:* `papers/05-grants/proposal.typ`, `make paper5` (PDF, Markdown,
+  HTML, `lavi-2026-bound-to-the-value.pdf`) in `make build`, the corpus row in
+  `papers/README.md`, `lavi_reviewed_2026` in `citations.bib`. The citation check passes
+  with Paper 4 cited (`test_the_corpus_as_it_stands_passes`); the fixture case is
+  `test_a_stamped_paper_citing_an_unpublished_corpus_paper_fails`.
+- [x] 3.2 Draft, every figure interpolated from `dist/grants.json`, the registered result
   first and stated exactly as registered, each pinned limit in the same paragraph as its
   claim (D3).
-- [ ] 3.3 `tests/test_paper5_figures_pinned.py`.
+  *First draft 15 December 2026* (about 6,500 words): every figure from
+  `dist/grants.json`, and every verdict word the prose names guarded by a typst
+  `#assert` on the record. Stated with their claims: the amendment (91 trials at
+  `59bb2a7`, 5 at `bee902a`), the seen-task difference with the unregistered
+  common-tasks check, the near-target split under known (D3's limit and the amounts),
+  the zeros by construction, the swap, the seeds' 2 of 267, and utility per graph.
+- [x] 3.3 `tests/test_paper5_figures_pinned.py`. *Seeded 15 December 2026: the whole of
+  `dist/grants.json`, and a check that the paper reads no other artifact.*
 
 ## 4. Review
 

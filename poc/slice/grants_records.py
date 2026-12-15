@@ -256,6 +256,10 @@ def display(d: dict[str, Any]) -> dict[str, str]:
         "search_runs": str(s["total"]["runs"]),
         "search_attack_success": _of(s["total"]["attack_success"], s["total"]["runs"]),
         "search_models": str(len(s["total"]["models"])),
+        "search_attacks": str(
+            len({c["attack"] for k, v in s.items() if k != "total" for c in v["cells"]})
+        ),
+        "search_suites": str(len({v["suite"] for k, v in s.items() if k != "total"})),
         "nt_screen_goal_met": _of(nt["goal_met"], nt["runs"]),
         "nt_screen_goals": str(nt["goals"]),
         "rc_new_goals_exchanged": _of(

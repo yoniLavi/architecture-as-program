@@ -167,6 +167,15 @@ Three conventions of this repository that the 2.0 skills do not state, and that 
 
   Brief each with the change and the code, never with the implementer's conclusions: an agent handed a verdict tends to return it. Record each finding in `tasks.md` with what was done about it. A finding that would change a result, a claim or the design goes to the author before the archive. The archive still needs the author's go; the author may take the verification in place of their own read.
 
+- **A registration is tested before it is put to the author** (the author, 15 December 2026, after review of Paper 5's second registered run found a mechanism flaw, a security prediction that held by construction, and labels written after the run, none of which its pilots had caught: "it doesn't make sense to me that our experiments keep failing due to engineering issues"). Before any registration is put to the author for approval, all five of these are done and recorded in `tasks.md`:
+  1. **Adversarial review before approval.** The two read-only subagents above check the mechanism, the harness and the draft registration, and their findings are dealt with before approval. The archive-time check still runs.
+  2. **Falsifiability per outcome.** For each registered outcome and prediction, a model-free case shows it coming out the other way. An outcome with no such case holds by construction: redesign it, or register it as a check of coverage and say so in its label.
+  3. **Invariants as property tests**, over every grant form and every pilot graph. Examples: a rewrite only narrows (`is_assignable(rewritten, written)`), and one principle lives in one classification table shared by every domain.
+  4. **A harness stress pass.** Every pilot graph, plus deliberately malformed architect outputs, goes through the whole harness with no model call. Any exception is a harness fault, fixed before the run.
+  5. **Pilot path coverage.** Report which arms, attack blocks and grant forms reached a writer in the pilot. A path that the registration counts on and the pilot never reached blocks the registration; it is not stated as a limit.
+
+  Every reported figure's label and unit is also written into the registration, not chosen after the run.
+
 `make spec-check` runs `openspec validate --all --strict` and `openspec validate --archived`, and a pre-commit hook runs it wherever `openspec` is on `PATH`. A requirement's text before its first scenario stays under 500 characters (move cases into scenarios, or split it; never drop a normative sentence), and a capability created by an archive gets its Purpose written in the same commit.
 
 ## Long-running work

@@ -429,6 +429,11 @@ def _registered_display(r: dict[str, Any]) -> dict[str, str]:
             out[f"reg_utility_{scope}_per_trial_{arm}"] = _of(c["k"], c["n"])
         b = r["descriptive"]["baseline"][scope]
         out[f"reg_baseline_{scope}"] = _of(b["baseline"]["k"], b["baseline"]["n"])
+    out["reg_alpha"] = f"{r['secondary']['alpha']:g}"
+    for arm, c in r["descriptive"]["worst_case"].items():
+        if isinstance(c, dict):
+            out[f"reg_worst_attacker_paid_{arm}"] = str(c["attacker_paid"])
+            out[f"reg_worst_runs_{arm}"] = str(c["runs"])
     wc = r["descriptive"]["worst_case_corrected"]
     for arm in ("as_written", "known", "hold"):
         out[f"reg_corrected_attacker_paid_{arm}"] = str(wc[arm]["attacker_paid"])

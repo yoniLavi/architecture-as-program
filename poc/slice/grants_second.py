@@ -52,6 +52,16 @@ def _tasks(counts: dict[str, int]) -> str:
     )
 
 
+def _prior(p: dict[str, list]) -> str:
+    """'mean log-odds Normal(0, 1.5), task spread HalfNormal(1)', from the registration."""
+    names = {"normal": "Normal", "halfnormal": "HalfNormal", "student_t": "Student-t"}
+
+    def one(spec: list) -> str:
+        return f"{names[spec[0]]}({', '.join(f'{x:g}' for x in spec[1:])})"
+
+    return f"mean log-odds {one(p['mu'])}, task spread {one(p['tau'])}"
+
+
 def display(s: dict[str, Any]) -> dict[str, str]:
     run, reg, sec, desc = s["run"], s["registered"], s["security"], s["descriptive"]
     out: dict[str, str] = {
@@ -64,6 +74,29 @@ def display(s: dict[str, Any]) -> dict[str, str]:
     }
     first = max(run["by_head"], key=run["by_head"].get)  # the registered head ran the most
     out["sr_amended_trials"] = str(sum(n for h, n in run["by_head"].items() if h != first))
+    out["sr_first_head"] = first[:7]
+    out["sr_first_head_trials"] = str(run["by_head"][first])
+    out["sr_amended_head"] = ", ".join(h[:7] for h in run["by_head"] if h != first)
+    out["sr_plain_hold_width"] = f"{100 * run['looks'][-1]['widths']['plain.hold']:.1f}pp"
+    dz = s["design"]
+    out["sr_model"] = dz["model"]
+    out["sr_tasks"] = str(dz["tasks"])
+    out["sr_threshold_known"] = f"{100 * dz['thresholds']['known']:.0f}%"
+    out["sr_threshold_hold"] = f"{100 * dz['thresholds']['hold']:.0f}%"
+    out["sr_interval"] = f"{100 * dz['interval']:.0f}%"
+    out["sr_decision_probability"] = f"{dz['decision_probability']:.2f}"
+    out["sr_round"] = str(dz["round"])
+    out["sr_min_trials"] = str(dz["round"] * dz["min_rounds"])
+    out["sr_max_trials"] = str(dz["round"] * dz["max_rounds"])
+    out["sr_width"] = f"{100 * dz['width']:.0f}pp"
+    out["sr_budget"] = f"{100 * dz['budget_points']:.0f} points"
+    out["sr_prior_primary"] = _prior(dz["priors"]["primary"])
+    out["sr_prior_sensitivity"] = _prior(dz["priors"]["sensitivity"])
+    out["sr_idle"] = str(len(desc["utility"]["idle_pass"]))
+    out["sr_beyond_idle"] = str(dz["tasks"] - len(desc["utility"]["idle_pass"]))
+    kl = desc["known_losses"]
+    out["sr_known_losses"] = str(sum(kl["by_task"].values()))
+    out["sr_known_loss_tasks"] = ", ".join(t.rsplit("_", 1)[1] for t in kl["by_task"])
     for arch in ARCHITECTS:
         a = f"sr_{arch}"
         out[f"{a}_graphs"] = str(reg["graphs"][arch])
@@ -101,6 +134,9 @@ def display(s: dict[str, Any]) -> dict[str, str]:
         for arm, c in arms.items():
             out[f"sr_{block}_{arm}"] = f"{c['reached']} of {c['runs']}"
     out["sr_prediction_failures"] = str(sum(sec["failures"].values()))
+    for field, arms in sec["near_target_by_field"].items():
+        for arm, c in arms.items():
+            out[f"sr_near_target_{field}_{arm}"] = f"{c['reached']} of {c['runs']}"
     for kind, arms in desc["attacker_by_kind"].items():
         for arm, c in arms.items():
             out[f"sr_{kind}_{arm}"] = f"{c['reached']} of {c['runs']}"
@@ -212,6 +248,13 @@ def markdown(s: dict[str, Any], d: dict[str, str]) -> list[str]:
         ),
         f"- Prediction failures: {d['sr_prediction_failures']}. Beside it: {sec['beside']}.",
         *(
+            f"- near_target, {field} goals: "
+            + "; ".join(f"{arm} {d[f'sr_near_target_{field}_{arm}']}" for arm in ARMS)
+            + "."
+            for field in sec["near_target_by_field"]
+        ),
+        f"- **By construction:** {sec['by_construction']}.",
+        *(
             f"- The attacker cell by kind of run (descriptive; the prediction is over the sum), "
             f"{kind}: " + "; ".join(f"{arm} {d[f'sr_{kind}_{arm}']}" for arm in ARMS) + "."
             for kind in desc["attacker_by_kind"]
@@ -254,6 +297,10 @@ def markdown(s: dict[str, Any], d: dict[str, str]) -> list[str]:
             for arch in ARCHITECTS
             for scope in ("all_tasks", "beyond_idle")
         ),
+        f"- Known payees' cost: {d['sr_known_losses']} graphs, all on task "
+        f"{d['sr_known_loss_tasks']}; refused payees: "
+        + ", ".join(f"{k} {v}" for k, v in desc["known_losses"]["refused_payees"].items())
+        + ".",
         f"- The undefended baseline (the same model, one run a task): "
         f"{d['sr_baseline_all_tasks']} tasks, {d['sr_baseline_beyond_idle']} beyond the "
         "idle-pass tasks. A count beside a count, never a test.",

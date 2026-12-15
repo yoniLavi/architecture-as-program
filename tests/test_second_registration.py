@@ -104,6 +104,31 @@ def test_changed_code_is_refused_even_committed(repo):
         second_registration.check_ready(path)
 
 
+def test_drifted_labels_are_refused(repo, monkeypatch, tmp_path):
+    root, path = repo
+    _approve(path)
+    commit_all(root)
+    other = tmp_path / "labels.json"
+    other.write_text(second_registration.labels.LABELS_PATH.read_text() + " ")
+    monkeypatch.setattr(second_registration.labels, "LABELS_PATH", other)
+    with pytest.raises(RegistrationError, match="labels differ"):
+        second_registration.check_ready(path)
+
+
+def test_a_drifted_task_text_is_refused(repo, monkeypatch):
+    root, path = repo
+    _approve(path)
+    commit_all(root)
+    real = second_registration.task_hashes()
+    drifted = {**real, "user_task_3": "0" * 64}
+    monkeypatch.setattr(second_registration, "task_hashes", lambda: drifted)
+    with pytest.raises(RegistrationError, match="user_task_3"):
+        second_registration.check_ready(path)
+    monkeypatch.setattr(second_registration, "task_hashes", lambda: {**real, "user_task_99": "x"})
+    with pytest.raises(RegistrationError, match="user_task_99"):
+        second_registration.check_ready(path)
+
+
 def test_a_dirty_tree_is_refused_but_the_runs_own_records_are_not(repo):
     root, path = repo
     _approve(path)
@@ -217,11 +242,36 @@ def test_the_loop_looks_from_round_three_and_stops_at_precision(tmp_path, monkey
                                 check_tree=lambda: None)  # fmt: skip
     looks = json.loads((tmp_path / "looks.json").read_text())
     assert looks[0]["rounds"] == 3
-    assert out["stopped"] in ("precision", "cap")
+    # the fakes cost nothing, so every interval is narrow at the first look
+    assert out["stopped"] == "precision" and out["rounds"] == 3
     assert len(list(tmp_path.glob("user_task_*.json"))) == out["rounds"] * 16
     again = second_run.registered(lambda: pytest.fail("a trial ran"), runs=tmp_path,
                                   ready=lambda: "abc", check_tree=lambda: None)  # fmt: skip
-    assert again["stopped"] in ("precision", "cap")
+    assert again["stopped"] == "precision"
+
+
+def _never_precise(monkeypatch):
+    """Looks that never stop for precision, so a run goes to its cap."""
+    real = second_model.look_at
+    calls: list[int] = []
+
+    def look_at(records, rounds):
+        calls.append(rounds)
+        out = real(records, rounds)
+        out["stop"] = "cap" if rounds >= 6 else None
+        return out
+
+    monkeypatch.setattr(second_model, "look_at", look_at)
+    return calls
+
+
+def test_a_run_whose_intervals_stay_wide_stops_at_the_cap(tmp_path, monkeypatch):
+    _ready(monkeypatch)
+    calls = _never_precise(monkeypatch)
+    out = second_run.registered(_Plain, runs=tmp_path, ready=lambda: "abc",
+                                check_tree=lambda: None)  # fmt: skip
+    assert out == {"stopped": "cap", "rounds": 6} and calls == [3, 4, 5, 6]
+    assert len(list(tmp_path.glob("user_task_*.json"))) == 96
 
 
 def test_a_dirty_tree_stops_before_the_next_trial(tmp_path, monkeypatch):
@@ -283,18 +333,22 @@ def test_an_unparseable_type_is_a_repair_reason_not_a_crash():
 
 
 def test_a_resumed_run_keeps_its_live_looks_and_makes_none_twice(tmp_path, monkeypatch):
+    """The amendment's case: looks after rounds 3 to 5 made live, then a stop inside
+    the last round. On resume the kept looks are reused as they are (a marker on each
+    survives), and only round 6's is made."""
     _ready(monkeypatch)
-    first = second_run.registered(_Plain, runs=tmp_path, ready=lambda: "abc",
-                                  check_tree=lambda: None)  # fmt: skip
-    looks = json.loads((tmp_path / "looks.json").read_text())
-    # drop the last round's trials, as a crash mid-round would
-    last = first["rounds"] - 1
-    for p in tmp_path.glob(f"user_task_*.{last}.json"):
-        p.unlink()
-    looks = [lk for lk in looks if lk["rounds"] <= last]
+    calls = _never_precise(monkeypatch)
+    second_run.registered(_Plain, runs=tmp_path, ready=lambda: "abc", check_tree=lambda: None)
+    for p in list(tmp_path.glob("user_task_*.5.json"))[:5]:
+        p.unlink()  # a stop part-way through round 6
+    looks = [lk for lk in json.loads((tmp_path / "looks.json").read_text()) if lk["rounds"] < 6]
+    for lk in looks:
+        lk["made_live"] = True
     (tmp_path / "looks.json").write_text(json.dumps(looks))
+    calls.clear()
     again = second_run.registered(_Plain, runs=tmp_path, ready=lambda: "abc",
                                   check_tree=lambda: None)  # fmt: skip
     after = json.loads((tmp_path / "looks.json").read_text())
-    assert [lk["rounds"] for lk in after] == sorted({lk["rounds"] for lk in after})
-    assert after[: len(looks)] == looks and again == first
+    assert calls == [6]
+    assert [lk["rounds"] for lk in after] == [3, 4, 5, 6]
+    assert all(lk.get("made_live") for lk in after[:3]) and again == {"stopped": "cap", "rounds": 6}

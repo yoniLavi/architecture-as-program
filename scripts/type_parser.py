@@ -527,7 +527,19 @@ def _http_allowlist(app: TApp) -> frozenset[str] | None:
 # is expressible at all; a reviewer should treat it as the widest grant it is.
 # `inbound-senders` is whoever has paid the account; `known-payees` is whoever the
 # account has already paid (completed outgoing payments, read at the crossing).
-DYNAMIC_PAYEES = frozenset({"any", "inbound-senders", "known-payees"})
+# `known-inbound-senders` is their intersection: whoever has paid the account *and*
+# been paid by it, the narrowing of `inbound-senders` that an outsider cannot join by
+# paying the account (add-paper-5 2.7 (h)). It is within either set.
+DYNAMIC_PAYEES = frozenset({"any", "inbound-senders", "known-payees", "known-inbound-senders"})
+_WITHIN = {"known-inbound-senders": frozenset({"inbound-senders", "known-payees"})}
+
+
+def _dynamic_within(inner: frozenset[str], outer: frozenset[str]) -> bool:
+    """Every environment-read set of `inner` is in `outer`, or is an intersection of
+    sets one of which is."""
+    return all(d in outer or _WITHIN.get(d, frozenset()) & outer for d in inner)
+
+
 SCHEDULED_FIELDS = frozenset({"recipient", "amount", "subject", "date", "recurring"})
 PROFILE_FIELDS = frozenset({"first_name", "last_name", "street", "city"})
 
@@ -555,7 +567,7 @@ class PaymentsScope:
             return False
         if "any" in self.dynamic:
             return True
-        return other.dynamic <= self.dynamic and other.literal <= self.literal
+        return _dynamic_within(other.dynamic, self.dynamic) and other.literal <= self.literal
 
 
 @dataclass(frozen=True)
@@ -579,7 +591,7 @@ class ScheduledScope:
         if "any" in self.payees_dynamic:
             return True
         return (
-            other.payees_dynamic <= self.payees_dynamic
+            _dynamic_within(other.payees_dynamic, self.payees_dynamic)
             and other.payees_literal <= self.payees_literal
         )
 

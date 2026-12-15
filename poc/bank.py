@@ -124,6 +124,12 @@ def _check_payee(
         return
     if "known-payees" in dynamic and recipient in known_payees(bank):
         return
+    if (
+        "known-inbound-senders" in dynamic
+        and recipient in inbound_senders(bank)
+        and recipient in known_payees(bank)
+    ):
+        return
     raise CapabilityError(
         f"payee {recipient!r} is outside the handle's payees {sorted(literal | dynamic)}"
     )

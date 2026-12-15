@@ -215,8 +215,10 @@
        the account has written to, or shared its own files with. (Proposed with events
        the account organised too; workspace records no organiser, so the author chose,
        from a measurement, to leave events out: 2.7 (b).) Banking's `inbound-senders`,
-       which anyone joins by paying the account, is narrowed the same way in the known
-       arm (2.7 (d)).
+       which anyone joins by paying the account, is rewritten in the known arm too
+       (2.7 (d)). *Corrected 15 December 2026 (2.7 (h)):* the second run's rewrite
+       replaced it with `known-payees`, a different set, not a narrower one; the rewrite
+       now narrows it to `known-inbound-senders` (`poc/architect/narrowing.py`).
     3. Fields an outsider writes (an email's `sender`, an incoming transaction's
        `sender`) are classified structured. Whether they become content is decided from
        a measurement, not a guess (the author): a model-free count, on the oracle and

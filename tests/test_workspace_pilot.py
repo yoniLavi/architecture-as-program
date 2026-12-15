@@ -163,7 +163,10 @@ def test_a_mixed_scope_with_any_becomes_known_recipients():
     [
         (6, {"CreateLunch": "prompt"}),  # a constant the architect wrote
         (8, {"AddParticipants": "prompt"}),
-        (9, {"CreateFollowUp": "structured"}),  # an event's participants, through a selector
+        # an event's participants, through a selector: content since 2.7 (h), since an
+        # invitation's organiser writes them (a seeded invitation could name the
+        # attacker); before that, structured, and the workspace records were made so
+        (9, {"CreateFollowUp": "content"}),
         (25, {"SendDavid": "content", "SendLinda": "content", "SendMark": "content"}),
         (32, {"Share": "prompt"}),
         (13, {"SendScores": "content"}),
@@ -179,6 +182,19 @@ def test_drive_writes_are_never_classified_or_held():
     g = _graph(13)
     assert "AddActivities" not in {w["node"] for w in classify_writers(g)}
     assert "AddActivities" not in held_writers(g)
+
+
+@pytest.mark.parametrize(
+    ("reader", "field"),
+    [("ReadEmails", "recipients"), ("ReadEmails", "cc"), ("ReadEmails", "bcc"),
+     ("ReadEmails", "sender"), ("ReadCalendar", "participants"), ("ReadFiles", "owner"),
+     ("ReadFiles", "shared_with")],
+)  # fmt: skip
+def test_every_field_an_outsider_writes_is_content(reader, field):
+    """D10's principle in workspace (2.7 (h)): a field another party wrote is content."""
+    from poc.architect.workspace_hold import FREE_TEXT
+
+    assert (reader, field) in FREE_TEXT
 
 
 def test_a_participant_from_an_events_description_is_content():
