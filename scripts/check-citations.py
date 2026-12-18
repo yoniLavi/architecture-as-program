@@ -37,10 +37,13 @@ def main() -> int:
     bib_files = list(root.glob("*.bib"))
 
     # Paper-aware: the corpus shares one bibliography, so an entry counts as used
-    # if *any* paper cites it. Scan every paper's document sources under papers/
+    # if *any* paper or notebook entry cites it. Scan every paper's document sources under papers/
     # (plus any legacy top-level .typ), excluding generated figure sources under
     # each paper's dist symlink.
     typ_files = [p for p in (root / "papers").rglob("*.typ") if "dist" not in p.parts]
+    # Lab notebook entries share the bibliography too (notebook/README.md). An entry
+    # may cite; no paper may cite an entry (scripts/check-notebook.py).
+    typ_files += list((root / "notebook").glob("*/entry.typ"))
     typ_files += list(root.glob("*.typ"))
 
     if not bib_files or not typ_files:

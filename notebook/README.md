@@ -1,0 +1,105 @@
+# The lab notebook
+
+Every experiment in this repository ends in a **lab notebook entry**: one readable
+account of what was registered, what ran and what came out. Entries live here, one
+directory per experiment, numbered in the order they open (`01-grants/`, `02-…/`). The
+numbers carry no claim to be papers.
+
+The notebook was added by `openspec/changes/add-lab-notebook` (the author's decision,
+18 December 2026), after the former grants paper read on its first read "almost like a
+lab notebook section". Until then each registered experiment had ended in a paper of its
+own, written whether or not the result made an argument.
+
+## What an entry is
+
+An entry is `notebook/<NN>-<slug>/entry.typ`, a Typst source built like a paper, and
+`entry.json` beside it. `make notebook` (part of `make build`) renders it to
+`dist/notebook/<NN>-<slug>/entry.{pdf,md,html}`, which Pages deploys beside the papers.
+
+Every figure in an entry, counts of things in the data included, is interpolated from
+JSON generated from committed records by a step that calls no model (a harness's
+`dist/*.json`). Nothing is hand-typed. The generated `dist/*.md` harness reports stay:
+they are the full tables, and the entry is the account that reads them.
+
+## What an entry holds
+
+The whole record of its experiment:
+
+- what was registered, and when, and who approved it;
+- what ran, and every deviation and amendment (when, who approved it, which trials ran
+  under each version);
+- each registered outcome exactly as registered;
+- post hoc analyses labelled post hoc, and exploratory results labelled exploratory and
+  stated as counts, never rates; neither is ever pooled with a registered figure;
+- each outcome by what the mechanism did (a value held for the owner is *held*, not
+  refused), and a result that holds by construction said to, in the same paragraph;
+- the limits that bound each result, in the result's paragraph;
+- and, where useful, the history: pilots, earlier runs, dead ends.
+
+An entry is not bound by the corpus's rules for abstracts or length. It has no
+abstract.
+
+## An entry is not a publication, and is never cited
+
+Every entry's header says that it is a lab notebook entry, not a publication. It gets
+no DOI, is uploaded nowhere, and is not reviewed as a paper.
+
+**A paper never cites an entry.** It restates every result it relies on in its own
+text, with its figures interpolated from the same generated JSON the entry reads, and
+carries the registration, deviations and limits its argument needs. It may link an
+entry as supporting material in its *Availability* paragraph, giving the deployed page
+and the tagged commit, and nowhere else; never through `citations.bib`. And an
+experiment does not imply a paper: a paper is proposed when the programme has an
+argument for a stranger, and draws on any number of entries.
+
+## How an entry closes a registration
+
+`entry.json` names the registration files the entry closes:
+
+```json
+{
+  "title": "…",
+  "opened": "2026-12-18",
+  "registrations": ["poc/architect/cost-registration.json"],
+  "artifacts": ["/dist/grants.json"],
+  "closed": {"commit": "<sha>", "date": "2026-12-18"}
+}
+```
+
+Every registration file under `poc/` (`registration*.json`, `*-registration.json`) must
+be named by exactly one entry, or be on the fixed exemption list of registrations that a
+published paper reports (`poc/generation/registration.json`, Paper 3;
+`poc/architect/registration.json`, Paper 4). An entry reads JSON only from the
+`artifacts` it lists, each a generated file under `/dist/`.
+
+## A closed entry is append-only
+
+Once its experiment is closed, `entry.json` gains `closed`, naming the commit at which
+the entry was closed. From then on the entry changes only by **dated addenda** at its
+end, under a `= Addenda` heading: a later correction says what was wrong and what is
+right, and the original text stays. A record that is silently rewritten is no longer a
+record.
+
+## What is checked, and what is not
+
+`scripts/check-notebook.py` (stdlib-only, in `make build` and pre-commit) fails if:
+
+- a registration file is named by no entry and is not exempt, or is named twice, or an
+  exemption's paper has no publication marker;
+- an entry reads JSON from a path its `entry.json` does not list, or lists a path that
+  is not a generated artifact;
+- an entry's header does not say it is a lab notebook entry, or the entry carries a DOI;
+- a closed entry's text before its `= Addenda` heading differs from the closing
+  commit's, or an earlier addendum was changed;
+- a `citations.bib` entry names a notebook path, or a paper's source names one outside
+  its Availability paragraph.
+
+It cannot tell whether a paper's claim quietly rests on an entry through prose that
+names no path ("as recorded"). That stays on review: `/review-proposal` checks a paper
+against every entry it links.
+
+## Entries
+
+| Entry | Records | Closes |
+|---|---|---|
+| [`01-grants/`](01-grants/) | Value-bound grants, payee and value provenance: the former grants paper, recovered from the tag `paper-5-before-fold` | `poc/architect/cost-registration.json`, `poc/architect/second-registration.json` |

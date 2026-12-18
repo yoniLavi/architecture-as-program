@@ -110,9 +110,21 @@ UI_FIGS := $(addprefix $(DIST)/ui/,$(UI_FIGS_USED))
 # dist/papers/02-demonstrator/ (see README).
 ALIASES := $(DIST)/proposal.pdf $(DIST)/proposal.md $(DIST)/proposal.html
 
-.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft aliases api ui ui-check ui-e2e spec-check
+# ── Lab notebook ─────────────────────────────────────────────────────
+# One entry per experiment (notebook/README.md, `add-lab-notebook`): notebook/<id>/entry.typ,
+# built like a paper into dist/notebook/<id>/entry.{pdf,md,html}. An entry is not a
+# publication and no paper cites one (scripts/check-notebook.py). Its figures come from
+# the generated artifacts its entry.json lists ("/dist/…", read root-absolutely, as the
+# papers do); every entry is rebuilt when any listed artifact changes.
+NB_SRC  := $(wildcard notebook/*/entry.typ)
+NB_IDS  := $(patsubst notebook/%/entry.typ,%,$(NB_SRC))
+NB_OUT  := $(DIST)/notebook
+NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
+NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-build: validate-graphs check-freeze check-hedges check-corpus-citations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 aliases
+.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check
+
+build: validate-graphs check-freeze check-hedges check-corpus-citations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
 
 grammar: $(DIST)/grammar.md
@@ -140,6 +152,7 @@ paper2-draft: $(P2_DRAFT_DOCS) $(P2_DRAFT)/$(P2_RECORD_PDF)
 paper3-draft: $(P3_DRAFT_DOCS) $(P3_DRAFT)/$(P3_RECORD_PDF)
 paper4: $(P4_SERVED) $(P4_OUT)/proposal.pdf
 paper4-draft: $(P4_DRAFT_DOCS) $(P4_DRAFT)/$(P4_RECORD_PDF)
+notebook: $(NB_DOCS)
 aliases: $(ALIASES)
 
 # Grammar card — built from scripts/type_parser.py and the canonical
@@ -411,6 +424,33 @@ $(P4_DRAFT)/proposal.html: $(P4_DIR)/proposal.typ citations.bib $(P4_DATA) scrip
 		-o $@
 	$(PY) scripts/clean-html.py $@
 	cp scripts/proposal.css $(P4_DRAFT)/
+
+# ── Lab notebook entries ────────────────────────────────────────────
+# The paper rules' flags and filter. No figures of their own yet; the HTML needs only
+# the stylesheet beside it. A PDF/A standard is not set: an entry is not deposited.
+$(NB_OUT)/%/entry.pdf: notebook/%/entry.typ notebook/%/entry.json citations.bib $(NB_DATA)
+	@mkdir -p $(@D)
+	$(TYPST) $< $@ --root $(ROOT)
+
+$(NB_OUT)/%/entry.md: notebook/%/entry.typ notebook/%/entry.json citations.bib $(NB_DATA) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/clean-markdown.py
+	@mkdir -p $(@D)
+	pandoc $< -f typst -t markdown --wrap=none \
+		-M keep-centred-notes=true \
+		--lua-filter=scripts/resolve-crossrefs.lua \
+		--citeproc --bibliography=citations.bib --csl=scripts/ieee.csl \
+		-o $@
+	$(PY) scripts/clean-markdown.py $@
+
+$(NB_OUT)/%/entry.html: notebook/%/entry.typ notebook/%/entry.json citations.bib $(NB_DATA) scripts/resolve-crossrefs.lua scripts/ieee.csl scripts/proposal.css scripts/clean-html.py
+	@mkdir -p $(@D)
+	pandoc $< -f typst -t html --standalone --wrap=none \
+		-M keep-centred-notes=true \
+		--lua-filter=scripts/resolve-crossrefs.lua \
+		--citeproc --bibliography=citations.bib --csl=scripts/ieee.csl \
+		--css=proposal.css \
+		-o $@
+	$(PY) scripts/clean-html.py $@
+	cp scripts/proposal.css $(@D)/
 
 # ── Deprecated aliases → Paper 2 (transition only) ──────────────────
 $(DIST)/proposal.pdf: $(P2_OUT)/proposal.pdf | $(DIST)

@@ -18,10 +18,18 @@
 - [ ] 1.1 `notebook/README.md`: what an entry is, what it holds, that it is not a
   publication and is never cited, how it closes a registration, and the rule for a
   closed entry (open question 1). Verify: AGENTS.md links it.
-- [ ] 1.2 Build rules: `make notebook`, part of `make build`, renders every
+- [x] 1.2 Build rules: `make notebook`, part of `make build`, renders every
   `notebook/<id>/entry.typ` to `dist/notebook/<id>/entry.{pdf,md,html}`, with the
   paper rules' typst flags (`--ignore-system-fonts`, `--root`) and pandoc filter.
   Verify: a scratch entry builds all three, and `make build` stays green.
+  - *Done 18 December 2026.* Pattern rules in `Makefile` (`NB_*`); an entry's inputs are
+    its source, its `entry.json`, `citations.bib` and every `/dist/…` artifact any
+    `entry.json` lists. A scratch entry (`notebook/99-scratch/`, deleted after) built
+    PDF, Markdown and HTML. No `--pdf-standard`: an entry is not deposited.
+    `scripts/check-citations.py` now also scans `notebook/*/entry.typ`: since the fold
+    (`b0eb7da`) it had been failing on three bib entries only the draft cited
+    (`biba_integrity_1975`, `lavi_reviewed_2026`, `zhong_rtbas_2025`), unseen because
+    its hook does not run on a deletion.
 - [ ] 1.3 The registration check (design D3): a stdlib-only script that reads every
   `notebook/<id>/entry.json`, lists every registration file under `poc/`, and fails on
   any that no entry names and that is not exempt. An exemption names its paper and
@@ -57,9 +65,12 @@
   `second-registration.json` and reads `dist/grants.json`. Verify: the entry builds;
   `git diff paper-5-before-fold -- …` shows only the re-framing; the registration check
   passes with both files closed.
-- [ ] 2.2 `tests/test_paper5_figures_pinned.py` becomes the grants entry's pin. It holds
+- [x] 2.2 `tests/test_paper5_figures_pinned.py` becomes the grants entry's pin. It holds
   `dist/grants.json` as before, and its source check is restored against the entry.
   Verify: the pin is unchanged and both tests pass.
+  - *Done 18 December 2026.* Renamed (`git mv`, content of the pin unchanged) to
+    `tests/test_grants_entry_pinned.py` and `tests/grants_entry_pin.json`; the source
+    check reads `notebook/01-grants/entry.typ`. Both tests pass.
 - [ ] 2.3 `add-paper-5`: move its `paper-corpus` delta here as design D5 says (the
   lab-notebook requirements above already carry it), delete that delta from
   `add-paper-5`, record the move in its tasks, and archive it. Verify: `openspec
