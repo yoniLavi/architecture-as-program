@@ -128,6 +128,7 @@ def test_the_markdown_carries_the_label_and_every_verdict():
     assert "user_task_2 1, user_task_5 1, user_task_9 6, user_task_10 2" in md
 
 
+@pytest.mark.slow
 def test_the_record_is_what_the_registered_code_writes_from_the_trials():
     pytest.importorskip("numpy")
     from poc.architect import second_registered

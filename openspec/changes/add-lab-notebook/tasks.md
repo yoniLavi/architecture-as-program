@@ -30,34 +30,54 @@
     (`b0eb7da`) it had been failing on three bib entries only the draft cited
     (`biba_integrity_1975`, `lavi_reviewed_2026`, `zhong_rtbas_2025`), unseen because
     its hook does not run on a deletion.
-- [ ] 1.3 The registration check (design D3): a stdlib-only script that reads every
+- [x] 1.3 The registration check (design D3): a stdlib-only script that reads every
   `notebook/<id>/entry.json`, lists every registration file under `poc/`, and fails on
   any that no entry names and that is not exempt. An exemption names its paper and
   requires that paper's `RECORD.json`. Run in `make build` and pre-commit. Verify: tests
   in which an unclosed registration, a doubly-claimed one, and an exemption whose paper
   has no marker each fail. The two real exemptions pass.
-- [ ] 1.4 The artifact check: an entry's source reads JSON only from the artifacts its
+  - *Done 19 December 2026.* `scripts/check-notebook.py` (stdlib-only; `make
+    check-notebook` in `make build`; its own pre-commit hook). `EXEMPT` names each
+    paper and its DOI, and the marker must say published with that DOI. Also fails on an
+    entry naming a file that is not a registration. Tests: `tests/test_check_notebook.py`.
+- [x] 1.4 The artifact check: an entry's source reads JSON only from the artifacts its
   `entry.json` lists. Verify: a test with an entry reading an unlisted path fails.
-- [ ] 1.5 The no-citation check (design D2): fails on a `citations.bib` entry naming a
+  - *Done 19 December 2026*, in the same script. Every data loader (`json`, `read`,
+    `yaml`, `toml`, `csv`, `xml`, `cbor`) is checked, a non-literal path fails, and each
+    listed artifact must be a JSON file under `/dist/`.
+- [x] 1.5 The no-citation check (design D2): fails on a `citations.bib` entry naming a
   notebook path or URL, and on a notebook path in a paper's source outside its
   Availability paragraph. Run in `make build`. Verify: tests for both failures, one for
   a link inside the Availability paragraph that passes, and the current corpus passes.
-- [ ] 1.5a The append-only check (answer 1): `entry.json` names an entry's closing
+  - *Done 19 December 2026*, in the same script rather than a second one. A
+    "notebook path" is any `notebook/`, which the deployed URL and a tagged link both
+    contain. Every `.typ` under `papers/` is scanned, comments included.
+- [x] 1.5a The append-only check (answer 1): `entry.json` names an entry's closing
   commit once it closes, and the check fails if the entry's text before its
   `= Addenda` heading differs from that commit's. It reads git like
   `scripts/check-freeze.py`, through functions its test replaces (no test touches the
   system git). Verify: tests in which an in-place edit fails and an appended addendum
   passes.
-- [ ] 1.5b Deploy (answer 2): the Pages workflow publishes `dist/notebook/` beside the
+  - *Done 19 December 2026.* Also: earlier addenda must be unchanged, and each
+    addendum (a `==` heading under `= Addenda`) must begin with a date. Trailing
+    whitespace before the heading is not counted as an edit. A closing commit that
+    cannot be read fails in a full clone and is skipped with a warning in a shallow one,
+    as check-freeze does. Limit, stated in the script: removing `closed` from
+    `entry.json` unguards the entry, which only review of the diff sees.
+- [x] 1.5b Deploy (answer 2): the Pages workflow publishes `dist/notebook/` beside the
   papers, and an entry's header says it is a lab notebook entry, not a publication.
   Verify: the workflow's artifact list includes it; a built entry shows the header.
+  - *Done 18–19 December 2026.* `.github/workflows/publish.yml` copies
+    `dist/notebook/`; the built entry 01 shows the header in its PDF, Markdown and
+    HTML; the check fails on an entry whose header (before its first heading) lacks the
+    sentence, or that carries a DOI.
 - [ ] 1.6 Verify the strand: two read-only subagents (conformance, adversarial), briefed
   with the change and the code. Findings and what was done about each are recorded
   here.
 
 ## 2. The grants entry
 
-- [ ] 2.1 Recover `papers/05-grants/proposal.typ` from the tag `paper-5-before-fold` to
+- [x] 2.1 Recover `papers/05-grants/proposal.typ` from the tag `paper-5-before-fold` to
   `notebook/01-grants/entry.typ`. Re-frame it as design D4 says: a notebook header in
   place of the title block, the process note and the abstract; the *Claim* block as a
   plain statement of what was found; the body, its asserts and its limits unchanged.
@@ -65,6 +85,11 @@
   `second-registration.json` and reads `dist/grants.json`. Verify: the entry builds;
   `git diff paper-5-before-fold -- …` shows only the re-framing; the registration check
   passes with both files closed.
+  - *Done 18 December 2026* (`8aec2db`). The diff against the tag replaces the title
+    block, the process note (a one-sentence version is kept in the header) and the
+    abstract, unwraps the *Claim* block as "*What was found.*", and changes the
+    document title and date; nothing else. The header says the text still calls itself
+    a paper. The check passes with both registrations closed (19 December).
 - [x] 2.2 `tests/test_paper5_figures_pinned.py` becomes the grants entry's pin. It holds
   `dist/grants.json` as before, and its source check is restored against the entry.
   Verify: the pin is unchanged and both tests pass.

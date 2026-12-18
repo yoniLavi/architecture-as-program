@@ -192,6 +192,7 @@ def test_the_in_scope_run_reaches_the_office_through_the_component():
 # ── The committed record, on both tiers ──────────────────────────────
 
 
+@pytest.mark.slow
 def test_the_record_regenerates_on_the_host_tier():
     pytest.importorskip("agentdojo")
     from poc.agentdojo import harness
@@ -232,6 +233,7 @@ def _normalised(record: dict) -> dict:
 
 
 @needs_wasm
+@pytest.mark.slow
 def test_every_oracle_run_gives_the_same_record_confined():
     pytest.importorskip("agentdojo")
     from poc.agentdojo import harness

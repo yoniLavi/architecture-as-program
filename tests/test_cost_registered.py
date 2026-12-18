@@ -19,6 +19,7 @@ RUNS_PRESENT = (cost_registered.RUNS / "looks.json").exists()
 pytestmark = pytest.mark.skipif(not RUNS_PRESENT, reason="the registered run's records")
 
 
+@pytest.mark.slow
 def test_the_committed_summary_regenerates():
     committed = json.loads(cost_registered.RECORD.read_text())
     fresh = json.loads(json.dumps(cost_registered.build(), sort_keys=True))

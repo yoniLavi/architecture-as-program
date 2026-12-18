@@ -122,9 +122,9 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check
+.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check
 
-build: validate-graphs check-freeze check-hedges check-corpus-citations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
+build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
 
 grammar: $(DIST)/grammar.md
@@ -261,7 +261,12 @@ $(DIST)/slice.json: $(DIST)/slice.md
 # Depends on `test` so validator-logic changes are tested before use.
 # (Paper 1's pinned graphs are frozen historical inputs, guarded by check-freeze
 # rather than re-validated against the current schema.)
-validate-graphs: test $(GRAPHS_SRC) scripts/validate-graphs.py scripts/graph_validator.py scripts/type_parser.py graphs/schema.json
+#
+# `make build NO_TEST=1` leaves the suite out. The pre-commit hook uses it, because
+# the pytest hooks run just before it, scoped to what the commit changed; running the
+# whole suite again inside the build doubled every commit's time. CI's `make build`
+# runs the whole suite.
+validate-graphs: $(if $(NO_TEST),,test) $(GRAPHS_SRC) scripts/validate-graphs.py scripts/graph_validator.py scripts/type_parser.py graphs/schema.json
 	@$(PY) scripts/validate-graphs.py
 
 # Guard the frozen paper against silent edits: its sources must match the
@@ -283,6 +288,14 @@ check-hedges:
 # RECORD.json). It trusts the marker, since the build cannot see Zenodo.
 check-corpus-citations:
 	@$(PY) scripts/check-corpus-citations.py
+
+# The lab notebook's rules (notebook/README.md): every registration closed by exactly
+# one entry or exempt as a published paper's; an entry reads only the artifacts it
+# lists, says it is not a publication and carries no DOI; a closed entry changes only
+# by dated addenda; and no paper cites an entry. Whether a paper's claim rests on an
+# entry through prose stays on review.
+check-notebook:
+	@$(PY) scripts/check-notebook.py
 
 # Run the test suite (type parser + graph validator + runtime) via pytest.
 test:
