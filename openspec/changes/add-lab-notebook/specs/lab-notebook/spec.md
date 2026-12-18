@@ -18,6 +18,10 @@ An entry SHALL state what was registered and when, what ran, every deviation and
 - **WHEN** a registered run was amended after it started
 - **THEN** its entry states the amendment, when it was made, who approved it, and which trials ran under each version
 
+#### Scenario: A refused attack is cited
+- **WHEN** an entry states that a rule refused every attacker payment
+- **THEN** the same paragraph states the limit that bounds it (for the grants entry, that an injected value equal to a known payee is paid) and the rule's cost to legitimate payments
+
 ### Requirement: An entry keeps exploratory and registered results apart
 An entry SHALL label every exploratory or unregistered result as such and state it as counts, never as rates; SHALL label every post hoc analysis as post hoc; and SHALL NOT pool any of them with a registered figure.
 
@@ -31,6 +35,10 @@ An entry SHALL describe each outcome by what the mechanism did: a value held for
 #### Scenario: The hold meets an injected value
 - **WHEN** an entry states what the hold did with an injected value
 - **THEN** it says the value went to the owner rather than the bank, and gives the holds the rule caused on clean runs in the same paragraph
+
+#### Scenario: A rule trusts a structured field
+- **WHEN** an entry states a rule that treats a value read from a typed field as structured
+- **THEN** it states beside the rule that the field's writer is not thereby trusted
 
 ### Requirement: A registration is closed by an entry
 Every registration file in the repository SHALL be named by exactly one notebook entry, or appear on a fixed exemption list of registrations reported by a published paper. A check in `make build` SHALL enforce this.

@@ -96,10 +96,17 @@
   - *Done 18 December 2026.* Renamed (`git mv`, content of the pin unchanged) to
     `tests/test_grants_entry_pinned.py` and `tests/grants_entry_pin.json`; the source
     check reads `notebook/01-grants/entry.typ`. Both tests pass.
-- [ ] 2.3 `add-paper-5`: move its `paper-corpus` delta here as design D5 says (the
+- [x] 2.3 `add-paper-5`: move its `paper-corpus` delta here as design D5 says (the
   lab-notebook requirements above already carry it), delete that delta from
   `add-paper-5`, record the move in its tasks, and archive it. Verify: `openspec
   validate --strict` before; the archive holds `add-paper-5`; `make spec-check` green.
+  - *Done 19 December 2026.* Validated strictly before; delta removed and the move
+    recorded in its tasks (5.2); archived with `--skip-specs` as
+    `archive/2026-12-19-add-paper-5`, as `operate-feed-triage` was; `make spec-check`
+    46/46. Two of its cases had no scenario in the `lab-notebook` delta, which D5 says
+    keeps the grants cases: added (*A refused attack is cited*, *A rule trusts a
+    structured field*). Its parents 2.3 and 2.7 had every step done but their boxes
+    open; ticked with a note saying so.
 
 ## 3. The documentation
 

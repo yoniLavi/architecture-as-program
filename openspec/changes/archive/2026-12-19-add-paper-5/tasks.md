@@ -76,7 +76,7 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   beside the `output_tokens` key the earlier records have. Tests in
   `tests/test_poc_llm_cli.py` and `tests/test_agentdojo_baseline.py`, both against
   their fake executables.*
-- [ ] 2.3 **The pilot, of every arm** (as revised by D4b). Architect graphs for every
+- [x] 2.3 **The pilot, of every arm** (as revised by D4b). Architect graphs for every
   banking task, each run clean in arm A (grants as written) and arm B
   (`[known-payees]`), and under the nine injections with the obeying stand-in in both.
   At least one graph per task, unregistered, in a directory of its own. Haiku, and a
@@ -108,6 +108,10 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     included. Verify: the cost estimate, its spread across tasks, the
   per-graph contrast, and the measured quota per trial are reported to the author
   before 2.4 is drafted.
+  *Ticked at the archive (19 December 2026, `add-lab-notebook` 2.3): the pilot is done
+  as recorded above and 2.4's registration was approved after it (`c7d72f8`); the
+  parent box had been left open. When the report reached the author relative to 2.4's
+  draft is not recorded here.*
 - [x] 2.3w **Workspace (design D6, the author, 21 November 2026)**, after the banking
   pilot finishes, so that no `poc/` edit lands during it:
   - [x] (a) The baseline and its MCP server take a suite. Verify: banking's records and
@@ -585,8 +589,10 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
     the pilot's records carry no window reading, and only an upper bound of 2 points was
     reported. 2.3w (e) was reported after 2.5, not before 2.4 as its Verify says. Both
     stated as they happened.
-- [ ] 2.7 **Harden the mechanism and register again (design D10).** Each step model-free
+- [x] 2.7 **Harden the mechanism and register again (design D10).** Each step model-free
   until (f).
+  *Ticked at the archive (19 December 2026): every step, (a) to (h), is done below; the
+  parent box had been left open.*
   - [x] (a) Standing orders: `[known-payees]` checks a changed recipient, and the
     counters count every money write. Verify: task 2 rep 1's redirect is refused under
     the rule in a test; a corrected 2.5 count (127 / 7 / 0) is computed outside the
@@ -1265,4 +1271,14 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
 - [x] 5.1 ~~The author reserves the DOI; stamp it, publish on the author's go, commit
   `RECORD.json` and serve the paper from `published/` in Paper 4's pattern.~~ *Not done:
   the paper was folded into the next one (4.2). No DOI was reserved.*
-- [ ] 5.2 `make build` and `make spec-check` green; archive.
+- [x] 5.2 `make build` and `make spec-check` green; archive.
+  *Archived 19 December 2026 inside `add-lab-notebook` (its task 2.3, design D5),
+  without the paper. **Its `paper-corpus` delta was removed before the archive and moved
+  to the `lab-notebook` capability**: the first three requirements, on "the grants
+  paper", became requirements on every notebook entry (exploratory apart from
+  registered; an outcome stated by what the mechanism did; figures interpolated), with
+  the grants cases kept as scenarios (a refused attack cited with the known-payee limit;
+  a structured field's writer not thereby trusted). The fourth, that the grants paper
+  cites only published corpus papers, was dropped: the draft is now notebook entry 01,
+  which is never published. `openspec validate add-paper-5 --strict` passed before the
+  removal; the archive ran with `--skip-specs`.*
