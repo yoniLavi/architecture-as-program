@@ -100,7 +100,7 @@ making seven, and drops the Anneal check):
 6. the pipeline end to end.
 
 Then one experiment, under AGENTS.md's five pre-registration steps. The weave starts after
-`add-paper-5` is archived.
+`add-lab-notebook` is archived (which archives `add-paper-5`).
 
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that

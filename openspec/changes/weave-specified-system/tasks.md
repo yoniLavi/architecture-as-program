@@ -105,11 +105,12 @@ recorded here, before the next strand leans on it.
   needs, and mark the rest deferred. Model-free; no registration yet. Verify: two read-only subagents check that
   each outcome can fail and that no kept strand is unused. The author approves the design,
   and the strands it keeps are recorded here.
-- [ ] 0.3 `add-paper-5` is archived before any edit outside `openspec/` and `docs/`
-  (revised 18 December 2026: the author folded that draft into this change's paper, so
-  there is no publication to wait for; its text is at the tag `paper-5-before-fold`).
-  Verify: `openspec/changes/add-paper-5/` is gone and the archive holds it;
-  `tests/test_paper5_figures_pinned.py` is green.
+- [ ] 0.3 `add-lab-notebook` is implemented and archived before any edit outside
+  `openspec/` and `docs/` (revised twice on 18 December 2026: first the author folded the
+  draft Paper 5 into this change's paper, then decided that an experiment closes with a
+  lab notebook entry and no paper cites one). That change archives `add-paper-5` and
+  makes the former grants paper notebook entry 01. Verify: the archive holds both
+  changes; `make build` runs the notebook's registration and no-citation checks green.
 
 ## 1. Instrumentation
 
@@ -305,7 +306,10 @@ recorded here, before the next strand leans on it.
 ## 8. The experiment
 
 - [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
-  pre-registration steps, and put its registration to the author.
+  pre-registration steps, and put its registration to the author. Its registration file
+  is named by a notebook entry opened at the same time (`lab-notebook`), so the
+  registration check holds it open until the entry closes it. Whether the run happens in
+  this change or its own, the experiment closes with that entry, not with a paper.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written

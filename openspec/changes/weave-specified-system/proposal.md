@@ -11,10 +11,11 @@
 > scoped to what it can establish, the experiment is designed first, a provenance strand
 > is added, and Paper 1's thesis is checked against the strands (design, "Against Paper
 > 1"). Nothing is implemented before task 0.1, and nothing outside `openspec/` and `docs/`
-> starts before `add-paper-5` is archived (revised 18 December 2026: the author folded
-> that draft, *Bound to the Value*, into this change's paper, which reclaims the ordinal
-> 5; its text is at the git tag `paper-5-before-fold`, and in new writing it is the
-> former grants paper).
+> starts before `add-lab-notebook` is implemented and archived (revised 18 December
+> 2026: the author folded the draft Paper 5, *Bound to the Value*, into this change's
+> paper, which reclaims the ordinal 5, and then decided that experiments close with lab
+> notebook entries that no paper cites; the draft becomes notebook entry 01, and in new
+> writing it is the former grants paper).
 
 ## Why
 
@@ -161,11 +162,12 @@ pre-registration steps.
 - **Paper 2's figures do not move** (`tests/test_paper2_figures_pinned.py`), nor the
   former grants paper's evidence (`dist/grants.json`, `tests/test_paper5_figures_pinned.py`),
   which this change's paper may cite.
-- **The paper itself.** Paper 5, written from this change after the experiment, possibly
-  in a change of its own. Its design decides what it carries from the former grants paper
-  (the author, 18 December 2026: mechanism, registered cost result, the finding that
-  AgentDojo's attacks did not move the undefended models, or less), and it meets AGENTS.md's
-  rule that an abstract and introduction stand alone.
+- **The paper itself.** Paper 5 is written after the experiment, probably in a change
+  of its own, and only if the results give it an argument (`add-lab-notebook`:
+  experiments do not imply papers). It draws on notebook entries, this change's and the
+  former grants paper's (entry 01), cites none of them, and restates in its own text
+  whatever it relies on. Its design decides what that is. It meets AGENTS.md's rule
+  that an abstract and introduction stand alone.
 
 ## Impact
 

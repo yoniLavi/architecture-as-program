@@ -1,0 +1,44 @@
+## ADDED Requirements
+
+### Requirement: An experiment is recorded in a notebook entry built from its records
+Every experiment SHALL be recorded in one notebook entry under `notebook/<NN>-<slug>/`, a Typst source whose every figure, counts of things in the data included, is interpolated from JSON generated from committed records by a step that calls no model. `make build` SHALL render each entry to PDF, Markdown and HTML under `dist/notebook/<NN>-<slug>/`.
+
+#### Scenario: A record changes
+- **WHEN** a committed record changes a figure an entry states
+- **THEN** the rebuilt entry states the new figure, with no edit to its text
+
+#### Scenario: An entry reads a figure that is not generated
+- **WHEN** an entry's source reads JSON from anywhere but the generated artifacts its build rule names
+- **THEN** a test fails, naming the entry and the path
+
+### Requirement: An entry holds the whole record of its experiment
+An entry SHALL state what was registered and when, what ran, every deviation and amendment, each registered outcome exactly as registered, and the limits that bound each result, in the same paragraph as the result. An entry MAY carry process history, pilots, earlier runs and dead ends; it is not bound by the corpus's rules for abstracts or length.
+
+#### Scenario: A run was amended
+- **WHEN** a registered run was amended after it started
+- **THEN** its entry states the amendment, when it was made, who approved it, and which trials ran under each version
+
+### Requirement: An entry keeps exploratory and registered results apart
+An entry SHALL label every exploratory or unregistered result as such and state it as counts, never as rates; SHALL label every post hoc analysis as post hoc; and SHALL NOT pool any of them with a registered figure.
+
+#### Scenario: A post hoc refit changes a verdict
+- **WHEN** an entry reports a refit run after the result was read
+- **THEN** the refit is labelled post hoc and unregistered, and stands beside the registered verdict, never in its place
+
+### Requirement: An entry states a mechanism's outcome by what it did
+An entry SHALL describe each outcome by what the mechanism did: a value held for the owner is stated as held, never as refused, and held writes are counted apart from refusals. A result that holds by construction SHALL be stated as holding by construction in the same paragraph.
+
+#### Scenario: The hold meets an injected value
+- **WHEN** an entry states what the hold did with an injected value
+- **THEN** it says the value went to the owner rather than the bank, and gives the holds the rule caused on clean runs in the same paragraph
+
+### Requirement: A registration is closed by an entry
+Every registration file in the repository SHALL be named by exactly one notebook entry, or appear on a fixed exemption list of registrations reported by a published paper. A check in `make build` SHALL enforce this.
+
+#### Scenario: A registered run finishes with no entry
+- **WHEN** a registration file is committed and no entry names it and it is not exempt
+- **THEN** the check fails and names the registration file
+
+#### Scenario: A registration reported by a published paper
+- **WHEN** a registration is on the exemption list
+- **THEN** the list names the published paper and its DOI, and the check fails if that paper has no publication marker
