@@ -5,36 +5,48 @@ An experiment closes with a lab notebook entry (`notebook/<NN>-<slug>/entry.typ`
 `entry.json` beside it), never with a paper, and no paper cites an entry
 (`notebook/README.md`). This checks the mechanical part of that:
 
-1. **Registrations are closed** (design D3). Every registration file under `poc/`
-   (`registration*.json`, `*-registration.json`) is named by exactly one entry, or is on
+1. **Registrations are closed** (design D3). Every registration file under `poc/` (any
+   `.json` whose name contains `registration`) is named by exactly one entry, or is on
    `EXEMPT`, the fixed list of registrations a published paper reports. An exemption
    names its paper and DOI, and fails if that paper's marker does not say it is
    published with that DOI. An entry naming a file that is not a registration fails.
 2. **Entries read only what they list.** Every data read in an entry's source (`json`,
    `read`, `yaml`, `toml`, `csv`, `xml`, `cbor`) is a string literal among the
    `artifacts` its `entry.json` lists, and each of those is a generated JSON file under
-   `/dist/`. A read whose path is not a literal fails, since it cannot be checked.
-3. **Entries say what they are.** The source before its first heading says "This is a
-   lab notebook entry, not a publication.", and neither it nor `entry.json` carries a
-   DOI.
+   `/dist/`. A read whose path is not a literal fails, since it cannot be checked, and
+   so does a loader passed or bound as a value (`#let j = json`). An entry is one
+   source: it may not `#import` or `#include` a file (a package, `@…`, is allowed).
+3. **Entries say what they are.** The source before its first heading, comments
+   aside, says "This is a lab notebook entry, not a publication.", and neither that
+   header nor `entry.json` carries the entry's own DOI (cited works may show theirs).
 4. **A closed entry is append-only** (the author's answer 1). Once `entry.json` names
    `closed.commit`, the entry's text before its `= Addenda` heading must equal that
-   commit's, earlier addenda must be unchanged, and each addendum (a `==` heading under
-   `= Addenda`) must begin with a date.
+   commit's, and the addenda there must be unchanged. Everything under `= Addenda` sits
+   under a `==` heading that begins with a date. The `closed` field is fixed once
+   committed: it must equal the first committed value, may not be removed once
+   committed, and must name an ancestor of HEAD. At commit time (the pre-commit hook)
+   the addenda committed at HEAD must also be unchanged.
 5. **No paper cites the notebook** (design D2). No `citations.bib` entry may name a
    notebook path (`notebook/`, which the deployed URL and a tagged link both contain),
    and no paper source under `papers/` may name one outside its Availability paragraph:
-   from a line beginning `*Availability.*` to the next heading.
+   from a line beginning `*Availability.*` to the next blank line or heading. A paper
+   has at most one Availability paragraph.
 
 What it does not do. It cannot tell whether a paper's claim quietly rests on an entry
 through prose that names no path ("as recorded"); that stays on review
 (`/review-proposal`). It trusts a publication marker, as check-corpus-citations does.
-The append-only check compares text, not meaning, and trusts `entry.json`: an entry
-whose `closed` field is removed is unguarded again, which only review of the diff sees.
+The append-only check compares text, not meaning. It guards the source, not the
+rendered figures, which are interpolated from `/dist/` and move if the records move; a
+closed entry's figures are held only where a test pins its artifact (entry 01's is
+`tests/test_grants_entry_pinned.py`). Addenda made after closing are held against HEAD
+only at commit time, so a rewrite of history, or a commit made without the hook, can
+change them; CI sees only the tip. It trusts the history it is given: rewriting history
+defeats every git-based guard here, as it would check-freeze's. And a commit that only
+deletes files does not trigger the pre-commit hook; CI's `make build` runs the check.
 
 Stdlib-only, like the validator, so the pre-commit hook stays portable. Its git
-questions are two functions (`git_show`, `is_shallow`) that its test replaces, as
-check-freeze's are: no test runs the git binary.
+questions are four functions (`git_show`, `is_shallow`, `is_ancestor`, `file_commits`)
+that its test replaces, as check-freeze's are: no test runs the git binary.
 """
 
 from __future__ import annotations
@@ -67,6 +79,9 @@ FIRST_HEADING = re.compile(r"^=\s", re.MULTILINE)
 HEADING = re.compile(r"^=+\s")
 ADDENDA = re.compile(r"^=[ \t]+Addenda\b.*$", re.MULTILINE)
 ADDENDUM = re.compile(r"^==[ \t]+(.*)$", re.MULTILINE)
+COMMENT_LINE = re.compile(r"^[ \t]*//.*$", re.MULTILINE)
+LOCAL_IMPORT = re.compile(r'#(import|include)\s+"(?!@)')
+LOADER_AS_VALUE = re.compile(r"(?:=|\(|,)\s*(json|read|yaml|toml|csv|xml|cbor)\s*(?=[\n,;)\]])")
 DATE = re.compile(
     r"^(\d{4}-\d{2}-\d{2}|\d{1,2} (January|February|March|April|May|June|July|August"
     r"|September|October|November|December) \d{4})\b"
@@ -77,7 +92,8 @@ READER = re.compile(r"\b(json|read|yaml|toml|csv|xml|cbor)\(")
 LITERAL_READ = re.compile(r'\b(?:json|read|yaml|toml|csv|xml|cbor)\(\s*"([^"]*)"\s*[,)]')
 NOTEBOOK_PATH = re.compile(r"\bnotebook/")
 AVAILABILITY = re.compile(r"^\*Availability\.\*")
-BIB_ENTRY = re.compile(r"@\w+\s*\{\s*([^,\s]+)\s*,(.*?)\n\}", re.DOTALL)
+HEADING_CALL = re.compile(r"^#heading\b")
+BIB_KEY = re.compile(r"@\w+\s*[{(]\s*([^,\s]+)\s*,")
 
 
 # ── git, through two functions the test replaces ────────────────────
@@ -100,6 +116,25 @@ def is_shallow(root: Path) -> bool:
     return shallow.returncode != 0 or shallow.stdout.strip() == "true"
 
 
+def is_ancestor(root: Path, commit: str) -> bool:
+    """True if `commit` is an ancestor of HEAD (or HEAD itself)."""
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=root, capture_output=True
+    )
+    return result.returncode == 0
+
+
+def file_commits(root: Path, rel: str) -> list[str]:
+    """The commits that changed `rel`, oldest first, following HEAD's history."""
+    result = subprocess.run(
+        ["git", "log", "--reverse", "--format=%H", "--", rel],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.split() if result.returncode == 0 else []
+
+
 # ── reading the notebook ────────────────────────────────────────────
 
 
@@ -110,8 +145,7 @@ def registration_files(root: Path) -> list[str]:
     found = {
         p.relative_to(root).as_posix()
         for p in poc.rglob("*.json")
-        if p.is_file()
-        and (p.name.startswith("registration") or p.name.endswith("-registration.json"))
+        if p.is_file() and "registration" in p.name.lower()
     }
     return sorted(found)
 
@@ -213,6 +247,16 @@ def artifact_problems(entry: dict) -> list[str]:
         if not (a.startswith("/dist/") and a.endswith(".json") and ".." not in a)
     ]
     source = entry["source"]
+    if LOCAL_IMPORT.search(source):
+        problems.append(
+            f"{where}/entry.typ: imports or includes a file; an entry is one source, so "
+            f"that every read it makes is checked here"
+        )
+    if LOADER_AS_VALUE.search(source):
+        problems.append(
+            f"{where}/entry.typ: binds or passes a data loader as a value, so its reads "
+            f"cannot be checked against entry.json"
+        )
     if len(READER.findall(source)) != len(LITERAL_READ.findall(source)):
         problems.append(
             f"{where}/entry.typ: reads data from a path that is not a string literal, "
@@ -234,9 +278,9 @@ def header_problems(entry: dict) -> list[str]:
     where = f"notebook/{entry['id']}"
     source = entry["source"]
     first = FIRST_HEADING.search(source)
-    header = source[: first.start()] if first else source
+    header = COMMENT_LINE.sub("", source[: first.start()] if first else source)
     problems = []
-    if HEADER_PHRASE not in header:
+    if HEADER_PHRASE not in " ".join(header.split()):
         problems.append(
             f'{where}/entry.typ: its header (before the first heading) must say "{HEADER_PHRASE}"'
         )
@@ -256,41 +300,108 @@ def split_addenda(text: str) -> tuple[str, str]:
     return (text[: found.start()], text[found.start() :]) if found else (text, "")
 
 
-def append_only_problems(root: Path, entry: dict, warnings: list[str]) -> list[str]:
+def _text(data: bytes) -> str:
+    return data.decode("utf-8").replace("\r\n", "\n")
+
+
+def _meta_at(root: Path, commit: str, rel: str) -> dict | None:
+    data = git_show(root, commit, rel)
+    if data is None:
+        return None
+    try:
+        meta = json.loads(_text(data))
+    except json.JSONDecodeError:
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+def closed_history_problems(root: Path, entry: dict) -> list[str]:
+    """`closed` is fixed once committed: equal to its first committed value, and never
+    removed. A moved closing commit would let an edit become the record."""
     where = f"notebook/{entry['id']}"
-    closed = entry["meta"].get("closed")
-    if closed is None:
-        return []
-    if (
-        not isinstance(closed, dict)
-        or not COMMIT.match(str(closed.get("commit", "")))
-        or not DATE.match(str(closed.get("date", "")))
-    ):
-        return [f"{where}/entry.json: `closed` must give a commit (hex) and a date"]
-    old_bytes = git_show(root, closed["commit"], f"{where}/entry.typ")
-    if old_bytes is None:
-        if is_shallow(root):
-            warnings.append(f"{where}: closing commit unavailable (shallow checkout?); skipped")
-            return []
-        return [f"{where}: cannot read entry.typ at its closing commit {closed['commit']}"]
-    old_before, old_after = split_addenda(old_bytes.decode("utf-8"))
-    now_before, now_after = split_addenda(entry["source"])
+    rel = f"{where}/entry.json"
+    first = None
+    for commit in file_commits(root, rel):
+        meta = _meta_at(root, commit, rel)
+        if meta and meta.get("closed") is not None:
+            first = (commit, meta["closed"])
+            break
+    if first is None:
+        return []  # not yet committed closed: this commit may close it
+    commit, value = first
+    current = entry["meta"].get("closed")
+    if current is None:
+        return [f"{rel}: `closed` was committed at {commit[:12]} and has been removed"]
+    if current != value:
+        return [
+            f"{rel}: `closed` differs from its first committed value (at {commit[:12]}); "
+            f"a closing commit is fixed once recorded"
+        ]
+    return []
+
+
+def addenda_problems(where: str, after: str) -> list[str]:
     problems = []
-    # Trailing whitespace is not content: appending the heading adds a blank line.
-    if now_before.rstrip() != old_before.rstrip():
+    first_addendum = ADDENDUM.search(after)
+    preamble = after[after.find("\n") + 1 : first_addendum.start() if first_addendum else None]
+    if after and preamble.strip():
         problems.append(
-            f"{where}/entry.typ: closed at {closed['commit']}, but its text before "
-            f"`= Addenda` has changed. A closed entry changes only by dated addenda at "
-            f"its end."
+            f"{where}/entry.typ: text under `= Addenda` must sit under a dated `==` heading"
         )
-    if not now_after.startswith(old_after):
-        problems.append(f"{where}/entry.typ: an addendum made before or at closing has changed")
-    for title in ADDENDUM.findall(now_after):
+    for title in ADDENDUM.findall(after):
         if not DATE.match(title.strip()):
             problems.append(
                 f"{where}/entry.typ: addendum `{title.strip()}` must begin with its date"
             )
     return problems
+
+
+def append_only_problems(root: Path, entry: dict, warnings: list[str]) -> list[str]:
+    where = f"notebook/{entry['id']}"
+    rel = f"{where}/entry.typ"
+    closed = entry["meta"].get("closed")
+    if closed is not None and (
+        not isinstance(closed, dict)
+        or not COMMIT.match(str(closed.get("commit", "")))
+        or not DATE.match(str(closed.get("date", "")))
+    ):
+        return [f"{where}/entry.json: `closed` must give a commit (hex) and a date"]
+    if is_shallow(root):
+        if closed is not None:
+            warnings.append(f"{where}: shallow checkout; the append-only check is skipped")
+        return []
+    problems = closed_history_problems(root, entry)
+    if closed is None:
+        return problems
+    old_bytes = git_show(root, closed["commit"], rel)
+    if old_bytes is None:
+        return [
+            *problems,
+            f"{where}: cannot read entry.typ at its closing commit {closed['commit']}",
+        ]
+    if not is_ancestor(root, closed["commit"]):
+        problems.append(
+            f"{where}/entry.json: the closing commit {closed['commit']} is not an ancestor of HEAD"
+        )
+    now = entry["source"].replace("\r\n", "\n")
+    old_before, old_after = split_addenda(_text(old_bytes))
+    now_before, now_after = split_addenda(now)
+    # Trailing whitespace is not content: appending the heading adds a blank line.
+    if now_before.rstrip() != old_before.rstrip():
+        problems.append(
+            f"{rel}: closed at {closed['commit']}, but its text before `= Addenda` has "
+            f"changed. A closed entry changes only by dated addenda at its end."
+        )
+    if not now_after.startswith(old_after):
+        problems.append(f"{rel}: an addendum made before or at closing has changed")
+    # Addenda committed since closing, held against HEAD (bites at commit time).
+    head_meta = _meta_at(root, "HEAD", f"{where}/entry.json")
+    head_bytes = git_show(root, "HEAD", rel)
+    if head_meta and head_meta.get("closed") is not None and head_bytes is not None:
+        _, head_after = split_addenda(_text(head_bytes))
+        if not now_after.startswith(head_after):
+            problems.append(f"{rel}: an addendum committed at HEAD has changed")
+    return problems + addenda_problems(where, now_after)
 
 
 # ── 5. no paper cites the notebook ──────────────────────────────────
@@ -300,30 +411,38 @@ def citation_problems(root: Path) -> list[str]:
     problems = []
     bib = root / "citations.bib"
     if bib.is_file():
-        for key, body in BIB_ENTRY.findall(bib.read_text(encoding="utf-8")):
-            if NOTEBOOK_PATH.search(body):
+        key = None
+        for number, line in enumerate(bib.read_text(encoding="utf-8").splitlines(), 1):
+            found = BIB_KEY.search(line)
+            if found:
+                key = found.group(1)
+            if NOTEBOOK_PATH.search(line):
                 problems.append(
-                    f"citations.bib: `{key}` points into the lab notebook. A paper never "
-                    f"cites an entry; it may link one in its Availability paragraph."
+                    f"citations.bib:{number}: `{key}` points into the lab notebook. A paper "
+                    f"never cites an entry; it may link one in its Availability paragraph."
                 )
     papers = root / "papers"
     sources = (
         sorted(p for p in papers.rglob("*.typ") if "dist" not in p.parts) if papers.is_dir() else []
     )
     for source in sources:
+        name = source.relative_to(root).as_posix()
         in_availability = False
+        markers = 0
         for number, line in enumerate(source.read_text(encoding="utf-8").splitlines(), 1):
-            stripped = line.lstrip()
-            if HEADING.match(stripped):
+            stripped = line.strip()
+            if not stripped or HEADING.match(stripped) or HEADING_CALL.match(stripped):
                 in_availability = False
             elif AVAILABILITY.match(stripped):
                 in_availability = True
+                markers += 1
             if NOTEBOOK_PATH.search(line) and not in_availability:
                 problems.append(
-                    f"{source.relative_to(root).as_posix()}:{number}: names a notebook path "
-                    f"outside its Availability paragraph. A paper restates what it uses "
-                    f"and may link an entry only there."
+                    f"{name}:{number}: names a notebook path outside its Availability "
+                    f"paragraph. A paper restates what it uses and may link an entry only there."
                 )
+        if markers > 1:
+            problems.append(f"{name}: has {markers} Availability paragraphs; a paper has one")
     return problems
 
 

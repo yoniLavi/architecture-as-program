@@ -72,9 +72,49 @@
     `dist/notebook/`; the built entry 01 shows the header in its PDF, Markdown and
     HTML; the check fails on an entry whose header (before its first heading) lacks the
     sentence, or that carries a DOI.
-- [ ] 1.6 Verify the strand: two read-only subagents (conformance, adversarial), briefed
+- [x] 1.6 Verify the strand: two read-only subagents (conformance, adversarial), briefed
   with the change and the code. Findings and what was done about each are recorded
   here.
+  - *Done 19 December 2026.* Two read-only subagents, briefed with the change and the
+    code, after `d718e00`. Conformance found nothing blocking; adversarial found the
+    following. What was done:
+    1. **A false claim of mine: CI does not run the slow tests.** The hook comment, the
+       `slow` marker, the Makefile and AGENTS.md said CI's `make build` runs the whole
+       suite. It runs pytest with the dev group alone, so every test needing `numpy`,
+       `wasmtime` or AgentDojo skips there (184 skipped in its last run), the four slow
+       ones included. Corrected in all four places; the commit message of `d718e00`
+       still says it and is superseded by this note. **To the author:** whether CI
+       should install those groups.
+    2. **`pytest-slow` missed `graphs/`**, which `assemble` reads. Added.
+    3. **Append-only bypasses**: moving `closed.commit` to a commit holding an edit (or
+       a dangling one), removing `closed` after commit, undated text under `= Addenda`,
+       and rewriting an addendum made after closing all passed. Now: `closed` must equal
+       its first committed value and cannot be removed once committed; it must name an
+       ancestor of HEAD; all text under `= Addenda` sits under a dated `==` heading;
+       addenda committed at HEAD are held at commit time. Each has a test. What remains
+       is stated in the script and README (history rewrites; post-close addenda only at
+       commit time).
+    4. **Availability ran to the next heading**, not the paragraph the spec names, and
+       could be opened many times. Now it ends at a blank line or a heading (`#heading`
+       included), one per paper; D2's wording updated to match.
+    5. **The bib scan missed three entry shapes** (indented closing brace, parenthesised,
+       a field line starting with `}`). Now every line is scanned, with the nearest key.
+    6. **An entry could read through an imported file or an aliased loader.** Now an
+       entry may not `#import`/`#include` a file (packages allowed), and a loader bound
+       or passed as a value fails.
+    7. **The registration glob** missed names such as `second_registration.json`. Now
+       any `.json` under `poc/` whose name contains `registration`.
+    8. **Nits fixed:** the header sentence in a comment no longer counts; CRLF is not an
+       edit; `NO_TEST=0` no longer skips the suite; the corpus hook also runs on
+       `ui/screenshots/`; the hooks use `--dist loadfile`; the entry header says the body
+       calls its statement of findings "the claim"; the shape of `closed` is checked
+       without git.
+    9. **Stated, not fixed:** a deletion-only commit triggers no hook (CI runs the
+       check); `raw(read(...))` of a source file is refused in an entry, on purpose.
+    10. **To the author:** a closed entry's rendered figures can move with its records,
+        since only its source is guarded; entry 01 is pinned by a test, a later entry
+        need not be. And when entry 01 is closed (proposed: after 5.1, before the
+        archive).
 
 ## 2. The grants entry
 

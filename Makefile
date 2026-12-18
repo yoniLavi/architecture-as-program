@@ -265,8 +265,9 @@ $(DIST)/slice.json: $(DIST)/slice.md
 # `make build NO_TEST=1` leaves the suite out. The pre-commit hook uses it, because
 # the pytest hooks run just before it, scoped to what the commit changed; running the
 # whole suite again inside the build doubled every commit's time. CI's `make build`
-# runs the whole suite.
-validate-graphs: $(if $(NO_TEST),,test) $(GRAPHS_SRC) scripts/validate-graphs.py scripts/graph_validator.py scripts/type_parser.py graphs/schema.json
+# runs the suite too, but with the dev group alone, so the tests that need the `poc`
+# or `agentdojo` groups skip there and run only in the local hooks.
+validate-graphs: $(if $(filter 1,$(NO_TEST)),,test) $(GRAPHS_SRC) scripts/validate-graphs.py scripts/graph_validator.py scripts/type_parser.py graphs/schema.json
 	@$(PY) scripts/validate-graphs.py
 
 # Guard the frozen paper against silent edits: its sources must match the

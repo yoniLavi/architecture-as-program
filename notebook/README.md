@@ -84,19 +84,35 @@ record.
 
 `scripts/check-notebook.py` (stdlib-only, in `make build` and pre-commit) fails if:
 
-- a registration file is named by no entry and is not exempt, or is named twice, or an
-  exemption's paper has no publication marker;
-- an entry reads JSON from a path its `entry.json` does not list, or lists a path that
-  is not a generated artifact;
-- an entry's header does not say it is a lab notebook entry, or the entry carries a DOI;
+- a registration file (any `.json` under `poc/` whose name contains `registration`) is
+  named by no entry and is not exempt, or is named twice, or an exemption's paper has
+  no publication marker with its DOI;
+- an entry reads data from a path its `entry.json` does not list, or through a path or
+  loader it cannot check, or imports or includes another file (an entry is one
+  source), or lists an artifact that is not generated JSON under `/dist/`;
+- an entry's header (before its first heading, comments aside) does not say it is a
+  lab notebook entry, or the entry carries a DOI of its own;
 - a closed entry's text before its `= Addenda` heading differs from the closing
-  commit's, or an earlier addendum was changed;
-- a `citations.bib` entry names a notebook path, or a paper's source names one outside
-  its Availability paragraph.
+  commit's, an addendum made by closing has changed, text under `= Addenda` is not
+  under a dated `==` heading, or `closed` was moved or removed after it was committed,
+  or names a commit off HEAD's history;
+- a `citations.bib` line names a notebook path, or a paper's source names one outside
+  its Availability paragraph (from `*Availability.*` to the next blank line or
+  heading; one per paper).
 
-It cannot tell whether a paper's claim quietly rests on an entry through prose that
-names no path ("as recorded"). That stays on review: `/review-proposal` checks a paper
-against every entry it links.
+What it cannot see:
+
+- a paper's claim that quietly rests on an entry through prose that names no path ("as
+  recorded"). That stays on review: `/review-proposal` checks a paper against every
+  entry it links;
+- the rendered figures of a closed entry. The check guards the source; the figures
+  come from `/dist/` and move if the records move, unless a test pins the artifact
+  (entry 01's is `tests/test_grants_entry_pinned.py`);
+- an addendum made after closing and then rewritten in a later commit: that is held
+  against HEAD at commit time only. Rewriting history defeats it, as it would any
+  git-based guard;
+- a commit that only deletes files, which does not trigger the pre-commit hook. CI's
+  `make build` runs the check on every push.
 
 ## Entries
 

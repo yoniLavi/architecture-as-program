@@ -35,7 +35,8 @@ Markdown, HTML) to copy. Entries are numbered in the order they open
 (a) a `citations.bib` entry whose fields name a `notebook/` path or the notebook's
 deployed URL, and (b) a paper source that names a notebook path outside its
 Availability paragraph, where that paragraph is the source after a line beginning
-`*Availability.*`, up to the next heading. It cannot tell whether a paper's claim
+`*Availability.*`, up to the next blank line or heading (one per paper; narrowed from
+"the next heading" after review, task 1.6, to match the spec's "paragraph"). It cannot tell whether a paper's claim
 quietly depends on an entry. That stays on review, and the paper-corpus requirement
 says so. The cold-reader check (`/review-proposal`) already tests whether a paper
 stands alone.

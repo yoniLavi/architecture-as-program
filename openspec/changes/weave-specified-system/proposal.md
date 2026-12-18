@@ -161,7 +161,7 @@ pre-registration steps.
   explicit go (design D5).
 - **Paper 2's figures do not move** (`tests/test_paper2_figures_pinned.py`), nor the
   former grants paper's evidence (`dist/grants.json`, `tests/test_grants_entry_pinned.py`),
-  which this change's paper may cite.
+  from which this change's paper may restate figures (it never cites the entry).
 - **The paper itself.** Paper 5 is written after the experiment, probably in a change
   of its own, and only if the results give it an argument (`add-lab-notebook`:
   experiments do not imply papers). It draws on notebook entries, this change's and the

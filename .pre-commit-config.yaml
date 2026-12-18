@@ -67,40 +67,44 @@ repos:
 
       # The suite, split so a commit reruns only what its files can affect (the author,
       # 19 December 2026: a small commit took over twenty minutes, the suite running
-      # twice). All three run in parallel (pytest-xdist). CI's `make build` runs the
-      # whole suite on every push, so a test a hook skipped is still run before deploy.
+      # twice). All three run in parallel (pytest-xdist; --dist loadfile keeps a file's
+      # module fixtures on one worker). These hooks are the only place the tests that need
+      # the `poc` or `agentdojo` groups run: CI's `make build` runs pytest with the dev
+      # group alone, so the sandbox-tier tests and the record regenerations skip there.
       - id: pytest
         name: pytest (code, tests, graphs)
         description: The suite less the record regenerations marked slow
-        entry: uv run pytest -n auto -m "not slow"
+        entry: uv run pytest -n auto --dist loadfile -m "not slow"
         language: system
         pass_filenames: false
         files: ^(poc/|scripts/|tests/|graphs/|pyproject\.toml$|uv\.lock$)
         stages: [pre-commit]
 
       # Only the tests that read paper or notebook sources or the bibliography, for a
-      # commit that touches those and no code.
+      # commit that touches those and no code (the screenshots: Paper 2's pin hashes them).
       - id: pytest-corpus
         name: pytest (corpus checks)
         description: Freeze, hedge, citation and notebook checks, and the figure pins that read paper sources
-        entry: bash -c 'uv run pytest -n auto tests/test_check_*.py tests/test_paper*_figures_pinned.py tests/test_grants_entry_pinned.py'
+        entry: bash -c 'uv run pytest -n auto --dist loadfile tests/test_check_*.py tests/test_paper*_figures_pinned.py tests/test_grants_entry_pinned.py'
         language: system
         pass_filenames: false
-        files: ^(papers/|notebook/|citations\.bib$)
+        files: ^(papers/|notebook/|citations\.bib$|ui/screenshots/)
         stages: [pre-commit]
 
       # The record regenerations (marked slow: 25s to 5min each, replaying committed
       # trials through the harness), only when what they replay can have changed: the
       # runtime and harnesses under poc/ (not the feed service or the generation
-      # experiment, which they do not import), the parser and validator, the tests
-      # themselves, or the dependencies.
+      # experiment, which they do not import), the canonical graphs (assemble resolves
+      # sub-graph names against them), the parser and validator, the tests themselves,
+      # or the dependencies. Nowhere else runs them: CI skips them (no numpy, no
+      # AgentDojo in its environment).
       - id: pytest-slow
         name: pytest (record regenerations)
         description: Regenerate committed records from their trials and compare
-        entry: uv run pytest -n auto -m slow
+        entry: uv run pytest -n auto --dist loadfile -m slow
         language: system
         pass_filenames: false
-        files: ^(poc/(?!feeds/|generation/|generated/)|scripts/(graph_validator|type_parser)\.py$|tests/test_(grants_second|workspace_library|cost_registered)\.py$|pyproject\.toml$|uv\.lock$)
+        files: ^(poc/(?!feeds/|generation/|generated/)|graphs/|scripts/(graph_validator|type_parser)\.py$|tests/test_(grants_second|workspace_library|cost_registered)\.py$|pyproject\.toml$|uv\.lock$)
         stages: [pre-commit]
 
       # NO_TEST=1: the pytest hooks above have just run what this commit can affect,

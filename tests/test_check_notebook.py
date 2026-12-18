@@ -53,10 +53,44 @@ def _is_shallow(root: Path) -> bool:
         return True
 
 
+def _is_ancestor(root: Path, commit: str) -> bool:
+    try:
+        repo = pygit2.Repository(str(root))
+        target = repo.revparse_single(commit).peel(pygit2.Commit).id
+        head = repo.head.target
+        return target == head or repo.descendant_of(head, target)
+    except (KeyError, ValueError, pygit2.GitError):
+        return False
+
+
+def _file_commits(root: Path, rel: str) -> list[str]:
+    try:
+        repo = pygit2.Repository(str(root))
+        if repo.head_is_unborn:
+            return []
+    except pygit2.GitError:
+        return []
+
+    def blob(commit):
+        try:
+            return commit.tree[rel].id
+        except KeyError:
+            return None
+
+    changed = [
+        str(c.id)
+        for c in repo.walk(repo.head.target, pygit2.enums.SortMode.TOPOLOGICAL)
+        if blob(c) is not None and all(blob(parent) != blob(c) for parent in c.parents)
+    ]
+    return list(reversed(changed))
+
+
 @pytest.fixture(autouse=True)
 def _git_through_pygit2(monkeypatch):
     monkeypatch.setattr(check, "git_show", _git_show)
     monkeypatch.setattr(check, "is_shallow", _is_shallow)
+    monkeypatch.setattr(check, "is_ancestor", _is_ancestor)
+    monkeypatch.setattr(check, "file_commits", _file_commits)
 
 
 HEADER = "#align(center)[*This is a lab notebook entry, not a publication.*]\n\n"
@@ -285,16 +319,89 @@ def test_an_addendum_inserted_before_the_end_fails(closed):
     assert any("has changed" in p for p in problems(closed))
 
 
-def test_an_earlier_addendum_changed_fails(closed):
-    path = closed / ENTRY
+def _close(root: Path) -> str:
+    """Commit the tree, then record that commit as entry 01's closing one."""
+    scratch_repo(root)
+    commit = commit_all(root, "close entry 01")
+    meta_path = root / "notebook/01-x/entry.json"
+    meta = json.loads(meta_path.read_text())
+    meta["closed"] = {"commit": commit, "date": "2026-12-19"}
+    meta_path.write_text(json.dumps(meta))
+    commit_all(root, "name the closing commit")
+    return commit
+
+
+def test_an_addendum_made_before_closing_changed_fails(corpus):
+    path = corpus / ENTRY
     path.write_text(path.read_text() + "\n= Addenda\n\n== 2026-12-19\n\nFirst.\n")
-    commit = commit_all(closed, "close again, with an addendum")
+    _close(corpus)
+    path.write_text(path.read_text().replace("First.", "Rewritten."))
+    assert any("addendum made before or at closing has changed" in p for p in problems(corpus))
+
+
+def test_an_addendum_committed_after_closing_changed_fails_at_commit_time(closed):
+    path = closed / ENTRY
+    path.write_text(path.read_text() + "\n= Addenda\n\n== 2026-12-20\n\nFirst.\n")
+    commit_all(closed, "an addendum")
+    assert problems(closed) == []
+    path.write_text(path.read_text().replace("First.", "Rewritten."))
+    assert any("addendum committed at HEAD has changed" in p for p in problems(closed))
+
+
+def test_text_under_addenda_without_a_dated_heading_fails(closed):
+    path = closed / ENTRY
+    path.write_text(path.read_text() + "\n= Addenda\n\nActually it ran 9 times.\n")
+    assert any("must sit under a dated `==` heading" in p for p in problems(closed))
+
+
+def test_moving_the_closing_commit_to_one_holding_an_edit_fails(closed):
+    path = closed / ENTRY
+    path.write_text(path.read_text().replace("It ran", "It was run"))
+    edited = commit_all(closed, "an edit")
     meta_path = closed / "notebook/01-x/entry.json"
     meta = json.loads(meta_path.read_text())
-    meta["closed"]["commit"] = commit
+    meta["closed"]["commit"] = edited
     meta_path.write_text(json.dumps(meta))
-    path.write_text(path.read_text().replace("First.", "Rewritten."))
-    assert any("addendum made before or at closing has changed" in p for p in problems(closed))
+    assert any("differs from its first committed value" in p for p in problems(closed))
+    commit_all(closed, "move the closing commit")
+    assert any("differs from its first committed value" in p for p in problems(closed))
+
+
+def test_removing_a_committed_closed_field_fails(closed):
+    meta_path = closed / "notebook/01-x/entry.json"
+    meta = json.loads(meta_path.read_text())
+    del meta["closed"]
+    meta_path.write_text(json.dumps(meta))
+    commit_all(closed, "reopen")
+    assert any("has been removed" in p for p in problems(closed))
+
+
+def test_a_closing_commit_off_the_history_fails(corpus):
+    """A dangling commit holding an edit, named when the entry is first closed."""
+    repo = scratch_repo(corpus)
+    commit_all(corpus, "base")
+    path = corpus / ENTRY
+    original = path.read_text()
+    path.write_text(original.replace("It ran", "It was run"))
+    repo.index.add_all()
+    repo.index.write()
+    sig = pygit2.Signature("t", "t@example.com")
+    dangling = repo.create_commit(
+        None, sig, sig, "off", repo.index.write_tree(), [repo.head.target]
+    )
+    meta_path = corpus / "notebook/01-x/entry.json"
+    meta = json.loads(meta_path.read_text())
+    meta["closed"] = {"commit": str(dangling), "date": "2026-12-19"}
+    meta_path.write_text(json.dumps(meta))
+    assert any("is not an ancestor of HEAD" in p for p in problems(corpus))
+
+
+def test_line_endings_do_not_count_as_an_edit(closed):
+    path = closed / ENTRY
+    path.write_bytes(path.read_text().replace("\n", "\r\n").encode())
+    entries, _ = check.load_entries(closed)
+    entries[0]["source"] = entries[0]["source"].replace("\n", "\r\n")
+    assert check.append_only_problems(closed, entries[0], []) == []
 
 
 def test_a_closing_commit_that_cannot_be_read_fails_in_a_full_clone(closed):
@@ -306,8 +413,8 @@ def test_a_closing_commit_that_cannot_be_read_fails_in_a_full_clone(closed):
 
 
 def test_a_closing_commit_unavailable_in_a_shallow_clone_warns_and_skips(closed, monkeypatch):
-    monkeypatch.setattr(check, "git_show", lambda *a: None)
-    monkeypatch.setattr(check, "is_shallow", lambda root: True)
+    monkeypatch.setattr(check, "git_show", lambda *_: None)
+    monkeypatch.setattr(check, "is_shallow", lambda _root: True)
     warnings: list[str] = []
     assert check.find_problems(closed, warnings) == []
     assert warnings and "shallow" in warnings[0]
@@ -358,3 +465,90 @@ def test_the_availability_paragraph_ends_at_the_next_heading(corpus):
     )
     found = problems(corpus)
     assert len(found) == 1 and found[0].startswith("papers/05-next/proposal.typ:5:")
+
+
+# ── found by the adversarial review of strand 1 ─────────────────────
+
+
+def test_an_underscore_registration_name_counts(corpus):
+    _write(corpus / "poc/y/second_registration.json", "{}")
+    assert any(
+        p.startswith("poc/y/second_registration.json: no notebook entry") for p in problems(corpus)
+    )
+
+
+def test_an_entry_importing_a_file_fails(corpus):
+    _entry(
+        corpus,
+        "01-x",
+        registrations=["poc/x/cost-registration.json"],
+        source=HEADER + '#import "helper.typ": d\n' + BODY,
+    )
+    assert any("imports or includes a file" in p for p in problems(corpus))
+
+
+def test_a_package_import_is_allowed(corpus):
+    _entry(
+        corpus,
+        "01-x",
+        registrations=["poc/x/cost-registration.json"],
+        source=HEADER + '#import "@preview/tablex:0.0.8": tablex\n' + BODY,
+    )
+    assert problems(corpus) == []
+
+
+def test_a_loader_bound_as_a_value_fails(corpus):
+    _entry(
+        corpus,
+        "01-x",
+        registrations=["poc/x/cost-registration.json"],
+        source=HEADER + BODY + '#let j = json\n#let h = j("/dist/other.json")\n',
+    )
+    assert any("loader as a value" in p for p in problems(corpus))
+
+
+def test_the_header_phrase_in_a_comment_does_not_count(corpus):
+    commented = "// This is a lab notebook entry, not a publication.\n\n"
+    _entry(corpus, "01-x", registrations=["poc/x/cost-registration.json"], source=commented + BODY)
+    assert any("must say" in p for p in problems(corpus))
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "@misc{a,\n  url = {https://x.github.io/notebook/01-x/}\n  }\n",
+        "@misc(a,\n  url = {https://x.github.io/notebook/01-x/}\n)\n",
+        "@misc{a,\n  note = {one\n}\n  and more},\n  url = {notebook/01-x/},\n}\n",
+    ],
+    ids=["indented-brace", "parenthesised", "brace-line-in-field"],
+)
+def test_bib_shapes_that_once_escaped_are_caught(corpus, shape):
+    bib = corpus / "citations.bib"
+    bib.write_text(bib.read_text() + shape)
+    found = problems(corpus)
+    assert len(found) == 1 and "`a` points into the lab notebook" in found[0]
+
+
+def test_the_availability_paragraph_ends_at_a_blank_line(corpus):
+    _write(
+        corpus / "papers/05-next/proposal.typ",
+        "= End\n\n*Availability.* The code.\n\nAs notebook/01-x/ records, it ran.\n",
+    )
+    found = problems(corpus)
+    assert len(found) == 1 and found[0].startswith("papers/05-next/proposal.typ:5:")
+
+
+def test_a_heading_call_ends_the_availability_paragraph(corpus):
+    _write(
+        corpus / "papers/05-next/proposal.typ",
+        "*Availability.* The code.\n#heading[Appendix]\nSee notebook/01-x/.\n",
+    )
+    assert any(p.startswith("papers/05-next/proposal.typ:3:") for p in problems(corpus))
+
+
+def test_a_second_availability_paragraph_fails(corpus):
+    _write(
+        corpus / "papers/05-next/proposal.typ",
+        "= Intro\n\n*Availability.* notebook/01-x/ shows it.\n\n= End\n\n*Availability.* The code.\n",
+    )
+    assert any("2 Availability paragraphs" in p for p in problems(corpus))
