@@ -53,6 +53,14 @@ a claim to take on faith; it is recorded and inspectable:
   citable document rather than a state reconstructable only from history. Later
   papers build on the shared, evolving research artifact and reference what came
   before. See `papers/README.md` for how the corpus is organised.
+- **The lab notebook** (`notebook/`) — the trail for an experiment ends in an
+  entry, not in a paper (since 18 December 2026). A registered experiment is
+  closed by its entry, which holds the whole record: what was registered and
+  approved, what ran, every deviation and amendment, each outcome as registered,
+  post hoc and exploratory results labelled, and the limits beside each result,
+  with every figure interpolated from the experiment's committed records. Entries
+  are not publications and no paper cites one; a paper restates what it relies
+  on. See [`notebook/README.md`](notebook/README.md).
 - **The tested artifact** (`graphs/`, `scripts/`, `poc/`, `tests/`) — the claims
   a paper makes about what is implementable are backed by tooling that builds and
   passes its tests on every commit and in CI, not by prose alone.

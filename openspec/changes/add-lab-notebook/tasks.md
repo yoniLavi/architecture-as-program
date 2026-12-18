@@ -15,9 +15,10 @@
 
 ## 1. The notebook and its checks
 
-- [ ] 1.1 `notebook/README.md`: what an entry is, what it holds, that it is not a
+- [x] 1.1 `notebook/README.md`: what an entry is, what it holds, that it is not a
   publication and is never cited, how it closes a registration, and the rule for a
   closed entry (open question 1). Verify: AGENTS.md links it.
+  - *Done 18 December 2026; linked from AGENTS.md's Key files on 19 December.*
 - [x] 1.2 Build rules: `make notebook`, part of `make build`, renders every
   `notebook/<id>/entry.typ` to `dist/notebook/<id>/entry.{pdf,md,html}`, with the
   paper rules' typst flags (`--ignore-system-fonts`, `--root`) and pandoc filter.
@@ -110,16 +111,26 @@
 
 ## 3. The documentation
 
-- [ ] 3.1 AGENTS.md: the notebook in "What this repo is" and "Key files"; the rule that
+- [x] 3.1 AGENTS.md: the notebook in "What this repo is" and "Key files"; the rule that
   experiments do not imply papers; a paper never cites an entry and restates what it
   uses; the "Paper 5" note updated (the former grants paper is now notebook entry 01).
   Verify: a grep for "the next paper may cite it" and for paper-per-experiment wording
   finds nothing stale.
-- [ ] 3.2 `METHODOLOGY.md` (the evidence trail now ends in an entry), `papers/README.md`
+  - *Done 19 December 2026.* A paragraph in "What this repo is", two Key files rows
+    (`notebook/`, `scripts/check-notebook.py`), `make notebook` in Build, and the
+    "Paper 5" note (entry 01, the renamed pin, restate-never-cite). Both greps find
+    nothing outside archives and this change. Also recorded there: the pre-commit hooks
+    now rerun only what a commit can affect (the author's request the same day).
+- [x] 3.2 `METHODOLOGY.md` (the evidence trail now ends in an entry), `papers/README.md`
   and `docs/ROADMAP.md`. Verify: each names the notebook once and links its README.
-- [ ] 3.3 `/review-proposal`: check a paper against any entry it links, for claims that
+  - *Done 19 December 2026.* METHODOLOGY's evidence trail, a "Papers and the lab
+    notebook" section in `papers/README.md`, and the weave's paragraph in the roadmap;
+    each links `notebook/README.md` once. The weave's proposal names the renamed pin.
+- [x] 3.3 `/review-proposal`: check a paper against any entry it links, for claims that
   rest on the entry rather than on the paper's own text. Verify: the step is in the
   command.
+  - *Done 19 December 2026*, under *Corpus contract*: a must-fix for any claim a reader
+    could judge only with the entry.
 
 ## 4. The weave depends on this change
 

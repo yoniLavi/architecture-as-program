@@ -99,13 +99,16 @@ making seven, and drops the Anneal check):
 5. reflection for developer agents;
 6. the pipeline end to end.
 
-Then one experiment, under AGENTS.md's five pre-registration steps. The weave starts after
-`add-lab-notebook` is archived (which archives `add-paper-5`).
+Then one experiment, under AGENTS.md's five pre-registration steps, closed by its entry in
+the lab notebook ([`notebook/README.md`](../notebook/README.md)): experiments no longer
+imply papers, and Paper 5 restates what it uses from any entry rather than citing it. The
+weave starts after `add-lab-notebook` is archived (which archives `add-paper-5`).
 
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
 assumed the earlier papers, and a body that read as a record of runs. Its last text is at the
-git tag `paper-5-before-fold`; its evidence (`dist/grants.json`) stays built and pinned. The
+git tag `paper-5-before-fold`, and it is now lab notebook entry 01 (`notebook/01-grants/`);
+its evidence (`dist/grants.json`) stays built and pinned. The
 ordinal 5 is reclaimed for the weave's paper, whose design decides what it carries from the
 former grants paper.
 

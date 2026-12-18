@@ -36,8 +36,20 @@ earlier papers, and its body read as a record of runs rather than a paper. Its
 mechanism and results were folded into the next paper, and its last text is at the
 git tag `paper-5-before-fold`. The ordinal 5 was retired and reclaimed the same day:
 the next paper, from `openspec/changes/weave-specified-system`, is **Paper 5**. In
-new writing the draft is *the former grants paper*. Its evidence, `dist/grants.json`,
-still builds and stays pinned (`tests/test_paper5_figures_pinned.py`).
+new writing the draft is *the former grants paper*. It is now entry 01 of the lab
+notebook, below. Its evidence, `dist/grants.json`, still builds and stays pinned
+(`tests/test_grants_entry_pinned.py`).
+
+## Papers and the lab notebook
+
+An experiment no longer implies a paper. Each experiment closes with an entry in the
+**lab notebook** ([`notebook/README.md`](../notebook/README.md)), which holds its whole
+record and is not a publication. A paper is proposed when the programme has an argument
+for a stranger, and may draw on any number of entries. **A paper never cites an
+entry**: it restates in its own text every result it relies on, with its figures
+interpolated from the same generated JSON and the registration, deviations and limits
+its argument needs, and may link an entry only in its Availability paragraph, never
+through `citations.bib` (`scripts/check-notebook.py`).
 
 The directory name `02-demonstrator/` is kept for its published GitHub Pages
 URLs; per the convention below, a directory label carries sequence and a rough

@@ -160,7 +160,7 @@ pre-registration steps.
 - **No paper text before task 8**, and no model run before it without the author's
   explicit go (design D5).
 - **Paper 2's figures do not move** (`tests/test_paper2_figures_pinned.py`), nor the
-  former grants paper's evidence (`dist/grants.json`, `tests/test_paper5_figures_pinned.py`),
+  former grants paper's evidence (`dist/grants.json`, `tests/test_grants_entry_pinned.py`),
   which this change's paper may cite.
 - **The paper itself.** Paper 5 is written after the experiment, probably in a change
   of its own, and only if the results give it an argument (`add-lab-notebook`:
