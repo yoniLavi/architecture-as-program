@@ -265,8 +265,7 @@ $(DIST)/slice.json: $(DIST)/slice.md
 # `make build NO_TEST=1` leaves the suite out. The pre-commit hook uses it, because
 # the pytest hooks run just before it, scoped to what the commit changed; running the
 # whole suite again inside the build doubled every commit's time. CI's `make build`
-# runs the suite too, but with the dev group alone, so the tests that need the `poc`
-# or `agentdojo` groups skip there and run only in the local hooks.
+# runs the whole suite, every group installed (`test` below).
 validate-graphs: $(if $(filter 1,$(NO_TEST)),,test) $(GRAPHS_SRC) scripts/validate-graphs.py scripts/graph_validator.py scripts/type_parser.py graphs/schema.json
 	@$(PY) scripts/validate-graphs.py
 
@@ -293,14 +292,18 @@ check-corpus-citations:
 # The lab notebook's rules (notebook/README.md): every registration closed by exactly
 # one entry or exempt as a published paper's; an entry reads only the artifacts it
 # lists, says it is not a publication and carries no DOI; a closed entry changes only
-# by dated addenda; and no paper cites an entry. Whether a paper's claim rests on an
+# by dated addenda, and its artifacts keep their hashes; and no paper cites an entry. Whether a paper's claim rests on an
 # entry through prose stays on review.
-check-notebook:
-	@$(PY) scripts/check-notebook.py
+# A closed entry's artifacts are hashed (closed.artifacts), so they must be built first.
+check-notebook: $(NB_DATA)
+	@$(PY) scripts/check-notebook.py --require-artifacts
 
-# Run the test suite (type parser + graph validator + runtime) via pytest.
+# Run the whole test suite, in parallel. It installs the `poc` and `agentdojo` groups,
+# so nothing skips for want of numpy, wasmtime or AgentDojo: CI's `make build` used to
+# run the dev group alone, and the sandbox tier and the record regenerations skipped
+# there (the author, 19 December 2026, `add-lab-notebook` 1.6).
 test:
-	@uv run pytest
+	@uv run --group poc --group agentdojo pytest -n auto --dist loadfile
 
 # ── Shared figure generation (backs living papers) ──────────────────
 # Generate pseudocode and diagram source from canonical graph JSON.

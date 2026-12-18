@@ -67,6 +67,15 @@ entry, with the grants cases kept as scenarios. The fourth (cite only published
 papers) is dropped, since an entry is never published. `add-paper-5` is archived with
 its delta removed, and the removal is recorded in its tasks.
 
+**D7. A closed entry's figures are held by hashes** (the author, 19 December 2026,
+after the strand's review, task 1.6). The append-only check guards an entry's source,
+but its figures are interpolated from `/dist/` and would move with its records. So
+closing an entry also records, in `closed.artifacts`, the SHA-256 of each artifact's
+JSON in canonical form, and `make build` checks the built artifacts against them after
+building them. Re-pinning needs a new dated addendum in the same commit. The
+alternatives were a pin test per entry (a rule that rests on review) and a stated
+limit.
+
 **D6. Paper 5 depends on this change.** `weave-specified-system`'s gate (task 0.3)
 becomes: this change archived, which includes `add-paper-5`'s archive. Its experiment
 closes with an entry (a task under strand 8). Its paper draws on entries, the grants

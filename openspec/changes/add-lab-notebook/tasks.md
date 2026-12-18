@@ -115,6 +115,19 @@
         since only its source is guarded; entry 01 is pinned by a test, a later entry
         need not be. And when entry 01 is closed (proposed: after 5.1, before the
         archive).
+  - **The author's answers, 19 December 2026, with the questions tool:**
+    1. *CI:* install the `poc` and `agentdojo` groups. `make test` now runs
+       `uv run --group poc --group agentdojo pytest -n auto --dist loadfile`, so CI's
+       `make build` runs the whole suite on every push; the comments, marker and
+       AGENTS.md say so. Not yet seen on CI: the first push will show whether the
+       gated tests pass on its Linux runner.
+    2. *Figures:* hash each artifact at close (design D7; a scenario added to "A closed
+       entry is append-only"). `closed.artifacts` holds the canonical-JSON SHA-256 of
+       each artifact (`check-notebook.py --hashes <id>`); `make check-notebook` builds
+       the artifacts first and runs with `--require-artifacts`; a re-pin needs a new
+       dated addendum in the same commit, checked over history and against HEAD. Six
+       tests.
+    3. *Entry 01:* closed after 5.1, before the archive (task 5.1a).
 
 ## 2. The grants entry
 
@@ -186,5 +199,10 @@
 - [ ] 5.1 Two read-only subagents verify the whole change before the archive
   (conformance and adversarial). Findings, and what was done about each, are recorded
   here; any that changes a claim or the design goes to the author.
+- [ ] 5.1a Close entry 01 (the author's answer, 19 December 2026): in its own commit
+  after 5.1's fixes, add `closed` to `notebook/01-grants/entry.json` naming the commit
+  that holds its final text, with the date and the artifact hashes
+  (`check-notebook.py --hashes 01-grants`). Verify: the check reports it closed and
+  passes; an in-place edit to the entry then fails it.
 - [ ] 5.2 `make build` and `make spec-check` green; archive with the author's go. Write
   the `lab-notebook` spec's Purpose in the archive commit.

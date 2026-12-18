@@ -128,6 +128,7 @@ def corpus(tmp_path):
     _write(tmp_path / "citations.bib", "@misc{someone_2025,\n  title = {A thing},\n}\n")
     _write(tmp_path / "papers/05-next/proposal.typ", "= Intro\n\nText.\n")
     _entry(tmp_path, "01-x", registrations=["poc/x/cost-registration.json"])
+    _write(tmp_path / "dist/x.json", '{"n": 3}')
     return tmp_path
 
 
@@ -280,13 +281,18 @@ def closed(corpus):
     commit = commit_all(corpus, "close entry 01")
     meta_path = corpus / "notebook/01-x/entry.json"
     meta = json.loads(meta_path.read_text())
-    meta["closed"] = {"commit": commit, "date": "2026-12-19"}
+    meta["closed"] = {"commit": commit, "date": "2026-12-19", "artifacts": _hashes(corpus)}
     meta_path.write_text(json.dumps(meta))
     commit_all(corpus, "name the closing commit")
     return corpus
 
 
 ENTRY = "notebook/01-x/entry.typ"
+META = "notebook/01-x/entry.json"
+
+
+def _hashes(root: Path) -> dict:
+    return {"/dist/x.json": check.artifact_hash(root / "dist/x.json")}
 
 
 def test_a_closed_entry_unchanged_passes(closed):
@@ -325,7 +331,7 @@ def _close(root: Path) -> str:
     commit = commit_all(root, "close entry 01")
     meta_path = root / "notebook/01-x/entry.json"
     meta = json.loads(meta_path.read_text())
-    meta["closed"] = {"commit": commit, "date": "2026-12-19"}
+    meta["closed"] = {"commit": commit, "date": "2026-12-19", "artifacts": _hashes(root)}
     meta_path.write_text(json.dumps(meta))
     commit_all(root, "name the closing commit")
     return commit
@@ -552,3 +558,55 @@ def test_a_second_availability_paragraph_fails(corpus):
         "= Intro\n\n*Availability.* notebook/01-x/ shows it.\n\n= End\n\n*Availability.* The code.\n",
     )
     assert any("2 Availability paragraphs" in p for p in problems(corpus))
+
+
+# ── a closed entry's figures (the author, 19 December 2026) ─────────
+
+
+def test_a_closed_entry_without_artifact_hashes_fails(closed):
+    meta = json.loads((closed / META).read_text())
+    del meta["closed"]["artifacts"]
+    (closed / META).write_text(json.dumps(meta))
+    assert any("`closed.artifacts` must give the hash" in p for p in problems(closed))
+
+
+def test_an_artifact_moved_under_a_closed_entry_fails(closed):
+    _write(closed / "dist/x.json", '{"n": 4}')
+    assert any("has changed since the entry closed" in p for p in problems(closed))
+
+
+def test_reformatting_an_artifact_is_not_a_change(closed):
+    _write(closed / "dist/x.json", '{\n  "n": 3\n}\n')
+    assert problems(closed) == []
+
+
+def test_an_unbuilt_artifact_warns_unless_required(closed):
+    (closed / "dist/x.json").unlink()
+    warnings: list[str] = []
+    assert check.find_problems(closed, warnings) == []
+    assert any("is not built" in w for w in warnings)
+    assert any("is not built" in p for p in check.find_problems(closed, [], require_artifacts=True))
+
+
+def _repin(root: Path) -> None:
+    meta = json.loads((root / META).read_text())
+    meta["closed"]["artifacts"] = _hashes(root)
+    (root / META).write_text(json.dumps(meta))
+
+
+def test_a_repin_without_a_new_addendum_fails(closed):
+    _write(closed / "dist/x.json", '{"n": 4}')
+    _repin(closed)
+    assert any("re-pinned with no new dated addendum" in p for p in problems(closed))
+    commit_all(closed, "re-pin quietly")
+    assert any("re-pinned at" in p for p in problems(closed))
+
+
+def test_a_repin_with_a_dated_addendum_passes(closed):
+    _write(closed / "dist/x.json", '{"n": 4}')
+    _repin(closed)
+    path = closed / ENTRY
+    path.write_text(path.read_text() + "\n= Addenda\n\n== 2026-12-20\n\nA record was corrected.\n")
+    assert problems(closed) == []
+    commit_all(closed, "re-pin with an addendum")
+    assert problems(closed) == []

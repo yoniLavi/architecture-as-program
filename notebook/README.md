@@ -62,7 +62,11 @@ argument for a stranger, and draws on any number of entries.
   "opened": "2026-12-18",
   "registrations": ["poc/architect/cost-registration.json"],
   "artifacts": ["/dist/grants.json"],
-  "closed": {"commit": "<sha>", "date": "2026-12-18"}
+  "closed": {
+    "commit": "<sha>",
+    "date": "2026-12-18",
+    "artifacts": {"/dist/grants.json": "<sha256>"}
+  }
 }
 ```
 
@@ -75,7 +79,10 @@ published paper reports (`poc/generation/registration.json`, Paper 3;
 ## A closed entry is append-only
 
 Once its experiment is closed, `entry.json` gains `closed`, naming the commit at which
-the entry was closed. From then on the entry changes only by **dated addenda** at its
+the entry was closed, and the hash of each artifact it reads
+(`uv run python3 scripts/check-notebook.py --hashes <NN-slug>` prints them), so that its
+figures cannot move under it either. A re-pin needs a dated addendum in the same commit
+saying why the record changed. From then on the entry changes only by **dated addenda** at its
 end, under a `= Addenda` heading: a later correction says what was wrong and what is
 right, and the original text stays. A record that is silently rewritten is no longer a
 record.
@@ -96,6 +103,8 @@ record.
   commit's, an addendum made by closing has changed, text under `= Addenda` is not
   under a dated `==` heading, or `closed` was moved or removed after it was committed,
   or names a commit off HEAD's history;
+- a closed entry's built artifact no longer has the hash recorded at closing, unless it
+  was re-pinned in a commit that adds a dated addendum;
 - a `citations.bib` line names a notebook path, or a paper's source names one outside
   its Availability paragraph (from `*Availability.*` to the next blank line or
   heading; one per paper).
@@ -105,9 +114,6 @@ What it cannot see:
 - a paper's claim that quietly rests on an entry through prose that names no path ("as
   recorded"). That stays on review: `/review-proposal` checks a paper against every
   entry it links;
-- the rendered figures of a closed entry. The check guards the source; the figures
-  come from `/dist/` and move if the records move, unless a test pins the artifact
-  (entry 01's is `tests/test_grants_entry_pinned.py`);
 - an addendum made after closing and then rewritten in a later commit: that is held
   against HEAD at commit time only. Rewriting history defeats it, as it would any
   git-based guard;

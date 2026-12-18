@@ -62,6 +62,10 @@ Once an entry's experiment is closed, the entry SHALL change only by dated adden
 - **WHEN** a figure or statement in a closed entry is found wrong
 - **THEN** a dated addendum states the correction, and the original text stays
 
+#### Scenario: A record behind a closed entry changes
+- **WHEN** an artifact a closed entry reads no longer has the hash its `entry.json` recorded at closing
+- **THEN** the check fails and names the entry and the artifact, unless the hash was re-pinned in a commit that adds a dated addendum
+
 ### Requirement: Entries are deployed beside the papers but not published
 The Pages deploy SHALL include `dist/notebook/`, and every entry SHALL state in its header that it is a lab notebook entry, not a publication. No entry SHALL carry a DOI.
 

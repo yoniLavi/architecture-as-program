@@ -26,6 +26,11 @@ An experiment closes with a lab notebook entry (`notebook/<NN>-<slug>/entry.typ`
    committed: it must equal the first committed value, may not be removed once
    committed, and must name an ancestor of HEAD. At commit time (the pre-commit hook)
    the addenda committed at HEAD must also be unchanged.
+   A closed entry's figures are held too (the author, 19 December 2026): `closed.artifacts`
+   gives the canonical-JSON SHA-256 of each artifact it reads (`--hashes <entry>` prints
+   them), and the built artifacts must still match. Re-pinning them needs a new dated
+   addendum in the same commit. `make build` runs with `--require-artifacts`, after the
+   artifacts are built; the pre-commit hook warns where one is not built.
 5. **No paper cites the notebook** (design D2). No `citations.bib` entry may name a
    notebook path (`notebook/`, which the deployed URL and a tagged link both contain),
    and no paper source under `papers/` may name one outside its Availability paragraph:
@@ -33,16 +38,15 @@ An experiment closes with a lab notebook entry (`notebook/<NN>-<slug>/entry.typ`
    has at most one Availability paragraph.
 
 What it does not do. It cannot tell whether a paper's claim quietly rests on an entry
-through prose that names no path ("as recorded"); that stays on review
-(`/review-proposal`). It trusts a publication marker, as check-corpus-citations does.
-The append-only check compares text, not meaning. It guards the source, not the
-rendered figures, which are interpolated from `/dist/` and move if the records move; a
-closed entry's figures are held only where a test pins its artifact (entry 01's is
-`tests/test_grants_entry_pinned.py`). Addenda made after closing are held against HEAD
-only at commit time, so a rewrite of history, or a commit made without the hook, can
-change them; CI sees only the tip. It trusts the history it is given: rewriting history
-defeats every git-based guard here, as it would check-freeze's. And a commit that only
-deletes files does not trigger the pre-commit hook; CI's `make build` runs the check.
+through prose that names no path ("as recorded"); that stays on review (`/review-
+proposal`). It trusts a publication marker, as check-corpus-citations does. The append-
+only check compares text, not meaning, and the figure check compares hashes: a re-pin
+with an addendum that says nothing useful passes. Addenda made after closing are held
+against HEAD only at commit time, so a rewrite of history, or a commit made without the
+hook, can change them; CI sees only the tip. It trusts the history it is given:
+rewriting history defeats every git-based guard here, as it would check-freeze's. And a
+commit that only deletes files does not trigger the pre-commit hook; CI's `make build`
+runs the check.
 
 Stdlib-only, like the validator, so the pre-commit hook stays portable. Its git
 questions are four functions (`git_show`, `is_shallow`, `is_ancestor`, `file_commits`)
@@ -51,6 +55,7 @@ that its test replaces, as check-freeze's are: no test runs the git binary.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -332,12 +337,101 @@ def closed_history_problems(root: Path, entry: dict) -> list[str]:
     current = entry["meta"].get("closed")
     if current is None:
         return [f"{rel}: `closed` was committed at {commit[:12]} and has been removed"]
-    if current != value:
+    if _without_hashes(current) != _without_hashes(value):
         return [
             f"{rel}: `closed` differs from its first committed value (at {commit[:12]}); "
             f"a closing commit is fixed once recorded"
         ]
-    return []
+    return repin_problems(root, entry)
+
+
+def _without_hashes(closed) -> object:
+    return (
+        {k: v for k, v in closed.items() if k != "artifacts"}
+        if isinstance(closed, dict)
+        else closed
+    )
+
+
+def _addenda_count(data: bytes | str | None) -> int:
+    if data is None:
+        return 0
+    text = _text(data) if isinstance(data, bytes) else data
+    return len(ADDENDUM.findall(split_addenda(text)[1]))
+
+
+def repin_problems(root: Path, entry: dict) -> list[str]:
+    """A closed entry's artifact hashes change only with a new dated addendum, in the
+    same commit, saying why its figures moved. Checked over every commit that changed
+    `entry.json`, and over the working tree against HEAD."""
+    where = f"notebook/{entry['id']}"
+    meta_rel, text_rel = f"{where}/entry.json", f"{where}/entry.typ"
+    problems = []
+    previous = None
+    for commit in file_commits(root, meta_rel):
+        closed = (_meta_at(root, commit, meta_rel) or {}).get("closed")
+        hashes = closed if isinstance(closed, dict) else {}
+        moved = previous is not None and hashes.get("artifacts") != previous.get("artifacts")
+        if moved and _addenda_count(git_show(root, commit, text_rel)) <= _addenda_count(
+            git_show(root, f"{commit}~1", text_rel)
+        ):
+            problems.append(
+                f"{meta_rel}: artifact hashes re-pinned at {commit[:12]} with no new "
+                f"dated addendum in that commit"
+            )
+        if hashes:
+            previous = hashes
+    head = _meta_at(root, "HEAD", meta_rel)
+    head_closed = (head or {}).get("closed")
+    now_closed = entry["meta"].get("closed")
+    if (
+        isinstance(head_closed, dict)
+        and isinstance(now_closed, dict)
+        and head_closed.get("artifacts") != now_closed.get("artifacts")
+        and _addenda_count(entry["source"]) <= _addenda_count(git_show(root, "HEAD", text_rel))
+    ):
+        problems.append(
+            f"{meta_rel}: artifact hashes re-pinned with no new dated addendum beside them"
+        )
+    return problems
+
+
+# ── 4b. a closed entry's figures ────────────────────────────────────
+
+
+def artifact_hash(path: Path) -> str:
+    """SHA-256 of the artifact's JSON in canonical form, so formatting cannot move it."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def figure_problems(root: Path, entry: dict, require: bool, warnings: list[str]) -> list[str]:
+    """A closed entry records the hash of every artifact it reads; the built artifacts
+    must still have them, or the entry's figures have moved under a closed record."""
+    where = f"notebook/{entry['id']}"
+    closed = entry["meta"].get("closed")
+    if not isinstance(closed, dict):
+        return []
+    hashes = closed.get("artifacts")
+    listed = entry["meta"]["artifacts"]
+    if not isinstance(hashes, dict) or set(hashes) != set(listed):
+        return [
+            f"{where}/entry.json: `closed.artifacts` must give the hash of each listed "
+            f"artifact (scripts/check-notebook.py --hashes {entry['id']})"
+        ]
+    problems = []
+    for artifact, expected in sorted(hashes.items()):
+        path = root / artifact.lstrip("/")
+        if not path.is_file():
+            message = f"{where}: {artifact} is not built, so its hash cannot be checked"
+            (problems if require else warnings).append(message)
+        elif artifact_hash(path) != expected:
+            problems.append(
+                f"{where}: {artifact} has changed since the entry closed, so its figures "
+                f"have moved. Re-pin only with a dated addendum saying why."
+            )
+    return problems
 
 
 def addenda_problems(where: str, after: str) -> list[str]:
@@ -449,7 +543,9 @@ def citation_problems(root: Path) -> list[str]:
 # ── the whole check ─────────────────────────────────────────────────
 
 
-def find_problems(root: Path = REPO_ROOT, warnings: list[str] | None = None) -> list[str]:
+def find_problems(
+    root: Path = REPO_ROOT, warnings: list[str] | None = None, require_artifacts: bool = False
+) -> list[str]:
     warnings = [] if warnings is None else warnings
     entries, problems = load_entries(root)
     problems += registration_problems(root, entries)
@@ -457,13 +553,26 @@ def find_problems(root: Path = REPO_ROOT, warnings: list[str] | None = None) -> 
         problems += artifact_problems(entry)
         problems += header_problems(entry)
         problems += append_only_problems(root, entry, warnings)
+        problems += figure_problems(root, entry, require_artifacts, warnings)
     problems += citation_problems(root)
     return problems
 
 
-def main() -> int:
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["--hashes"] and len(argv) == 2:
+        entries, _ = load_entries(REPO_ROOT)
+        entry = next((e for e in entries if e["id"] == argv[1]), None)
+        if entry is None:
+            print(f"check-notebook: no entry {argv[1]}", file=sys.stderr)
+            return 2
+        hashes = {a: artifact_hash(REPO_ROOT / a.lstrip("/")) for a in entry["meta"]["artifacts"]}
+        print(json.dumps(hashes, indent=2))
+        return 0
+    if argv not in ([], ["--require-artifacts"]):
+        print("usage: check-notebook.py [--require-artifacts | --hashes <entry>]", file=sys.stderr)
+        return 2
     warnings: list[str] = []
-    problems = find_problems(REPO_ROOT, warnings)
+    problems = find_problems(REPO_ROOT, warnings, require_artifacts=bool(argv))
     for warning in warnings:
         print(f"check-notebook: warning: {warning}", file=sys.stderr)
     if problems:
@@ -483,4 +592,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))
