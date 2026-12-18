@@ -91,6 +91,11 @@ leaves `make build` green.
 
 ## Open Questions
 
+*Answered by the author on 18 December 2026, each on its recommended option (tasks
+0.1): append-only with dated addenda, enforced by a check (task 1.5a); deployed to
+Pages with a tagged link (1.5b); the harness reports stay; `notebook/` at the root.
+The questions as they were put:*
+
 1. **What happens to an entry once its experiment is closed?** Recommended: it is
    append-only, and a later correction is a dated addendum at its end, like Paper 1's
    errata. A record that is silently rewritten is no longer a record. Alternative: it

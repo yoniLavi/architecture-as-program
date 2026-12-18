@@ -2,8 +2,16 @@
 
 ## 0. Approval
 
-- [ ] 0.1 The author approves this change and answers `design.md`'s open questions with
+- [x] 0.1 The author approves this change and answers `design.md`'s open questions with
   the questions tool. Verify: the answers are recorded here.
+  - **Answered 18 December 2026, each on its recommended option:**
+    1. A closed entry is append-only; later corrections are dated addenda at its end.
+    2. `dist/notebook/` is deployed to Pages beside the papers, and an Availability
+       link also gives the tagged commit. Still no DOI and no publication.
+    3. The generated harness reports (`dist/*.md`) stay; the entry is the account
+       that reads them.
+    4. The directory is `notebook/` at the root.
+  - **Approved by the author, 18 December 2026**, to be implemented in a new session.
 
 ## 1. The notebook and its checks
 
@@ -26,6 +34,15 @@
   notebook path or URL, and on a notebook path in a paper's source outside its
   Availability paragraph. Run in `make build`. Verify: tests for both failures, one for
   a link inside the Availability paragraph that passes, and the current corpus passes.
+- [ ] 1.5a The append-only check (answer 1): `entry.json` names an entry's closing
+  commit once it closes, and the check fails if the entry's text before its
+  `= Addenda` heading differs from that commit's. It reads git like
+  `scripts/check-freeze.py`, through functions its test replaces (no test touches the
+  system git). Verify: tests in which an in-place edit fails and an appended addendum
+  passes.
+- [ ] 1.5b Deploy (answer 2): the Pages workflow publishes `dist/notebook/` beside the
+  papers, and an entry's header says it is a lab notebook entry, not a publication.
+  Verify: the workflow's artifact list includes it; a built entry shows the header.
 - [ ] 1.6 Verify the strand: two read-only subagents (conformance, adversarial), briefed
   with the change and the code. Findings and what was done about each are recorded
   here.

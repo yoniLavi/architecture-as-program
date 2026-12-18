@@ -42,3 +42,21 @@ Every registration file in the repository SHALL be named by exactly one notebook
 #### Scenario: A registration reported by a published paper
 - **WHEN** a registration is on the exemption list
 - **THEN** the list names the published paper and its DOI, and the check fails if that paper has no publication marker
+
+### Requirement: A closed entry is append-only
+Once an entry's experiment is closed, the entry SHALL change only by dated addenda appended after its last section; its text before the addenda SHALL stay as it was at the closing commit, which its `entry.json` names. A check in `make build` SHALL enforce this.
+
+#### Scenario: A closed entry is edited in place
+- **WHEN** a closed entry's text before its addenda differs from its text at the closing commit
+- **THEN** the check fails and names the entry
+
+#### Scenario: A correction after close
+- **WHEN** a figure or statement in a closed entry is found wrong
+- **THEN** a dated addendum states the correction, and the original text stays
+
+### Requirement: Entries are deployed beside the papers but not published
+The Pages deploy SHALL include `dist/notebook/`, and every entry SHALL state in its header that it is a lab notebook entry, not a publication. No entry SHALL carry a DOI.
+
+#### Scenario: A paper links an entry
+- **WHEN** a paper's Availability paragraph links an entry
+- **THEN** it gives the deployed page and the tagged commit

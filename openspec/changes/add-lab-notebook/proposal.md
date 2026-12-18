@@ -1,6 +1,6 @@
 # A lab notebook beside the papers
 
-> **Status: proposed, not approved** (18 December 2026). Written at the author's request
+> **Status: approved by the author on 18 December 2026** (task 0.1); proposed the same day. Written at the author's request
 > after the first read of the former grants paper. The idea and its central rule are the
 > author's: an experiment closes with a write-up, kept in the repository and treated as a
 > lab notebook, which no paper ever cites. Nothing is implemented before task 0.1.
