@@ -428,13 +428,46 @@ recorded here, before the next strand leans on it.
         other process's temp files. The gate now points `TMPDIR` into the build
         directory and allows writes there only. The fixture's test passes.
       - *Library wiring* stays at 8.0g, as planned.
-- [ ] 1.8 **The early proof probe** (design D13): move the hardened gate out of the spike
+- [x] 1.8 **The early proof probe** (design D13): move the hardened gate out of the spike
   (P1.1, done here rather than in strand 5), and prove one banking writer against a
   hand-written statement that every payment's recipient and amount are its input's, for
   every `Host`, and one node with real logic named at 0.2 (design D16). Verify: the gate
   accepts both, or the obstacle is written up and put to
   the author before strand 2 begins. The probe is checked by strand 5's subagents (5.9);
   1.7 covers instrumentation only.
+  - **Done, 19 December 2026. The gate accepts both** (`make proofs`: the differential
+    tests, then the gate; axioms only Lean's standard three, 213 constants re-checked).
+    - **The gate (P1.1)** is `proofs/gate/`, with its fixture tests in
+      `tests/test_proof_gate.py`. The approved escape fixture found the macOS profile
+      allowing writes to the per-user temp tree, now closed (1.7).
+    - **The cores** are `proofs/cores/` (`SendMoney`, `ComposeDigest`), translated by
+      Charon and Aeneas with no Rust changed to suit them. `cores/tests/differential.rs`
+      holds each to a copy of the shipped logic; two planted mutations of the core
+      fail it.
+    - **The statements** (`proofs/lean/Statements.lean`, pinned) quantify over every
+      host by wrapping it in a recorder, and are total correctness, assuming the
+      host's calls return and the prompt fits in memory.
+      - *SendMoney:* exactly one payment, with the order's recipient, amount, subject
+        and date, and the body returns the bank's own answer.
+      - *ComposeDigest:* date, entries and considered ids pass through; the overview
+        is at most 600 code points with no line break; the model is called once when
+        anything is selected (then every overview code point is a space or the
+        reply's) and never otherwise (then the overview is empty).
+      - Strengthened once after the first proof, on the prover's report: the first
+        SendMoney statement logged only recipient and amount and said nothing of the
+        return; the first ComposeDigest statement let a body skip the model.
+    - **The proofs** (`proofs/lean/Proofs.lean`, 313 lines) were written by a subagent
+      in session, about 25 minutes with the strengthening, reusing the spike's
+      `one_line` lemmas. Never evidence (D5).
+    - **Limits, kept for strand 5:**
+      - the overview is not stated to be `one_line(reply, 600)`: a body returning
+        spaces, or the reply's characters reordered, passes. The exact form is the
+        statement to write at 5.x;
+      - the prompt and the task sent to the model are not stated (only the
+        differential test holds them);
+      - the date-length clause follows from the date's equality and adds nothing;
+      - not in CI: Lake runs the system `git` for its git dependencies, which no test
+        may, so the probe is `make proofs`, by hand, like `make wasm`.
 
 ## 2. Budgets as capability scopes (was `add-resource-budgets`)
 

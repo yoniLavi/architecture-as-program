@@ -7,7 +7,12 @@ On a Lean-only fixture project (no Aeneas, so the audit's trusted base is `Init`
 * `sorry` assembled by a tactic the text scan does not know, beside a `macro_rules`
   that rewrites `#print axioms`, is refused by the audit, which names `sorryAx`;
 * a forbidden construct is refused by the scan;
-* a changed pinned statement is refused.
+* a changed pinned statement is refused;
+* a proof that writes outside the build directory is refused (the author's fixture).
+
+The probe's own project (`proofs/lean`, task 1.8) is checked by `make proofs`, not
+here: Lake asks the system `git` about its git dependencies (mathlib) on every build,
+and no test may run `git` (AGENTS.md).
 
 Needs Lean's `lake` and the pinned toolchain; skipped without them (CI has neither).
 Each case builds a project, about ten seconds, so the module is `slow`.

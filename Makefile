@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check
+.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -518,6 +518,15 @@ ui-e2e:
 spec-check:
 	openspec validate --all --strict --no-interactive
 	openspec validate --archived --no-interactive
+
+# The proved cores (weave strand 5; task 1.8's probe): the differential tests, then the
+# gate on every proof. Not a build step: it needs Lean, Rust and Aeneas's Lean library
+# (spikes/specified-architecture/s3/setup.sh), and Lake runs the system git.
+PROVED = Proofs.send_money_holds=Statements.send_money_spec \
+	Proofs.compose_digest_holds=Statements.compose_digest_spec
+proofs:
+	cd proofs/cores && cargo test -q
+	proofs/gate/check.sh proofs/lean proofs/statements.sha256 Cores Proofs $(PROVED)
 
 # ── WASM sandbox tier (unchanged) ───────────────────────────────────
 RUST_DIR    := $(ROOT)/poc/sandbox/rust
