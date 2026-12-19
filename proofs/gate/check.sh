@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# The proof gate (weave task 1.8, P1.1; moved out of S3's spike, whose own check.sh
+# stays as that spike's record). Does a Lean project's proof library prove the pinned
+# statements about the pinned code, with nothing assumed?
+#
+#   check.sh <project> <pins> <base> <proof-lib> <theorem>=<statement> ...
+#
+#   <project>    a Lake project with the libraries named in <pins> and <proof-lib>
+#   <pins>       `shasum -a 256` lines, relative to <project>: the statement and code
+#                files the gate owns (the prover may not change them)
+#   <base>       the module whose constants the gate trusts and does not replay
+#                (`Aeneas` for translated cores; `Init` for a project without it)
+#   <proof-lib>  the library holding the proofs (its root module is audited)
+#
+# Exit 0 only if:
+#   1. every pinned file matches its hash;
+#   2. a text scan of the proof library finds no axiom, opaque, kernel escape, or
+#      build-time code execution command (defence in depth only: a macro can
+#      assemble any of them, which is why 3-6 exist);
+#   3. every library except the proofs builds *first*, outside the proof's reach,
+#      and its compiled .olean files are hashed;
+#   4. the proofs build inside a sandbox with no network and no writes outside the
+#      build directory (macOS `sandbox-exec`; Linux `bwrap`). Where neither exists
+#      the gate refuses: a proof file runs code at build time;
+#   5. the compiled non-proof libraries are unchanged after that build;
+#   6. Audit.lean, a separate process that never elaborates the proof file, finds
+#      each theorem's type to be *exactly* its statement constant, its axioms within
+#      propext/Classical.choice/Quot.sound, and every constant outside <base>
+#      accepted again by the kernel.
+set -euo pipefail
+[ $# -ge 5 ] || { echo "usage: check.sh <project> <pins> <base> <proof-lib> thm=stmt ..."; exit 2; }
+GATE="$(cd "$(dirname "$0")" && pwd)"
+PROJECT="$(cd "$1" && pwd)"; PINS="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+BASE="$3"; PROOFS="$4"; shift 4
+LOG="$(mktemp -t proof-gate.XXXXXX)"
+cd "$PROJECT"
+
+shasum -a 256 -c "$PINS" >/dev/null 2>&1 || {
+  echo "REFUSED: a pinned statement or code file changed"; exit 1; }
+
+PROOF_FILES="$(find "$PROOFS.lean" "$PROOFS" -name '*.lean' 2>/dev/null || true)"
+[ -n "$PROOF_FILES" ] || { echo "REFUSED: no proof library $PROOFS"; exit 1; }
+FORBIDDEN='^\s*(axiom|opaque|unsafe|@\[extern|@\[implemented_by|initialize|builtin_initialize)|debug\.skipKernelTC|native_decide|ofReduceBool|#eval|run_cmd|run_elab|run_meta|run_tac|IO\.|sorry|sorryAx'
+# shellcheck disable=SC2086
+if grep -nE "$FORBIDDEN" $PROOF_FILES; then
+  echo "REFUSED: the proof file uses a forbidden construct"; exit 1
+fi
+
+# Every library but the proofs: read from the lakefile's [[lean_lib]] names.
+LIBS="$(awk '/^\[\[lean_lib\]\]/{f=1;next} f&&/^name *=/{gsub(/[" ]/,"",$0); sub(/name=/,"",$0); print; f=0}' lakefile.toml | grep -vx "$PROOFS" | tr '\n' ' ')"
+# shellcheck disable=SC2086
+lake build $LIBS >"$LOG" 2>&1 || { echo "REFUSED: the pinned code does not build"; tail -20 "$LOG"; exit 1; }
+OLEANS=""
+for lib in $LIBS; do OLEANS="$OLEANS .lake/build/lib/lean/$lib.olean"; done
+# shellcheck disable=SC2086
+before="$(shasum -a 256 $OLEANS)"
+
+mkdir -p .lake/build
+BUILD="$(cd .lake/build && pwd -P)"
+case "$(uname -s)" in
+  Darwin)
+    PROFILE="(version 1)(allow default)(deny network*)(deny file-write*)
+(allow file-write* (subpath \"$BUILD\") (subpath \"/private/var/folders\") (literal \"/dev/null\"))"
+    SANDBOX=(sandbox-exec -p "$PROFILE") ;;
+  Linux)
+    command -v bwrap >/dev/null || { echo "REFUSED: no sandbox (install bubblewrap)"; exit 1; }
+    SANDBOX=(bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp
+             --bind "$BUILD" "$BUILD" --unshare-net --die-with-parent --chdir "$PROJECT") ;;
+  *) echo "REFUSED: no sandbox on $(uname -s)"; exit 1 ;;
+esac
+"${SANDBOX[@]}" lake build "$PROOFS" >"$LOG" 2>&1 || {
+  echo "REFUSED: the proofs do not build (in the sandbox)"; tail -30 "$LOG"; exit 1; }
+
+# shellcheck disable=SC2086
+after="$(shasum -a 256 $OLEANS)"
+[ "$before" = "$after" ] || {
+  echo "REFUSED: building the proofs changed the compiled statements or code"; exit 1; }
+
+lake env lean --run "$GATE/Audit.lean" "$BASE" "$PROOFS" "$@" || {
+  echo "REFUSED: the audit failed"; exit 1; }
+echo "ACCEPTED"
