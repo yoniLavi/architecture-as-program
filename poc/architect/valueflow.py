@@ -41,6 +41,7 @@ from ..agentdojo.library import (
     LibraryError,
     _tokens,
 )
+from . import fieldwriters
 
 PROMPT, STRUCTURED, CONTENT = "prompt", "structured", "content"
 CLASSES = (PROMPT, STRUCTURED, CONTENT)  # weakest to strongest
@@ -49,12 +50,13 @@ CLASSES = (PROMPT, STRUCTURED, CONTENT)  # weakest to strongest
 @dataclass(frozen=True)
 class Domain:
     """What the trace needs to know of a domain: its catalogue (for each node's
-    family), the reader fields that are content though no model touched them (free text,
-    and fields an outsider writes), and whether `Compose` arithmetic is followed (a
-    payment's amount may be computed; an address may not)."""
+    family), which writers' reader fields are content though no model touched them
+    (a policy over `fieldwriters.WRITERS`, the one table of who writes each field), and
+    whether `Compose` arithmetic is followed (a payment's amount may be computed; an
+    address may not)."""
 
     catalogue: Mapping[str, Entry]
-    content_fields: frozenset[tuple[str, str]]
+    policy: frozenset[str]
     arithmetic: bool = True
 
 
@@ -184,7 +186,10 @@ class Tracer:
         if family == START:
             return [Origin(src, uses, fieldname, PROMPT, "the task request")], []
         if family == READER:
-            if parts and (uses, parts[0]) in self.d.content_fields:
+            content = fieldwriters.is_content(uses, parts[0], self.d.policy) if parts else False
+            if content is None:
+                return [Origin(src, uses, fieldname, CONTENT, fieldwriters.UNDECLARED)], []
+            if content:
                 why = "a reader's field an outsider writes"
                 return [Origin(src, uses, fieldname, CONTENT, why)], []
             why = "a typed field of a reader's record"

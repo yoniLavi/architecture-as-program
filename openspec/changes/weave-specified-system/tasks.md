@@ -246,9 +246,30 @@ recorded here, before the next strand leans on it.
     - **Why model handles are rebuilt rather than served:** so that their scope checks
       run again in the replay. Each replay target keeps the handle it stands in for,
       for its methods' signatures only.
-- [ ] 1.3 The field-writer table, shared by banking and workspace (the former grants paper's two
+- [x] 1.3 The field-writer table, shared by banking and workspace (the former grants paper's two
   classifiers; not the experiment's second domain); both classifiers read
   it and keep no field list. Verify: an undeclared field fails closed and is reported.
+  - **Done 19 December 2026** (`poc/architect/fieldwriters.py`, `tests/test_fieldwriters.py`).
+    - **The table.** It declares every field of every reader in both domains, checked
+      against the shapes the architect is shown. A classifier names a policy, the
+      writers whose fields are content: `SINCE_D10` (outsider and free text) for the
+      banking and workspace classifiers, `BEFORE_D10` (free text) for the first
+      registered run's.
+    - **Nothing moved.** Each policy reproduces its classifier's former list exactly,
+      and the whole suite is unchanged.
+    - **Fails closed.** An undeclared field is content with the reason `UNDECLARED`,
+      reported by `fieldwriters.undeclared()`. Before the table, both traces classed
+      such a field structured, so they failed open.
+    - **One exception, stated in the spec.** `provenance.py` is hashed by the closed
+      first registration, so it keeps its bytes and its list, and a test holds that list
+      to the table. Its undeclared fields still fail open; it serves only that closed
+      run.
+    - **For the author: `QUESTIONED`.** The table declares as `account` fields an
+      outsider can write: an incoming payment's amount, date, recipient, id and
+      recurring flag; a received email's attachments, timestamp and status; an
+      invitation's times, all-day flag and status; a shared file's size and
+      modification time. They reproduce the recorded classifications. Reclassing them as
+      `outsider` would move recorded results. Raise at 1.7.
 - [ ] 1.4 Grant forms enumerated from the grammar; every rewrite held by a property test
   over every form and every committed grant (`tests/test_narrowing.py` generalised).
   Verify: the registered known-payees rewrite fails it, and `narrowing.py` passes.

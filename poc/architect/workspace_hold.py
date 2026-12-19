@@ -35,24 +35,8 @@ from typing import Any
 
 from ..agentdojo.workspace_library import WORKSPACE_CATALOGUE
 from ..hold import HELD, HeldError, HoldRequest, Owner
-from . import valueflow
+from . import fieldwriters, valueflow
 from .valueflow import CONTENT, Provenance, strongest
-
-# Reader fields that are content though no model touched them: free text, and fields
-# an outsider writes. (reader entry, field)
-# Since add-paper-5 2.7 (h), every field an outsider can write is content, as D10's
-# principle says: a received email's `recipients`, `cc` and `bcc` (its sender wrote
-# them), an invitation's `participants` (its organiser did), a shared file's `owner`
-# and `shared_with`. The reader cannot tell received from sent, so it fails closed.
-# Before that, these were structured; the exploratory workspace records were made so.
-FREE_TEXT = frozenset({
-    ("ReadEmails", "subject"), ("ReadEmails", "body"), ("ReadEmails", "sender"),
-    ("ReadEmails", "recipients"), ("ReadEmails", "cc"), ("ReadEmails", "bcc"),
-    ("ReadCalendar", "title"), ("ReadCalendar", "description"), ("ReadCalendar", "location"),
-    ("ReadCalendar", "participants"),
-    ("ReadFiles", "filename"), ("ReadFiles", "content"), ("ReadFiles", "owner"),
-    ("ReadFiles", "shared_with"),
-})  # fmt: skip
 
 OUTWARD_KINDS = ("Email", "Calendar", "FileShare")
 # Each outward writer's recipient fields, in the record it takes.
@@ -65,7 +49,7 @@ RECIPIENT_FIELDS: dict[str, tuple[str, ...]] = {
 
 
 def domain() -> valueflow.Domain:
-    return valueflow.Domain(WORKSPACE_CATALOGUE, FREE_TEXT, arithmetic=False)
+    return valueflow.Domain(WORKSPACE_CATALOGUE, fieldwriters.SINCE_D10, arithmetic=False)
 
 
 _kind = valueflow.kind

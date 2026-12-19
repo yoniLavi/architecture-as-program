@@ -12,7 +12,7 @@ The runtime SHALL record, for every crossing on either tier, the handle kind and
 - **THEN** the two effect logs list the same crossings with the same values, compared over the crossing projection (the call layer differs between tiers by design)
 
 ### Requirement: Who writes each field is declared once
-Each reader's record fields SHALL be declared in one table, shared by every domain, naming who writes each field: the account, an outsider, or free text. Every provenance classifier MUST read that table and keep no field list of its own.
+Each reader's record fields SHALL be declared in one table, shared by every domain, naming who writes each field: the account, an outsider, or free text. Every provenance classifier MUST read that table and keep no field list of its own. A classifier whose bytes a closed registration hashes is instead held to the table, field for field.
 
 #### Scenario: A field missing from the table fails closed
 - **WHEN** a classifier meets a reader field that the table does not name

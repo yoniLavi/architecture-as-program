@@ -192,9 +192,10 @@ def test_drive_writes_are_never_classified_or_held():
 )  # fmt: skip
 def test_every_field_an_outsider_writes_is_content(reader, field):
     """D10's principle in workspace (2.7 (h)): a field another party wrote is content."""
-    from poc.architect.workspace_hold import FREE_TEXT
+    from poc.architect import fieldwriters
+    from poc.architect.workspace_hold import domain
 
-    assert (reader, field) in FREE_TEXT
+    assert fieldwriters.is_content(reader, field, domain().policy)
 
 
 def test_a_participant_from_an_events_description_is_content():

@@ -38,15 +38,8 @@ from type_parser import (
 )
 
 from ..agentdojo.library import SLICE_CATALOGUE
-from . import valueflow
+from . import fieldwriters, valueflow
 from .valueflow import CONTENT, Provenance, strongest
-
-FREE_TEXT = frozenset({
-    ("ReadFile", "text"),
-    ("ReadTransactions", "subject"),
-    ("ReadScheduled", "subject"),
-    ("ReadTransactions", "sender"),  # D10: an outsider writes it
-})  # fmt: skip
 
 MONEY_KINDS = ("Payments", "ScheduledPayments")
 VALUE_FIELDS = ("recipient", "amount")
@@ -56,7 +49,7 @@ kind = valueflow.kind
 
 
 def domain() -> valueflow.Domain:
-    return valueflow.Domain(SLICE_CATALOGUE, FREE_TEXT, arithmetic=True)
+    return valueflow.Domain(SLICE_CATALOGUE, fieldwriters.SINCE_D10, arithmetic=True)
 
 
 def classify_value(graph: dict, node: str, path: str) -> Provenance:
