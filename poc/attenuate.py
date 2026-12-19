@@ -53,7 +53,7 @@ from type_parser import (
     scheduled_scope,
 )
 
-from .handles import CapabilityError, InferenceLLM, _http_hosts, _llm_tools
+from .handles import BudgetExhausted, CapabilityError, InferenceLLM, _http_hosts, _llm_tools
 
 
 class AttenuationError(RuntimeError):
@@ -308,15 +308,20 @@ class _BoundFacade(_ScopedFacade):
     """A `Payments` handle bound for one activation: the bound scope passed down as
     `within`, and `uses` payments at most. Only a call that returns spends a use: a
     call refused by a scope (`CapabilityError`), by the bank (`BankError`) or failing
-    any other way spends none."""
+    any other way spends none.
 
-    __slots__ = ("_left",)
+    A spent facade refuses with `CapabilityError` when the bind binds a payee or an
+    amount (its "pay once"), and with `BudgetExhausted` when it binds only a count
+    (`metered`): then `uses` is a budget, not a binding (design D17)."""
 
-    def __init__(self, inner: object, scope: Any, uses: int):
+    __slots__ = ("_left", "_metered")
+
+    def __init__(self, inner: object, scope: Any, uses: int, *, metered: bool = False):
         super().__init__(inner, scope)
         if isinstance(uses, bool) or not isinstance(uses, int) or uses < 1:
             raise BindError(f"`uses` must be a positive integer, not {uses!r}")
         object.__setattr__(self, "_left", [uses])
+        object.__setattr__(self, "_metered", metered)
 
     @property
     def uses_left(self) -> int:
@@ -324,6 +329,8 @@ class _BoundFacade(_ScopedFacade):
 
     def _spend(self, call: Callable[[], Any]) -> Any:
         if self._left[0] < 1:  # type: ignore[attr-defined]
+            if self._metered:  # type: ignore[attr-defined]
+                raise BudgetExhausted("the grant's budget of uses is spent")
             raise CapabilityError("the bound grant is spent: no uses are left")
         result = call()
         self._left[0] -= 1  # type: ignore[attr-defined]
@@ -401,7 +408,8 @@ def bind(handle: object, grant: str, payee: object = None, amount: object = None
     if scope is None:
         raise BindError(f"{grant!r} is not a bindable grant")
     cls = BoundRecurringPaymentsFacade if scope.recurring else BoundPaymentsFacade
-    return cls(handle, bound_scope(scope, payee, amount), uses)
+    metered = payee is None and amount is None
+    return cls(handle, bound_scope(scope, payee, amount), uses, metered=metered)
 
 
 # ── Choosing a facade ───────────────────────────────────────────────

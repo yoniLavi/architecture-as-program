@@ -509,11 +509,20 @@ recorded here, before the next strand leans on it.
     reaching the runtime is refused as an unrecognised shape.
 - [ ] ~~B1.2~~ Validator: a budget that widens at composition is rejected, in the same class
   as a widening scope. Verify: a corpus case pinned to that reason class. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] B2.1 `BudgetExhausted`, a sibling of `CapabilityError`, never its subclass. The
+- [x] B2.1 `BudgetExhausted`, a sibling of `CapabilityError`, never its subclass. The
   `uses` counter is reclassified to raise it. Verify: a test that a spent `uses` is not
   caught by `except CapabilityError`. *(Amended by design D17: an unbound `uses` only. A
   spent bound grant keeps raising `CapabilityError`, with a test that a bind's second
   payment is still counted as a refusal, and the former grants paper's figure pin green.)*
+  - **Done, 19 December 2026.** `BudgetExhausted` (`poc/handles.py`) is a sibling of
+    `CapabilityError`. "An unbound `uses`" is read as a bind that binds no value, only a
+    count: its spent facade raises `BudgetExhausted`. A bind with a payee or an amount
+    keeps raising `CapabilityError`. No committed graph has a count-only bind (binds
+    there are payee/amount/uses 323 times, amount/uses 4, payee/uses 2), so no recorded
+    figure can move, and the grants entry's pin is green. Tests on both tiers: the
+    count-only bind's second payment is `BudgetExhausted` and escapes
+    `except CapabilityError`; the bound grant's is still a `CapabilityError`; the effect
+    log classes them `budget` and `refused`. The stress table classes it `refused`.
 - [ ] ~~B2.2~~ Backend meters for `Calls` and `Tokens`, shared down the routing chain (a
   child's meter draws on its parent's), on both tiers. Verify: a two-level composition in
   which the child exhausts the parent's meter. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*

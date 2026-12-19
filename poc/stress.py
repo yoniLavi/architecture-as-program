@@ -47,7 +47,7 @@ TABLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         # A tool the scope names but the harness never wired is a harness fault,
         # though it is raised as a `CapabilityError`.
         (HARNESS, r"^CapabilityError: tool .* is in scope but no implementation"),
-        (REFUSED, r"^(CapabilityError|HeldError|AttenuationError|BindError)\b"),
+        (REFUSED, r"^(CapabilityError|HeldError|AttenuationError|BindError|BudgetExhausted)\b"),
         (REFUSED, r"^ExecutionError: node \S+: its bind on .* cannot be applied"),
         (GRAPH, r"^(LibraryGraphError|ValidationError|GraphValidationError|AssemblyError)\b"),
         (GRAPH, r"^ExecutionError: the run ended with a join still waiting"),

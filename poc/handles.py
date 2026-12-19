@@ -54,6 +54,15 @@ class CapabilityError(RuntimeError):
     e.g. calling a tool outside an `LLMClient`'s allowlist."""
 
 
+class BudgetExhausted(RuntimeError):
+    """Raised when a metered budget is spent (weave B2.1, design D17). A sibling of
+    `CapabilityError`, never its subclass: running out of a granted allowance is not
+    exercising authority that was never granted, so `except CapabilityError` does not
+    catch it. Today only a count-only bind (`uses` with no value bound) raises it; a
+    spent bind that binds a payee or an amount stays a `CapabilityError`, the "pay
+    once" every harness counts as a refusal."""
+
+
 class RevokedCapabilityError(RuntimeError):
     """Raised when code exercises a capability instance that has been revoked at
     runtime. The loud-failure sibling of `CapabilityError`: an out-of-scope tool

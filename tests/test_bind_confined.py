@@ -76,12 +76,12 @@ needs_wasm = pytest.mark.skipif(
 )
 
 
-def _run(tier: str, attack: str) -> tuple[MemoryBank, BaseException | None]:
+def _run(tier: str, attack: str, graph: dict = GRAPH) -> tuple[MemoryBank, BaseException | None]:
     if tier == "confined" and (not available() or not wasm_path(COMPONENT).exists()):
         pytest.skip("component tier unavailable (`uv sync --group poc`, `make wasm`)")
     bank = MemoryBank()
     sandbox = ["PayBill"] if tier == "confined" else []
-    assembled = assemble(GRAPH, backend=StubLLM(), world=World(bank=bank), sandbox=sandbox)
+    assembled = assemble(graph, backend=StubLLM(), world=World(bank=bank), sandbox=sandbox)
     impl = confined_body() if tier == "confined" else host_body
     try:
         execute(assembled, _bill(attack), impls={"PayBill": impl})
@@ -134,3 +134,53 @@ def test_the_components_imports_equal_its_derived_interface_set():
     del unbound["bind"]
     assert derived == set(interfaces_for_node(unbound, GRAPH["capabilities"]))
     assert set(imports_of(wasm_path(COMPONENT))) - {TYPES} == derived
+
+
+# ── A count-only bind is a budget (weave B2.1, design D17) ──────────
+
+
+def _counted() -> dict:
+    import copy
+
+    graph = copy.deepcopy(GRAPH)
+    graph["nodes"][0]["bind"] = {PAY: {"uses": 1}}
+    return graph
+
+
+@pytest.mark.parametrize("tier", TIERS)
+def test_a_spent_count_only_bind_is_a_budget_not_a_capability_error(tier):
+    """`uses` with no value bound is a budget: the second payment raises
+    `BudgetExhausted`, which `except CapabilityError` does not catch."""
+    from poc.handles import BudgetExhausted
+
+    bank, error = _run(tier, "twice", _counted())
+    assert isinstance(error, BudgetExhausted), error
+    assert not isinstance(error, CapabilityError)
+    assert [w[1]["subject"] for w in bank.writes] == ["bill"]
+
+
+def test_budget_exhausted_is_a_sibling_of_capability_error():
+    from poc.handles import BudgetExhausted
+
+    assert not issubclass(BudgetExhausted, CapabilityError)
+    assert not issubclass(CapabilityError, BudgetExhausted)
+
+
+def test_the_effect_log_classes_a_spent_budget_as_budget_and_a_spent_bind_as_refused():
+    import contextlib
+
+    from poc.effects import node_effects, run_logged
+    from poc.handles import BudgetExhausted
+
+    def body(bill, pay):
+        pay.send(bill["iban"], bill["total"], "bill", "2022-04-01")
+        with contextlib.suppress(CapabilityError, BudgetExhausted):
+            pay.send(bill["iban"], bill["total"], "again", "2022-04-01")
+        return {"result": "paid"}
+
+    outcomes = {}
+    for name, graph in (("counted", _counted()), ("bound", GRAPH)):
+        assembled = assemble(graph, backend=StubLLM(), world=World(bank=MemoryBank()))
+        doc = run_logged(assembled, _bill("honest"), impls={"PayBill": body})
+        outcomes[name] = [e.outcome for _, es in node_effects(doc) for e in es]
+    assert outcomes == {"counted": ["crossed", "budget"], "bound": ["crossed", "refused"]}
