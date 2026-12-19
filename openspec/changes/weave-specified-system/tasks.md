@@ -542,8 +542,9 @@ recorded here, before the next strand leans on it.
     ambiguous between a panic and a refused allocation, as S1 found. Tests
     (`test_poc_store_budget.py`, S1's `spin` guest): the runaway guest stopped and
     classed `Fuel`; the overshoot found by bisection, within 64 operators; fuel
-    deterministic over five runs; the deadline; fuel too small to instantiate is a
-    budget; the memory limit; a budgeted `ParseMessage` on the confined tier; refusal on
+    deterministic over five runs; the deadline; fuel too small for any work is a
+    budget (what instantiation is charged differs by platform: 16,385 operators
+    on macOS arm64, under 10 on CI's Linux x86_64, which first failed CI); the memory limit; a budgeted `ParseMessage` on the confined tier; refusal on
     the host tier; malformed budgets.
 - [x] B3.2 Keep the four failure classes apart: budget, resource, incomplete binding, and
   ungranted import. Verify: one test per class, each asserting its message.

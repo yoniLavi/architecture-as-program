@@ -123,8 +123,10 @@ def engine_config() -> Any:
 #
 # CPU, memory and time are not reached through a handle, so no scope carries them;
 # the store bounds them, for a node that declares a `budget`:
-# * **fuel**, a count of executed WebAssembly operators: deterministic, the same on
-#   any machine and under any load, so it is the budget. wasmtime checks it at loop
+# * **fuel**, a count of executed WebAssembly operators: deterministic on a platform,
+#   whatever the load, so it is the budget. What instantiation is charged differs by
+#   platform (16,385 on macOS arm64, under 10 on Linux x86_64), so a budget is set
+#   with room for it. wasmtime checks it at loop
 #   headers and function entries, so a guest is stopped within one check interval
 #   past its budget, and every fuel figure is stated with that slack;
 # * **a deadline**, kept by an epoch ticker (1ms). The ticker starts with the first

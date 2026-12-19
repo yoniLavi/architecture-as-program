@@ -88,12 +88,15 @@ def test_a_runaway_guest_is_stopped_by_the_deadline_and_classed_deadline():
     assert caught.value.kind == "Deadline"
 
 
-def test_fuel_too_small_to_instantiate_is_a_budget_not_an_ungranted_import():
-    from poc.sandbox.host import StoreBudget
+def test_fuel_too_small_for_any_work_is_a_budget_not_an_ungranted_import():
+    """What instantiation is charged differs by platform (16,385 operators on macOS
+    arm64, under 10 on CI's Linux x86_64), so the store is given fuel for nothing:
+    whether instantiation or the first call runs out, the error is the budget."""
+    from poc.sandbox.host import SandboxError, StoreBudget
 
     with pytest.raises(BudgetExhausted) as caught:
-        _spin(StoreBudget(fuel=10))
-    assert caught.value.kind == "Fuel"
+        _spin(StoreBudget(fuel=1)).call("burn", 1000)
+    assert caught.value.kind == "Fuel" and not isinstance(caught.value, SandboxError)
 
 
 def test_the_memory_limit_holds_and_its_refusal_is_reported_as_ambiguous():
@@ -150,7 +153,7 @@ def test_a_budgeted_node_runs_under_its_budget_on_the_confined_tier():
 
     assert _support({"fuel": 10_000_000, "deadline_ms": 60_000}, "confined").terminals
     with pytest.raises((BudgetExhausted, ExecutionError)) as caught:
-        _support({"fuel": 20_000}, "confined")
+        _support({"fuel": 1}, "confined")
     error = caught.value
     while not isinstance(error, BudgetExhausted) and error.__cause__ is not None:
         error = error.__cause__
