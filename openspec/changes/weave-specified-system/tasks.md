@@ -9,8 +9,11 @@ recorded here, before the next strand leans on it.
 
 ## 0. Approval, and the experiment designed first
 
-- [ ] 0.1 The author approves this change and answers `design.md`'s open questions with
+- [x] 0.1 The author approves this change and answers `design.md`'s open questions with
   the questions tool. Verify: the answers are recorded here.
+  - **Approved by the author, 19 December 2026** (questions tool), as the change stands
+    after the further review pass and the notebook fold; all answers below (D1, D5, D6,
+    D9–D17) confirmed to stand. Work starts at 0.2.
   - **Answered 15 December 2026, each on its recommended option, two of them (questions 2
     and 3) revised in the discussion** (design D9–D15); the approval itself is still
     pending.
@@ -105,12 +108,14 @@ recorded here, before the next strand leans on it.
   needs, and mark the rest deferred. Model-free; no registration yet. Verify: two read-only subagents check that
   each outcome can fail and that no kept strand is unused. The author approves the design,
   and the strands it keeps are recorded here.
-- [ ] 0.3 `add-lab-notebook` is implemented and archived before any edit outside
+- [x] 0.3 `add-lab-notebook` is implemented and archived before any edit outside
   `openspec/` and `docs/` (revised twice on 18 December 2026: first the author folded the
   draft Paper 5 into this change's paper, then decided that an experiment closes with a
   lab notebook entry and no paper cites one). That change archives `add-paper-5` and
   makes the former grants paper notebook entry 01. Verify: the archive holds both
   changes; `make build` runs the notebook's registration and no-citation checks green.
+  - **Done** (recorded 19 December 2026): `openspec/changes/archive/2026-12-19-add-lab-notebook`
+    and `2026-12-19-add-paper-5`; CI's `make build` green at `6225568`.
 
 ## 1. Instrumentation
 

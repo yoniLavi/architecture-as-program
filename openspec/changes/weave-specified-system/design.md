@@ -186,8 +186,8 @@ Put to the author with the questions tool at task 0.1:
 
 **All five answered by the author on 15 December 2026, with the questions tool, each on
 its recommended option, two of them revised in the discussion** (recorded in `tasks.md`
-0.1; the change is tentatively approved, pending a further review pass and the author's
-final review). The decisions below record why the two changed:
+0.1; the change was tentatively approved then, and approved on 19 December 2026 after a
+further review pass). The decisions below record why the two changed:
 
 **D9. Proofs earn receipts, never a skipped check** (question 2, changed from the
 original recommendation). Every run-time check stays, proved or not. A run-time check

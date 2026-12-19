@@ -80,7 +80,7 @@ falsifies it or marks the vocabulary's edge. *(Superseded by the revision below:
 the vocabulary that holds by construction, so the outcome is coverage.)*
 
 **The weave** (`openspec/changes/weave-specified-system`, tentatively approved 15 December 2026,
-pending the author's final review). It is
+approved 19 December 2026). It is
 one change that merges the four open changes left unstarted:
 - `add-resource-budgets`, `add-contract-composition-check` and `add-proved-cores`, from
   18 November;
