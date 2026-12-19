@@ -558,6 +558,24 @@ def _entry_node(graph: AssembledGraph) -> Node:
     return entries[0]
 
 
+def _payments_attempted(entry: NodeTrace) -> list[dict]:
+    """The named arguments of every payment the node's body attempted, whatever came
+    of it: the calls it made itself (depth 0) on a payments interface. What a
+    relational `ensures` reads as `sent` (weave 3.4), the same on both tiers."""
+    from . import codec
+    from .sandbox.interfaces import PAYMENTS, PAYMENTS_RECURRING, SCHEDULED_PAYMENTS
+
+    kinds = {PAYMENTS, PAYMENTS_RECURRING, SCHEDULED_PAYMENTS}
+    sent = []
+    for e in entry.effects:
+        if e.kind == "call" and e.depth == 0 and e.interface in kinds:
+            try:
+                sent.append(codec.decode(e.args))
+            except codec.CodecError:
+                sent.append(e.args)
+    return sent
+
+
 def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles: list) -> object:
     """Run a leaf node under its store budget (weave B3.1). Only the confined tier can
     enforce one: a budget on a host-tier node is refused, and a confined-labelled body
@@ -715,7 +733,8 @@ def execute(
             if is_join
             else value
         )
-        contracts.check(node.requires, subject, node=node_name, kind="requires")
+        inputs = tuple(value) if is_join else (value,)  # type: ignore[arg-type]
+        contracts.check(node.requires, subject, node=node_name, kind="requires", inputs=inputs)
 
         # A node whose name resolves to a graph *is* that graph; it needs no
         # registered implementation. Resolution is checked first so composition is
@@ -773,6 +792,8 @@ def execute(
             output.value if isinstance(output, Variant) else output,
             node=node_name,
             kind="ensures",
+            inputs=inputs,
+            sent=_payments_attempted(entry) if any(p.relational for p in node.ensures) else None,
         )
 
         entry.output_trust = trust_label(output)

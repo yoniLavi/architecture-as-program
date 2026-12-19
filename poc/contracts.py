@@ -34,7 +34,9 @@ import random
 import re
 import typing
 from dataclasses import dataclass
+from decimal import Decimal
 from enum import Enum
+from types import SimpleNamespace
 
 # Blame: which side a violation indicts. A contract that says only "something is
 # wrong" is much less useful than one that says which of the two parties to a
@@ -93,6 +95,14 @@ _RE_IN = re.compile(rf"^({_PATH})\s+in\s+\[(.*)\]$")
 _RE_PRESENT = re.compile(rf"^present\(\s*({_PATH})\s*\)$")
 _RE_CMP = re.compile(rf"^({_PATH})\s*({_OPS})\s*(.+)$")
 
+# The relational atom (weave 3.4, design D16): path equality between two rooted paths.
+# A root names a side of the node: `out` its output, `inN` its N-th data input, and
+# `sent` each payment the body attempted (its named arguments). Equality only: any
+# other relation, or arithmetic, stays outside the vocabulary and fails to parse.
+_ROOTED = r"(?:out|sent|in\d+)(?:\.[A-Za-z][A-Za-z0-9_]*)*"
+_RE_REL = re.compile(rf"^({_ROOTED})\s*==\s*({_ROOTED})$")
+_RELATIONAL_TAIL = re.compile(rf"(?:{_OPS})\s*(?:out|sent|in\d+)\b")
+
 _MISSING = object()
 
 
@@ -144,8 +154,14 @@ class Predicate:
     source: str
     paths: tuple[str, ...]
     _eval: object  # callable(value) -> bool; typed loosely to keep the dataclass frozen
+    # A relational atom reads a node's sides (`out`, `inN`, `sent`), not one value.
+    relational: bool = False
 
-    def holds(self, value: object) -> bool:
+    def holds(self, value: object, sides: object = None) -> bool:
+        """Whether the predicate holds. A relational atom reads `sides` (a namespace
+        of `out`, `in0`, ... and `sent`); given none, its one value is `in0`."""
+        if self.relational:
+            return bool(self._eval(sides if sides is not None else SimpleNamespace(in0=value)))  # type: ignore[operator]
         return bool(self._eval(value))  # type: ignore[operator]
 
 
@@ -187,6 +203,28 @@ def parse(source: str) -> Predicate:
 
         return Predicate(text, (path,), check_present)
 
+    if m := _RE_REL.match(text):
+        left, right = m.group(1), m.group(2)
+
+        def check_rel(sides: object, left=left, right=right) -> bool:
+            if not any(p.split(".")[0] == "sent" for p in (left, right)):
+                return _equal(_resolve(sides, left), _resolve(sides, right))
+            # `sent` ranges over every payment the body attempted: the atom holds of
+            # each one, and so of none.
+            for call in getattr(sides, "sent", None) or ():
+                each = SimpleNamespace(**{**vars(sides), "sent": call})
+                if not _equal(_resolve(each, left), _resolve(each, right)):
+                    return False
+            return True
+
+        return Predicate(text, (left, right), check_rel, relational=True)
+
+    if _RELATIONAL_TAIL.search(text) and _RE_CMP.match(text):
+        raise ContractError(
+            f"relation outside the contract vocabulary: {source!r}. A relational atom is "
+            f"path equality only, `out.f == in0.g` (or `sent.f == in0.g`)"
+        )
+
     if m := _RE_CMP.match(text):
         path, op, rhs_text = m.group(1), m.group(2), m.group(3)
         cmp, rhs = _COMPARATORS[op], _literal(rhs_text)
@@ -205,8 +243,22 @@ def parse(source: str) -> Predicate:
     raise ContractError(
         f"predicate outside the contract vocabulary: {source!r}. "
         f"Permitted forms: `path <op> literal`, `path in [a, b]`, `present(path)`, "
-        f"`len(path) <op> integer`"
+        f"`len(path) <op> integer`, and `out.f == in0.g` (path equality)"
     )
+
+
+def _equal(a: object, b: object) -> bool:
+    """Path equality: both sides resolve, and are equal. A number compares as a
+    number (`98.7` and `Decimal('98.7')` are one amount); a boolean never equals a
+    number."""
+    if a is _MISSING or b is _MISSING:
+        return False
+    if isinstance(a, bool) != isinstance(b, bool):
+        return False  # `true` is not the number 1
+    if isinstance(a, Decimal | float | int) and isinstance(b, Decimal | float | int) \
+            and not isinstance(a, bool) and not isinstance(b, bool):  # fmt: skip
+        return Decimal(str(a)) == Decimal(str(b))
+    return a == b
 
 
 def parse_all(sources: object, *, what: str) -> tuple[Predicate, ...]:
@@ -215,17 +267,37 @@ def parse_all(sources: object, *, what: str) -> tuple[Predicate, ...]:
         return ()
     if not isinstance(sources, list) or not all(isinstance(s, str) for s in sources):
         raise ContractError(f"`{what}` must be a list of predicate strings")
-    return tuple(parse(s) for s in sources)
+    predicates = tuple(parse(s) for s in sources)
+    if what == "requires":
+        for p in predicates:
+            if p.relational and any(path.split(".")[0] in ("out", "sent") for path in p.paths):
+                raise ContractError(
+                    f"{p.source!r}: a precondition sees only the inputs, so it cannot "
+                    f"name `out` or `sent`"
+                )
+    return predicates
 
 
-def check(predicates: tuple[Predicate, ...], value: object, *, node: str, kind: str) -> None:
+def check(predicates: tuple[Predicate, ...], value: object, *, node: str, kind: str,
+          inputs: tuple | None = None, sent: list | None = None) -> None:  # fmt: skip
     """Evaluate a node's contract, raising on the first violation.
 
     Blame follows the kind: a `requires` failure indicts whatever supplied the
-    input, an `ensures` failure indicts the node body."""
+    input, an `ensures` failure indicts the node body. A relational atom reads the
+    node's `inputs` (and, for `ensures`, `value` as `out` and the payments `sent`);
+    without the inputs it cannot be evaluated, and that is an error, not a blame."""
     blame = BLAME_CALLER if kind == "requires" else BLAME_IMPLEMENTATION
+    sides = None
+    if any(p.relational for p in predicates):
+        if inputs is None:
+            raise ContractError(
+                f"node {node!r}: a relational {kind} contract needs the node's inputs"
+            )
+        sides = SimpleNamespace(**{f"in{i}": v for i, v in enumerate(inputs)})
+        if kind == "ensures":
+            sides.out, sides.sent = value, list(sent or ())
     for predicate in predicates:
-        if not predicate.holds(value):
+        if not predicate.holds(value, sides):
             raise ContractViolation(node=node, kind=kind, predicate=predicate.source, blame=blame)
 
 
@@ -337,6 +409,8 @@ def _boundaries(text: str, base: object, rng: random.Random) -> list[tuple[str, 
     """The (path, value) candidates one predicate names: its own boundary, from
     both sides. Some will violate the predicate — that is what "both sides"
     means — and the caller discards those."""
+    if _RE_REL.match(text):
+        return []  # a relation names no boundary of one value
     if m := _RE_LEN.match(text):
         path, bound = m.group(1), int(m.group(3))
         current = _resolve(base, path)

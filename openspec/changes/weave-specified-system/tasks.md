@@ -631,7 +631,7 @@ recorded here, before the next strand leans on it.
   value set. Fix or pin `x >= 0 ⇒ len(x) >= 0`. Verify: the fuzz fails if any verdict is
   made unsound by hand. *(Note: the fuzz starts from a fixed seed corpus with one case per
   verdict class, so a hand-made unsoundness in any class is sampled.)* *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] 3.4 The relational atom: `out.f == in0.g` in `poc/contracts.py`'s closed vocabulary
+- [x] 3.4 The relational atom: `out.f == in0.g` in `poc/contracts.py`'s closed vocabulary
   (evaluator and parser), and in the implication check by union-find over paths, no
   solver. Verify: S2's `ModerateContent.ok → FetchContext` edge becomes discharged once
   the pass-through node states the equality; the fuzz of C1.3 covers the new form; a form
@@ -641,13 +641,33 @@ recorded here, before the next strand leans on it.
   and fails for a body paying another recipient, and a form beyond path equality is
   refused at parse. The implication half, and the original Verify, are deferred with
   C1.x.)*
+  - **Done, 20 December 2026.** `poc/contracts.py` gains a fifth form, `_RE_REL`:
+    equality of two rooted paths, `out` (the output), `inN` (a data input) or `sent`
+    (each payment the body attempted). A relational `ensures` sees output and inputs
+    together, and `sent` ranges over every payment call the node made itself on a
+    payments interface, read from its effect log, whatever came of the call; it holds
+    vacuously of none. Numbers compare as numbers (`98.7` equals `Decimal('98.7')`), an
+    enum as its value, and a boolean never equals a number. A relation beyond equality
+    (`!=`, an order, arithmetic) is refused at parse, and so is `out` or `sent` in a
+    `requires`. A relational contract checked without the node's inputs is an error,
+    not a blame. The validator's mirror of the grammar gained the same form and both
+    refusals. Tests (`test_poc_contract_relational.py`): the parser and the evaluator;
+    on both tiers, the bind test's payer with its bind removed and `ensures`
+    `sent.recipient == in0.iban`, `sent.amount == in0.total`: the reference body
+    satisfies it, and a body paying another recipient or a larger amount breaks it,
+    blamed on the implementation; the validator and the parser agree on every case.
+    (The spec scenario's `in0.recipient` is `in0.iban` here: the fixture's bill names
+    its payee `iban`.)
 - [ ] ~~3.5~~ A discharged edge keeps its run-time check (the contract-composition
   requirement, extended to proofs by D9), and the vacuous class is pinned beside the
   contradicted one. Verify: a test fails if a discharged edge's run-time check is removed;
   a corpus case pinned to the vacuous reason class. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] C2.1 `tests/test_paper2_figures_pinned.py` green; `AGENTS.md` updated. *(Note: Papers
+- [x] C2.1 `tests/test_paper2_figures_pinned.py` green; `AGENTS.md` updated. *(Note: Papers
   3, 4 and 5's figure pins too, since the vocabulary, trace and parser change under
   them.)*
+  - **Done, 20 December 2026.** The suite is green with every figure pin (Papers 2, 3
+    and 4, and entry 01's, the former grants paper's), and `AGENTS.md`'s contract row
+    names the atom and says the implication half is deferred.
 - [ ] 3.9 Verify the strand (two subagents).
 
 ## 4. Value provenance, checked (design D8)

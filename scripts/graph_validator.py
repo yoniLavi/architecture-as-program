@@ -1277,6 +1277,10 @@ _CONTRACT_FORMS = (
     re.compile(rf"^present\(\s*{_CONTRACT_PATH}\s*\)$"),
     re.compile(rf"^{_CONTRACT_PATH}\s*(==|!=|>=|<=|>|<)\s*.+$"),
 )
+# The relational atom (weave 3.4), mirroring `_RE_REL`: equality of two rooted paths.
+_CONTRACT_ROOTED = r"(?:out|sent|in\d+)(?:\.[A-Za-z][A-Za-z0-9_]*)*"
+_CONTRACT_REL = re.compile(rf"^{_CONTRACT_ROOTED}\s*==\s*{_CONTRACT_ROOTED}$")
+_CONTRACT_REL_TAIL = re.compile(r"(==|!=|>=|<=|>|<)\s*(?:out|sent|in\d+)\b")
 
 
 def _contract_syntax_error(node: dict) -> str | None:
@@ -1293,11 +1297,24 @@ def _contract_syntax_error(node: dict) -> str | None:
         ):
             return f"`{key}` must be a list of non-empty predicate strings"
         for clause in clauses:
-            if not any(form.match(clause.strip()) for form in _CONTRACT_FORMS):
+            text = clause.strip()
+            if _CONTRACT_REL.match(text):
+                if key == "requires" and re.search(r"(?:^|==\s*)(?:out|sent)\b", text):
+                    return (
+                        f"`requires` predicate {clause!r} names `out` or `sent`; a "
+                        f"precondition sees only the inputs"
+                    )
+                continue
+            if _CONTRACT_REL_TAIL.search(text) and not _CONTRACT_FORMS[1].match(text):
+                return (
+                    f"`{key}` predicate {clause!r} is a relation outside the contract "
+                    f"vocabulary: a relational atom is path equality only, `out.f == in0.g`"
+                )
+            if not any(form.match(text) for form in _CONTRACT_FORMS):
                 return (
                     f"`{key}` predicate {clause!r} is outside the contract vocabulary "
                     f"(permitted: `path <op> literal`, `path in [a, b]`, `present(path)`, "
-                    f"`len(path) <op> integer`)"
+                    f"`len(path) <op> integer`, `out.f == in0.g`)"
                 )
     return None
 
