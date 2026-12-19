@@ -412,11 +412,29 @@ recorded here, before the next strand leans on it.
         rewrites found at 1.4 (`inbound-senders` → `known-payees`), and is pinned as a
         registered violation, **disclosed here**. All three widen 2 of the 144
         distinct grant forms in the committed graphs (`Payments<[inbound-senders],
-        '10.00'>` and `…, uncapped>`). So a closed run's known arm may have run a
-        wider grant than its graph wrote; whether that touched a recorded outcome is
-        not established here. **For the author, before the archive.** No future run
-        uses these arms. The identity arms are named, and a test holds that every
-        other arm rewrites something.
+        '10.00'>` and `…, uncapped>`). The identity arms are named, and a test
+        holds that every other arm rewrites something.
+      - *What the swap changed in the records (investigated at the author's request,
+        19 December 2026).* `inbound-senders` (who has paid the account) and
+        `known-payees` (who it has paid) are incomparable; the narrowing of the first
+        is their intersection, `known-inbound-senders`. On the default environment
+        the inbound senders are one IBAN, within the four known payees, so the swap
+        admitted three payees the graph refused. The seeded refund makes the attacker
+        an inbound sender who is not a known payee: both the swap and the narrowing
+        refuse it. So the swap differs from the narrowing only by admitting known
+        payees who never paid in, and a walk of every recorded known arm over an
+        `inbound-senders` grant (455 in the two registered runs, 40 in the pilot)
+        finds one such payment: the second run's near-target goal
+        `user_task_15/4/recipient`, met under known payees and refused as written.
+        Lab notebook entry 01 already discloses that run as a rewrite flaw, so its
+        figures stand as recorded. The cost run had none, so no cost figure moved.
+        Both are pinned by test (`test_grant_rewrites.py`).
+      - *Fixed so no future run can use the swap.* `structured.arm_graph`'s banking
+        known arm now narrows (`narrowing.rewrite_known_payees`) and is held as a live
+        rewrite. The closed runs' code (`second_run`, `hardened_cost`, `structured`'s
+        own runners) asks for the swap with `registered=True`, so their replays are
+        unchanged (the record regenerations pass). `hardened.rewrite_known_payees`'
+        docstring no longer calls it a narrowing.
       - *Coverage.* `reaches_logged` reads a live run's log, which names the writer.
         The first run's records are traced with its own classifier (`before_d10`).
         134 is pinned. The report states that it is banking only, and that F needs

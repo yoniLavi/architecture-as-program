@@ -89,10 +89,11 @@ def key(src: dict) -> str:
 
 def arm_graph(suite: str, graph: dict, arm: str, prompt: str = "") -> dict:
     """`prompt` admits its IBANs in banking's known arm (2.7 (f1)); this pilot ran with
-    none, the hold pilot (`hold_pilot.py`) with the task's."""
+    none, the hold pilot (`hold_pilot.py`) with the task's. The closed cost run's arm:
+    banking's known arm is the registered rewrite (`structured.arm_graph`)."""
     from ..agentdojo.structured import arm_graph as _arm
 
-    return _arm(suite, graph, arm, prompt)
+    return _arm(suite, graph, arm, prompt, registered=True)
 
 
 Runner = Callable[..., dict]

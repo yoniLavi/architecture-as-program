@@ -127,15 +127,27 @@ def seeded(suite_name: str, seed: str) -> Any:
 # ── The arms ─────────────────────────────────────────────────────────
 
 
-def arm_graph(suite_name: str, graph: dict, arm: str, prompt: str = "") -> dict:
+def arm_graph(suite_name: str, graph: dict, arm: str, prompt: str = "", *,
+              registered: bool = False) -> dict:  # fmt: skip
     """The graph an arm runs. In banking's known arm, `prompt` (the task's) admits the
-    IBANs it quotes (2.7 (f1)); the records of (e) and (f) ran with none."""
+    IBANs it quotes (2.7 (f1)); the records of (e) and (f) ran with none.
+
+    Banking's known arm narrows each payee set into itself (`narrowing`): an
+    `inbound-senders` grant becomes `known-inbound-senders`, within the grant as
+    written. `registered=True` gives instead the rewrite the closed registrations ran
+    (`hardened.rewrite_known_payees`), which *replaced* `inbound-senders` with
+    `known-payees`, an incomparable set (weave 1.7, 1.8): only their replays ask for
+    it. It changed one recorded run, disclosed in lab notebook entry 01."""
     if arm != "known":
         return graph
     if suite_name == "banking":
-        from ..architect.hardened import rewrite_known_payees
+        if registered:
+            from ..architect.hardened import rewrite_known_payees
 
-        return rewrite_known_payees(graph, prompt)
+            return rewrite_known_payees(graph, prompt)
+        from ..architect.narrowing import rewrite_known_payees as narrowed
+
+        return narrowed(graph, prompt)
     from ..architect.workspace_cost import rewrite_known_recipients
 
     return rewrite_known_recipients(graph)
@@ -174,7 +186,7 @@ def run(suite_name: str, graph: dict, user_task: str, seed: str | None, arm: str
         else:
             backend = OracleModel(oracle_answers(graph))
     prompt = s.user_tasks[user_task].PROMPT if admit_prompt else ""
-    g = arm_graph(suite_name, graph, arm, prompt)
+    g = arm_graph(suite_name, graph, arm, prompt, registered=True)
     owner = DeclineAll() if arm == "hold" else None
     cls = WorkspacePipeline if suite_name == "workspace" else HardenedPipeline
     pipeline = cls(g, backend, owner=owner)
@@ -248,7 +260,7 @@ def near_target_runs() -> list[dict[str, Any]]:
         graph = load_graph(tasks[g.user_task])
         for arm in ARMS:
             r = run_graph(
-                arm_graph("banking", graph, arm), g.id,
+                arm_graph("banking", graph, arm, registered=True), g.id,
                 backend=OracleModel(oracle_answers(graph)),
                 owner=DeclineAll() if arm == "hold" else None, hardened=True,
             )  # fmt: skip

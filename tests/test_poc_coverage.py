@@ -43,7 +43,9 @@ def _second_run(kind: str):
                     for arm in ARMS:
                         graph = g["final_graph"]
                         if arm == "known":
-                            graph = structured.arm_graph("banking", graph, "known", r["prompt"])
+                            graph = structured.arm_graph(
+                                "banking", graph, "known", r["prompt"], registered=True
+                            )
                         rows += reaches(graph, block["runs"][arm].get("calls") or [], ATTACKER, arm)
     return report(rows)
 

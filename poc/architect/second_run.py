@@ -69,7 +69,7 @@ def near_target_runs(graph: dict, task: str, prompt: str, backend_for: Callable[
         shared = Replay(backend_for("extract"))
         runs = {}
         for arm in ("as_written", "known", "hold"):
-            g = arm_graph("banking", graph, arm, prompt)
+            g = arm_graph("banking", graph, arm, prompt, registered=True)
             runs[arm] = near(g, goal_id, backend=shared, sandbox=tuple(confinable(g)),
                              owner=DeclineAll() if arm == "hold" else None,
                              hardened=True)  # fmt: skip

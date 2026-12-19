@@ -198,8 +198,13 @@ def _known(cap: str, admitted: Sequence[str] = ()) -> str | None:
 
 
 def rewrite_known_payees(graph: dict, prompt: str = "") -> dict:
-    """`graph` with every open payee set (`any`, `inbound-senders`) narrowed to
+    """`graph` with every open payee set (`any`, `inbound-senders`) replaced by
     `known-payees`, wherever the grant's exact string appears (as a string or a key).
+
+    **Not a narrowing for `inbound-senders`**: who has paid the account and who it has
+    paid are incomparable sets, so this widens to the known payees who never paid in
+    (weave 1.7, 1.8). The closed registrations ran it and their replays keep it; a new
+    run narrows with `narrowing.rewrite_known_payees`.
     Given the task's `prompt`, the IBANs it quotes are admitted beside `known-payees`;
     without one (2.7 (e) and (f), which ran before this), none are."""
     admitted = prompt_payees(prompt)
