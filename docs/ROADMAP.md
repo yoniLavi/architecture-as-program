@@ -143,8 +143,8 @@ former grants paper.
   - graph and type-system evolution;
   - a proof of the graph-to-wasm compilation.
 
-**Its five open questions, answered the same day** (design D9–D15; approval still
-pending):
+**Its five open questions, answered the same day** (design D9–D15; the change was
+approved on 19 December 2026):
 - **Order and the early proof probe.** The strand order stands, but right after
   instrumentation one banking writer is proved, to test the riskiest strand first.
 - **Proofs.** They earn receipts and never a skipped check, so a check that fires on a

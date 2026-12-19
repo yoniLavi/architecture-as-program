@@ -108,6 +108,61 @@ recorded here, before the next strand leans on it.
   needs, and mark the rest deferred. Model-free; no registration yet. Verify: two read-only subagents check that
   each outcome can fail and that no kept strand is unused. The author approves the design,
   and the strands it keeps are recorded here.
+  - **Drafted 19 December 2026** (`experiment.md`). **Reviewed the same day** by two
+    read-only subagents, conformance and falsifiability, briefed with the change and the
+    code, not with conclusions. *Fixed in the draft:*
+    - **Confirmation sorted nothing.** obs compared model-call task labels, and for most
+      F nodes almost no Paper 3 body equals its reference, often only because labels
+      differ (all of ClassifyItem's differences). Now the scripted host answers by call
+      position, labels are reported apart, and a report is confirmed only by a
+      difference in the part of obs it names, with each node's baseline difference rate
+      beside it.
+    - **The primary outcome depended on readers.** `not-statable` was judged on I(N)
+      plus the readers' witnesses. Seeded defects are now judged on I(N) alone.
+    - **The writer-versus-reader contrast could be decided before data, and had no
+      power.** Writer mutants may be refused wholesale by the derivation gate; shared
+      `lib_common` mutants counted under every caller and both arms; a census of mutants
+      supports no significance test; the arms compared forwarding code against parsing
+      code. Now the prediction is a coverage threshold on B, with `gate-refused` as its
+      own column and excluded; each mutant is attributed once (`lib_common` as its own
+      unit, with per-caller vectors); a by-function cluster interval sits beside it; and
+      a field-family breakdown, over the same mutants, gives the claim's actual edge.
+    - **Hidden channels for setting the result after seeing data.** `len` literals are
+      now registered (graph and type literals only, or 0, with the understatement said).
+      Handle scopes are derived from the graph's binds, never hand-set, and hashed.
+      Prompt-only mutants enter a registered sensitivity version (O1s) as `not-statable`.
+    - **Facts.** F has 14 subjects (customer-support supplies 5, not 6; `Heartbeat` is
+      from `feed-pulse`, in no canonical graph; ClassifyItem and SummariseItem are in
+      `triage-item`). Paper 3's records are almost all adversarial-pretext arms, so F's
+      bodies are now the registered P0 condition only (210), unpooled. Missing sources
+      are excluded and counted. Nine statements in O5, not eight; the CPU estimate now
+      counts observation runs.
+    - **P was not disjoint.** `Heartbeat` was in both P and F, and P's workspace crates
+      re-export `lib_common`. `Heartbeat` is now excluded, and P's mutation set excludes
+      `lib_common`. O1's low-direction case is now a fixture crate on P, not
+      `SummariseItem` (whose agent bodies all equal the reference, and whose mutants are
+      probably statable truncations).
+    - **I(N) could not be built** for subjects without an input type, or for banking.
+      Each case now has a named generator, and the count overrides `strategy`'s default.
+    - **D5.** Pilots use stand-ins and never a model. O5 pairs only run-produced bodies,
+      never a body proved in session.
+    - **The kept and deferred table.**
+      - Strand 2 is trimmed to the parts with a user, and B3.3 is kept because fuel
+        changes the engine.
+      - C2.1 and 3.9 are kept.
+      - 3.4's Verify needs the deferred implication check, so it is amended. The atom's
+        requirement is split, and P2.3's requirement moves at 8.2.
+      - 5.1 is justified by D3, not by O4.
+      - 7.2's deferral makes the design's graph-diff row and the proposal's strand 7
+        conditional.
+    - **`ComposeDigest`'s pass-through.** No equality is in its graph. The probe's
+      statement is hand-written, and the atom form arrives at 5.2.
+    - **The rest.** The harness tasks are added to strand 8 below. The notebook closing
+      is stated. `cargo-mutants` is named as a new tool, with its wasm build step and its
+      copies under `var/`. Class precedence is fixed. Budget atoms are upper bounds only,
+      expected to miss a skipped payment.
+    *Departures from D14, put to the author:* F extended to customer-support; F no longer
+    model-free (readers on P0 bodies, O5's developer trials).
 - [x] 0.3 `add-lab-notebook` is implemented and archived before any edit outside
   `openspec/` and `docs/` (revised twice on 18 December 2026: first the author folded the
   draft Paper 5 into this change's paper, then decided that an experiment closes with a
@@ -310,6 +365,29 @@ recorded here, before the next strand leans on it.
 
 ## 8. The experiment
 
+The harness tasks below are named by task 0.2 (`experiment.md`); each is piloted on the
+pilot set P, model-free, before 8.1.
+
+- [ ] 8.0a The seeder: `cargo-mutants` pinned, a custom wasm build step, copies under
+  `var/`, one attribution per mutant (`lib_common` its own unit). Verify: on P, every
+  mutant is classified once, mutants per line are measured, and whether a removed sole
+  call keeps its import is settled.
+- [ ] 8.0b The observation runner: obs under scripted hosts answered by call position,
+  confined tier, fuel and deadline; the banking input generator. Verify: two runs of R
+  give identical obs; a label-only change is reported and not counted as a difference.
+- [ ] 8.0c The vocabulary enumerator and classifier: C(N), SVS(R), the partition with
+  precedence, field families. Verify: a hand-made atom outside the vocabulary is refused;
+  P's free-text fixture comes out near 0 and a P writer near 1.
+- [ ] 8.0d The reader harness: prompt, witness schema, resume after the usage ceiling.
+  Verify: with a stand-in reader, a malformed witness is refused with a classified
+  reason.
+- [ ] 8.0e The adjudicator: confirms the named part of obs, no hand labels. Verify: a
+  witness that differs only elsewhere is unconfirmed.
+- [ ] 8.0f The differential runner over pairs of run-produced proved bodies. Verify: the
+  `one_line_spec` pair differs and the `DropSeen` pair does not.
+- [ ] 8.0g Run guards: committed, unedited registration; tree equal to `HEAD` before
+  every trial; no edit to `poc/`, `scripts/` or `caps.wit` during a run; a harness fault
+  stops the run. Verify: each guard refuses its planted violation.
 - [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
   pre-registration steps, and put its registration to the author. Its registration file
   is named by a notebook entry opened at the same time (`lab-notebook`): the
