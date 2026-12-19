@@ -600,10 +600,17 @@ recorded here, before the next strand leans on it.
        class.
     10. *A payee bind whose payee resolved to null was counted as a budget*
         (adversarial). Fixed: metering follows the bind's spec, not the resolved
-        value; tested. **Older than this strand, and left open:** such a bind falls
-        back to the grant's static scope (`bound_scope` treats null as "not given"),
-        so it binds no payee. It is put to the author, since making it a `BindError`
-        could change what a recorded run would do on replay.
+        value; tested. **Older than this strand:** such a bind fell back to the
+        grant's static scope (`bound_scope` treats null as "not given"), so it bound no
+        payee. Put to the author, 19 December 2026: *fail closed, and check the
+        replays.* A named payee or amount resolving to null is now a `BindError`
+        (tested). The check: every bind in every committed graph and record names
+        `in0.recipient` or `in0.amount` of a `PaymentOrder` or `StandingOrder`, both
+        required fields that the writer's `check_record` refuses when null, so no
+        null could ever have been paid. Every missing-field failure in the records
+        (1,761) is raised by an extract node before any writer, so none reached a
+        bind, and the failure class of no recorded run changes. The suite's record
+        regenerations, the oracle plans included, are unchanged.
     11. *A memory budget labels any guest panic `GuestTrapped`* (adversarial, nit).
         Kept: the docstring says the host cannot tell a panic from a refused
         allocation, which is the point of the class.

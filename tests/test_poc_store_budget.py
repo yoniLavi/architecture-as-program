@@ -309,12 +309,16 @@ def test_an_ungranted_import_says_not_granted():
     assert type(caught.value) is SandboxError
 
 
-def test_a_bind_naming_a_payee_is_never_metered_even_if_the_payee_is_null():
-    """Metering follows the bind's spec, not the value it resolves to: a payee path
-    resolving to null must not turn a security bound into a budget (weave 2.9)."""
-    from poc.attenuate import bind_from
+def test_a_bind_naming_a_payee_that_resolves_to_null_fails_closed():
+    """A named payee or amount resolving to null used to fall back to the grant's
+    static scope, binding no payee (weave 2.9, the author: fail closed)."""
+    from poc.attenuate import BindError, bind_from
 
-    named = bind_from(object(), "Payments<[any], '100'>", {"payee": "in0.iban", "uses": 1},
-                      ({"iban": None},))  # fmt: skip
+    for spec, inputs in (
+        ({"payee": "in0.iban", "uses": 1}, ({"iban": None},)),
+        ({"amount": "in0.amount", "uses": 1}, ({"amount": None},)),
+    ):
+        with pytest.raises(BindError, match="resolved to null"):
+            bind_from(object(), "Payments<[any], '100'>", spec, inputs)
     counted = bind_from(object(), "Payments<[any], '100'>", {"uses": 1}, ({},))
-    assert named._metered is False and counted._metered is True
+    assert counted._metered is True

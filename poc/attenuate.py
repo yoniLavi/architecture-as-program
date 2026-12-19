@@ -398,6 +398,14 @@ def bind_from(handle: object, grant: str, spec: Mapping[str, Any], inputs: tuple
     """`handle` bound by `spec` (a node's bind on `grant`), its paths resolved
     against `inputs`, one activation's data values."""
     values = {f: resolve_path(inputs, spec[f]) for f in ("payee", "amount") if f in spec}
+    # A named payee or amount that resolves to null binds nothing; falling back to the
+    # grant's static scope would let the bind pay anyone the grant does. Fail closed.
+    missing = sorted(f for f, v in values.items() if v is None)
+    if missing:
+        raise BindError(
+            f"the bind names {', '.join(f'{f} {spec[f]!r}' for f in missing)}, which "
+            f"resolved to null; a bind never falls back to the static bound"
+        )
     # A count-only bind is one whose spec names no payee or amount; a spec that names
     # one stays a security bound even if the value it resolves to is missing.
     metered = not values
