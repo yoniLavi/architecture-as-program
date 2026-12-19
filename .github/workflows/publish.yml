@@ -41,6 +41,30 @@ jobs:
         with:
           version: '3.11'
 
+      # pdftotext, for tests/test_display_renders_identically.py (typst's PDF and
+      # pandoc's Markdown must show a display string alike).
+      - name: Install poppler-utils
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      # The Rust wasm toolchain, so the two tests that build a real component run
+      # here and not only locally (the author, 19 December 2026): the generation
+      # gate's negative control and the differential step's. The runner ships cargo;
+      # wasm-tools is pinned to the local version, by checksum, and `cargo fetch`
+      # fills the registry cache the trial build reads with --offline.
+      - name: Install the Rust wasm toolchain
+        env:
+          WASM_TOOLS: '1.254.0'
+          WASM_TOOLS_SHA256: d0efb16c9c859137b7ab3e99151c299cd47caee106ed4594561002f7a04945bd
+        run: |
+          rustup target add wasm32-unknown-unknown
+          tarball="wasm-tools-${WASM_TOOLS}-x86_64-linux.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/bytecodealliance/wasm-tools/releases/download/v${WASM_TOOLS}/$tarball"
+          echo "${WASM_TOOLS_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/wasm-tools-${WASM_TOOLS}-x86_64-linux" >> "$GITHUB_PATH"
+          cargo fetch --manifest-path poc/sandbox/rust/Cargo.toml
+
       - name: Build proposal
         run: make build
 

@@ -38,15 +38,17 @@ def test_the_design_counts_its_trials_and_pins_every_cell():
     assert d["reviewer_model"] == d["architect_model"] == "claude-haiku-5-5"
 
 
-def test_an_unapproved_registration_is_refused(tmp_path, monkeypatch):
-    # The draft as committed: check_ready must refuse it however clean the tree.
+def test_an_unapproved_registration_is_refused(monkeypatch):
+    # check_ready must refuse a registration the author has not approved, however
+    # clean the tree. The committed one was approved at b900365, so this holds an
+    # unapproved copy of it to the check, with the commit and diff checks before it
+    # passing, and pins the refusal to approval rather than to any earlier check.
     path = registration.REGISTRATION_PATH
-    if not path.exists():
-        pytest.skip("no registration file yet")
-    data = registration.load(path)
-    if data["approved"]:
-        pytest.skip("approved")
-    with pytest.raises(RegistrationError):
+    draft = {**registration.load(path), "approved": False}
+    monkeypatch.setattr(registration, "registration_commit", lambda _path: "b900365")
+    monkeypatch.setattr(registration, "diff_head", lambda _rel: "")
+    monkeypatch.setattr(registration, "load", lambda _path=path: draft)
+    with pytest.raises(RegistrationError, match="not approved by the author"):
         registration.check_ready(path)
 
 
