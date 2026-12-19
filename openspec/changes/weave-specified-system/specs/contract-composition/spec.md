@@ -33,11 +33,12 @@ The implication check SHALL be fuzzed against the contract evaluator for every v
 - **THEN** the fuzz test fails
 
 ### Requirement: A contract can relate a node's output to its input
-The contract vocabulary SHALL gain one relational atom form, path equality between an output path, or in a generated statement an effect's argument path (`sent.f`), and an input path (`out.f == in0.g`), in the evaluator and the parser on both tiers; a relation beyond path equality SHALL be refused at parse.
+The contract vocabulary SHALL gain one relational atom form, path equality between two of a node's sides: its output (`out.f`), an input (`in0.g`), or each payment its leaf body attempted (`sent.f`), in the evaluator and the parser on both tiers (`out.f == in0.g`). A precondition SHALL relate inputs only. A relation beyond path equality SHALL be refused at parse.
 
 #### Scenario: A payment bound to the bill's value
 - **WHEN** a payment node's contract states `sent.recipient == in0.recipient`
-- **THEN** the gate's generated statement says that every payment the body attempts goes to its input's recipient, for every model reply, and claims nothing about whether that input is right
+- **THEN** at run time a body paying another recipient breaks the contract, blamed on the body, on both tiers
+- **AND** the gate's generated statement of it (strand 5) says that every payment the body attempts goes to its input's recipient, for every model reply, and claims nothing about whether that input is right
 
 #### Scenario: A relation beyond path equality
 - **WHEN** a contract states `out.amount == in0.amount + 1`

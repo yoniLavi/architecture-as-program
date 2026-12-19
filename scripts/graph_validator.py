@@ -158,6 +158,18 @@ def _has_budget(t: Type) -> bool:
     return False
 
 
+def _states_sent(node: dict) -> bool:
+    """Whether a node's `ensures` states a relational atom over `sent`."""
+    ensures = node.get("ensures")
+    if not isinstance(ensures, list):
+        return False
+    return any(
+        isinstance(c, str) and (m := _CONTRACT_REL.match(c.strip())) is not None
+        and "sent" in (m.group(1).split(".")[0], m.group(2).split(".")[0])
+        for c in ensures
+    )  # fmt: skip
+
+
 def _budget_shape_error(budget: object) -> str | None:
     if not isinstance(budget, dict) or not budget:
         return "must be a non-empty object"
@@ -226,6 +238,14 @@ def _validate_semantic(graph: dict, path: Path, errors: list[str]) -> dict[str, 
                 f"{path.name}: node {nname!r} has a malformed budget in {malformed}: a budget "
                 f"trails its kind's own scope, once per kind, as a whole number, and only on "
                 f"a kind that takes it ({_BUDGET_KINDS_TEXT})"
+            )
+            continue
+        if _states_sent(n) and not any(
+            t.lstrip().startswith(("Payments<", "ScheduledPayments<")) for t in n["inputs"]
+        ):
+            errors.append(
+                f"{path.name}: node {nname!r} states `sent` in its ensures but holds no "
+                f"payments grant, so the atom would hold of no payment"
             )
             continue
         budget_error = _budget_shape_error(n.get("budget"))
@@ -1191,6 +1211,11 @@ def _validate_cross_graph(
             expected = target["parameters"]
             target_caps = set(target["capabilities"])
 
+            if _states_sent(n):
+                errors.append(
+                    f"{path.name}: sub-graph node {ref!r} states `sent` in its ensures; its "
+                    f"payments are its child's, so the atom would hold of none"
+                )
             if "budget" in n:
                 errors.append(
                     f"{path.name}: sub-graph node {ref!r} declares a budget; a store budget "
@@ -1278,9 +1303,11 @@ _CONTRACT_FORMS = (
     re.compile(rf"^{_CONTRACT_PATH}\s*(==|!=|>=|<=|>|<)\s*.+$"),
 )
 # The relational atom (weave 3.4), mirroring `_RE_REL`: equality of two rooted paths.
-_CONTRACT_ROOTED = r"(?:out|sent|in\d+)(?:\.[A-Za-z][A-Za-z0-9_]*)*"
-_CONTRACT_REL = re.compile(rf"^{_CONTRACT_ROOTED}\s*==\s*{_CONTRACT_ROOTED}$")
-_CONTRACT_REL_TAIL = re.compile(r"(==|!=|>=|<=|>|<)\s*(?:out|sent|in\d+)\b")
+_CONTRACT_ROOT = r"(?:out|sent|in(?:0|[1-9]\d*))"
+_CONTRACT_ROOTED = rf"{_CONTRACT_ROOT}(?:\.[A-Za-z][A-Za-z0-9_]*)*"
+_CONTRACT_REL = re.compile(rf"^({_CONTRACT_ROOTED})\s*==\s*({_CONTRACT_ROOTED})$")
+_CONTRACT_REL_TAIL = re.compile(rf"^{_CONTRACT_PATH}\s*(==|!=|>=|<=|>|<)\s*{_CONTRACT_ROOT}\b")
+_CONTRACT_STRAY_ROOT = re.compile(r"^(?:len\(\s*|present\(\s*)?(?:out|sent)(?:\.|\s|\)|$)")
 
 
 def _contract_syntax_error(node: dict) -> str | None:
@@ -1298,6 +1325,8 @@ def _contract_syntax_error(node: dict) -> str | None:
             return f"`{key}` must be a list of non-empty predicate strings"
         for clause in clauses:
             text = clause.strip()
+            if (m := _CONTRACT_REL.match(text)) and m.group(1) == m.group(2):
+                return f"`{key}` predicate {clause!r} relates a path to itself"
             if _CONTRACT_REL.match(text):
                 if key == "requires" and re.search(r"(?:^|==\s*)(?:out|sent)\b", text):
                     return (
@@ -1305,10 +1334,15 @@ def _contract_syntax_error(node: dict) -> str | None:
                         f"precondition sees only the inputs"
                     )
                 continue
-            if _CONTRACT_REL_TAIL.search(text) and not _CONTRACT_FORMS[1].match(text):
+            if _CONTRACT_REL_TAIL.match(text):
                 return (
                     f"`{key}` predicate {clause!r} is a relation outside the contract "
                     f"vocabulary: a relational atom is path equality only, `out.f == in0.g`"
+                )
+            if _CONTRACT_STRAY_ROOT.match(text):
+                return (
+                    f"`{key}` predicate {clause!r}: `out` and `sent` are roots only in "
+                    f"the relational atom"
                 )
             if not any(form.match(text) for form in _CONTRACT_FORMS):
                 return (

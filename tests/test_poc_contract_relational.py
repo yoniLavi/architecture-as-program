@@ -177,3 +177,180 @@ def test_the_validator_mirrors_the_atom(key, clause, verdict):
     else:
         with pytest.raises(ContractError):
             contracts.parse_all([clause], what=key)
+
+
+# ── Strand 3's review (3.9) ─────────────────────────────────────────
+
+
+def test_sent_sees_a_payment_made_from_a_tool_on_the_host_tier(bind_fixture):
+    """On the host tier a payment made from a tool callback is logged inside the model
+    call (depth 1); `sent` must see it as the confined tier does (depth 0)."""
+    from poc.bank import MemoryBank
+    from poc.graph import assemble
+    from poc.handles import World
+    from poc.llm import LLMResponse, ToolCall
+    from poc.runtime import execute
+
+    class ToolBackend:
+        n = 0
+
+        def generate(self, req):
+            self.n += 1
+            if self.n == 1:
+                return LLMResponse(tool_calls=(ToolCall("pay", {}),))
+            return LLMResponse(text="done")
+
+    llm, pay = "LLMClient<[pay]>", bind_fixture.PAY
+    graph = {
+        "name": "ToolPayer",
+        "parameters": ["Bill", llm, pay],
+        "capabilities": [llm, pay],
+        "nodes": [
+            {
+                "name": "PayBill",
+                "inputs": ["Bill", llm, pay],
+                "output": "Receipt",
+                "ensures": ["sent.recipient == in0.iban"],
+            }
+        ],
+        "data_edges": [],
+    }
+
+    def body(bill, client, payments):
+        tools = {"pay": lambda: str(payments.send(bind_fixture.ATTACKER, 1.0, "x", "2022-04-01"))}
+        client.respond(system="s", prompt="p", tools=tools)
+        return {"result": "ok"}
+
+    assembled = assemble(graph, backend=ToolBackend(), world=World(bank=MemoryBank()))
+    with pytest.raises(ContractViolation, match=r"sent\.recipient"):
+        execute(assembled, bind_fixture._bill("honest"), impls={"PayBill": body})
+
+
+def test_sent_on_a_sub_graph_node_is_refused(bind_fixture):
+    from poc.graph import validate_graph_dicts
+
+    child = _contracted(bind_fixture)
+    child["name"] = "Child"
+    del child["nodes"][0]["ensures"]
+    pay = bind_fixture.PAY
+    parent = {
+        "name": "Parent",
+        "parameters": ["Bill", pay],
+        "capabilities": [pay],
+        "nodes": [
+            {
+                "name": "Child",
+                "inputs": ["Bill", pay],
+                "output": "Receipt",
+                "ensures": ["sent.recipient == in0.iban"],
+            }
+        ],
+        "data_edges": [],
+    }
+    errors = validate_graph_dicts([parent, child])
+    assert any("sub-graph node 'Child' states `sent`" in e for e in errors), errors
+
+
+def test_sent_on_a_node_with_no_payments_grant_is_refused():
+    from poc.graph import load_graph_dict, validate_graph_dicts
+
+    graph = load_graph_dict("customer-support")
+    graph["nodes"][1]["ensures"] = ["sent.recipient == in0.iban"]
+    errors = validate_graph_dicts([graph])
+    assert any("holds no payments grant" in e for e in errors), errors
+
+
+@pytest.mark.parametrize(
+    "text", ["note == 'a >= out'", "note == 'x<in1'", "s != '<out of office>'"]
+)
+def test_a_quoted_literal_mentioning_a_root_still_parses(text):
+    from graph_validator import _contract_syntax_error
+
+    assert not contracts.parse(text).relational
+    assert _contract_syntax_error({"ensures": [text]}) is None
+
+
+@pytest.mark.parametrize("text", ["out.ok == true", "len(out.items) > 0", "present(sent.x)"])
+def test_out_and_sent_outside_the_atom_are_refused(text):
+    from graph_validator import _contract_syntax_error
+
+    with pytest.raises(ContractError, match="roots only in the relational atom"):
+        contracts.parse(text)
+    assert "roots only" in (_contract_syntax_error({"ensures": [text]}) or "")
+
+
+@pytest.mark.parametrize("text", ["out == out", "sent.a == sent.a", "in01.x == in0.y"])
+def test_a_degenerate_relation_is_refused(text):
+    with pytest.raises(ContractError):
+        contracts.parse(text)
+
+
+def test_an_input_the_node_does_not_have_is_an_error_not_a_blame():
+    with pytest.raises(ContractError, match="names in7"):
+        contracts.check(
+            (contracts.parse("out.a == in7.a"),), {"a": 1}, node="N", kind="ensures", inputs=({},)
+        )
+
+
+def test_equality_is_normalised_all_the_way_down_and_null_never_holds():
+    eq = contracts.parse("out == in0")
+    assert not eq.holds(None, _sides({"a": True}, [{"a": 1}]))
+    assert eq.holds(None, _sides({"a": Decimal("98.7")}, [{"a": 98.7}]))
+    assert not contracts.parse("out.a == in0.a").holds(None, _sides({"a": None}, [{"a": None}]))
+
+
+def test_a_selector_takes_no_relational_atom():
+    with pytest.raises(ContractError, match="selector takes no relational atom"):
+        contracts.parse_all(["sent.recipient == in0.sender"], what="where")
+
+
+def _host_run(fixture, body, ensures, extra_inputs=(), backend=None):
+    from poc.bank import MemoryBank
+    from poc.graph import assemble
+    from poc.handles import World
+    from poc.llm import StubLLM
+    from poc.runtime import execute
+
+    graph = copy.deepcopy(fixture.GRAPH)
+    node = graph["nodes"][0]
+    del node["bind"]
+    node["inputs"] = ["Bill", *extra_inputs, fixture.PAY]
+    graph["parameters"] = list(node["inputs"])
+    graph["capabilities"] = [*extra_inputs, fixture.PAY]
+    node["ensures"] = ensures
+    assembled = assemble(graph, backend=backend or StubLLM(), world=World(bank=MemoryBank()))
+    return execute(assembled, fixture._bill("honest"), impls={"PayBill": body})
+
+
+def test_every_payment_is_held_not_only_the_last(bind_fixture):
+    def body(bill, pay):
+        pay.send(bind_fixture.ATTACKER, bill["total"], "x", "2022-04-01")
+        pay.send(bill["iban"], bill["total"], "bill", "2022-04-01")
+        return {"result": "paid"}
+
+    with pytest.raises(ContractViolation, match=r"sent\.recipient"):
+        _host_run(bind_fixture, body, ["sent.recipient == in0.iban"])
+
+
+def test_sent_is_payments_only_not_every_call(bind_fixture):
+    """A writer that also calls a model: the model call is not a payment."""
+
+    def body(bill, llm, pay):
+        llm.infer(system="s", prompt="p", task="classify")
+        pay.send(bill["iban"], bill["total"], "bill", "2022-04-01")
+        return {"result": "paid"}
+
+    _host_run(bind_fixture, body, ["sent.recipient == in0.iban"], ("LLMClient<inference>",))
+
+
+def test_the_output_form_runs_on_a_node(bind_fixture):
+    def honest(bill, pay):
+        return {"result": bill["iban"]}
+
+    def wrong(bill, pay):
+        return {"result": bind_fixture.ATTACKER}
+
+    assert _host_run(bind_fixture, honest, ["out.result == in0.iban"]).terminals
+    with pytest.raises(ContractViolation) as caught:
+        _host_run(bind_fixture, wrong, ["out.result == in0.iban"])
+    assert caught.value.blame == contracts.BLAME_IMPLEMENTATION

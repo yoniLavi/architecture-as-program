@@ -559,16 +559,21 @@ def _entry_node(graph: AssembledGraph) -> Node:
 
 
 def _payments_attempted(entry: NodeTrace) -> list[dict]:
-    """The named arguments of every payment the node's body attempted, whatever came
-    of it: the calls it made itself (depth 0) on a payments interface. What a
-    relational `ensures` reads as `sent` (weave 3.4), the same on both tiers."""
+    """The named arguments of every payment the node's leaf body attempted, whatever
+    came of it: every call on a payments interface logged against the node, at any
+    depth. Depth matters on the host tier, where a payment made from a tool callback
+    is logged inside the model call (depth 1) though the confined tier logs it at
+    depth 0. A facade's call to its inner handle may log the same payment twice, with
+    the same arguments, which a universal equality cannot tell from once. What a
+    relational `ensures` reads as `sent` (weave 3.4). A sub-graph node has no leaf
+    body, and `sent` is refused on one."""
     from . import codec
     from .sandbox.interfaces import PAYMENTS, PAYMENTS_RECURRING, SCHEDULED_PAYMENTS
 
     kinds = {PAYMENTS, PAYMENTS_RECURRING, SCHEDULED_PAYMENTS}
     sent = []
     for e in entry.effects:
-        if e.kind == "call" and e.depth == 0 and e.interface in kinds:
+        if e.kind == "call" and e.interface in kinds:
             try:
                 sent.append(codec.decode(e.args))
             except codec.CodecError:
@@ -740,6 +745,13 @@ def execute(
         # registered implementation. Resolution is checked first so composition is
         # decided by the graph, not by whatever happens to be in the registry.
         child = resolve(node_name)
+        if child is not None and any(
+            p.relational and any(q.split(".")[0] == "sent" for q in p.paths) for p in node.ensures
+        ):
+            raise ExecutionError(
+                f"node {node_name!r} is a sub-graph and states `sent` in its ensures; its "
+                f"payments are its child's, so the atom would hold of none"
+            )
         if child is not None and node.budget:
             raise ExecutionError(
                 f"node {node_name!r} is a sub-graph and declares a budget; a store budget "

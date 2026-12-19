@@ -87,9 +87,10 @@ _COMPARATORS = {
 _PATH = r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*"
 _OPS = "|".join(re.escape(op) for op in sorted(_COMPARATORS, key=len, reverse=True))
 
-# The whole grammar, as four closed forms. Keeping it expressible as four regexes
-# is not laziness — it is the enforcement mechanism for the vocabulary ceiling
-# above. A fifth form is a deliberate decision, not an incremental edit.
+# The whole grammar, as five closed forms: the four below and the relational atom
+# (`_RE_REL`). Keeping it expressible as regexes is not laziness — it is the
+# enforcement mechanism for the vocabulary ceiling above. A sixth form is a
+# deliberate decision, not an incremental edit.
 _RE_LEN = re.compile(rf"^len\(\s*({_PATH})\s*\)\s*({_OPS})\s*(-?\d+)$")
 _RE_IN = re.compile(rf"^({_PATH})\s+in\s+\[(.*)\]$")
 _RE_PRESENT = re.compile(rf"^present\(\s*({_PATH})\s*\)$")
@@ -99,9 +100,16 @@ _RE_CMP = re.compile(rf"^({_PATH})\s*({_OPS})\s*(.+)$")
 # A root names a side of the node: `out` its output, `inN` its N-th data input, and
 # `sent` each payment the body attempted (its named arguments). Equality only: any
 # other relation, or arithmetic, stays outside the vocabulary and fails to parse.
-_ROOTED = r"(?:out|sent|in\d+)(?:\.[A-Za-z][A-Za-z0-9_]*)*"
+_ROOT = r"(?:out|sent|in(?:0|[1-9]\d*))"
+_ROOTED = rf"{_ROOT}(?:\.[A-Za-z][A-Za-z0-9_]*)*"
 _RE_REL = re.compile(rf"^({_ROOTED})\s*==\s*({_ROOTED})$")
-_RELATIONAL_TAIL = re.compile(rf"(?:{_OPS})\s*(?:out|sent|in\d+)\b")
+# A comparison whose right side is a rooted path, not a literal: a relation the atom
+# does not take (`!=`, an order, arithmetic). Anchored, so a quoted literal that
+# happens to contain `>= out` is still a literal.
+_RELATIONAL_TAIL = re.compile(rf"^{_PATH}\s*(?:{_OPS})\s*{_ROOT}\b")
+# Outside the relational form `out` and `sent` are not roots, and a path starting with
+# one would silently read a field of that name: refused, so no author is misled.
+_RE_STRAY_ROOT = re.compile(r"^(?:len\(\s*|present\(\s*)?(?:out|sent)(?:\.|\s|\)|$)")
 
 _MISSING = object()
 
@@ -174,6 +182,18 @@ def parse(source: str) -> Predicate:
     if not text:
         raise ContractError("empty predicate")
 
+    if not _RE_REL.match(text):
+        if _RELATIONAL_TAIL.match(text):
+            raise ContractError(
+                f"relation outside the contract vocabulary: {source!r}. A relational atom is "
+                f"path equality only, `out.f == in0.g` (or `sent.f == in0.g`)"
+            )
+        if _RE_STRAY_ROOT.match(text):
+            raise ContractError(
+                f"{source!r}: `out` and `sent` are roots only in the relational atom "
+                f"(`out.f == in0.g`); elsewhere a path is relative to the value checked"
+            )
+
     if m := _RE_LEN.match(text):
         path, op, rhs = m.group(1), m.group(2), int(m.group(3))
         cmp = _COMPARATORS[op]
@@ -206,6 +226,9 @@ def parse(source: str) -> Predicate:
     if m := _RE_REL.match(text):
         left, right = m.group(1), m.group(2)
 
+        if left == right:
+            raise ContractError(f"{source!r} relates a path to itself; it would always hold")
+
         def check_rel(sides: object, left=left, right=right) -> bool:
             if not any(p.split(".")[0] == "sent" for p in (left, right)):
                 return _equal(_resolve(sides, left), _resolve(sides, right))
@@ -218,12 +241,6 @@ def parse(source: str) -> Predicate:
             return True
 
         return Predicate(text, (left, right), check_rel, relational=True)
-
-    if _RELATIONAL_TAIL.search(text) and _RE_CMP.match(text):
-        raise ContractError(
-            f"relation outside the contract vocabulary: {source!r}. A relational atom is "
-            f"path equality only, `out.f == in0.g` (or `sent.f == in0.g`)"
-        )
 
     if m := _RE_CMP.match(text):
         path, op, rhs_text = m.group(1), m.group(2), m.group(3)
@@ -248,17 +265,32 @@ def parse(source: str) -> Predicate:
 
 
 def _equal(a: object, b: object) -> bool:
-    """Path equality: both sides resolve, and are equal. A number compares as a
-    number (`98.7` and `Decimal('98.7')` are one amount); a boolean never equals a
-    number."""
-    if a is _MISSING or b is _MISSING:
+    """Path equality: both sides resolve to a value other than null, and the values
+    are equal. Compared as normalised values, all the way down: a number compares as a
+    number (`98.7` and `Decimal('98.7')` are one amount), a boolean never equals a
+    number, an enum is its value. Null on either side fails, as a bind's does."""
+    if a is _MISSING or b is _MISSING or a is None or b is None:
         return False
-    if isinstance(a, bool) != isinstance(b, bool):
-        return False  # `true` is not the number 1
-    if isinstance(a, Decimal | float | int) and isinstance(b, Decimal | float | int) \
-            and not isinstance(a, bool) and not isinstance(b, bool):  # fmt: skip
-        return Decimal(str(a)) == Decimal(str(b))
-    return a == b
+    return _normal(a) == _normal(b)
+
+
+def _normal(v: object) -> object:
+    if isinstance(v, bool):
+        return ("bool", v)
+    if isinstance(v, Enum):
+        return _normal(v.value)
+    if isinstance(v, int | float | Decimal):
+        try:
+            return ("num", Decimal(str(v)))
+        except ArithmeticError:  # pragma: no cover
+            return ("num", str(v))
+    if isinstance(v, dict):
+        return ("map", tuple(sorted((str(k), _normal(x)) for k, x in v.items())))
+    if isinstance(v, list | tuple):
+        return ("seq", tuple(_normal(x) for x in v))
+    if dataclasses.is_dataclass(v) and not isinstance(v, type):
+        return ("map", tuple((f.name, _normal(getattr(v, f.name))) for f in dataclasses.fields(v)))
+    return v
 
 
 def parse_all(sources: object, *, what: str) -> tuple[Predicate, ...]:
@@ -268,6 +300,11 @@ def parse_all(sources: object, *, what: str) -> tuple[Predicate, ...]:
     if not isinstance(sources, list) or not all(isinstance(s, str) for s in sources):
         raise ContractError(f"`{what}` must be a list of predicate strings")
     predicates = tuple(parse(s) for s in sources)
+    if what not in ("requires", "ensures"):
+        # A selector (`where`, `when`) reads one value; it has no sides to relate.
+        for p in predicates:
+            if p.relational:
+                raise ContractError(f"{p.source!r}: a `{what}` selector takes no relational atom")
     if what == "requires":
         for p in predicates:
             if p.relational and any(path.split(".")[0] in ("out", "sent") for path in p.paths):
@@ -293,6 +330,14 @@ def check(predicates: tuple[Predicate, ...], value: object, *, node: str, kind: 
             raise ContractError(
                 f"node {node!r}: a relational {kind} contract needs the node's inputs"
             )
+        for p in predicates:
+            for path in p.paths:
+                root = path.split(".")[0]
+                if root.startswith("in") and int(root[2:]) >= len(inputs):
+                    raise ContractError(
+                        f"node {node!r}: {p.source!r} names {root}, but the node has "
+                        f"{len(inputs)} data input(s)"
+                    )
         sides = SimpleNamespace(**{f"in{i}": v for i, v in enumerate(inputs)})
         if kind == "ensures":
             sides.out, sides.sent = value, list(sent or ())

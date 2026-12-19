@@ -668,7 +668,48 @@ recorded here, before the next strand leans on it.
   - **Done, 20 December 2026.** The suite is green with every figure pin (Papers 2, 3
     and 4, and entry 01's, the former grants paper's), and `AGENTS.md`'s contract row
     names the atom and says the implication half is deferred.
-- [ ] 3.9 Verify the strand (two subagents).
+- [x] 3.9 Verify the strand (two subagents).
+  - **Done, 20 December 2026.** A conformance and an adversarial subagent, briefed with
+    the change and the code at `46f40b2`. Their findings, and what was done:
+    1. *A host-tier payment made from a tool callback escaped `sent`*, being logged
+       inside the model call at depth 1, while the confined tier logs it at depth 0
+       (both; this would have changed the "same on both tiers" claim). Fixed: `sent`
+       reads payment calls at every depth. Tested with a tool that pays the attacker.
+    2. *`sent` on a sub-graph node held vacuously, and so did `sent` on a node with no
+       payments grant* (both). Fixed: the validator refuses both, and the runtime
+       refuses the first. Tested.
+    3. *Null equalled null; equality rules applied only at the top level* (both).
+       Fixed: null on either side fails, as a bind does since 2.9, and values are
+       normalised all the way down (numbers as numbers, booleans apart from numbers,
+       enums as values, records field by field). Tested.
+    4. *`out` and `sent` outside the atom silently read a field of that name, so
+       `out.ok == true` blamed the body falsely* (both). Fixed: refused at parse and in
+       the validator. (`inN` outside the atom keeps its older meaning, a join's input
+       in a `requires`.)
+    5. *A quoted literal containing `>= out` was refused, where it parsed before*
+       (adversarial). Fixed: the refusal is anchored to the comparison's right side.
+    6. *The atom leaked into the banking library's `where`/`when` selectors, where it
+       held vacuously* (adversarial). Fixed: a selector refuses a relational atom.
+    7. *Degenerate atoms parsed: a self-relation, `in01`, an input past the node's
+       arity* (both). Fixed: the first two are refused at parse; the third is a
+       `ContractError` (a spec error, not a blame) at check.
+    8. *The scenario "a payment bound to the bill's value" asserts the gate's generated
+       statement, which strand 5 builds* (conformance). The scenario now states its
+       run-time half, which is tested, and keeps the generated statement as strand 5's.
+    9. *The code was wider than the spec* (adversarial): input to input in a `requires`,
+       output to output. The spec text now says what the code takes: two of a node's
+       sides, a `requires` relating inputs only.
+    10. *Mutations that survived* (conformance): `sent` taking any call, only the last
+        payment, or the input as `out`. Tests added: a model call beside a payment, a
+        wrong payment before a right one, and the `out` form at run time, pass and
+        fail. Each kills its mutant (the first checked by a monkeypatched run).
+    11. *Not covered, stated:* `sent` over scheduled-payment updates, whose arguments
+        may lack `recipient`, so an update that leaves it unchanged violates
+        `sent.recipient == ...` (fail-closed); a relational `requires` on a join at run
+        time; `poc/generation/check.py` checks `ensures` without inputs, so a relational
+        `ensures` there raises `ContractError`. That is strand 5.2's to wire.
+    12. *Nits:* `AGENTS.md`'s row was garbled and the "four closed forms" comment was
+        stale; both rewritten.
 
 ## 4. Value provenance, checked (design D8)
 
