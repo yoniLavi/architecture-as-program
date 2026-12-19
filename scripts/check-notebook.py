@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold the lab notebook to its rules (`openspec/changes/add-lab-notebook`).
+"""Hold the lab notebook to its rules (`openspec/changes/archive/2026-12-19-add-lab-notebook`).
 
 An experiment closes with a lab notebook entry (`notebook/<NN>-<slug>/entry.typ`, with
 `entry.json` beside it), never with a paper, and no paper cites an entry

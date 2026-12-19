@@ -261,5 +261,10 @@
   hash as `tests/grants_entry_pin.json`'s artifact. The check reports "1 closed" and
   passes with `--require-artifacts`; with "What was found." edited in place it failed
   ("its text before `= Addenda` has changed"), and the edit was reverted.*
-- [ ] 5.2 `make build` and `make spec-check` green; archive with the author's go. Write
+- [x] 5.2 `make build` and `make spec-check` green; archive with the author's go. Write
   the `lab-notebook` spec's Purpose in the archive commit.
+  *19 December 2026: `make build` green at `f0a30ad` (2,370 passed, 2 skipped, with the
+  poc and agentdojo groups; one skip is `test_architect_registration`'s "approved", the
+  other was not identified), `make spec-check` 46/46. The author's go the same day, with
+  "push to test the CI": `main` pushed (CI run 50473117109); the tag
+  `paper-5-before-fold` is not pushed, since nothing in the build reads it.*

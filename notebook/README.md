@@ -5,7 +5,7 @@ account of what was registered, what ran and what came out. Entries live here, o
 directory per experiment, numbered in the order they open (`01-grants/`, `02-…/`). The
 numbers carry no claim to be papers.
 
-The notebook was added by `openspec/changes/add-lab-notebook` (the author's decision,
+The notebook was added by `openspec/changes/archive/2026-12-19-add-lab-notebook` (the author's decision,
 18 December 2026), after the former grants paper read on its first read "almost like a
 lab notebook section". Until then each registered experiment had ended in a paper of its
 own, written whether or not the result made an argument.
