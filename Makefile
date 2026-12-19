@@ -301,9 +301,10 @@ check-notebook: $(NB_DATA)
 # Run the whole test suite, in parallel. It installs the `poc` and `agentdojo` groups,
 # so nothing skips for want of numpy, wasmtime or AgentDojo: CI's `make build` used to
 # run the dev group alone, and the sandbox tier and the record regenerations skipped
-# there (the author, 19 December 2026, `add-lab-notebook` 1.6).
+# there (the author, 19 December 2026, `add-lab-notebook` 1.6). `-rs` prints every
+# skip's reason, so a skip CI takes and a local run does not is visible in the log.
 test:
-	@uv run --group poc --group agentdojo pytest -n auto --dist loadfile
+	@uv run --group poc --group agentdojo pytest -n auto --dist loadfile -rs
 
 # ── Shared figure generation (backs living papers) ──────────────────
 # Generate pseudocode and diagram source from canonical graph JSON.
