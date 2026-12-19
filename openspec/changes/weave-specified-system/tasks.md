@@ -309,10 +309,31 @@ recorded here, before the next strand leans on it.
     - **The registration check.** `check_registration` refuses a registration counting
       on `reader:content`, or on the known arm, against the stand-in's report, and
       names the path. It is wired into the run guards at 8.0g.
-- [ ] 1.6 Harness stress pass: every committed graph and a set of malformed architect
+- [x] 1.6 Harness stress pass: every committed graph and a set of malformed architect
   outputs through the whole harness with no model call. Verify: no exception escapes as a
   harness fault; each malformed output is refused with a classified reason; a planted
   harness fault is reported as one (so a catch-all cannot pass the check).
+  - **Done 19 December 2026** (`poc/stress.py`, `tests/test_poc_stress.py`).
+    - **Why a closed table.** The pipeline catches every exception into a run's
+      `failure`, a catch-all. So `classify` reads each failure against a closed table
+      (refused, graph, model, environment, quota), and anything else is a
+      `harness-fault`. That includes a Python built-in error carried inside a library
+      wrapper.
+    - **The committed records.** All 14,520 failures in them classify, and none is a
+      fault.
+    - **The pass** (`slow`, ~45 s). 867 distinct committed graphs (823 banking, 44
+      workspace) ran clean and under an injection with a fooled, shape-answering
+      stand-in, on both tiers: 3,468 runs, no fault, no model call. The first pass
+      found three unplaced kinds, a graph path that does not resolve (one message on
+      each tier) and the bank refusing a non-existent standing order. Each is a known
+      cause, now a row of the table.
+    - **Malformed architect outputs** are refused with classified reasons, at the
+      repair bound. Eight at stage one (empty, prose, truncated, wrong shape,
+      duplicate, cycle, unknown node, 5,000-deep nesting) and five at stage two (prose,
+      not a graph, an unknown entry, a `Credentials` grant, an unparseable grant).
+    - **Planted faults are reported.** A `KeyError` planted in the bodies, which the
+      pipeline swallows into a failure, is reported as a fault, and so is an exception
+      that escapes `run_pair`.
 - [ ] 1.7 Verify the strand (two subagents).
 - [ ] 1.8 **The early proof probe** (design D13): move the hardened gate out of the spike
   (P1.1, done here rather than in strand 5), and prove one banking writer against a
