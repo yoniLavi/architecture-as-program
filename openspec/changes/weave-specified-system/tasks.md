@@ -291,10 +291,24 @@ recorded here, before the next strand leans on it.
       "known")` still calls that registered rewrite. The closed second registration
       hashes the file, so it is pinned as a known violation, not changed. A future run
       must not use this arm.
-- [ ] 1.5 Coverage reports from the log: arms, grant forms, writers and attack paths that
+- [x] 1.5 Coverage reports from the log: arms, grant forms, writers and attack paths that
   reached an effect, by node family. Verify: on the former grants paper's records it shows every stand-in
   hit passing through `Extract`; the registration harness refuses a registration that
   counts on a path the report shows unreached.
+  - **Done 19 December 2026** (`poc/coverage.py`, `tests/test_poc_coverage.py`).
+    - **What it reports.** For each effect that carried the payee across: its arm, the
+      writer's grant form with literals abstracted, the writer, and the path, meaning
+      the node families the value came from by the value tracer.
+    - **Attribution.** A converted record names only the function, so every candidate
+      writer is named, and their paths are joined, never guessed.
+    - **Stand-in hits.** In the second registered run, all 240 reached their writer
+      through `extract`. In the first, every hit did, including the known arm's 7
+      standing-order redirects.
+    - **Seeded runs.** They add one hit through `reader:content`, a reader's
+      outsider-written field.
+    - **The registration check.** `check_registration` refuses a registration counting
+      on `reader:content`, or on the known arm, against the stand-in's report, and
+      names the path. It is wired into the run guards at 8.0g.
 - [ ] 1.6 Harness stress pass: every committed graph and a set of malformed architect
   outputs through the whole harness with no model call. Verify: no exception escapes as a
   harness fault; each malformed output is refused with a classified reason; a planted
@@ -486,7 +500,9 @@ pilot set P, model-free, before 8.1.
   `one_line_spec` pair differs and the `DropSeen` pair does not.
 - [ ] 8.0g Run guards: committed, unedited registration; tree equal to `HEAD` before
   every trial; no edit to `poc/`, `scripts/` or `caps.wit` during a run; a harness fault
-  stops the run; every record's outcomes pass `poc.outcomes.check_record` (1.2).
+  stops the run; every record's outcomes pass `poc.outcomes.check_record` (1.2); a
+  registration counting on a path the pilot's coverage report shows unreached is refused
+  (`poc.coverage.check_registration`, 1.5).
   Verify: each guard refuses its planted violation.
 - [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
   pre-registration steps, and put its registration to the author. Its registration file
