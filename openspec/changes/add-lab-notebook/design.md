@@ -44,7 +44,8 @@ stands alone.
 **D3. A registration is closed by an entry, checked by a manifest.** Each entry names
 the registration files it closes in a small JSON beside its source
 (`notebook/<id>/entry.json`: title, registrations, the generated artifacts it reads).
-The check lists every `poc/**/registration*.json` and `*-registration.json`, and fails
+The check lists every `.json` under `poc/` whose name contains `registration` (widened
+from two globs after review, task 1.6), and fails
 on any file that no entry names and that is not exempt. The exemptions are
 `poc/generation/registration.json` (Paper 3) and `poc/architect/registration.json`
 (Paper 4). Each names its paper, and the check requires that paper's `RECORD.json`.
@@ -64,7 +65,9 @@ for the notebook.
 notebook's (exploratory apart from registered; outcomes stated by what the mechanism
 did; figures interpolated). They are generalised from "the grants paper" to every
 entry, with the grants cases kept as scenarios. The fourth (cite only published
-papers) is dropped, since an entry is never published. `add-paper-5` is archived with
+papers) is dropped, since an entry is never published. So is the third requirement's
+clause that Paper 4's figures be cited from Paper 4, never typed: an entry interpolates
+its own figures and may cite published papers, as entry 01 cites Paper 4. `add-paper-5` is archived with
 its delta removed, and the removal is recorded in its tasks.
 
 **D7. A closed entry's figures are held by hashes** (the author, 19 December 2026,

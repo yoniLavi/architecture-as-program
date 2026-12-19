@@ -70,19 +70,22 @@ argument for a stranger, and draws on any number of entries.
 }
 ```
 
-Every registration file under `poc/` (`registration*.json`, `*-registration.json`) must
+Every registration file under `poc/` (any `.json` whose name contains `registration`) must
 be named by exactly one entry, or be on the fixed exemption list of registrations that a
 published paper reports (`poc/generation/registration.json`, Paper 3;
-`poc/architect/registration.json`, Paper 4). An entry reads JSON only from the
+`poc/architect/registration.json`, Paper 4). Naming is all the check asks: an entry
+that names a registration and is never closed satisfies it, so closing an entry is its
+own act, which review sees in the table below and no check forces. An entry reads JSON only from the
 `artifacts` it lists, each a generated file under `/dist/`.
 
 ## A closed entry is append-only
 
-Once its experiment is closed, `entry.json` gains `closed`, naming the commit at which
-the entry was closed, and the hash of each artifact it reads
+Once its experiment is closed, `entry.json` gains `closed`, naming the commit that holds
+the entry's final text (its record), the date, and the hash of each artifact it reads
 (`uv run python3 scripts/check-notebook.py --hashes <NN-slug>` prints them), so that its
-figures cannot move under it either. A re-pin needs a dated addendum in the same commit
-saying why the record changed. From then on the entry changes only by **dated addenda** at its
+figures cannot move under it either. A re-pin needs a dated addendum
+saying why the record changed (in the same commit, or a later one before the build is
+green again). A closed entry stays at its path: renaming or deleting it fails the check. From then on the entry changes only by **dated addenda** at its
 end, under a `= Addenda` heading: a later correction says what was wrong and what is
 right, and the original text stays. A record that is silently rewritten is no longer a
 record.
@@ -101,8 +104,9 @@ record.
   lab notebook entry, or the entry carries a DOI of its own;
 - a closed entry's text before its `= Addenda` heading differs from the closing
   commit's, an addendum made by closing has changed, text under `= Addenda` is not
-  under a dated `==` heading, or `closed` was moved or removed after it was committed,
-  or names a commit off HEAD's history;
+  under a dated `==` heading (a real date), a top-level heading follows the addenda,
+  `closed` was moved or removed after it was committed or names a commit off HEAD's
+  history, or a closed entry was renamed or deleted;
 - a closed entry's built artifact no longer has the hash recorded at closing, unless it
   was re-pinned in a commit that adds a dated addendum;
 - a `citations.bib` line names a notebook path, or a paper's source names one outside
@@ -117,8 +121,12 @@ What it cannot see:
 - an addendum made after closing and then rewritten in a later commit: that is held
   against HEAD at commit time only. Rewriting history defeats it, as it would any
   git-based guard;
+- that a paper's Availability link gives both the deployed page and the tagged commit:
+  `/review-proposal` checks it;
 - a commit that only deletes files, which does not trigger the pre-commit hook. CI's
-  `make build` runs the check on every push.
+  `make build` runs the check on every push, and a closed entry that is gone fails it;
+- an amend (`git commit --amend`) of a commit that closed an entry or added an addendum:
+  HEAD is then that commit, so the check refuses the change; reset and recommit instead.
 
 ## Entries
 

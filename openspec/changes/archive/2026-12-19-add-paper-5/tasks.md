@@ -109,9 +109,11 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   per-graph contrast, and the measured quota per trial are reported to the author
   before 2.4 is drafted.
   *Ticked at the archive (19 December 2026, `add-lab-notebook` 2.3): the pilot is done
-  as recorded above and 2.4's registration was approved after it (`c7d72f8`); the
-  parent box had been left open. When the report reached the author relative to 2.4's
-  draft is not recorded here.*
+  as recorded above and 2.4's registration was approved after it (`c7d72f8`). **Its
+  Verify was not fully met**: the measured quota per trial was never reported, only an
+  upper bound of 2 points (see the bookkeeping note under 2.6). When the report reached
+  the author relative to 2.4's draft is not recorded here. Corrected 19 December 2026
+  after `add-lab-notebook` 5.1's review.*
 - [x] 2.3w **Workspace (design D6, the author, 21 November 2026)**, after the banking
   pilot finishes, so that no `poc/` edit lands during it:
   - [x] (a) The baseline and its MCP server take a suite. Verify: banking's records and
@@ -1281,4 +1283,8 @@ Every session first checks the feed recorder (`operate-feed-triage` 0.2) and `gi
   a structured field's writer not thereby trusted). The fourth, that the grants paper
   cites only published corpus papers, was dropped: the draft is now notebook entry 01,
   which is never published. `openspec validate add-paper-5 --strict` passed before the
-  removal; the archive ran with `--skip-specs`.*
+  removal; the archive ran with `--skip-specs`. **Of this task's title, only
+  `make spec-check` was run at the archive commit (`d6ffe59`), whose files do not
+  trigger the build hook; the build hook passed at the commit before it (`d718e00`) and at
+  `969e1c9`, the next commit to trigger it.**
+  Corrected 19 December 2026 after `add-lab-notebook` 5.1's review.*

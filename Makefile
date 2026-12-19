@@ -229,7 +229,7 @@ SLICE_RECORDS := $(wildcard poc/slice/*.py poc/slice/runs/*/*.json poc/slice/ver
 $(DIST)/slice.md: $(SLICE_RECORDS) $(ARCHITECT_RECORDS) | $(DIST)
 	$(PY) -m poc.slice.report $(DIST)
 
-# Paper 5's evidence (openspec/changes/add-paper-5 1.1): the bind, split and provenance
+# The former grants paper's evidence, now notebook entry 01's (openspec/changes/archive/2026-12-19-add-paper-5 1.1): the bind, split and provenance
 # records, rendered into dist/grants.{md,json}. Stdlib-only, imports no AgentDojo (the
 # static payee count is read from its committed record), and calls no model.
 GRANTS_RECORDS := $(wildcard poc/slice/grants.py poc/slice/runs/bind/*.json poc/slice/runs/split/*.json poc/agentdojo/records/known-payee-plans.json poc/agentdojo/records/bound-oracle-plans.json poc/agentdojo/records/payee-count.json poc/agentdojo/records/value-provenance.json poc/architect/runs/value-near-target/*.json poc/architect/runs/value-near-target/voided/*.json poc/agentdojo/records/idle-pass.json poc/agentdojo/predictions/known-payees.json poc/architect/records/cost-model-pilot.json poc/architect/records/cost-model-simulation.json poc/architect/records/cost-registered.json poc/slice/grants_records.py poc/slice/grants_second.py poc/architect/records/second-registered.json $(wildcard poc/agentdojo/records/attack-search*/*/*.jsonl poc/agentdojo/records/attack-search-near-target/plan.json poc/agentdojo/records/recipient-count.json poc/agentdojo/records/workspace-oracle-plans.json poc/agentdojo/records/structured-oracle.json poc/architect/runs/cost-pilot/*.json poc/architect/runs/workspace-pilot/*.json poc/architect/runs/workspace-pilot/before-list-check/*.json poc/architect/runs/hardened-pilot/*.json))

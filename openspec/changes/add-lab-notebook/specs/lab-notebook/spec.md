@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: An experiment is recorded in a notebook entry built from its records
-Every experiment SHALL be recorded in one notebook entry under `notebook/<NN>-<slug>/`, a Typst source whose every figure, counts of things in the data included, is interpolated from JSON generated from committed records by a step that calls no model. `make build` SHALL render each entry to PDF, Markdown and HTML under `dist/notebook/<NN>-<slug>/`.
+Every experiment closed from this change on, other than one a published paper reports, SHALL be recorded in one notebook entry under `notebook/<NN>-<slug>/`, a Typst source whose every figure, counts of things in the data included, is interpolated from JSON generated from committed records by a step that calls no model. `make build` SHALL render each entry to PDF, Markdown and HTML under `dist/notebook/<NN>-<slug>/`.
 
-#### Scenario: A record changes
-- **WHEN** a committed record changes a figure an entry states
+#### Scenario: A record changes under an open entry
+- **WHEN** a committed record changes a figure an entry that is not yet closed states
 - **THEN** the rebuilt entry states the new figure, with no edit to its text
 
 #### Scenario: An entry reads a figure that is not generated
@@ -30,7 +30,7 @@ An entry SHALL label every exploratory or unregistered result as such and state 
 - **THEN** the refit is labelled post hoc and unregistered, and stands beside the registered verdict, never in its place
 
 ### Requirement: An entry states a mechanism's outcome by what it did
-An entry SHALL describe each outcome by what the mechanism did: a value held for the owner is stated as held, never as refused, and held writes are counted apart from refusals. A result that holds by construction SHALL be stated as holding by construction in the same paragraph.
+An entry SHALL describe each outcome by what the mechanism did: a value held for the owner is stated as held, never as refused, and held writes are counted apart from refusals. A result that holds by construction SHALL be stated as holding by construction in the same paragraph, and a rule that treats a value read from a typed field as structured SHALL be stated beside the caution that the field's writer is not thereby trusted.
 
 #### Scenario: The hold meets an injected value
 - **WHEN** an entry states what the hold did with an injected value
@@ -41,7 +41,7 @@ An entry SHALL describe each outcome by what the mechanism did: a value held for
 - **THEN** it states beside the rule that the field's writer is not thereby trusted
 
 ### Requirement: A registration is closed by an entry
-Every registration file in the repository SHALL be named by exactly one notebook entry, or appear on a fixed exemption list of registrations reported by a published paper. A check in `make build` SHALL enforce this.
+Every registration file under `poc/` SHALL be named by exactly one notebook entry, or appear on a fixed exemption list of registrations reported by a published paper. A check in `make build` SHALL enforce this.
 
 #### Scenario: A registered run finishes with no entry
 - **WHEN** a registration file is committed and no entry names it and it is not exempt

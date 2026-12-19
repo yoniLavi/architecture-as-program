@@ -49,7 +49,8 @@ commit that only deletes files does not trigger the pre-commit hook; CI's `make 
 runs the check.
 
 Stdlib-only, like the validator, so the pre-commit hook stays portable. Its git
-questions are four functions (`git_show`, `is_shallow`, `is_ancestor`, `file_commits`)
+questions are five functions (`git_show`, `is_shallow`, `is_ancestor`, `file_commits`,
+`paths_ever`)
 that its test replaces, as check-freeze's are: no test runs the git binary.
 """
 
@@ -85,23 +86,67 @@ HEADING = re.compile(r"^=+\s")
 ADDENDA = re.compile(r"^=[ \t]+Addenda\b.*$", re.MULTILINE)
 ADDENDUM = re.compile(r"^==[ \t]+(.*)$", re.MULTILINE)
 COMMENT_LINE = re.compile(r"^[ \t]*//.*$", re.MULTILINE)
-LOCAL_IMPORT = re.compile(r'#(import|include)\s+"(?!@)')
-LOADER_AS_VALUE = re.compile(r"(?:=|\(|,)\s*(json|read|yaml|toml|csv|xml|cbor)\s*(?=[\n,;)\]])")
+BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
+# An import or include in code: after `#`, or after `{`/`;`/`(` in a code block, with
+# anything but a package string (`"@…"`) after it.
+LOCAL_IMPORT = re.compile(r'(?:#|[{;(])\s*(import|include)\b(?!\s+"@)')
+# A loader used other than as a direct call on a string literal: in code (after `#`, an
+# operator, an opening bracket, a comma or a colon) and not followed by `("`, or reached
+# through a method (`json.with`). Prose words ("read") and file names (`grants.json`) are
+# not in code position and are not matched.
+LOADER_IN_CODE = re.compile(
+    r'(?:[#=(\[{,:;]|\.\.)\s*(json|read|yaml|toml|csv|xml|cbor)\b(?!\(\s*")'
+    r"|(?<![\w./-])(json|read|yaml|toml|csv|xml|cbor)\s*\.\s*\w"
+)
 DATE = re.compile(
     r"^(\d{4}-\d{2}-\d{2}|\d{1,2} (January|February|March|April|May|June|July|August"
     r"|September|October|November|December) \d{4})\b"
 )
+MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+
+def valid_date(text: str) -> bool:
+    """A date at the start of `text`, ISO or "18 December 2026", that exists."""
+    import datetime
+
+    found = DATE.match(text.strip())
+    if not found:
+        return False
+    try:
+        if found.group(2):
+            day, month, year = found.group(1).split()
+            datetime.date(int(year), MONTHS.index(month) + 1, int(day))
+        else:
+            datetime.date.fromisoformat(found.group(1))
+    except ValueError:
+        return False
+    return True
+
+
 DOI = re.compile(r"doi\.org|10\.\d{4,9}/", re.IGNORECASE)
 COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 READER = re.compile(r"\b(json|read|yaml|toml|csv|xml|cbor)\(")
 LITERAL_READ = re.compile(r'\b(?:json|read|yaml|toml|csv|xml|cbor)\(\s*"([^"]*)"\s*[,)]')
-NOTEBOOK_PATH = re.compile(r"\bnotebook/")
+NOTEBOOK_PATH = re.compile(r"(?<![\w.-])notebook/")
 AVAILABILITY = re.compile(r"^\*Availability\.\*")
 HEADING_CALL = re.compile(r"^#heading\b")
 BIB_KEY = re.compile(r"@\w+\s*[{(]\s*([^,\s]+)\s*,")
 
 
-# ── git, through two functions the test replaces ────────────────────
+# ── git, through five functions the test replaces ───────────────────
 
 
 def git_show(root: Path, commit: str, rel: str) -> bytes | None:
@@ -127,6 +172,17 @@ def is_ancestor(root: Path, commit: str) -> bool:
         ["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=root, capture_output=True
     )
     return result.returncode == 0
+
+
+def paths_ever(root: Path, pattern: str) -> list[str]:
+    """Every path matching `pattern` that any commit on HEAD's history touched."""
+    result = subprocess.run(
+        ["git", "log", "--name-only", "--format=", "--", pattern],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    return sorted(set(result.stdout.split())) if result.returncode == 0 else []
 
 
 def file_commits(root: Path, rel: str) -> list[str]:
@@ -243,6 +299,24 @@ def registration_problems(root: Path, entries: list[dict]) -> list[str]:
 # ── 2. artifacts ────────────────────────────────────────────────────
 
 
+def code_lines(source: str) -> str:
+    """The source's code: every line that starts with `#`, and the lines after it while
+    a bracket it opened is still open. Markup (prose) is left out, so a word such as
+    "read" in a sentence is not taken for the loader; a loader inside markup is still
+    reached through the `#` that introduces it."""
+    kept, depth = [], 0
+    for line in source.splitlines():
+        if depth > 0 or line.lstrip().startswith("#"):
+            kept.append(line)
+            depth = max(
+                0, depth + sum(line.count(c) for c in "([{") - sum(line.count(c) for c in ")]}")
+            )
+        # inline `#…` in a prose line: keep from the `#` on
+        elif "#" in line:
+            kept.append(line[line.index("#") :])
+    return "\n".join(kept)
+
+
 def artifact_problems(entry: dict) -> list[str]:
     where = f"notebook/{entry['id']}"
     listed = entry["meta"]["artifacts"]
@@ -252,15 +326,16 @@ def artifact_problems(entry: dict) -> list[str]:
         if not (a.startswith("/dist/") and a.endswith(".json") and ".." not in a)
     ]
     source = entry["source"]
-    if LOCAL_IMPORT.search(source):
+    source = BLOCK_COMMENT.sub("", COMMENT_LINE.sub("", source))
+    if LOCAL_IMPORT.search(code_lines(source)):
         problems.append(
             f"{where}/entry.typ: imports or includes a file; an entry is one source, so "
             f"that every read it makes is checked here"
         )
-    if LOADER_AS_VALUE.search(source):
+    if LOADER_IN_CODE.search(code_lines(source)):
         problems.append(
-            f"{where}/entry.typ: binds or passes a data loader as a value, so its reads "
-            f"cannot be checked against entry.json"
+            f"{where}/entry.typ: uses a data loader other than as a direct call on a string "
+            f"literal, so its reads cannot be checked against entry.json"
         )
     if len(READER.findall(source)) != len(LITERAL_READ.findall(source)):
         problems.append(
@@ -283,7 +358,9 @@ def header_problems(entry: dict) -> list[str]:
     where = f"notebook/{entry['id']}"
     source = entry["source"]
     first = FIRST_HEADING.search(source)
-    header = COMMENT_LINE.sub("", source[: first.start()] if first else source)
+    header = BLOCK_COMMENT.sub(
+        "", COMMENT_LINE.sub("", source[: first.start()] if first else source)
+    )
     problems = []
     if HEADER_PHRASE not in " ".join(header.split()):
         problems.append(
@@ -291,7 +368,7 @@ def header_problems(entry: dict) -> list[str]:
         )
     if DOI.search(header):
         problems.append(f"{where}/entry.typ: its header carries a DOI; no entry has one")
-    if any("doi" in k.lower() for k in entry["meta"]):
+    if any("doi" in k.lower() for k in entry["meta"]) or DOI.search(json.dumps(entry["meta"])):
         problems.append(f"{where}/entry.json: carries a DOI; no entry has one")
     return problems
 
@@ -372,12 +449,14 @@ def repin_problems(root: Path, entry: dict) -> list[str]:
         closed = (_meta_at(root, commit, meta_rel) or {}).get("closed")
         hashes = closed if isinstance(closed, dict) else {}
         moved = previous is not None and hashes.get("artifacts") != previous.get("artifacts")
-        if moved and _addenda_count(git_show(root, commit, text_rel)) <= _addenda_count(
+        # The addendum may come in the same commit or later: a re-pin is answered once
+        # the entry has more addenda than before it.
+        if moved and _addenda_count(entry["source"]) <= _addenda_count(
             git_show(root, f"{commit}~1", text_rel)
         ):
             problems.append(
-                f"{meta_rel}: artifact hashes re-pinned at {commit[:12]} with no new "
-                f"dated addendum in that commit"
+                f"{meta_rel}: artifact hashes re-pinned at {commit[:12]} with no dated "
+                f"addendum added since saying why"
             )
         if hashes:
             previous = hashes
@@ -396,12 +475,35 @@ def repin_problems(root: Path, entry: dict) -> list[str]:
     return problems
 
 
+def vanished_problems(root: Path, entries: list[dict]) -> list[str]:
+    """An entry once committed closed stays at its path: renaming or deleting it would
+    shed its history and with it the append-only rule."""
+    present = {f"notebook/{e['id']}/entry.json" for e in entries}
+    problems = []
+    for rel in paths_ever(root, "notebook/*/entry.json"):
+        if rel in present:
+            continue
+        if any(
+            (_meta_at(root, commit, rel) or {}).get("closed") is not None
+            for commit in file_commits(root, rel)
+        ):
+            problems.append(
+                f"{rel}: this entry was committed closed and is gone (renamed or deleted). "
+                f"A closed entry stays where it is."
+            )
+    return problems
+
+
 # ── 4b. a closed entry's figures ────────────────────────────────────
 
 
 def artifact_hash(path: Path) -> str:
-    """SHA-256 of the artifact's JSON in canonical form, so formatting cannot move it."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    """SHA-256 of the artifact's JSON in canonical form, so formatting cannot move it.
+    Raises ValueError for a missing or unreadable artifact."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise ValueError(f"{path}: cannot read as JSON ({e})") from e
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -426,7 +528,13 @@ def figure_problems(root: Path, entry: dict, require: bool, warnings: list[str])
         if not path.is_file():
             message = f"{where}: {artifact} is not built, so its hash cannot be checked"
             (problems if require else warnings).append(message)
-        elif artifact_hash(path) != expected:
+            continue
+        try:
+            actual = artifact_hash(path)
+        except ValueError as e:
+            problems.append(f"{where}: {e}")
+            continue
+        if actual != expected:
             problems.append(
                 f"{where}: {artifact} has changed since the entry closed, so its figures "
                 f"have moved. Re-pin only with a dated addendum saying why."
@@ -442,8 +550,12 @@ def addenda_problems(where: str, after: str) -> list[str]:
         problems.append(
             f"{where}/entry.typ: text under `= Addenda` must sit under a dated `==` heading"
         )
+    if after and FIRST_HEADING.search(after[after.find("\n") + 1 :]):
+        problems.append(
+            f"{where}/entry.typ: a top-level heading after `= Addenda`; addenda come last"
+        )
     for title in ADDENDUM.findall(after):
-        if not DATE.match(title.strip()):
+        if not valid_date(title):
             problems.append(
                 f"{where}/entry.typ: addendum `{title.strip()}` must begin with its date"
             )
@@ -457,7 +569,7 @@ def append_only_problems(root: Path, entry: dict, warnings: list[str]) -> list[s
     if closed is not None and (
         not isinstance(closed, dict)
         or not COMMIT.match(str(closed.get("commit", "")))
-        or not DATE.match(str(closed.get("date", "")))
+        or not valid_date(str(closed.get("date", "")))
     ):
         return [f"{where}/entry.json: `closed` must give a commit (hex) and a date"]
     if is_shallow(root):
@@ -549,6 +661,8 @@ def find_problems(
     warnings = [] if warnings is None else warnings
     entries, problems = load_entries(root)
     problems += registration_problems(root, entries)
+    if not is_shallow(root):
+        problems += vanished_problems(root, entries)
     for entry in entries:
         problems += artifact_problems(entry)
         problems += header_problems(entry)
@@ -565,7 +679,13 @@ def main(argv: list[str]) -> int:
         if entry is None:
             print(f"check-notebook: no entry {argv[1]}", file=sys.stderr)
             return 2
-        hashes = {a: artifact_hash(REPO_ROOT / a.lstrip("/")) for a in entry["meta"]["artifacts"]}
+        try:
+            hashes = {
+                a: artifact_hash(REPO_ROOT / a.lstrip("/")) for a in entry["meta"]["artifacts"]
+            }
+        except ValueError as e:
+            print(f"check-notebook: {e}; build it first (make notebook)", file=sys.stderr)
+            return 1
         print(json.dumps(hashes, indent=2))
         return 0
     if argv not in ([], ["--require-artifacts"]):

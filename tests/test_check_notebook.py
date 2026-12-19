@@ -2,7 +2,7 @@
 
 As with the other guards, the point is the failure path: each test builds a small
 corpus in a temporary directory, valid as built, and breaks one rule. No test runs the
-git binary: the check's two git questions are answered through pygit2 here, and the
+git binary: the check's five git questions are answered through pygit2 here, and the
 append-only cases build their history with `tests/gitrepo.py`.
 
 Covers the `lab-notebook` requirements "A registration is closed by an entry", "A
@@ -85,12 +85,35 @@ def _file_commits(root: Path, rel: str) -> list[str]:
     return list(reversed(changed))
 
 
+def _paths_ever(root: Path, pattern: str) -> list[str]:
+    """Every `notebook/<id>/entry.json` present in any commit on HEAD's history (the
+    only pattern the check asks about)."""
+    assert pattern == "notebook/*/entry.json"
+    try:
+        repo = pygit2.Repository(str(root))
+        if repo.head_is_unborn:
+            return []
+    except pygit2.GitError:
+        return []
+    found = set()
+    for commit in repo.walk(repo.head.target, pygit2.enums.SortMode.TOPOLOGICAL):
+        try:
+            notebook = commit.tree["notebook"]
+        except KeyError:
+            continue
+        for item in repo[notebook.id]:
+            if item.type_str == "tree" and "entry.json" in repo[item.id]:
+                found.add(f"notebook/{item.name}/entry.json")
+    return sorted(found)
+
+
 @pytest.fixture(autouse=True)
 def _git_through_pygit2(monkeypatch):
     monkeypatch.setattr(check, "git_show", _git_show)
     monkeypatch.setattr(check, "is_shallow", _is_shallow)
     monkeypatch.setattr(check, "is_ancestor", _is_ancestor)
     monkeypatch.setattr(check, "file_commits", _file_commits)
+    monkeypatch.setattr(check, "paths_ever", _paths_ever)
 
 
 HEADER = "#align(center)[*This is a lab notebook entry, not a publication.*]\n\n"
@@ -140,7 +163,10 @@ def test_the_valid_corpus_passes(corpus):
     assert problems(corpus) == []
 
 
-def test_the_real_corpus_passes():
+def test_the_real_corpus_passes(monkeypatch):
+    """The figure check is left to `make check-notebook`, which builds the artifacts
+    first: here `dist/` may be stale or empty, and that is not the corpus's fault."""
+    monkeypatch.setattr(check, "figure_problems", lambda *_: [])
     assert problems(ROOT) == []
 
 
@@ -510,7 +536,7 @@ def test_a_loader_bound_as_a_value_fails(corpus):
         registrations=["poc/x/cost-registration.json"],
         source=HEADER + BODY + '#let j = json\n#let h = j("/dist/other.json")\n',
     )
-    assert any("loader as a value" in p for p in problems(corpus))
+    assert any("other than as a direct call" in p for p in problems(corpus))
 
 
 def test_the_header_phrase_in_a_comment_does_not_count(corpus):
@@ -610,3 +636,97 @@ def test_a_repin_with_a_dated_addendum_passes(closed):
     assert problems(closed) == []
     commit_all(closed, "re-pin with an addendum")
     assert problems(closed) == []
+
+
+# ── found by the final reviews (task 5.1) ───────────────────────────
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        '#let m = (a: json)\n#let h = (m.a)("/dist/other.json")\n',
+        '#let j = json.with("/dist/other.json")\n#let h = j()\n',
+        '#{\n  import "helper.typ": s\n}\n',
+        '#include ("helper.typ")\n',
+    ],
+    ids=["dict-alias", "with", "code-mode-import", "parenthesised-include"],
+)
+def test_evasions_found_in_review_fail(corpus, code):
+    _entry(
+        corpus, "01-x", registrations=["poc/x/cost-registration.json"], source=HEADER + BODY + code
+    )
+    assert problems(corpus) != []
+
+
+def test_prose_mentioning_a_loader_or_a_json_file_passes(corpus):
+    prose = "\nThe value was read from a field, and the import of `dist/x.json` is listed.\n"
+    _entry(
+        corpus, "01-x", registrations=["poc/x/cost-registration.json"], source=HEADER + BODY + prose
+    )
+    assert problems(corpus) == []
+
+
+def test_a_notebook_path_inside_a_change_name_is_not_a_notebook_path(corpus):
+    _write(
+        corpus / "papers/05-next/proposal.typ",
+        "= Intro\n\nSee openspec/changes/add-lab-notebook/design.md.\n",
+    )
+    assert problems(corpus) == []
+
+
+def test_a_closed_entry_renamed_fails(closed):
+    (closed / "notebook/01-x").rename(closed / "notebook/02-x")
+    meta = json.loads((closed / "notebook/02-x/entry.json").read_text())
+    del meta["closed"]
+    (closed / "notebook/02-x/entry.json").write_text(json.dumps(meta))
+    commit_all(closed, "rename and reopen")
+    assert any("was committed closed and is gone" in p for p in problems(closed))
+
+
+def test_a_closed_entry_deleted_fails(closed):
+    import shutil
+
+    shutil.rmtree(closed / "notebook/01-x")
+    _entry(closed, "02-y", registrations=["poc/x/cost-registration.json"])
+    commit_all(closed, "delete a closed entry")
+    assert any(
+        "notebook/01-x/entry.json: this entry was committed closed" in p for p in problems(closed)
+    )
+
+
+def test_a_repin_can_be_answered_by_a_later_addendum(closed):
+    _write(closed / "dist/x.json", '{"n": 4}')
+    _repin(closed)
+    commit_all(closed, "re-pin without its addendum")
+    assert any("re-pinned at" in p for p in problems(closed))
+    path = closed / ENTRY
+    path.write_text(
+        path.read_text() + "\n= Addenda\n\n== 2026-12-21\n\nThe record was corrected.\n"
+    )
+    commit_all(closed, "the addendum, one commit late")
+    assert problems(closed) == []
+
+
+def test_an_impossible_date_fails(closed):
+    path = closed / ENTRY
+    path.write_text(path.read_text() + "\n= Addenda\n\n== 31 February 2026\n\nNote.\n")
+    assert any("must begin with its date" in p for p in problems(closed))
+
+
+def test_a_top_level_heading_after_the_addenda_fails(closed):
+    path = closed / ENTRY
+    path.write_text(
+        path.read_text() + "\n= Addenda\n\n== 2026-12-20\n\nNote.\n\n= More results\n\nNew.\n"
+    )
+    assert any("top-level heading after `= Addenda`" in p for p in problems(closed))
+
+
+def test_the_header_phrase_in_a_block_comment_does_not_count(corpus):
+    commented = "/* This is a lab notebook entry, not a publication. */\n\n"
+    _entry(corpus, "01-x", registrations=["poc/x/cost-registration.json"], source=commented + BODY)
+    assert any("must say" in p for p in problems(corpus))
+
+
+def test_an_unreadable_artifact_is_reported_not_raised(closed):
+    _write(closed / "dist/x.json", "{not json")
+    assert any("cannot read as JSON" in p for p in problems(closed))

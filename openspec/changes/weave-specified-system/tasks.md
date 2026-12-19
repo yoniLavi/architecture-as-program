@@ -307,8 +307,10 @@ recorded here, before the next strand leans on it.
 
 - [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
   pre-registration steps, and put its registration to the author. Its registration file
-  is named by a notebook entry opened at the same time (`lab-notebook`), so the
-  registration check holds it open until the entry closes it. Whether the run happens in
+  is named by a notebook entry opened at the same time (`lab-notebook`): the
+  registration check requires that, and only that; closing the entry (its `closed`
+  field, after which it is append-only and its artifacts hash-pinned) is the entry's
+  own act, which no check forces (the author, 19 December 2026). Whether the run happens in
   this change or its own, the experiment closes with that entry, not with a paper.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec

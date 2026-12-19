@@ -199,6 +199,58 @@
 - [ ] 5.1 Two read-only subagents verify the whole change before the archive
   (conformance and adversarial). Findings, and what was done about each, are recorded
   here; any that changes a claim or the design goes to the author.
+  *Run 19 December 2026, briefed with the change and the code. Conformance found nothing
+  blocking; adversarial found the defects below. What was done:*
+  1. *Renaming or deleting a closed entry shed its history* (`git log` without
+     `--follow`), so a rename could reopen and rewrite it. Fixed: a fifth git question,
+     `paths_ever`, lists every `entry.json` ever committed, and one committed closed that
+     is gone fails. Tests for a rename and a deletion.
+  2. *The loader and import rules could be evaded* (a loader in a dictionary,
+     `json.with(…)`, an import inside a code block, `#include (…)`). Fixed: in code (lines
+     starting `#`, and the lines of a bracket they open), a loader not called directly on
+     a string literal, or reached through a method, fails, and so does any import or
+     include not of a package. Prose is not code, so "read from a field" passes. Four
+     evasion tests and one prose test. `image()` and `plugin()` are not checked: they read
+     no figure.
+  3. *The pytest hooks installed the dev group only*, so the slow hook skipped wherever
+     the groups were not already synced. Fixed: all three run with `--group poc --group
+     agentdojo`.
+  4. *A re-pin committed without its addendum could not be fixed forward.* Fixed: a re-pin
+     is answered once the entry holds more addenda than before it, in that commit or later.
+  5. *The spec overstated:* "every experiment" (conformance S1) is now every experiment
+     closed from this change on, other than one a published paper reports, as the
+     proposal's "Not in this change" already said; "a record changes" is scoped to an open
+     entry (D7 fails a closed one); "every registration file in the repository" is now
+     "under `poc/`", as the code and README say; the structured-field scenario now has its
+     SHALL. The Availability link's content is a review item, added to
+     `/review-proposal` and listed in the README.
+  6. *The real-corpus test hashed whatever `dist/` held*, so a stale build blocked commits.
+     The test now leaves the figure check to `make check-notebook`.
+  7. *`add-paper-5`'s archive-time notes* said 2.3's box "had been left open" where its
+     Verify was not met, and ticked 5.2 "`make build` green" where only spec-check ran.
+     Both corrected in place, dated.
+  8. *Drift:* the stale `openspec/changes/add-paper-5` paths (AGENTS.md, papers/README.md,
+     Makefile; the pilot's `NOTE.md` is a record and kept), the old registration globs
+     (README, design D3), "two git functions", AGENTS.md's row and "on every commit" line,
+     the README's account of what `closed` names (the commit holding the final text, as
+     5.1a says), and D5's silence on the dropped "Paper 4's figures cited" clause. All
+     fixed.
+  9. *Small gaps:* impossible dates (`31 February`) now fail; a top-level heading after
+     the addenda fails; the header phrase inside a `/* */` comment does not count; a DOI in
+     any `entry.json` value fails; an unreadable artifact is a reported problem, not a
+     traceback; `notebook/` inside a name (`add-lab-notebook/`) is no notebook path; CI's
+     deploy step tolerates no `dist/notebook`; the build hook's `files` now match
+     `.jsonl` records. Amending a closing commit is refused; stated in the README.
+  10. *Left as stated limits:* history rewrites; addenda after close held against HEAD
+     only at commit time; an addendum that says nothing passes; CI has not yet run with
+     the groups (nothing is pushed).
+  11. **To the author** (conformance S2): the registration check passes once an entry
+     *names* a registration, closed or not, so an open stub satisfies it indefinitely, and
+     `weave-specified-system` 8.1 says the check "holds it open until the entry closes
+     it". Either 8.1 is reworded to what the check does, or the check requires a closed
+     entry once a registration's run is done. **The author, 19 December 2026: reword
+     8.1**; the check stays as it is. 8.1 now says the check requires an entry to name
+     the registration, and that closing is the entry's own act, which no check forces.
 - [ ] 5.1a Close entry 01 (the author's answer, 19 December 2026): in its own commit
   after 5.1's fixes, add `closed` to `notebook/01-grants/entry.json` naming the commit
   that holds its final text, with the date and the artifact hashes

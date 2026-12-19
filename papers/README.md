@@ -29,7 +29,7 @@ reclaimed by the author on 10 October 2026: the next paper is **Paper 3**, and i
 directory will be `03-…/`. The tag and the archived changes still say "Paper 3" for
 the merged one; in new writing it is *the former method paper*.
 
-A draft Paper 5, *Bound to the Value* (`05-grants/`, `openspec/changes/add-paper-5`),
+A draft Paper 5, *Bound to the Value* (`05-grants/`, `openspec/changes/archive/2026-12-19-add-paper-5`),
 was written in December 2026 and never published. On the author's first read, on 18
 December 2026, it did not stand on its own: its abstract and introduction assumed the
 earlier papers, and its body read as a record of runs rather than a paper. Its
