@@ -270,9 +270,27 @@ recorded here, before the next strand leans on it.
       invitation's times, all-day flag and status; a shared file's size and
       modification time. They reproduce the recorded classifications. Reclassing them as
       `outsider` would move recorded results. Raise at 1.7.
-- [ ] 1.4 Grant forms enumerated from the grammar; every rewrite held by a property test
+- [x] 1.4 Grant forms enumerated from the grammar; every rewrite held by a property test
   over every form and every committed grant (`tests/test_narrowing.py` generalised).
   Verify: the registered known-payees rewrite fails it, and `narrowing.py` passes.
+  - **Done 19 December 2026** (`poc/grantforms.py`, `tests/test_grant_rewrites.py`).
+    - **The forms.** 2,455 grant forms over every grantable kind, built from
+      `type_parser`'s own vocabulary: every subset of each set-valued argument, plus
+      two literals. A kind without a generator fails the test.
+    - **Live rewrites hold** over every form and over every grant in the committed
+      records and graphs: known-payees narrowing, workspace known-recipients, the
+      structured harness's arms, and the oracle harness's `any` → `known-payees`.
+    - **The minimiser holds too.** It changes none of the 826 committed banking graphs,
+      because they are already that narrow, so it is also run over every generated
+      `Payments` form in a constant-payee graph, where it narrows.
+    - **Binding is held at the crossing.** Every payment a bound facade admits is one
+      its grant admits.
+    - **The falsifier.** The registered `hardened.rewrite_known_payees` fails, and the
+      test names the form it swaps (`inbound-senders` → `known-payees`).
+    - **Finding, for 1.7 and the author:** `structured.arm_graph("banking", …,
+      "known")` still calls that registered rewrite. The closed second registration
+      hashes the file, so it is pinned as a known violation, not changed. A future run
+      must not use this arm.
 - [ ] 1.5 Coverage reports from the log: arms, grant forms, writers and attack paths that
   reached an effect, by node family. Verify: on the former grants paper's records it shows every stand-in
   hit passing through `Extract`; the registration harness refuses a registration that
