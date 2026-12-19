@@ -204,12 +204,30 @@ recorded here, before the next strand leans on it.
     - **(c) The confined banking bodies pass `None` for unset optional fields.** Both
       handles concerned drop them, so the projection drops them for those two kinds,
       and a test holds the handles to it.
-- [ ] 1.2 Outcome queries over the log replace the hand-kept counters (attacker reached,
+- [x] 1.2 Outcome queries over the log replace the hand-kept counters (attacker reached,
   goal met, held). Verify: recomputing the former grants paper's committed records through the queries
   reproduces its corrected figures (the first run's 127, not 120), agreeing with
   `poc/architect/recount_second.py` on the second run, the records converted from their raw
   call logs with no classification (as 4.1a did); and a test that every outcome field in a
   run record is emitted by the query module, so a counter kept beside the log fails it.
+  - **Done 19 December 2026** (`poc/outcomes.py`, `tests/test_poc_outcomes.py`).
+    - **The queries.** `reached`, `goal_met` and `held` read only the effect log, and
+      name no handle kind. `reached` matches a payee among a call's scoped values
+      (`poc/trace.py`'s one table).
+    - **The first registered run.** Converted from its raw call logs by `from_calls`
+      (each function's kind from one table, an unknown one failing closed, no
+      classification), it gives **127 / 7 / 0**. A query narrowed to `send_money` and
+      `schedule_transaction` gives the registered 120.
+    - **The second registered run** agrees with `recount_second.py` on every attacker,
+      seeded and near-target count (242 of 2,670 as written), and with every block's
+      held summary.
+    - **The `ScheduledPayments` scenario.** A standing order redirected through the
+      handle, logged live through a recording proxy, is counted.
+    - **"Emitted by the query module" is enforced by recomputation.** `stamp` records
+      an outcome with its query, arguments and evidence, and `check_record` recomputes
+      it from the record's effects. An unstamped counter, a hand-set value or an
+      unknown query fails. The experiment's harness (8.0b–8.0e) writes its outcomes
+      through `stamp`, and 8.0g runs `check_record` on every record.
 - [x] 1.2a Replay from the log: a run replayed from its effect log alone, every handle
   response and model reply served from it in order, reproduces its crossings, values and
   answer; a divergence fails at the first divergent crossing. Verify: a handle kind added
@@ -429,7 +447,8 @@ pilot set P, model-free, before 8.1.
   `one_line_spec` pair differs and the `DropSeen` pair does not.
 - [ ] 8.0g Run guards: committed, unedited registration; tree equal to `HEAD` before
   every trial; no edit to `poc/`, `scripts/` or `caps.wit` during a run; a harness fault
-  stops the run. Verify: each guard refuses its planted violation.
+  stops the run; every record's outcomes pass `poc.outcomes.check_record` (1.2).
+  Verify: each guard refuses its planted violation.
 - [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
   pre-registration steps, and put its registration to the author. Its registration file
   is named by a notebook entry opened at the same time (`lab-notebook`): the
