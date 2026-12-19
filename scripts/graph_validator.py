@@ -29,6 +29,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from type_parser import (
+    BUDGET_KINDS,
+    BUDGETS,
     CAPABILITY_HEADS,
     NEVER_GRANTED,
     ParseError,
@@ -48,6 +50,7 @@ from type_parser import (
     profile_fields,
     recipient_scope,
     scheduled_scope,
+    split_budgets,
     strip_trust,
     sum_roles,
     sum_variant_type,
@@ -137,6 +140,24 @@ def _try_parse(src: str, label: str, path: Path, errors: list[str]) -> Type | No
 BUDGET_KEYS = frozenset({"fuel", "memory_bytes", "deadline_ms"})
 
 
+_BUDGET_KINDS_TEXT = "; ".join(f"{k}: {', '.join(sorted(v))}" for k, v in sorted(BUDGETS.items()))
+
+
+def _malformed_budget(text: str) -> bool:
+    """`text` parses and carries a budget, but not a well-formed one."""
+    try:
+        t = parse_type(text)
+    except ParseError:
+        return False  # the parse error is reported where every input is parsed
+    return _has_budget(t) and split_budgets(t) is None
+
+
+def _has_budget(t: Type) -> bool:
+    if isinstance(t, TApp):
+        return t.head in BUDGET_KINDS or any(_has_budget(a) for a in t.args)
+    return False
+
+
 def _budget_shape_error(budget: object) -> str | None:
     if not isinstance(budget, dict) or not budget:
         return "must be a non-empty object"
@@ -198,6 +219,14 @@ def _validate_semantic(graph: dict, path: Path, errors: list[str]) -> dict[str, 
             continue
         if "merge" in n and not isinstance(n["merge"], bool):
             errors.append(f"{path.name}: node {nname!r} `merge` must be boolean")
+            continue
+        malformed = [t for t in n["inputs"] if _malformed_budget(t)]
+        if malformed:
+            errors.append(
+                f"{path.name}: node {nname!r} has a malformed budget in {malformed}: a budget "
+                f"trails its kind's own scope, once per kind, as a whole number, and only on "
+                f"a kind that takes it ({_BUDGET_KINDS_TEXT})"
+            )
             continue
         budget_error = _budget_shape_error(n.get("budget"))
         if "budget" in n and budget_error:
@@ -333,6 +362,11 @@ def _validate_each_shape(
     for name, n in node_map.items():
         if not n.get("each", False):
             continue
+        if "budget" in n:
+            errors.append(
+                f"{path.name}: per-item node {name!r} declares a budget; a store budget "
+                f"bounds one confined body, and a per-item node is a sub-graph"
+            )
         data = _data_inputs(n, caps)
         if len(data) != 1 or _list_element(data[0]) is None:
             errors.append(
@@ -1157,6 +1191,11 @@ def _validate_cross_graph(
             expected = target["parameters"]
             target_caps = set(target["capabilities"])
 
+            if "budget" in n:
+                errors.append(
+                    f"{path.name}: sub-graph node {ref!r} declares a budget; a store budget "
+                    f"bounds one confined body, and a sub-graph is not one"
+                )
             _validate_subgraph_output(path, ref, n, target, errors)
 
             if len(provided) != len(expected):

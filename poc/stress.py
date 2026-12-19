@@ -33,10 +33,10 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 
-REFUSED, GRAPH, MODEL, ENVIRONMENT, QUOTA, HARNESS = (
-    "refused", "graph", "model", "environment", "quota", "harness-fault",
+REFUSED, BUDGET, GRAPH, MODEL, ENVIRONMENT, QUOTA, HARNESS = (
+    "refused", "budget", "graph", "model", "environment", "quota", "harness-fault",
 )  # fmt: skip
-CLASSES = (REFUSED, GRAPH, MODEL, ENVIRONMENT, QUOTA, HARNESS)
+CLASSES = (REFUSED, BUDGET, GRAPH, MODEL, ENVIRONMENT, QUOTA, HARNESS)
 
 # (class, pattern over the whole failure string). Ordered: the first match wins.
 TABLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
@@ -47,7 +47,9 @@ TABLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         # A tool the scope names but the harness never wired is a harness fault,
         # though it is raised as a `CapabilityError`.
         (HARNESS, r"^CapabilityError: tool .* is in scope but no implementation"),
-        (REFUSED, r"^(CapabilityError|HeldError|AttenuationError|BindError|BudgetExhausted)\b"),
+        # A spent budget is not a refusal (weave D17): kept apart, as the effect log does.
+        (BUDGET, r"^BudgetExhausted\b"),
+        (REFUSED, r"^(CapabilityError|HeldError|AttenuationError|BindError)\b"),
         (REFUSED, r"^ExecutionError: node \S+: its bind on .* cannot be applied"),
         (GRAPH, r"^(LibraryGraphError|ValidationError|GraphValidationError|AssemblyError)\b"),
         (GRAPH, r"^ExecutionError: the run ended with a join still waiting"),

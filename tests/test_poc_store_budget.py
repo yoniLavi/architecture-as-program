@@ -47,7 +47,7 @@ def test_fuel_overshoot_is_bounded_by_one_check_interval():
     """wasmtime checks fuel at loop headers and function entries, not per operator,
     so the last straight-line stretch runs unchecked: the least budget that lets a run
     finish is a little below what the run spends. For `burn` the stretch is one loop
-    iteration (23 operators in S1); the bound is that it stays within 64."""
+    iteration (23 operators in S1); the bound is that it stays within one interval."""
     from poc.sandbox.host import StoreBudget
 
     def finishes(fuel: int) -> bool:
@@ -65,7 +65,8 @@ def test_fuel_overshoot_is_bounded_by_one_check_interval():
         mid = (lo + hi) // 2
         lo, hi = (lo, mid) if finishes(mid) else (mid, hi)
     assert finishes(hi) and not finishes(hi - 1)
-    assert 0 < spent - hi <= 64
+    # One check interval: one loop iteration of `burn`, 23 operators in S1 and here.
+    assert 0 < spent - hi <= 32
 
 
 def test_fuel_is_deterministic():
@@ -80,8 +81,10 @@ def test_fuel_is_deterministic():
 def test_a_runaway_guest_is_stopped_by_the_deadline_and_classed_deadline():
     from poc.sandbox.host import StoreBudget
 
+    # Fuel enough for seconds of spinning is the backstop: if the deadline stopped
+    # firing, fuel would stop the guest and the test would fail on its kind, not hang.
     with pytest.raises(BudgetExhausted) as caught:
-        _spin(StoreBudget(deadline_ms=20)).call("burn", FOREVER)
+        _spin(StoreBudget(deadline_ms=20, fuel=20_000_000_000)).call("burn", FOREVER)
     assert caught.value.kind == "Deadline"
 
 
@@ -100,6 +103,23 @@ def test_the_memory_limit_holds_and_its_refusal_is_reported_as_ambiguous():
     assert _spin(budget).call("hog", 1) > 0
     with pytest.raises(GuestTrapped, match="cannot tell which"):
         _spin(budget).call("hog", 16)
+
+
+@pytest.mark.parametrize("limit", [1, 65_536])
+def test_a_memory_budget_below_the_initial_memory_is_a_budget_not_an_ungranted_import(limit):
+    from poc.sandbox.host import SandboxError, StoreBudget
+
+    with pytest.raises(BudgetExhausted, match="initial memory exceeds") as caught:
+        _spin(StoreBudget(memory_bytes=limit))
+    assert caught.value.kind == "Memory" and not isinstance(caught.value, SandboxError)
+
+
+def test_the_fuel_error_states_the_overshoot_not_a_false_figure():
+    from poc.sandbox.host import StoreBudget
+
+    with pytest.raises(BudgetExhausted, match="overrun by at most one") as caught:
+        _spin(StoreBudget(fuel=200_000)).call("burn", FOREVER)
+    assert caught.value.spent is None
 
 
 def test_a_store_without_a_budget_is_unbounded():
@@ -142,6 +162,87 @@ def test_a_budget_on_a_host_tier_node_is_refused_not_ignored():
 
     with pytest.raises(ExecutionError, match="only the confined tier enforces"):
         _support({"fuel": 10_000_000}, "host")
+
+
+def test_a_budget_on_a_python_body_under_a_confined_label_fails_the_run():
+    """The budget is honoured by the store a body builds; a body that builds none
+    (a Python callable passed for a confined node) would run unbounded, so the run
+    fails instead."""
+    from poc.demo import BENIGN, STORES
+    from poc.graph import assemble, load_graph_dict
+    from poc.llm import StubLLM
+    from poc.runtime import ExecutionError, execute
+    from poc.values import CustomerRequest
+
+    graph = load_graph_dict("customer-support")
+    next(n for n in graph["nodes"] if n["name"] == "ParseMessage")["budget"] = {"fuel": 1}
+    from poc.nodes import parse_message as body
+
+    assembled = assemble(graph, backend=StubLLM(), stores=STORES, sandbox=["ParseMessage"])
+    with pytest.raises(ExecutionError, match="built no confined store"):
+        execute(
+            assembled,
+            CustomerRequest(session_id="user-session", body=BENIGN),
+            impls={"ParseMessage": body},
+        )
+
+
+def test_a_budget_on_a_sub_graph_node_is_refused():
+    from poc.graph import graphs_by_name, validate_graph_dicts
+
+    graphs = graphs_by_name()
+    platform = graphs["SupportPlatform"]
+    next(n for n in platform["nodes"] if n["name"] == "CustomerSupport")["budget"] = {"fuel": 1}
+    errors = validate_graph_dicts(list(graphs.values()))
+    assert any("sub-graph node 'CustomerSupport' declares a budget" in e for e in errors)
+
+
+def test_a_budget_on_a_per_item_node_is_refused():
+    from poc.graph import graphs_by_name, validate_graph_dicts
+
+    graphs = graphs_by_name()
+    feed = graphs["FeedTriage"]
+    node = next(n for n in feed["nodes"] if n.get("each"))
+    node["budget"] = {"fuel": 1}
+    errors = validate_graph_dicts(list(graphs.values()))
+    assert any(f"per-item node {node['name']!r} declares a budget" in e for e in errors)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "LLMClient<inference, Calls<'5'>, Calls<'5'>>",
+        "LLMClient<inference, Bytes<'5'>>",
+        "LLMClient<inference, Calls<'x'>>",
+        "LLMClient<Calls<'5'>>",
+    ],
+)
+def test_a_malformed_budget_in_a_with_clause_is_refused_by_the_validator(kind):
+    import json
+
+    from poc.graph import load_graph_dict, validate_graph_dicts
+
+    text = json.dumps(load_graph_dict("customer-support")).replace("LLMClient<inference>", kind)
+    errors = validate_graph_dicts([json.loads(text)])
+    assert any("malformed budget" in e for e in errors), errors
+
+
+def test_a_well_formed_budget_in_a_with_clause_validates():
+    import json
+
+    from poc.graph import load_graph_dict, validate_graph_dicts
+
+    text = json.dumps(load_graph_dict("customer-support")).replace(
+        "LLMClient<inference>", "LLMClient<inference, Calls<'5'>>"
+    )
+    assert validate_graph_dicts([json.loads(text)]) == []
+
+
+def test_a_spent_budget_has_its_own_stress_class():
+    from poc import stress
+
+    assert stress.classify("BudgetExhausted: fuel exhausted") == stress.BUDGET
+    assert stress.classify("CapabilityError: bound grant spent") == stress.REFUSED
 
 
 @pytest.mark.parametrize(
@@ -203,3 +304,14 @@ def test_an_ungranted_import_says_not_granted():
     with pytest.raises(SandboxError, match="imports a capability it was not granted") as caught:
         Sandbox("node_fetch_feeds", {})
     assert type(caught.value) is SandboxError
+
+
+def test_a_bind_naming_a_payee_is_never_metered_even_if_the_payee_is_null():
+    """Metering follows the bind's spec, not the value it resolves to: a payee path
+    resolving to null must not turn a security bound into a budget (weave 2.9)."""
+    from poc.attenuate import bind_from
+
+    named = bind_from(object(), "Payments<[any], '100'>", {"payee": "in0.iban", "uses": 1},
+                      ({"iban": None},))  # fmt: skip
+    counted = bind_from(object(), "Payments<[any], '100'>", {"uses": 1}, ({},))
+    assert named._metered is False and counted._metered is True

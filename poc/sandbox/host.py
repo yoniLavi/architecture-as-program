@@ -127,10 +127,13 @@ def engine_config() -> Any:
 #   any machine and under any load, so it is the budget. wasmtime checks it at loop
 #   headers and function entries, so a guest is stopped within one check interval
 #   past its budget, and every fuel figure is stated with that slack;
-# * **a deadline**, kept by an epoch ticker (1ms) that runs only while a store with
-#   a deadline exists. It fires late, never early, but counts time the guest was
-#   descheduled, so it is a backstop, not a budget;
-# * **memory** (`set_limits`): growth past it fails. A Rust guest built with
+# * **a deadline**, kept by an epoch ticker (1ms). The ticker starts with the first
+#   store given a deadline and then runs for the rest of the process (about 12ms of
+#   CPU a second), so a process that measures CPU time must not set one first. A
+#   deadline fires late, never early, but counts time the guest was descheduled, so
+#   it is a backstop, not a budget;
+# * **memory** (`set_limits`): a guest whose initial memory is over it cannot be
+#   instantiated (a budget, `Memory`); growth past it fails. A Rust guest built with
 #   `panic = "abort"` traps on `unreachable` both when it panics and when an
 #   allocation fails, and the host cannot tell which: `GuestTrapped` says so.
 # A store with no budget gets fuel and a deadline too large to reach.
@@ -138,6 +141,7 @@ def engine_config() -> Any:
 UNBOUNDED_FUEL = 2**62
 _FAR_DEADLINE_TICKS = 10**12
 FUEL_TRAP = "all fuel consumed by WebAssembly"
+MEMORY_LIMIT = "exceeds memory limits"
 EPOCH_TRAP = "wasm trap: interrupt"
 UNREACHABLE_TRAP = "wasm `unreachable` instruction executed"
 
@@ -157,16 +161,21 @@ class StoreBudget:
 
 
 _BUDGET: ContextVar[StoreBudget | None] = ContextVar("store_budget", default=None)
+_BUILT: ContextVar[list[int] | None] = ContextVar("stores_built", default=None)
 
 
 @contextmanager
-def store_budget(budget: StoreBudget) -> Iterator[None]:
-    """Every store built in the body of the `with` runs under `budget`."""
-    token = _BUDGET.set(budget)
+def store_budget(budget: StoreBudget) -> Iterator[list[int]]:
+    """Every store built in the body of the `with` runs under `budget`. Yields a
+    one-element count of the stores built, so a caller can tell a budget no store
+    enforced (a body that never entered the confined tier) from one that held."""
+    built = [0]
+    token, counted = _BUDGET.set(budget), _BUILT.set(built)
     try:
-        yield
+        yield built
     finally:
         _BUDGET.reset(token)
+        _BUILT.reset(counted)
 
 
 class GuestTrapped(SandboxError):
@@ -201,9 +210,17 @@ def _budget_error(error: BaseException, budget: StoreBudget, spent: int | None) 
 
     text = str(error)
     if FUEL_TRAP in text:
+        # A trapped store's fuel reads zero, so what it spent is not known exactly:
+        # the budget, plus at most one check interval (S1: 23 operators for a loop).
         return BudgetExhausted(
-            f"fuel exhausted: {spent} of a budget of {budget.fuel} operators",
-            kind="Fuel", limit=budget.fuel, spent=spent,
+            f"fuel exhausted: a budget of {budget.fuel} operators, overrun by at most one "
+            f"fuel check interval",
+            kind="Fuel", limit=budget.fuel, spent=None,
+        )  # fmt: skip
+    if MEMORY_LIMIT in text and budget.memory_bytes is not None:
+        return BudgetExhausted(
+            f"the guest's initial memory exceeds its budget of {budget.memory_bytes} bytes",
+            kind="Memory", limit=budget.memory_bytes, spent=None,
         )  # fmt: skip
     if EPOCH_TRAP in text:
         return BudgetExhausted(
@@ -431,6 +448,9 @@ class Sandbox:
         self._engine, self._component = _compiled(path)
         self._store = Store(self._engine)
         self.budget = budget = _BUDGET.get() or StoreBudget()
+        built = _BUILT.get()
+        if built is not None:
+            built[0] += 1
         self._store.set_fuel(budget.fuel if budget.fuel is not None else UNBOUNDED_FUEL)
         self._fuel_start = self._store.get_fuel()
         if budget.deadline_ms is not None:
@@ -561,5 +581,7 @@ class Sandbox:
             raise
 
     def fuel_spent(self) -> int:
-        """Operators executed in this store so far, instantiation included."""
+        """Fuel consumed in this store so far, instantiation included: operators
+        executed, while the store has fuel left. After a fuel trap it reads the whole
+        budget, which understates the run by up to one check interval."""
         return self._fuel_start - self._store.get_fuel()

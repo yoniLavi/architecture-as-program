@@ -398,17 +398,23 @@ def bind_from(handle: object, grant: str, spec: Mapping[str, Any], inputs: tuple
     """`handle` bound by `spec` (a node's bind on `grant`), its paths resolved
     against `inputs`, one activation's data values."""
     values = {f: resolve_path(inputs, spec[f]) for f in ("payee", "amount") if f in spec}
-    return bind(handle, grant, uses=spec.get("uses"), **values)  # type: ignore[arg-type]
+    # A count-only bind is one whose spec names no payee or amount; a spec that names
+    # one stays a security bound even if the value it resolves to is missing.
+    metered = not values
+    return bind(handle, grant, uses=spec.get("uses"), metered=metered, **values)  # type: ignore[arg-type]
 
 
 def bind(handle: object, grant: str, payee: object = None, amount: object = None,
-         uses: int = 1) -> _BoundFacade:  # fmt: skip
-    """`handle`, held as `grant`, bound to `payee`, `amount` and `uses`."""
+         uses: int = 1, metered: bool | None = None) -> _BoundFacade:  # fmt: skip
+    """`handle`, held as `grant`, bound to `payee`, `amount` and `uses`. `metered`
+    (a count-only bind, whose exhaustion is a budget) defaults to: no payee and no
+    amount given."""
     scope = payments_scope(parse_type(grant))
     if scope is None:
         raise BindError(f"{grant!r} is not a bindable grant")
     cls = BoundRecurringPaymentsFacade if scope.recurring else BoundPaymentsFacade
-    metered = payee is None and amount is None
+    if metered is None:
+        metered = payee is None and amount is None
     return cls(handle, bound_scope(scope, payee, amount), uses, metered=metered)
 
 

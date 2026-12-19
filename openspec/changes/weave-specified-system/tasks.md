@@ -559,7 +559,57 @@ recorded here, before the next strand leans on it.
     its band: the crossing 20.9 µs (tens of microseconds), instantiation 26 µs,
     compilation 32.7 ms of process CPU time. The suite, `tests/test_paper2_figures_pinned.py`
     included, is green. Paper 2's served files are untouched (it is served, not built).
-- [ ] 2.9 Verify the strand (two subagents).
+- [x] 2.9 Verify the strand (two subagents).
+  - **Done, 19 December 2026.** A conformance and an adversarial subagent, briefed with
+    the change and the code. Their findings, and what was done:
+    1. *A memory budget below the guest's initial memory was reported as an ungranted
+       import* (both). Fixed: wasmtime's "exceeds memory limits" at instantiation is
+       `BudgetExhausted` kind `Memory`; tested at 1 and 65,536 bytes.
+    2. *A budget on a sub-graph or per-item node was accepted and ignored; a Python
+       body under a confined label ran unbounded under one* (both). Fixed: the
+       validator refuses a budget on a sub-graph or per-item node, the runtime refuses
+       it on a sub-graph too, and a budgeted body that builds no store fails the run
+       (`store_budget` counts the stores built). Each tested.
+    3. *The validator accepted malformed budgets in a `with` clause* (adversarial).
+       Fixed: a type carrying a budget `split_budgets` rejects is a validation error;
+       four malformed forms tested, and a well-formed one validates. (An unknown
+       scope such as `LLMClient<banana>` still validates; that laxness is older than
+       this strand and is left.)
+    4. *The spec delta said every `uses` exhaustion is `BudgetExhausted`, against D17,
+       and its assignability sentence read opposite to its scenarios* (both). Fixed in
+       the delta: a count-only bind is a budget, a bind naming a payee or amount stays a
+       refusal (a scenario for each), and the assignability sentence says what the
+       scenarios say. The delta also now requires that a budget nothing would enforce
+       is refused.
+    5. *The fuel error reported `spent == limit`, a figure the store cannot know after
+       the trap* (both). Fixed: `spent` is None and the message states the overshoot
+       ("overrun by at most one fuel check interval"); the `fuel_spent` docstring says
+       what it reads after a trap.
+    6. *The overshoot bound (64) admitted almost three intervals* (conformance). The
+       interval measures 23 here, as in S1; the bound is now 32, one interval.
+    7. *The deadline test would hang, not fail, if the deadline regressed*
+       (both). Fixed: it runs with a finite fuel backstop, so a regression fails on the
+       error's kind.
+    8. *The epoch-ticker comment overstated*: the ticker runs for the rest of the
+       process after the first deadline, about 12ms of CPU a second (adversarial).
+       The comment now says so, and that a process measuring CPU time must not set a
+       deadline first. `make evaluation` sets none.
+    9. *The stress table classed every `BudgetExhausted` as a refusal; the effect log
+       classes it as a budget* (adversarial). Fixed: the stress table has a `budget`
+       class.
+    10. *A payee bind whose payee resolved to null was counted as a budget*
+        (adversarial). Fixed: metering follows the bind's spec, not the resolved
+        value; tested. **Older than this strand, and left open:** such a bind falls
+        back to the grant's static scope (`bound_scope` treats null as "not given"),
+        so it binds no payee. It is put to the author, since making it a `BindError`
+        could change what a recorded run would do on replay.
+    11. *A memory budget labels any guest panic `GuestTrapped`* (adversarial, nit).
+        Kept: the docstring says the host cannot tell a panic from a refused
+        allocation, which is the point of the class.
+    12. *The rewrite property over the 58 budgeted forms holds by reflexivity* (nit):
+        no rewrite touches the budgeted kinds. Stated, not changed.
+    13. *B1.2's wording reads as unbuilt, though `is_assignable` already rejects a
+        widening budget* (nit): only its pinned corpus case is deferred.
 
 ## 3. Contract composition (was `add-contract-composition-check`)
 

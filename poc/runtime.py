@@ -559,8 +559,10 @@ def _entry_node(graph: AssembledGraph) -> Node:
 
 
 def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles: list) -> object:
-    """Run a node under its store budget (weave B3.1). Only the confined tier can
-    enforce one: a budget on a host-tier node is refused, not silently ignored."""
+    """Run a leaf node under its store budget (weave B3.1). Only the confined tier can
+    enforce one: a budget on a host-tier node is refused, and a confined-labelled body
+    that built no store fails the run, so a budget is never silently unenforced. A
+    sub-graph or per-item node may not declare one (the validator refuses it)."""
     if node.tier != TIER_SANDBOX:
         raise ExecutionError(
             f"node {node.name!r} declares a budget, which only the confined tier enforces; "
@@ -568,8 +570,16 @@ def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles:
         )
     from .sandbox.host import StoreBudget, store_budget
 
-    with store_budget(StoreBudget.of(node.budget)):
-        return impl(*data, *handles)
+    with store_budget(StoreBudget.of(node.budget)) as built:
+        output = impl(*data, *handles)
+    if built[0] == 0:
+        # The body ran, but in no store: a Python body under a confined label. The
+        # budget bounded nothing, so the run fails rather than report it as held.
+        raise ExecutionError(
+            f"node {node.name!r} declares a budget, but its body built no confined store, "
+            f"so nothing enforced it"
+        )
+    return output
 
 
 def execute(
@@ -711,6 +721,11 @@ def execute(
         # registered implementation. Resolution is checked first so composition is
         # decided by the graph, not by whatever happens to be in the registry.
         child = resolve(node_name)
+        if child is not None and node.budget:
+            raise ExecutionError(
+                f"node {node_name!r} is a sub-graph and declares a budget; a store budget "
+                f"bounds one confined body, and the validator refuses it here"
+            )
         if node.each:
             # A per-item node is a sub-graph by definition. Refusing a leaf here is
             # what keeps `each` from becoming a way to hand one body a whole list
