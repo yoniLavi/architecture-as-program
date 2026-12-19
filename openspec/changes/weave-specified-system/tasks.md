@@ -489,10 +489,24 @@ recorded here, before the next strand leans on it.
 
 ## 2. Budgets as capability scopes (was `add-resource-budgets`)
 
-- [ ] B1.1 `type_parser`: budget arguments (`Calls`, `Tokens`, `Requests`, `Bytes`) on
+- [x] B1.1 `type_parser`: budget arguments (`Calls`, `Tokens`, `Requests`, `Bytes`) on
   their kinds. A smaller budget is assignable to a larger one; a budget is never
   assignable to an unbudgeted handle's slot. Verify: parser tests, and `dist/grammar.md`
   regenerated.
+  - **Done, 19 December 2026.** `type_parser.split_budgets` and `BUDGETS`: `Calls` and
+    `Tokens` on `LLMClient`, `Requests` on `HTTPClient`, `Bytes` on `StateHandle`, each
+    once, after the kind's scope, a whole number. `is_assignable` narrows a budget as an
+    upper bound, independently of the rest of the type. The task's wording ("a smaller
+    budget is assignable to a larger one") reads the other way round from
+    `is_assignable(actual, target)`, where `actual` is the parent's handle; the spec's
+    scenarios settle it: the slot must declare every budget the handle carries, no
+    larger, so a budgeted handle never fills an unbudgeted slot. Tests: well-formed and
+    malformed budgets, every combination of two tool sets and three budgets, and the
+    spec's two scenarios through the validator (`test_validate_graphs.py`). The grammar
+    card has a Budgets section whose examples are checked against `is_assignable`. The
+    1.4 grant forms gain 58 budgeted forms, and every rewrite still only narrows. Nothing
+    meters a budget at run time (B2.2 and B2.3 are deferred); a budgeted handle
+    reaching the runtime is refused as an unrecognised shape.
 - [ ] ~~B1.2~~ Validator: a budget that widens at composition is rejected, in the same class
   as a widening scope. Verify: a corpus case pinned to that reason class. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] B2.1 `BudgetExhausted`, a sibling of `CapabilityError`, never its subclass. The

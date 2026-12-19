@@ -435,6 +435,26 @@ class TestCrossGraphCapabilityNarrowing(unittest.TestCase):
             msg=f"Expected subtype failure; got: {errors}",
         )
 
+    def test_a_child_declaring_a_smaller_call_budget_validates(self):
+        """Spec scenario (resource-budgets, B1.1): a parent routes `Calls<'5'>` to a
+        child slot declaring `Calls<'3'>`."""
+        errors = self._run(
+            child_param="LLMClient<inference, Calls<'3'>>",
+            parent_passed="LLMClient<inference, Calls<'5'>>",
+        )
+        cross_errors = [e for e in errors if "sub-graph" in e]
+        self.assertEqual(cross_errors, [], msg=f"All errors: {errors}")
+
+    def test_a_child_declaring_a_larger_call_budget_is_a_widening(self):
+        """Spec scenario: `Calls<'3'>` routed to a slot declaring `Calls<'5'>`, and a
+        budgeted handle to a slot declaring none, are both rejected."""
+        for child in ("LLMClient<inference, Calls<'5'>>", "LLMClient<inference>"):
+            errors = self._run(child_param=child, parent_passed="LLMClient<inference, Calls<'3'>>")
+            self.assertTrue(
+                any("is not assignable to expected" in e for e in errors),
+                msg=f"Expected subtype failure for {child}; got: {errors}",
+            )
+
     def test_data_position_must_match_exactly(self):
         """Subtyping only applies to capability positions; data inputs
         still require strict equality."""

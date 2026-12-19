@@ -749,6 +749,62 @@ def drive_ops(t: Type) -> frozenset[str] | None:
     return _name_set(t.args[0], DRIVE_OPS)
 
 
+# ── Budgets (weave strand 2, B1.1) ─────────────────────────────────
+#
+# A budget is a trailing scope argument on the handle kinds it meters:
+# `LLMClient<inference, Calls<'5'>>`, `LLMClient<[lookup], Calls<'3'>, Tokens<'2000'>>`,
+# `HTTPClient<['example.org'], Requests<'10'>>`, `StateHandle<'seen', read-write, Bytes<'4096'>>`.
+# Its value is a non-negative whole number, written as a string like a cap. A kind
+# takes each of its budgets at most once, after its own scope. A budget narrows as an
+# upper bound: a parent's handle stands in for a child's slot only if, for every
+# budget the parent's carries, the child declares the same budget no larger. So a
+# budgeted handle is never assignable to a slot that declares no budget of that kind
+# (the child would claim an unmetered handle), and an unbudgeted handle is assignable
+# to a budgeted slot (the child narrows it). Nothing meters a budget at run time yet
+# (B2.2 and B2.3 are deferred); a budgeted handle reaching the runtime is refused as
+# an unrecognised shape.
+BUDGETS: dict[str, frozenset[str]] = {
+    "LLMClient": frozenset({"Calls", "Tokens"}),
+    "HTTPClient": frozenset({"Requests"}),
+    "StateHandle": frozenset({"Bytes"}),
+}
+BUDGET_KINDS = frozenset().union(*BUDGETS.values())
+
+
+def _is_budget(arg: Type) -> bool:
+    return isinstance(arg, TApp) and arg.head in BUDGET_KINDS
+
+
+def split_budgets(t: Type) -> tuple[Type, dict[str, int]] | None:
+    """`t` without its budgets, and the budgets by kind. A type with no budget comes
+    back unchanged with `{}`. None for a malformed budget: a budget its kind does not
+    take, a repeated one, one before the kind's own scope, or a value that is not a
+    non-negative whole number."""
+    if not isinstance(t, TApp) or not any(_is_budget(a) for a in t.args):
+        return t, {}
+    allowed = BUDGETS.get(t.head, frozenset())
+    core = tuple(a for a in t.args if not _is_budget(a))
+    tail = t.args[len(core) :]
+    if not core or len(tail) != len(t.args) - len(core) or not all(_is_budget(a) for a in tail):
+        return None
+    budgets: dict[str, int] = {}
+    for b in tail:
+        assert isinstance(b, TApp)
+        if b.head not in allowed or b.head in budgets or len(b.args) != 1:
+            return None
+        v = b.args[0]
+        if not isinstance(v, TString) or not v.value.isdigit() or not v.value.isascii():
+            return None
+        budgets[b.head] = int(v.value)
+    return TApp(t.head, core), budgets
+
+
+def budgets_within(inner: dict[str, int], outer: dict[str, int]) -> bool:
+    """`inner` is at least as tight as `outer`: every budget `outer` carries is in
+    `inner`, no larger."""
+    return all(k in inner and inner[k] <= v for k, v in outer.items())
+
+
 def is_assignable(actual: Type, target: Type) -> bool:
     """True if a value of type `actual` can stand in where `target`
     is expected, under the PoC's capability-narrowing rules.
@@ -762,6 +818,9 @@ def is_assignable(actual: Type, target: Type) -> bool:
       `read-write ⊇ {read, append}`.
     * `StateHandle<'name', mode>`: store names must match exactly;
       `read-write` covers `read`.
+    * A budget (`Calls`, `Tokens`, `Requests`, `Bytes`): the target must declare
+      every budget the actual carries, no larger (`split_budgets`); the rest of the
+      type then narrows by its own rule.
     * Trust markers are not handled here — `Untrusted<T>` is never
       assignable to `T` (trust discharge is enforced separately).
     * All other types: strict equality only."""
@@ -771,6 +830,11 @@ def is_assignable(actual: Type, target: Type) -> bool:
         return False
     if actual.head != target.head:
         return False
+    a_split, t_split = split_budgets(actual), split_budgets(target)
+    if a_split is None or t_split is None:
+        return False
+    if a_split[1] or t_split[1]:
+        return budgets_within(t_split[1], a_split[1]) and is_assignable(a_split[0], t_split[0])
     if actual.head == "LLMClient":
         atools = _llm_tool_set(actual)
         ttools = _llm_tool_set(target)

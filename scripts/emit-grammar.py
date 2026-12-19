@@ -221,6 +221,34 @@ def render_card(canonical_types: list[str]) -> str:
         lines.append(_subtype_line(actual, target, expected))
     lines.append("")
 
+    lines.append("### Budgets")
+    lines.append("")
+    lines.append(
+        "A budget is a trailing scope argument on the kinds it meters: `Calls` "
+        "and `Tokens` on `LLMClient`, `Requests` on `HTTPClient`, `Bytes` on "
+        "`StateHandle`, each at most once and after the kind's own scope, its value "
+        "a non-negative whole number written as a string. A budget narrows as an "
+        "upper bound: a handle is assignable to a slot only if the slot declares "
+        "every budget the handle carries, no larger, and the rest of the type "
+        "narrows by its own rule. So a budgeted handle never fills a slot that "
+        "declares no budget of its kind, and an unbudgeted one fills a budgeted "
+        "slot. Nothing meters a budget at run time yet."
+    )
+    lines.append("")
+    for actual, target, expected in [
+        ("LLMClient<inference, Calls<'5'>>", "LLMClient<inference, Calls<'3'>>", True),
+        ("LLMClient<inference, Calls<'3'>>", "LLMClient<inference, Calls<'5'>>", False),
+        ("LLMClient<inference, Calls<'3'>>", "LLMClient<inference>", False),
+        ("LLMClient<[lookup, respond]>", "LLMClient<[lookup], Calls<'3'>>", True),
+        (
+            "HTTPClient<['a.example'], Requests<'10'>>",
+            "HTTPClient<['a.example'], Requests<'10'>>",
+            True,
+        ),
+    ]:
+        lines.append(_subtype_line(actual, target, expected))
+    lines.append("")
+
     lines.append("### `DBHandle`")
     lines.append("")
     lines.append(

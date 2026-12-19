@@ -368,3 +368,63 @@ class TestKnownPayees(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ── Budgets (weave B1.1) ────────────────────────────────────────────
+
+import pytest  # noqa: E402
+from type_parser import BUDGETS, budgets_within, split_budgets  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "src, budgets",
+    [
+        ("LLMClient<inference>", {}),
+        ("LLMClient<inference, Calls<'5'>>", {"Calls": 5}),
+        ("LLMClient<[lookup], Calls<'3'>, Tokens<'2000'>>", {"Calls": 3, "Tokens": 2000}),
+        ("HTTPClient<['a.example'], Requests<'10'>>", {"Requests": 10}),
+        ("StateHandle<'seen', read-write, Bytes<'0'>>", {"Bytes": 0}),
+    ],
+)
+def test_a_budget_parses_as_a_trailing_scope(src, budgets):
+    split = split_budgets(parse_type(src))
+    assert split is not None and split[1] == budgets
+    assert "Calls" not in repr(split[0]) and "Requests" not in repr(split[0])
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "LLMClient<inference, Requests<'5'>>",  # a budget its kind does not take
+        "DBHandle<'kb', read, Calls<'5'>>",  # a kind that takes none
+        "LLMClient<inference, Calls<'3'>, Calls<'4'>>",  # repeated
+        "LLMClient<Calls<'3'>, inference>",  # before the kind's own scope
+        "LLMClient<inference, Calls<'-1'>>",  # not a whole number
+        "LLMClient<inference, Calls<'1.5'>>",
+        "LLMClient<inference, Calls<three>>",
+        "LLMClient<Calls<'3'>>",  # no scope of its own
+    ],
+)
+def test_a_malformed_budget_is_refused_and_assignable_to_nothing(src):
+    t = parse_type(src)
+    assert split_budgets(t) is None
+    assert not is_assignable(t, parse_type("LLMClient<inference>"))
+    assert not is_assignable(parse_type("LLMClient<[a, b], Calls<'9'>>"), t)
+
+
+def test_budgets_narrow_as_upper_bounds_independently_of_the_scope():
+    """Every combination over two tool sets and three budgets: assignable exactly
+    when the tools narrow and the budgets narrow."""
+    tools = {"LLMClient<[a, b]": {"a", "b"}, "LLMClient<[a]": {"a"}}
+    budgets = {"": {}, ", Calls<'3'>": {"Calls": 3}, ", Calls<'5'>": {"Calls": 5}}
+    for ta, sa in tools.items():
+        for ba, da in budgets.items():
+            for tt, st in tools.items():
+                for bt, dt in budgets.items():
+                    actual, target = parse_type(f"{ta}{ba}>"), parse_type(f"{tt}{bt}>")
+                    expected = st <= sa and budgets_within(dt, da)
+                    assert is_assignable(actual, target) == expected, (actual, target)
+
+
+def test_every_budget_kind_has_a_metered_kind():
+    assert set(BUDGETS) == {"LLMClient", "HTTPClient", "StateHandle"}

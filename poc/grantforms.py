@@ -21,6 +21,7 @@ from itertools import combinations
 from type_parser import (
     _DB_MODE_COVERS,
     _STATE_MODE_COVERS,
+    BUDGETS,
     CAPABILITY_HEADS,
     DRIVE_OPS,
     DYNAMIC_PAYEES,
@@ -99,6 +100,26 @@ GENERATORS: dict[str, Callable[[], Iterator[str]]] = {
     "Notifier": lambda: iter(["Notifier<'digest'>"]),
     "Clock": lambda: iter(["Clock"]),
 }
+
+
+def _budgeted(kind: str, base: Callable[[], Iterator[str]]) -> Callable[[], Iterator[str]]:
+    """`base`'s forms, each also with every budget its kind takes, at two sizes and
+    combined (weave B1.1): a rewrite that dropped or raised a budget would widen."""
+
+    def gen() -> Iterator[str]:
+        names = sorted(BUDGETS[kind])
+        for form in base():
+            yield form
+            for chosen in _subsets(names):
+                for size in ("2", "5"):
+                    tail = ", ".join(f"{n}<'{size}'>" for n in chosen)
+                    yield f"{form[:-1]}, {tail}>"
+
+    return gen
+
+
+for _kind in BUDGETS:
+    GENERATORS[_kind] = _budgeted(_kind, GENERATORS[_kind])
 
 
 def grantable_kinds() -> frozenset[str]:
