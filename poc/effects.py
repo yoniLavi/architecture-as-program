@@ -121,6 +121,15 @@ def _numbers(value: Any) -> Any:
     return value
 
 
+def _comparable_args(effect: Effect) -> dict:
+    """A call's arguments as the tiers can agree on them: without `within`, numbers as
+    floats, and no `None` change for a kind that treats one as no change."""
+    args = {k: v for k, v in effect.args.items() if k != "within"}
+    if kind_of(effect.grant) in NONE_IS_UNCHANGED:
+        args = {k: v for k, v in args.items() if v is not None}
+    return _numbers(args)
+
+
 def _projected(effect: Effect) -> tuple:
     if effect.kind == "model":
         args = effect.args
@@ -130,15 +139,12 @@ def _projected(effect: Effect) -> tuple:
             repr(args.get("offered_tools")),
             repr(_numbers(effect.response)),
         )
-    args = {k: v for k, v in effect.args.items() if k != "within"}
-    if kind_of(effect.grant) in NONE_IS_UNCHANGED:
-        args = {k: v for k, v in args.items() if v is not None}
     return (
         "call",
         effect.interface,
         effect.instance,
         effect.operation,
-        repr(sorted(_numbers(args).items())),
+        repr(sorted(_comparable_args(effect).items())),
         repr(_numbers(effect.response)),
         effect.outcome,
     )
@@ -203,10 +209,10 @@ class ReplayLog:
         if not queue:
             raise Divergence(f"{where}: the log holds no further call here")
         logged = queue.popleft()
-        if logged.operation != op or _args(logged) != _args(effect):
+        if logged.operation != op or _comparable_args(logged) != _comparable_args(effect):
             raise Divergence(
-                f"{where}: the log has {logged.operation!r} with {_args(logged)}, "
-                f"the replay made {op!r} with {_args(effect)}"
+                f"{where}: the log has {logged.operation!r} with {_comparable_args(logged)}, "
+                f"the replay made {op!r} with {_comparable_args(effect)}"
             )
         return logged
 
@@ -234,10 +240,6 @@ class ReplayLog:
                 out += [f"{name}: {interface} ({instance}) {e.operation!r}" for e in queue]
             out += [f"{name}: model {e.args.get('task')!r}" for e in models]
         return out
-
-
-def _args(effect: Effect) -> dict:
-    return {k: v for k, v in effect.args.items() if k != "within"}
 
 
 def _served(logged: Effect) -> Any:

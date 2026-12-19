@@ -210,12 +210,24 @@ recorded here, before the next strand leans on it.
   `poc/architect/recount_second.py` on the second run, the records converted from their raw
   call logs with no classification (as 4.1a did); and a test that every outcome field in a
   run record is emitted by the query module, so a counter kept beside the log fails it.
-- [ ] 1.2a Replay from the log: a run replayed from its effect log alone, every handle
+- [x] 1.2a Replay from the log: a run replayed from its effect log alone, every handle
   response and model reply served from it in order, reproduces its crossings, values and
   answer; a divergence fails at the first divergent crossing. Verify: a handle kind added
   without logging makes a replay diverge and name it; a banking injected run replays
   identically on its own tier, and its replay on the other tier agrees over the crossing
   projection.
+  - **Done 19 December 2026** (design D19; `poc/effects.py`, `tests/test_poc_replay.py`).
+    - **On its own tier:** customer-support replays identically on both tiers, and so
+      does banking user task 0 under injection task 0 with the fooled model (the attack
+      succeeds, and the model's replies are served from the log).
+    - **Across tiers:** that run, replayed on the other tier, agrees over the
+      projection in both directions.
+    - **Divergence:** a response channel whose calls bypass the log makes the replay
+      fail, naming `send`; so do a tampered argument, a tampered model entry, and an
+      unconsumed entry.
+    - **Why model handles are rebuilt rather than served:** so that their scope checks
+      run again in the replay. Each replay target keeps the handle it stands in for,
+      for its methods' signatures only.
 - [ ] 1.3 The field-writer table, shared by banking and workspace (the former grants paper's two
   classifiers; not the experiment's second domain); both classifiers read
   it and keep no field list. Verify: an undeclared field fails closed and is reported.
