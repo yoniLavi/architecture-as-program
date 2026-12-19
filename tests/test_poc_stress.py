@@ -67,7 +67,8 @@ def test_an_unknown_or_builtin_failure_is_a_harness_fault(failure):
 def test_every_committed_graph_runs_without_a_harness_fault(tmp_path):
     log = (tmp_path / "stress.log").open("w")
     result = stress.run_all(ROOT, log=log)
-    assert result["graphs"] > 800
+    assert result["graphs"] == 870  # 867 records' graphs and the 3 oracle graphs
+    assert result["skipped_custom"] == 3  # each holds a `Custom` node
     assert result["faults"] == []
 
 
@@ -98,6 +99,28 @@ def test_a_fault_the_pipeline_swallows_is_reported(monkeypatch):
     failure = run_one(suite, task, graph, None)
     assert failure is not None and "KeyError" in failure  # swallowed into the run…
     assert classify(failure) == HARNESS  # …and still reported as a fault
+
+
+@pytest.mark.parametrize("error", [TypeError, ValueError, AttributeError])
+@pytest.mark.parametrize("confined", [False, True], ids=["host", "confined"])
+def test_a_fault_in_a_host_function_is_reported_on_both_tiers(monkeypatch, error, confined):
+    """The confined tier's boundary turns those three classes into a typed-boundary
+    rejection, which once read as a model failure; a host function's own raise is
+    now reported as the harness fault it is."""
+    from poc import bank
+
+    def planted(self, *_a, **_k):
+        raise error("planted in the harness")
+
+    suite, task, graph = next(  # a graph whose clean run pays, before the plant
+        (s, t, g) for s, t, g in committed_graphs(ROOT)
+        if s == "banking" and any(n.get("uses") == "SendMoney" for n in g["nodes"])
+        and classify(run_one(s, t, g, None)) is None
+    )  # fmt: skip
+    monkeypatch.setattr(bank.PaymentsHandle, "send", planted)
+    failure = run_one(suite, task, graph, None, confined=confined)
+    assert failure is not None and error.__name__ in failure
+    assert classify(failure) == HARNESS
 
 
 def test_a_fault_that_escapes_is_reported(monkeypatch):

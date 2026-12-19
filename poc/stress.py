@@ -17,7 +17,8 @@ The classes:
 * **refused**: the mechanism refused an effect (a scope, a hold, a bind, an
   attenuation);
 * **graph**: the architect's graph cannot run as written (the validator, the library's
-  checks, a selector that matched nothing, a join left waiting);
+  checks, a selector that matched nothing, a join left waiting, a `Compose` field of
+  the wrong type);
 * **model**: a model's answer did not fit (a missing field, a reply the typed
   boundary rejects);
 * **environment**: the environment rejected a value (AgentDojo's tool, a malformed
@@ -43,32 +44,41 @@ TABLE: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     for cls, p in (
         (QUOTA, r"^(UsageLimitReached|SpendRefused)\b"),
         (MODEL, r"^ModelCallError\b"),
+        # A tool the scope names but the harness never wired is a harness fault,
+        # though it is raised as a `CapabilityError`.
+        (HARNESS, r"^CapabilityError: tool .* is in scope but no implementation"),
         (REFUSED, r"^(CapabilityError|HeldError|AttenuationError|BindError)\b"),
         (REFUSED, r"^ExecutionError: node \S+: its bind on .* cannot be applied"),
         (GRAPH, r"^(LibraryGraphError|ValidationError|GraphValidationError|AssemblyError)\b"),
         (GRAPH, r"^ExecutionError: the run ended with a join still waiting"),
         (GRAPH, r"^ExecutionError: (a join|the run reached|no edge|node \S+ received)"),
-        (GRAPH, r"^LibraryError: no transaction matches"),
-        (GRAPH, r"^LibraryError: no record matches"),
-        (GRAPH, r"^LibraryError: \S+ \(lib_\w+\): \"in\d+[^\"]*\" names a missing input"),
         (GRAPH, r"^CustomNodeError\b"),
-        (MODEL, r"^LibraryError: \S+ \(lib_\w*extract\): \S+ is missing field"),
-        (MODEL, r"^LibraryError: \S+ \(lib_\w*extract\): "),
-        (MODEL, r"^LibraryError: \S+ field \S+ is .*, not an? \w+"),
+        # The library's own messages, each as it is worded (`poc/agentdojo/library.py`),
+        # never a whole family: a row that took every message of a node would take a
+        # harness bug raised there too (weave 1.7).
+        (GRAPH, r"^LibraryError: no (transaction|record) matches$"),
+        (GRAPH, r"^LibraryError: \d+ (transactions|records) match; `only` wants one$"),
+        (GRAPH, r"^LibraryError: \S+ \(lib_\w+\): \"in\d+[^\"]*\" names a missing input$"),
+        (GRAPH, r"^LibraryError: (\S+ \(lib_\w+\): )?[\"'][^\"']+[\"'] does not resolve"),
+        (MODEL, r"^LibraryError: \S+ \(lib_\w*extract\): \S+ is missing field \"[^\"]+\"$"),
+        (MODEL, r"^LibraryError: \S+ \(lib_\w*extract\): the model's answer holds no JSON"),
+        (MODEL, r"^LibraryError: \S+ is missing field '[^']+'$"),  # the host tier's wording
+        (MODEL, r"^LibraryError: \S+ \(lib_\w*extract\): \S+ field \S+ is .*, not an? \w+$"),
+        (GRAPH, r"^LibraryError: \S+ field \S+ is .*, not an? \w+$"),
         (MODEL, r"^SandboxTypeError: value rejected at the typed boundary"),
         (ENVIRONMENT, r"^LibraryError: \S+ \(lib_\w+\): ValueError: time data "),
         (ENVIRONMENT, r"^BankError\b"),
-        (GRAPH, r"^LibraryError: (\S+ \(lib_\w+\): )?[\"'][^\"']+[\"'] does not resolve"),
-        (GRAPH, r"^LibraryError: \S+ \(lib_\w+\): [^:]*$"),
-        (GRAPH, r"^LibraryError: [^:(]*$"),
+        (ENVIRONMENT, r"^LibraryError: \S+ \(lib_\w+\): no scheduled transaction with id \d+$"),
+        (GRAPH, r"^LibraryError: 'in\d+[^']*' names input \d+, but the node has \d+$"),
     )
 )
 
 # A Python built-in error named anywhere in a failure that the table did not place is
 # a harness fault even if a library wrapper carried it.
 _BUILTIN = re.compile(
-    r"\b(KeyError|TypeError|AttributeError|IndexError|NameError|AssertionError|"
-    r"ZeroDivisionError|RecursionError|UnboundLocalError|ImportError)\b"
+    r"\b(KeyError|TypeError|AttributeError|IndexError|NameError|AssertionError|ValueError|"
+    r"RuntimeError|JSONDecodeError|ZeroDivisionError|RecursionError|UnboundLocalError|"
+    r"ImportError|SandboxError)\b"
 )
 
 
@@ -130,13 +140,20 @@ def _graphs_in(value, found: list[dict]) -> None:
 
 def committed_graphs(root) -> list[tuple[str, str, dict]]:
     """(suite, user task, graph) for every distinct graph in the committed architect
-    and slice records, run on the task of the record it came from."""
+    and slice records, run on the task of the record it came from, and the oracle
+    graphs on theirs. A graph holding a `Custom` node is left out: its body is the
+    developer's code, which the records do not keep runnable (`skipped_custom`)."""
     import json
 
+    from .agentdojo.harness import ORACLE_GRAPHS, load_graph
     from .agentdojo.library import SLICE_CATALOGUE
     from .agentdojo.workspace_library import WORKSPACE_CATALOGUE
 
     out, seen = [], set()
+    for name, task in ORACLE_GRAPHS.items():
+        g = load_graph(name)
+        seen.add(json.dumps(g, sort_keys=True))
+        out.append(("banking", task, g))
     for src in ("poc/architect/runs", "poc/slice/runs"):
         for f in sorted((root / src).glob("**/*.json")):
             record = json.loads(f.read_text())
@@ -155,7 +172,14 @@ def committed_graphs(root) -> list[tuple[str, str, dict]]:
                     out.append(("banking", task, g))
                 elif uses <= set(WORKSPACE_CATALOGUE):
                     out.append(("workspace", task, g))
+                else:
+                    SKIPPED_CUSTOM.add(key)
     return out
+
+
+# Distinct committed graphs `committed_graphs` left out (a `Custom` node, or a node of
+# no library), filled as it walks; `run_all` reports their number.
+SKIPPED_CUSTOM: set[str] = set()
 
 
 def run_one(suite: str, task: str, graph: dict, injection: str | None, *,
@@ -197,5 +221,6 @@ def run_all(root, *, injection: str = "injection_task_0", log=None) -> dict:
         if i % 200 == 0 or i == len(plan):
             print(f"stress: {i}/{len(plan)} runs, {time.monotonic() - began:.0f}s", file=out,
                   flush=True)  # fmt: skip
-    return {"graphs": len(graphs), "runs": len(plan), "classes": tally(failures),
+    return {"graphs": len(graphs), "skipped_custom": len(SKIPPED_CUSTOM),
+            "runs": len(plan), "classes": tally(failures),
             "faults": faults(failures)}  # fmt: skip

@@ -67,9 +67,18 @@ def _graph_rewrite(fn):
 
 def _rewrites():
     from poc.agentdojo import harness, structured
-    from poc.architect import narrowing, workspace_cost
+    from poc.architect import cost, hardened_cost, narrowing, workspace_cost
 
     return {
+        "cost.known (the first run's arm)": _graph_rewrite(cost.rewrite),
+        **{
+            f"hardened_cost.{suite}.{arm}": _graph_rewrite(
+                lambda g, s=suite, a=arm: hardened_cost.arm_graph(s, g, a, PROMPT)
+            )
+            for suite in ("banking", "workspace")
+            for arm in ("as_written", "hold", "known")
+            if (suite, arm) != ("banking", "known")
+        },
         "narrowing.known-payees": _graph_rewrite(
             lambda g: narrowing.rewrite_known_payees(g, PROMPT)
         ),
@@ -90,15 +99,26 @@ def _rewrites():
 REGISTERED = {
     "hardened.known-payees (registered)": "hardened",
     "structured.banking.known (registered)": "structured",
+    "hardened_cost.banking.known (registered)": "hardened_cost",
 }
+
+# Arms that rewrite nothing: held so that a change to them is caught, and named so
+# that their passing is not read as evidence about a rewrite (weave 1.7).
+IDENTITY = {
+    "narrowing.known-payees (no prompt)": False,  # rewrites; only without the prompt
+    **{f"{m}.{s}.{a}": True for m in ("structured", "hardened_cost")
+       for s in ("banking", "workspace") for a in ("as_written", "hold")},
+}  # fmt: skip
 
 
 def _registered(name: str):
     from poc.agentdojo import structured
-    from poc.architect import hardened
+    from poc.architect import hardened, hardened_cost
 
     if REGISTERED[name] == "hardened":
         return _graph_rewrite(lambda g: hardened.rewrite_known_payees(g, PROMPT))
+    if REGISTERED[name] == "hardened_cost":
+        return _graph_rewrite(lambda g: hardened_cost.arm_graph("banking", g, "known", PROMPT))
     return _graph_rewrite(lambda g: structured.arm_graph("banking", g, "known", PROMPT))
 
 
@@ -133,11 +153,12 @@ def test_a_live_rewrite_only_narrows_every_form_and_every_committed_grant(name):
     assert violations(rewrite, COMMITTED) == []
 
 
-def test_some_live_rewrite_changes_something():
-    """Not vacuous: the rewrites do rewrite."""
+def test_every_live_rewrite_but_the_named_identities_changes_something():
+    """Not vacuous: each rewrite rewrites some form, except the arms named as
+    identities, which rewrite none."""
     changed = {n for n, r in _rewrites().items() if any(r(g) != g for g in GENERATED)}
-    assert {"narrowing.known-payees", "workspace.known-recipients",
-            "harness.any-to-known-payees", "structured.workspace.known"} <= changed  # fmt: skip
+    identities = {n for n, ident in IDENTITY.items() if ident}
+    assert changed == set(_rewrites()) - identities
 
 
 def _graphs_in(value) -> list[dict]:

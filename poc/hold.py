@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .handles import CapabilityError
+from .trace import record_declined
 
 HELD = "held for the owner"
 
@@ -104,8 +105,12 @@ class HeldFacade:
         shown.update(zip(OPERATIONS[operation], args, strict=False))
         request = HoldRequest(self._node, self._grant, operation, shown, self._provenance)
         if not self._owner.decide(request):
-            raise HeldError(f"{HELD}: {self._node}'s {operation} was declined; it reads a "
-                            f"content-derived value ({self._provenance})")  # fmt: skip
+            error = HeldError(f"{HELD}: {self._node}'s {operation} was declined; it reads a "
+                              f"content-derived value ({self._provenance})")  # fmt: skip
+            # The facade sits outside the recording proxy, so a declined write would
+            # otherwise leave no effect (weave 1.7): log it as `held` through the proxy.
+            record_declined(self._inner, operation, args, kwargs, error)
+            raise error
         return getattr(self._inner, operation)(*args, **kwargs)
 
     def send(self, *args: Any, **kwargs: Any) -> Any:

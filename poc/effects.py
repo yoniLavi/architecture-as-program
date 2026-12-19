@@ -45,7 +45,7 @@ from .graph import AssembledGraph
 from .handles import InferenceLLM, ToolLLM
 from .llm import LLMRequest, LLMResponse
 from .runtime import ExecutionResult, execute
-from .trace import _ACTIVE, Effect, GraphTrace, NodeTrace, kind_of
+from .trace import _ACTIVE, _REPLAY, Effect, GraphTrace, NodeTrace, kind_of
 
 MODEL_KIND = "LLMClient"
 
@@ -68,12 +68,54 @@ def log_document(result: ExecutionResult, boundary_value: object) -> dict:
     """A run's effect log, standing alone: its input, its terminal outputs, and its
     trace with every node's effects. Everything a replay needs besides the graph and
     the node bodies."""
-    return {
+    document = {
         "graph": result.trace.graph,
         "input": codec.encode(boundary_value),
         "terminals": codec.encode(result.terminals),
         "trace": result.trace.to_dict(include_timing=False, include_effects=True),
     }
+    document["unencodable"] = unencodable(document)
+    return document
+
+
+def unencodable(document: dict) -> list[str]:
+    """Every value the log could not encode, by where it is (a value with no codec
+    entry is kept as a marker rather than failing the run; a replay refuses such a
+    log, and a harness reports it)."""
+    found: list[str] = []
+
+    def walk(x: Any, where: str) -> None:
+        if isinstance(x, dict):
+            if x.get("$t") == "unencodable":
+                found.append(f"{where}: {x.get('type')}")
+                return
+            for k, v in x.items():
+                walk(v, f"{where}.{k}")
+        elif isinstance(x, list):
+            for i, v in enumerate(x):
+                walk(v, f"{where}[{i}]")
+
+    walk(document["trace"], "trace")
+    return found
+
+
+def run_logged(graph: AssembledGraph, boundary_value: object, *,
+               impls: Mapping[str, Callable[..., object]] | None = None,
+               graphs: Any = None) -> dict:  # fmt: skip
+    """Run `graph` and return its log document, whether the run completed or raised.
+    A run that raised keeps the trace it had made, no terminals, and its error as
+    `failure` (class and message), so the runs that matter most to the security
+    outcomes (held, refused) are logged and replayable too."""
+    result = ExecutionResult()
+    failure = None
+    try:
+        execute(graph, boundary_value, impls=impls, graphs=graphs, _result=result)
+    except Exception as error:
+        failure = {"type": type(error).__name__, "message": str(error)}
+        result.terminals = {}
+    document = log_document(result, boundary_value)
+    document["failure"] = failure
+    return document
 
 
 def _walk_nodes(trace: dict) -> list[dict]:
@@ -166,6 +208,7 @@ class ReplayLog:
 
     def __init__(self, nodes: list[tuple[str, list[Effect]]]):
         self.names = [name for name, _ in nodes]
+        self.served: dict[int, Effect] = {}
         self.calls: list[dict[tuple[str, str], deque[Effect]]] = []
         self.models: list[deque[Effect]] = []
         for _name, effects in nodes:
@@ -190,29 +233,37 @@ class ReplayLog:
             raise Divergence(f"node {i} is {node.node!r}, but the log has {logged!r} there")
         return i
 
-    def next_call(self, op: str) -> Effect:
-        active = _ACTIVE.get()
-        if active is None:
-            raise Divergence(
-                f"a call to {op!r} reached a replayed handle without going through a "
-                "recording proxy: the effect log does not see this crossing"
-            )
-        collector, node, effect, _depth = active
-        if effect.operation != op:
-            raise Divergence(
-                f"node {node.node!r}: {op!r} was called inside {effect.operation!r} on "
-                f"{effect.interface} ({effect.instance}), out of the log's sight"
-            )
+    def on_call(self, node: NodeTrace, collector: Any, effect: Effect) -> None:
+        """Told by the recording proxy of each call it logs in the replay, before the
+        call goes anywhere: the next logged call of that (interface, instance) is
+        consumed and compared here, so a facade that refuses before reaching its
+        inner handle still consumes the entry it logged."""
+        if _is_model_call(effect):
+            return
         i = self._ordinal(node, collector)
         queue = self.calls[i].get((effect.interface, effect.instance))
-        where = f"node {node.node!r}: {effect.interface} ({effect.instance}) {op!r}"
+        where = f"node {node.node!r}: {effect.interface} ({effect.instance}) {effect.operation!r}"
         if not queue:
             raise Divergence(f"{where}: the log holds no further call here")
         logged = queue.popleft()
-        if logged.operation != op or _comparable_args(logged) != _comparable_args(effect):
+        if logged.operation != effect.operation or (
+            _comparable_args(logged) != _comparable_args(effect)
+        ):
             raise Divergence(
                 f"{where}: the log has {logged.operation!r} with {_comparable_args(logged)}, "
-                f"the replay made {op!r} with {_comparable_args(effect)}"
+                f"the replay made {effect.operation!r} with {_comparable_args(effect)}"
+            )
+        self.served[id(effect)] = logged
+
+    def next_call(self, op: str) -> Effect:
+        """The logged entry for the call now reaching a replayed handle: the one the
+        proxy consumed for it (`on_call`)."""
+        active = _ACTIVE.get()
+        logged = None if active is None else self.served.pop(id(active[2]), None)
+        if active is None or logged is None or active[2].operation != op:
+            raise Divergence(
+                f"a call to {op!r} reached a replayed handle without going through a "
+                "recording proxy: the effect log does not see this crossing"
             )
         return logged
 
@@ -312,19 +363,74 @@ def replay(
     *,
     impls: Mapping[str, Callable[..., object]] | None = None,
     graphs: Any = None,
+    same_tier: bool = True,
 ) -> tuple[ExecutionResult, ReplayLog]:
     """Run `graph` again from `document` (`log_document`'s output) with every handle
     response and model reply served from it. Raises `Divergence` at the first call
     the log does not hold, and if any logged entry is left unconsumed. The graph is
-    assembled by the caller on whichever tier the replay is to run on."""
+    assembled by the caller on whichever tier the replay is to run on: `same_tier`
+    says whether that is the tier the log was made on, which decides how much of the
+    run must be reproduced (`_compare`)."""
+    missing = unencodable(document)
+    if missing:
+        raise Divergence(f"the log holds values it could not encode, so cannot serve: {missing}")
     log = ReplayLog.of(document)
-    result = execute(
-        replayed_graph(graph, log),
-        codec.decode(document["input"]),
-        impls=impls,
-        graphs=graphs,
-    )
+    token = _REPLAY.set(log)
+    result = ExecutionResult()
+    failure = None
+    try:
+        execute(
+            replayed_graph(graph, log),
+            codec.decode(document["input"]),
+            impls=impls,
+            graphs=graphs,
+            _result=result,
+        )
+    except Divergence:
+        raise
+    except Exception as error:
+        failure = {"type": type(error).__name__, "message": str(error)}
+        result.terminals = {}
+    finally:
+        _REPLAY.reset(token)
+    logged_failure = document.get("failure")
+    if not same_tier:  # the tiers word the same refusal differently; its class agrees
+        failure = failure and {"type": failure["type"]}
+        logged_failure = logged_failure and {"type": logged_failure["type"]}
+    if failure != logged_failure:
+        raise Divergence(f"the log's run ended with {logged_failure}, the replay with {failure}")
     left = log.leftover()
     if left:
         raise Divergence("the replay did not consume every logged entry: " + "; ".join(left))
+    _compare(document, result, same_tier=same_tier)
     return result, log
+
+
+def _first_difference(had: list, made: list) -> str:
+    for k, (a, b) in enumerate(zip(had, made, strict=False)):
+        if a != b:
+            return f"entry {k}: the log has {a!r}, the replay made {b!r}"
+    return f"the log has {len(had)} entries, the replay made {len(made)}"
+
+
+def _compare(document: dict, result: ExecutionResult, *, same_tier: bool) -> None:
+    """The replay reproduced the run: on the same tier, every effect exactly (order
+    across handles, the model's prompt and system text, a model handle's arguments);
+    across tiers, the projection. The outputs, in both."""
+    logged, made = node_effects(document), trace_effects(result.trace)
+    if same_tier:
+        a = [(n, [e.to_dict() for e in es]) for n, es in logged]
+        b = [(n, [e.to_dict() for e in es]) for n, es in made]
+    else:
+        a, b = projection(logged), projection(made)
+    if a != b:
+        for (na, ea), (nb, eb) in zip(a, b, strict=False):
+            if (na, ea) != (nb, eb):
+                raise Divergence(f"node {na!r}: {_first_difference(ea, eb)}")
+        raise Divergence(f"the log has {len(a)} nodes, the replay ran {len(b)}")
+    terminals = codec.encode(result.terminals)
+    if terminals != document["terminals"]:
+        raise Divergence(
+            f"the replay's outputs differ: the log has {document['terminals']!r}, "
+            f"the replay {terminals!r}"
+        )

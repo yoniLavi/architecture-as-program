@@ -569,6 +569,7 @@ def execute(
     _stack: tuple[str, ...] = (),
     _collector: TraceCollector | None = None,
     _acting_as: tuple[str, ...] = (),
+    _result: ExecutionResult | None = None,
 ) -> ExecutionResult:
     """Run the graph from its boundary input. Returns terminal outputs and a
     structured trace (`result.trace`). Branching is handled by following only edges
@@ -599,7 +600,9 @@ def execute(
     # One collector is shared across a whole nested execution; a top-level run mints
     # it, a sub-graph run inherits the parent's so crossings land in the right node.
     collector = _collector if _collector is not None else TraceCollector()
-    result = ExecutionResult()
+    # `_result`: the effect log's (`poc/effects.py`), so that a run that raises still
+    # leaves its partial trace with the caller (a held or refused run is logged too).
+    result = _result if _result is not None else ExecutionResult()
     trace = GraphTrace(graph=graph.name)
     result.trace = trace
     # Worklist of (node_name, input_value) pairs ready to run.

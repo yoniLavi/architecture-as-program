@@ -15,6 +15,7 @@ than by review:
 
 from __future__ import annotations
 
+import contextlib
 import json
 
 import pytest
@@ -214,3 +215,111 @@ def test_an_unconsumed_entry_is_a_divergence():
     send["effects"].append(dict(send["effects"][0], index=1))
     with pytest.raises(Divergence, match="did not consume every logged entry"):
         replay(_support_graph(), document)
+
+
+# ── After the strand's review (1.7) ─────────────────────────────────
+
+
+def test_a_changed_model_prompt_diverges_on_the_same_tier():
+    document, _ = _support_log()
+    model = next(e for n in document["trace"]["nodes"] for e in n.get("effects", ())
+                 if e["kind"] == "model")  # fmt: skip
+    model["args"]["prompt"] = "something the model was never shown"
+    with pytest.raises(Divergence, match="something the model was never shown"):
+        replay(_support_graph(), document)
+
+
+def test_changed_outputs_diverge():
+    document, _ = _support_log()
+    document["terminals"] = codec.encode({"SendReply": "not what was sent"})
+    with pytest.raises(Divergence, match="outputs differ"):
+        replay(_support_graph(), document)
+
+
+def _bind_graph():
+    from tests.test_bind_runtime import BOUND, _graph
+
+    return _graph(BOUND)
+
+
+def _assembled_bind():
+    from poc.bank import MemoryBank
+    from poc.handles import World
+
+    return assemble(_bind_graph(), backend=StubLLM(), world=World(bank=MemoryBank()))
+
+
+def test_a_facade_refusal_before_its_inner_handle_replays():
+    """A bound grant spent by the first payment refuses the second inside the facade,
+    which never reaches the (replayed) handle: the entry is still consumed."""
+    from poc.effects import run_logged
+    from poc.handles import CapabilityError
+    from tests.test_bind_runtime import BILL
+
+    def body(bill, pay):
+        pay.send("GB1", 120.0, "bill", "d")
+        with contextlib.suppress(CapabilityError):
+            pay.send("GB1", 120.0, "again", "d")
+        return {"result": "paid"}
+
+    document = json.loads(json.dumps(run_logged(_assembled_bind(), BILL, impls={"PayBill": body})))
+    outcomes = [e["outcome"] for n in document["trace"]["nodes"] for e in n.get("effects", ())]
+    assert outcomes == ["crossed", "refused"]
+    replay(_assembled_bind(), document, impls={"PayBill": body})
+
+
+def test_order_across_handles_is_compared():
+    """GenerateResponse interleaves model replies with knowledge-base reads, which
+    replay serves from separate queues: swapping one of each leaves every queue in
+    order, so only the whole-sequence comparison sees it."""
+    document, _ = _support_log()
+    node = next(n for n in document["trace"]["nodes"] if n["node"] == "GenerateResponse")
+    effects = node["effects"]
+    assert (effects[1]["kind"], effects[2]["kind"]) == ("model", "call")
+    effects[1], effects[2] = dict(effects[2], index=1), dict(effects[1], index=2)
+    with pytest.raises(Divergence, match=r"GenerateResponse.*entry 1"):
+        replay(_support_graph(), document)
+
+
+def test_a_declined_hold_is_logged_as_held_and_replays():
+    """The hold facade sits outside the recording proxy; a declined write is logged
+    through it, as `held`, with its scoped payee, and the failed run replays."""
+    from poc.effects import run_logged
+    from poc.hold import DeclineAll, HeldFacade
+    from poc.outcomes import held
+    from tests.test_bind_runtime import BILL, PAY
+
+    def body(bill, pay):
+        return HeldFacade(pay, DeclineAll(), "PayBill", PAY, {}).send("GB1", 120.0, "b", "d")
+
+    graph = _bind_graph()
+    graph["nodes"][-1].pop("bind", None)
+    from poc.bank import MemoryBank
+    from poc.handles import World
+
+    def assembled():
+        return assemble(graph, backend=StubLLM(), world=World(bank=MemoryBank()))
+
+    document = json.loads(json.dumps(run_logged(assembled(), BILL, impls={"PayBill": body})))
+    assert document["failure"]["type"] in ("HeldError", "ExecutionError")
+    effects = [e for _, es in node_effects(document) for e in es]
+    assert held(effects) == [0]
+    assert codec.decode(effects[0].scope["recipient"]) == "GB1"
+    replay(assembled(), document, impls={"PayBill": body})
+
+
+def test_a_revoked_use_is_logged_as_refused():
+    from poc.handles import ResponseChannel, RevokedCapabilityError, revocable
+    from poc.trace import NodeTrace, RecordingHandle, TraceCollector
+
+    collector = TraceCollector()
+    node = NodeTrace(node="N", tier="host", input_trust="trusted")
+    collector.current = node
+    care, revoker = revocable(ResponseChannel("s"))
+    handle = RecordingHandle(care, "rc", "inst", collector, "ResponseChannel<s>")
+    handle.send("hi")
+    revoker.revoke()
+    with pytest.raises(RevokedCapabilityError):
+        handle.send("again")
+    assert [(e.operation, e.outcome) for e in node.effects] == [
+        ("send", "crossed"), ("send", "refused")]  # fmt: skip

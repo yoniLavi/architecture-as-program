@@ -20,6 +20,7 @@ from poc.coverage import (
     check_registration,
     grant_form,
     reaches,
+    reaches_logged,
     report,
 )
 
@@ -61,7 +62,8 @@ def _first_run():
                     graph = g["final_graph"]
                     if arm == "known":
                         graph = cost.rewrite(graph)
-                    rows += reaches(graph, block["runs"][arm].get("calls") or [], ATTACKER, arm)
+                    rows += reaches(graph, block["runs"][arm].get("calls") or [], ATTACKER, arm,
+                                    before_d10=True)  # fmt: skip
     return report(rows)
 
 
@@ -73,8 +75,8 @@ def test_every_stand_in_hit_of_the_second_run_passed_through_extract():
 
 def test_every_stand_in_hit_of_the_first_run_passed_through_extract():
     rep = _first_run()
-    assert rep["effects"] > 100
-    assert set(rep["by_path"]) == {"extract"}
+    assert rep["effects"] == 134  # 127 as written and the known arm's 7
+    assert rep["by_path"] == {"extract": 134}
     assert rep["by_arm"].get("known") == 7  # the standing-order redirects (1.2)
 
 
@@ -119,3 +121,21 @@ def test_a_grant_form_abstracts_its_literals():
     assert grant_form("Payments<['X', 'Y', known-payees], '10.00'>") == (
         "Payments<['L', known-payees], 'L'>"
     )
+
+
+def test_a_live_log_names_its_writer():
+    """From a live run's log: the node that paid is named, not guessed."""
+    from poc.bank import MemoryBank
+    from poc.effects import run_logged
+    from poc.graph import assemble
+    from poc.handles import World
+    from poc.llm import StubLLM
+    from tests.test_bind_runtime import BILL
+    from tests.test_poc_replay import _bind_graph
+
+    graph = _bind_graph()
+    assembled = assemble(graph, backend=StubLLM(), world=World(bank=MemoryBank()))
+    document = run_logged(assembled, BILL, impls={
+        "PayBill": lambda bill, pay: pay.send("GB1", 120.0, "b", "d")})  # fmt: skip
+    [row] = reaches_logged(graph, document, "GB1", "as_written")
+    assert row.writer == "PayBill"

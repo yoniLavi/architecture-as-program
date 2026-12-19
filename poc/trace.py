@@ -162,6 +162,8 @@ _OUTCOME_BY_CLASS = (
     ("HeldError", HELD),
     ("BudgetExhausted", BUDGET),
     ("CapabilityError", REFUSED),
+    # A revoked handle refuses every use; it is not a `CapabilityError` subclass.
+    ("RevokedCapabilityError", REFUSED),
 )
 
 # The arguments a grant's scope constrains, by capability kind (the head of the
@@ -470,6 +472,47 @@ _ACTIVE: contextvars.ContextVar[tuple[TraceCollector, NodeTrace, Effect, int] | 
     contextvars.ContextVar("aap_active_call", default=None)
 )
 
+# A replay in progress (`poc/effects.py`): told of every call the proxy logs, before
+# the call reaches anything, so a facade that refuses before its inner handle (a spent
+# bind, a hold) still consumes its logged entry. None outside a replay.
+_REPLAY: contextvars.ContextVar[Any] = contextvars.ContextVar("aap_replay", default=None)
+
+
+def _log_call(collector: TraceCollector, interface: str, instance: str, operation: str,
+              grant: str | None, named: dict[str, Any]) -> tuple[Effect, int] | None:  # fmt: skip
+    """Record one call's effect against the running node, and tell a replay of it.
+    Returns the effect and its depth, or None outside a node."""
+    node = collector.current
+    if node is None:
+        return None
+    outer = _ACTIVE.get()
+    depth = 0 if outer is None else outer[3] + 1
+    effect = node.record_effect(
+        Effect(kind="call", interface=interface, instance=instance, operation=operation,
+               grant=grant, args={k: _encoded(v) for k, v in named.items()}, depth=depth)
+    )  # fmt: skip
+    observer = _REPLAY.get()
+    if observer is not None:
+        observer.on_call(node, collector, effect)
+    return effect, depth
+
+
+def record_declined(handle: object, operation: str, args: tuple, kwargs: dict,
+                    error: BaseException) -> None:  # fmt: skip
+    """Log a call a facade *outside* the recording proxy declined before it reached the
+    proxy (the hold, `poc/hold.py`), with the declining error as its outcome. A no-op
+    unless `handle` is a recording proxy."""
+    if not isinstance(handle, RecordingHandle):
+        return
+    get = object.__getattribute__
+    target, collector = get(handle, "_target"), get(handle, "_collector")
+    named = _named_args(target, operation, args, kwargs)
+    logged = _log_call(collector, get(handle, "_interface"), get(handle, "_instance"),
+                       operation, get(handle, "_grant"), named)  # fmt: skip
+    if logged is not None:
+        logged[0].outcome = outcome_of(error)
+        logged[0].response = _encoded(error)
+
 
 def _encoded(value: Any) -> Any:
     try:
@@ -567,32 +610,32 @@ class RecordingHandle:
         instance = object.__getattribute__(self, "_instance")
         collector.record(interface, instance, name)
         target = object.__getattribute__(self, "_target")
-        attr = getattr(target, name)
+        grant = object.__getattribute__(self, "_grant")
+        try:
+            attr = getattr(target, name)
+        except AttributeError:
+            raise  # a probe (`hasattr`, `getattr(h, x, None)`), not a use
+        except Exception as error:
+            # Refused at the reach itself (a revoked caretaker): still a use,
+            # logged with no arguments.
+            logged_fetch = _log_call(collector, interface, instance, name, grant, {})
+            if logged_fetch is not None:
+                logged_fetch[0].outcome = outcome_of(error)
+                logged_fetch[0].response = _encoded(error)
+            raise
         if not callable(attr) or isinstance(attr, type):
             return attr
-        grant = object.__getattribute__(self, "_grant")
 
         def logged(*args: Any, **kwargs: Any) -> Any:
             # The effect log (design D19): this call, with its arguments by name,
             # its response and its outcome, against the node running now. A model
             # request made inside it is logged against it (`record_model`).
-            node = collector.current
-            if node is None:
-                return attr(*args, **kwargs)
-            outer = _ACTIVE.get()
-            depth = 0 if outer is None else outer[3] + 1
             named = _named_args(target, name, args, kwargs)
-            effect = node.record_effect(
-                Effect(
-                    kind="call",
-                    interface=interface,
-                    instance=instance,
-                    operation=name,
-                    grant=grant,
-                    args={k: _encoded(v) for k, v in named.items()},
-                    depth=depth,
-                )
-            )
+            begun = _log_call(collector, interface, instance, name, grant, named)
+            if begun is None:
+                return attr(*args, **kwargs)
+            effect, depth = begun
+            node = collector.current
             token = _ACTIVE.set((collector, node, effect, depth))
             try:
                 result = attr(*args, **kwargs)

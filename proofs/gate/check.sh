@@ -55,12 +55,16 @@ for lib in $LIBS; do OLEANS="$OLEANS .lake/build/lib/lean/$lib.olean"; done
 # shellcheck disable=SC2086
 before="$(shasum -a 256 $OLEANS)"
 
-mkdir -p .lake/build
+mkdir -p .lake/build/tmp
 BUILD="$(cd .lake/build && pwd -P)"
+# The build's temporary files go inside the build directory too: the per-user temp
+# tree (/private/var/folders on macOS) holds every other process's temp files, so it
+# is no more the build's to write than the home directory is (weave 1.7).
+export TMPDIR="$BUILD/tmp"
 case "$(uname -s)" in
   Darwin)
     PROFILE="(version 1)(allow default)(deny network*)(deny file-write*)
-(allow file-write* (subpath \"$BUILD\") (subpath \"/private/var/folders\") (literal \"/dev/null\"))"
+(allow file-write* (subpath \"$BUILD\") (literal \"/dev/null\"))"
     SANDBOX=(sandbox-exec -p "$PROFILE") ;;
   Linux)
     command -v bwrap >/dev/null || { echo "REFUSED: no sandbox (install bubblewrap)"; exit 1; }

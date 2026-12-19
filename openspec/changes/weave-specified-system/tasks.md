@@ -334,7 +334,100 @@ recorded here, before the next strand leans on it.
     - **Planted faults are reported.** A `KeyError` planted in the bodies, which the
       pipeline swallows into a failure, is reported as a fault, and so is an exception
       that escapes `run_pair`.
-- [ ] 1.7 Verify the strand (two subagents).
+- [x] 1.7 Verify the strand (two subagents).
+  - **Run 19 December 2026**: conformance and adversarial subagents, briefed with the
+    change and the code. Their findings, and what is done about each:
+    - **Closed-registration hashes (conformance).** 1.3 edited `hardened.py` and
+      `valueflow.py`, which the closed second registration hashes. That contradicts
+      1.3's own rule for `provenance.py`. The held-logging fix below needs hashed files
+      too (`poc/hold.py`, `hardened.py`). *To the author.*
+    - **Held writes are not logged (adversarial, high).** The hold facade sits outside
+      the recording proxy, so a declined write logs no effect on either tier, and
+      `held` is still counted beside the log. D19's sentence is false for hold
+      facades. *To fix, blocked by the hash decision.*
+    - **The confined boundary hides harness faults (adversarial, high).**
+      `Sandbox.call` turns a host callback's `TypeError`, `ValueError` or
+      `AttributeError` into `SandboxTypeError` without its class, and the stress table
+      classes that `model`. The broad stress rows, and `_BUILTIN` lacking
+      `ValueError`/`RuntimeError`, add to it (both reviews). *To fix.*
+    - **Replay can pass while diverging (both).** It compares neither terminals, nor
+      order across handles, nor the same tier's model prompts and model-handle
+      arguments. A facade's refusal before its inner handle gives a false divergence.
+      Revocation is unlogged, and is classed `error`. *To fix.*
+    - **`codec.decode` builds any top-level class of a `poc.*` module (adversarial),
+      a live `HTTPClient` included.** *To fix: an explicit allowlist.*
+    - **The property test's coverage (conformance).** `hardened_cost.arm_graph`'s
+      banking known arm is an undisclosed registered violation, and `cost.rewrite` is
+      not held. Several test arms are identity rewrites. *To fix and disclose.*
+    - **The strand's scope (both).** Coverage reads converted records only, and
+      banking only. The library functions are not yet called by any harness (wired at
+      8.0g). Three `Custom` graphs and the oracle graphs are left out of the stress
+      pass. Some test thresholds should be pinned (134). *To fix or state.*
+    - **Earlier, from 1.1, for the author:** the two `GenerateResponse` bodies differ
+      (the host body's intent fallback).
+    - **The author's decisions, 19 December 2026** (questions tool), each on the
+      recommended option:
+      - **Hashed code may evolve once its registration is closed.** A closed
+        registration's hashes record what ran at its registered commit. The
+        registration test now holds them to that commit (pygit2), not to the working
+        tree. 1.3's edits stay, and held logging is fixed in place.
+      - **The gate's build-write fixture is approved:** a proof file that tries to
+        write outside the build directory, and the test asserting the write is denied.
+      - **The `GenerateResponse` tier difference is pinned as a stated limit.** Neither
+        body changes, and tier-equality claims exclude that fallback.
+    - **Done, 19 December 2026:**
+      - *Hashes:* `test_cost_registration.py` holds each closed registration's
+        `code_sha256` to the files at its registered commit (pygit2; the cost run's
+        `c7d72f8`, the second run's `bee902a`). The equality with `design()` leaves
+        that field out.
+      - *Held and revoked uses are logged.* `HeldFacade` and the workspace hold log a
+        declined write through `trace.record_declined`, as `held`, with its scope.
+        A revoked handle's use is logged as `refused`. Tests: a declined hold, and
+        revocation.
+      - *Replay.* Consumption moved into the recording proxy (`ReplayLog.on_call`),
+        so a facade's refusal before its inner handle still consumes its entry
+        (test: a spent bound grant). After the run, `replay` compares every effect on
+        the same tier (prompts, system text and order across handles included), or
+        the projection across tiers, and the terminals. A run that raised is logged
+        (`effects.run_logged`, with its `failure`) and replayed, its failure
+        compared. Tests: a changed prompt, changed outputs, a model reply swapped
+        with a read. A log holding a value it could not encode is reported
+        (`unencodable`) and refused by replay; `Decimal` now encodes.
+      - *Codec.* `decode` builds only a value class (`poc.values`, `poc.llm`), an
+        enum or an error, named in the module that defines it. Tests: a re-exported
+        `Path` and a handle are refused.
+      - *The confined boundary.* A host function's own `TypeError`, `ValueError` or
+        `AttributeError` is now raised as a `SandboxError` naming its class; only a
+        lowering failure is a `SandboxTypeError`. Paper 2's pins are unmoved (the
+        full suite passes). The stress table's broad `LibraryError` rows became one
+        row per library message; `_BUILTIN` gained `ValueError`, `RuntimeError`,
+        `JSONDecodeError` and `SandboxError`; an unwired tool is a harness fault.
+        Every committed failure still classifies. Tests: a fault planted in a host
+        function is a harness fault on both tiers.
+      - *Stress scope.* The pass now runs the three oracle graphs too (870 graphs).
+        It reports the three graphs it leaves out, each holding a `Custom` node whose
+        body the records do not keep runnable.
+      - *Rewrites.* `cost.rewrite` and `hardened_cost.arm_graph` are held.
+        `hardened_cost`'s banking known arm makes the same swap as the two registered
+        rewrites found at 1.4 (`inbound-senders` → `known-payees`), and is pinned as a
+        registered violation, **disclosed here**. All three widen 2 of the 144
+        distinct grant forms in the committed graphs (`Payments<[inbound-senders],
+        '10.00'>` and `…, uncapped>`). So a closed run's known arm may have run a
+        wider grant than its graph wrote; whether that touched a recorded outcome is
+        not established here. **For the author, before the archive.** No future run
+        uses these arms. The identity arms are named, and a test holds that every
+        other arm rewrites something.
+      - *Coverage.* `reaches_logged` reads a live run's log, which names the writer.
+        The first run's records are traced with its own classifier (`before_d10`).
+        134 is pinned. The report states that it is banking only, and that F needs
+        its own writer table at 8.0b.
+      - *Undeclared fields.* No committed graph's writer value rests on an
+        undeclared field (1,203 provenances scanned), so 1.3 moved no classification.
+      - *The proof gate's sandbox (found by the approved fixture).* The macOS profile
+        allowed writes anywhere in the per-user temp tree, so a proof could write any
+        other process's temp files. The gate now points `TMPDIR` into the build
+        directory and allows writes there only. The fixture's test passes.
+      - *Library wiring* stays at 8.0g, as planned.
 - [ ] 1.8 **The early proof probe** (design D13): move the hardened gate out of the spike
   (P1.1, done here rather than in strand 5), and prove one banking writer against a
   hand-written statement that every payment's recipient and amount are its input's, for

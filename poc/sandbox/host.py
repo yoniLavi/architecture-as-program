@@ -390,7 +390,13 @@ class Sandbox:
 
         def callback(_store, *args: Any) -> Any:
             self.crossings += 1
-            return fn(*args)
+            try:
+                return fn(*args)
+            except (TypeError, ValueError, AttributeError) as error:
+                # Raised by host code, not by lowering a value: kept, so `call`
+                # does not report a host bug as a typed-boundary rejection (weave 1.7).
+                self._host_error = error
+                raise
 
         return callback
 
@@ -409,9 +415,16 @@ class Sandbox:
             if fn is None:
                 raise SandboxError(f"{self.component_name!r} exports no function {export!r}")
             self._exports[export] = fn
+        self._host_error: BaseException | None = None
         try:
             return fn(self._store, *args)
         except (TypeError, ValueError, AttributeError) as e:
+            host = self._host_error
+            if host is not None and (e is host or e.__cause__ is host or e.__context__ is host):
+                raise SandboxError(
+                    f"a host function of {self.component_name!r}.{export} raised "
+                    f"{type(host).__name__}: {host}"
+                ) from host
             raise SandboxTypeError(
                 f"value rejected at the typed boundary of {self.component_name!r}.{export}: {e}"
             ) from e

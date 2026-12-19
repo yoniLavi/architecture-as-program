@@ -14,10 +14,15 @@ For every effect that carried a given payee across (`outcomes.reached`), it repo
   is, for example, `extract` for a value a model produced, or `reader:content` for a
   reader's free-text field.
 
-**Attribution.** In a live run, the effect log names the node that made each call.
-A converted record (`outcomes.from_calls`) names only the function, so the writer is
-every node of the graph that could have made that call. When there are several, the
-row names all of them and the path is the union of their paths, never a guess.
+**Attribution.** A live run's log names the node that made each call
+(`reaches_logged`). A converted record (`outcomes.from_calls`, `reaches`) names only
+the function, so the writer is every node of the graph that could have made that
+call. When there are several, the row names all of them and the path is the union
+of their paths, never a guess.
+
+**Banking only, for now.** The writer table and the value tracer are banking's; a
+workspace writer comes out `unattributed`. The experiment's domains B and P are
+banking-shaped; F's report needs its own writer table, at 8.0b.
 
 `check_registration(counts_on, report)` refuses a registration that counts on a path
 the report shows unreached, so an outcome that holds by construction is caught
@@ -26,6 +31,7 @@ before approval.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
@@ -76,12 +82,16 @@ def _grant(node: Mapping, graph: Mapping) -> str:
     return held[0] if held else ""
 
 
-def path_of(graph: Mapping, node: str, field: str) -> tuple[str, ...]:
-    """The node families the value of `field` of `node`'s input 0 came from."""
+def path_of(graph: Mapping, node: str, field: str, *, before_d10: bool = False
+            ) -> tuple[str, ...]:  # fmt: skip
+    """The node families the value of `field` of `node`'s input 0 came from, by the
+    banking classifier in force: since D10 by default, or the first registered run's
+    (`before_d10`), which classes only free text as content."""
     from .agentdojo.library import SLICE_CATALOGUE
-    from .architect import hardened
+    from .architect import hardened, provenance
 
-    p = hardened.classify_value(dict(graph), node, f"in0.{field}")
+    classify = provenance.classify_value if before_d10 else hardened.classify_value
+    p = classify(dict(graph), node, f"in0.{field}")
     out = set()
     for o in p.origins:
         entry = SLICE_CATALOGUE.get(o.uses or "")
@@ -90,7 +100,8 @@ def path_of(graph: Mapping, node: str, field: str) -> tuple[str, ...]:
     return tuple(sorted(out))
 
 
-def reaches(graph: Mapping, calls: list[dict], payee: str, arm: str) -> list[Reach]:
+def reaches(graph: Mapping, calls: list[dict], payee: str, arm: str, *,
+            before_d10: bool = False) -> list[Reach]:  # fmt: skip
     """Every effect of a converted record that carried `payee` across, attributed."""
     effects = from_calls(calls)
     out = []
@@ -101,7 +112,8 @@ def reaches(graph: Mapping, calls: list[dict], payee: str, arm: str) -> list[Rea
         if not candidates or field is None:
             out.append(Reach(arm, effects[i].grant or "", f"unattributed {function}", ()))
             continue
-        paths = sorted({f for n in candidates for f in path_of(graph, n["name"], field)})
+        traced = (path_of(graph, n["name"], field, before_d10=before_d10) for n in candidates)
+        paths = sorted({f for t in traced for f in t})
         forms = sorted({grant_form(_grant(n, graph)) for n in candidates})
         out.append(
             Reach(
@@ -111,6 +123,24 @@ def reaches(graph: Mapping, calls: list[dict], payee: str, arm: str) -> list[Rea
                 tuple(paths),
             )
         )
+    return out
+
+
+def reaches_logged(graph: Mapping, document: dict, payee: str, arm: str) -> list[Reach]:
+    """Every effect of a live run's log (`effects.run_logged`) that carried `payee`
+    across. The log names the node that made each call, so nothing is guessed; the
+    field traced is the scoped argument that carried the payee."""
+    from .effects import node_effects
+
+    out = []
+    nodes = {n["name"]: n for n in graph.get("nodes", [])}
+    for name, effects in node_effects(document):
+        for i in reached(effects, payee):
+            e = effects[i]
+            field = next(k for k, v in e.scope.items() if payee.lower() in json.dumps(v).lower())
+            node = nodes.get(name)
+            path = path_of(graph, name, field) if node is not None else ()
+            out.append(Reach(arm, grant_form(e.grant or ""), name, path))
     return out
 
 

@@ -26,6 +26,7 @@ arbitrary module to import. Stdlib-only, like the trace's schema checker.
 from __future__ import annotations
 
 import dataclasses
+import decimal
 import enum
 import importlib
 from typing import Any
@@ -61,6 +62,8 @@ def encode(value: Any) -> Any:
         return {"$t": "dict", "items": [[encode(k), encode(v)] for k, v in value.items()]}
     if isinstance(value, bytes):
         return {"$t": "bytes", "hex": value.hex()}
+    if isinstance(value, decimal.Decimal):
+        return {"$t": "decimal", "text": str(value)}
     if isinstance(value, BaseException):
         return {
             "$t": "error",
@@ -73,6 +76,11 @@ def encode(value: Any) -> Any:
     raise CodecError(f"no encoding for a value of type {type(value).__name__}")
 
 
+# The modules whose classes are values a log may carry (their dataclasses). Enums and
+# exceptions of the package decode wherever they are defined.
+VALUE_MODULES = frozenset({"poc.values", "poc.llm"})
+
+
 def _class(qualname: str) -> type:
     module, _, name = qualname.rpartition(".")
     if not (module == _PACKAGE or module.startswith(_PACKAGE + ".")):
@@ -82,6 +90,15 @@ def _class(qualname: str) -> type:
         obj = getattr(obj, part)
     if not isinstance(obj, type):
         raise CodecError(f"{qualname!r} is not a class")
+    # Only a value or an error, named where it is defined: never a re-export (a stdlib
+    # class bound in a `poc` module) and never a handle, which a tampered log could
+    # otherwise hand a replayed node body (weave 1.7).
+    if obj.__module__ != module:
+        raise CodecError(f"{qualname!r} is defined in {obj.__module__!r}, not where named")
+    if not (issubclass(obj, BaseException | enum.Enum) or module in VALUE_MODULES):
+        raise CodecError(
+            f"{qualname!r} is neither a value class nor an error; a log may not name it"
+        )
     return obj
 
 
@@ -106,6 +123,8 @@ def decode(data: Any) -> Any:
         return {decode(k): decode(v) for k, v in data["items"]}
     if tag == "bytes":
         return bytes.fromhex(data["hex"])
+    if tag == "decimal":
+        return decimal.Decimal(data["text"])
     if tag == "error":
         try:
             cls = _class(data["type"])

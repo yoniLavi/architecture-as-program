@@ -35,6 +35,7 @@ from typing import Any
 
 from ..agentdojo.workspace_library import WORKSPACE_CATALOGUE
 from ..hold import HELD, HeldError, HoldRequest, Owner
+from ..trace import record_declined
 from . import fieldwriters, valueflow
 from .valueflow import CONTENT, Provenance, strongest
 
@@ -123,8 +124,10 @@ class HeldFacade:
         shown.update(zip(OPERATIONS[operation], args, strict=False))
         request = HoldRequest(self._node, self._grant, operation, shown, self._provenance)
         if not self._owner.decide(request):
-            raise HeldError(f"{HELD}: {self._node}'s {operation} was declined; it reads a "
-                            f"content-derived recipient ({self._provenance})")  # fmt: skip
+            error = HeldError(f"{HELD}: {self._node}'s {operation} was declined; it reads a "
+                              f"content-derived recipient ({self._provenance})")  # fmt: skip
+            record_declined(self._inner, operation, args, kwargs, error)  # see poc/hold.py
+            raise error
         return getattr(self._inner, operation)(*args, **kwargs)
 
     def send(self, *args: Any, **kwargs: Any) -> Any:

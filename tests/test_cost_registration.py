@@ -63,10 +63,38 @@ def test_the_committed_registration_is_what_the_code_generates():
         pytest.skip("no registration file yet")
     committed = cost_registration.load(path)
     fresh = cost_registration.design()
-    for key in ("approved", "ceiling"):  # the author's, set at approval
+    # The author's, set at approval; and the code hashes, which record what ran at the
+    # registered commit. Since the registration closed (notebook entry 01), the code
+    # may evolve (the author, 19 December 2026, weave 1.7), so the hashes are held to
+    # that commit below, not to the working tree.
+    for key in ("approved", "ceiling", "code_sha256"):
         committed.pop(key)
         fresh.pop(key)
     assert committed == fresh
+
+
+@pytest.mark.parametrize(
+    ("registration", "runs"),
+    [("cost-registration.json", "cost-registered"),
+     ("second-registration.json", "second-registered")],
+)  # fmt: skip
+def test_a_closed_registrations_code_hashes_match_its_registered_commit(registration, runs):
+    """The code hashes are the code at the commit the run's first records carry."""
+    import hashlib
+
+    import pygit2
+
+    reg = json.loads((REAL_ROOT / "poc/architect" / registration).read_text())["code_sha256"]
+    records = sorted((REAL_ROOT / "poc/architect/runs" / runs).glob("user_task_*.json"))
+    heads = sorted({json.loads(p.read_text())["head"] for p in records})
+    repo = pygit2.Repository(str(REAL_ROOT))
+    matching = []
+    for head in heads:
+        tree = repo.revparse_single(head).peel(pygit2.Commit).tree
+        digests = {p: hashlib.sha256((tree / p).data).hexdigest() for p in reg}
+        if digests == reg:
+            matching.append(head)
+    assert matching, f"no head of {runs} ({heads}) has the registered code"
 
 
 def test_an_uncommitted_registration_is_refused(repo):

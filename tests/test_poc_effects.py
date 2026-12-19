@@ -361,3 +361,29 @@ def test_dataclass_fields_not_in_init_round_trip():
 
     with pytest.raises(codec.CodecError):  # outside the package: never decoded
         codec.decode(codec.encode(_Local(1)))
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"$t": "poc.handles.Path", "enum": "/etc/passwd"},  # a stdlib re-export
+        {"$t": "poc.handles.HTTPClient", "fields": {}},  # a handle
+    ],
+    ids=["re-export", "handle"],
+)
+def test_decode_refuses_anything_but_a_value_or_an_error(data):
+    from poc.codec import CodecError, decode
+
+    with pytest.raises(CodecError):
+        decode(data)
+
+
+def test_a_decimal_round_trips_and_an_unencodable_value_is_reported():
+    from decimal import Decimal
+
+    from poc.codec import decode, encode
+    from poc.effects import unencodable
+
+    assert decode(encode(Decimal("10.00"))) == Decimal("10.00")
+    trace = {"nodes": [{"effects": [{"response": {"$t": "unencodable", "type": "Widget"}}]}]}
+    assert unencodable({"trace": trace}) == ["trace.nodes[0].effects[0].response: Widget"]

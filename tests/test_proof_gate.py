@@ -98,3 +98,20 @@ def test_a_forbidden_construct_is_refused_by_the_scan(tmp_path):
 def test_a_changed_statement_is_refused(tmp_path):
     out = _gate(tmp_path, CORRECT, statement="def Statements.add_zero_spec : Prop := True\n")
     assert "REFUSED: a pinned statement or code file changed" in out
+
+
+def test_a_proof_that_writes_outside_the_build_is_refused(tmp_path):
+    """The author approved this fixture (19 December 2026, weave 1.7): a proof file
+    whose build-time command writes a file outside the build directory, here into
+    the test's own temporary directory. The sandbox denies the write and the gate
+    refuses the proof. `IO.` is written `open IO` so the text scan does not stop it
+    first: the layer under test is the sandbox."""
+    target = tmp_path / "outside-the-build.txt"
+    proof = (
+        "import Statements\nimport Lean\nopen Lean Elab Command\nopen IO\n"
+        f'elab "touch" : command => do FS.writeFile "{target}" "x"\n'
+        "touch\n" + CORRECT.removeprefix("import Statements\n")
+    )
+    out = _gate(tmp_path, proof)
+    assert not target.exists()
+    assert "REFUSED: the proofs do not build (in the sandbox)" in out
