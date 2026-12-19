@@ -33,12 +33,19 @@ The implication check SHALL be fuzzed against the contract evaluator for every v
 - **THEN** the fuzz test fails
 
 ### Requirement: A contract can relate a node's output to its input
-The contract vocabulary SHALL gain one relational atom form, path equality between an output path, or in a generated statement an effect's argument path (`sent.f`), and an input path (`out.f == in0.g`). The implication check SHALL carry a guarantee across a node that states it, deciding equalities by union-find over paths, still without a solver.
-
-#### Scenario: A pass-through node carries a bound
-- **WHEN** a producer ensures `len(question) <= 512`, a pass-through node ensures `query.question == in0.question`, and the next consumer requires `len(query.question) <= 512`
-- **THEN** that consumer's edge is reported as discharged
+The contract vocabulary SHALL gain one relational atom form, path equality between an output path, or in a generated statement an effect's argument path (`sent.f`), and an input path (`out.f == in0.g`), in the evaluator and the parser on both tiers; a relation beyond path equality SHALL be refused at parse.
 
 #### Scenario: A payment bound to the bill's value
 - **WHEN** a payment node's contract states `sent.recipient == in0.recipient`
 - **THEN** the gate's generated statement says that every payment the body attempts goes to its input's recipient, for every model reply, and claims nothing about whether that input is right
+
+#### Scenario: A relation beyond path equality
+- **WHEN** a contract states `out.amount == in0.amount + 1`
+- **THEN** parsing refuses it as outside the vocabulary
+
+### Requirement: The implication check carries a guarantee across a node
+The implication check SHALL carry a guarantee across a node whose contract states a path equality, deciding equalities by union-find over paths, still without a solver.
+
+#### Scenario: A pass-through node carries a bound
+- **WHEN** a producer ensures `len(question) <= 512`, a pass-through node ensures `query.question == in0.question`, and the next consumer requires `len(query.question) <= 512`
+- **THEN** that consumer's edge is reported as discharged

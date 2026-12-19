@@ -1,6 +1,7 @@
 # The experiment, designed before the build (task 0.2)
 
-> **Status: draft, not approved** (19 December 2026). This is a model-free design, with no
+> **Status: approved by the author, 19 December 2026** (task 0.2; design D18), each
+> decision below on its recommended option. This is a model-free design, with no
 > registration yet. It is written to the depth of AGENTS.md's falsifiability step: every
 > outcome below has a model-free case in which it comes out the other way, or is labelled
 > as holding by construction. Revised the same day after task 0.2's two read-only
@@ -348,9 +349,12 @@ usage ceiling. No paid API.
 - **The pipeline.** The design's "Against Paper 1" row for graph-diff review, and the
   proposal's strand 7, become conditional on 7.2.
 
-All of this is done when the author approves this design.
+Done on the author's approval (19 December 2026): the split and the 3.4 amendment are in
+the change; the moves are made at 8.2.
 
 ## Decisions for the author
+
+*All four decided on 19 December 2026 as recommended (design D18).*
 
 1. **F-scope:** add customer-support's five subjects to D14's feed-triage graph.
 2. **F-models:** readers read F's P0 bodies, and O5 pairs bodies on F's proved nodes; or

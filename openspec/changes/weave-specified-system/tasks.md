@@ -92,7 +92,7 @@ recorded here, before the next strand leans on it.
     4. A spent bound grant stays a `CapabilityError` (D17; B2.1 amended).
     5. In-session proof writing needs no go and is never evidence (D5): "I don't want to
        be a blocker in any loop".
-- [ ] 0.2 **Design the experiment before the build** (design D1, D6, D7, D14). Write
+- [x] 0.2 **Design the experiment before the build** (design D1, D6, D7, D14). Write
   `experiment.md` in this change: the domain or domains, the defect corpus (seeded defects
   by class, and how agent-written ones are drawn), the code readers and what they are
   shown, the primary outcome (coverage) and the differential measure, with what D14 leaves
@@ -163,6 +163,12 @@ recorded here, before the next strand leans on it.
       expected to miss a skipped payment.
     *Departures from D14, put to the author:* F extended to customer-support; F no longer
     model-free (readers on P0 bodies, O5's developer trials).
+  - **Approved by the author, 19 December 2026** (questions tool), each on its recommended
+    option (design D18): F is feed-triage plus customer-support (14 subjects); readers and
+    O5's developer trials run in F; the registered prediction is a coverage threshold c on
+    B, proposed at 0.5 and fixed at 8.1; the strands kept and deferred as in
+    `experiment.md`. **Deferred** (marked below, their deltas moved at 8.2): B1.2, B2.2,
+    B2.3; C1.1–C1.3, 3.5 and the atom's implication half; P2.3; 6.1, 6.2, 6.4; 7.2.
 - [x] 0.3 `add-lab-notebook` is implemented and archived before any edit outside
   `openspec/` and `docs/` (revised twice on 18 December 2026: first the author folded the
   draft Paper 5 into this change's paper, then decided that an experiment closes with a
@@ -220,18 +226,18 @@ recorded here, before the next strand leans on it.
   their kinds. A smaller budget is assignable to a larger one; a budget is never
   assignable to an unbudgeted handle's slot. Verify: parser tests, and `dist/grammar.md`
   regenerated.
-- [ ] B1.2 Validator: a budget that widens at composition is rejected, in the same class
-  as a widening scope. Verify: a corpus case pinned to that reason class.
+- [ ] ~~B1.2~~ Validator: a budget that widens at composition is rejected, in the same class
+  as a widening scope. Verify: a corpus case pinned to that reason class. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] B2.1 `BudgetExhausted`, a sibling of `CapabilityError`, never its subclass. The
   `uses` counter is reclassified to raise it. Verify: a test that a spent `uses` is not
   caught by `except CapabilityError`. *(Amended by design D17: an unbound `uses` only. A
   spent bound grant keeps raising `CapabilityError`, with a test that a bind's second
   payment is still counted as a refusal, and the former grants paper's figure pin green.)*
-- [ ] B2.2 Backend meters for `Calls` and `Tokens`, shared down the routing chain (a
+- [ ] ~~B2.2~~ Backend meters for `Calls` and `Tokens`, shared down the routing chain (a
   child's meter draws on its parent's), on both tiers. Verify: a two-level composition in
-  which the child exhausts the parent's meter.
-- [ ] B2.3 `Requests` on `HTTPClient` and `Bytes` on `StateHandle`, metered at the
-  crossing. Verify: one test per kind, on both tiers.
+  which the child exhausts the parent's meter. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
+- [ ] ~~B2.3~~ `Requests` on `HTTPClient` and `Bytes` on `StateHandle`, metered at the
+  crossing. Verify: one test per kind, on both tiers. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] B3.1 `engine_config()` gains fuel and epoch interruption. A node's `budget`
   annotation sets fuel, memory and a deadline. Verify:
   - S1's runaway guest is stopped and classed `Fuel`;
@@ -246,25 +252,30 @@ recorded here, before the next strand leans on it.
 
 ## 3. Contract composition (was `add-contract-composition-check`)
 
-- [ ] C1.1 Port the implication check from `spikes/specified-architecture/s2/implication.py`
-  into `scripts/`, stdlib-only. Verify: the spike's 25 tests, moved to `tests/`, pass.
-- [ ] C1.2 Wire it into the validator as warnings, with contradicted and vacuous edges as
+- [ ] ~~C1.1~~ Port the implication check from `spikes/specified-architecture/s2/implication.py`
+  into `scripts/`, stdlib-only. Verify: the spike's 25 tests, moved to `tests/`, pass. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
+- [ ] ~~C1.2~~ Wire it into the validator as warnings, with contradicted and vacuous edges as
   errors. Verify:
   - a corpus case pinned to the contradicted reason class;
-  - the canonical graphs still validate, their warnings listed.
-- [ ] C1.3 Fuzz every verdict class against `poc.contracts`' evaluator, with the widened
+  - the canonical graphs still validate, their warnings listed. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
+- [ ] ~~C1.3~~ Fuzz every verdict class against `poc.contracts`' evaluator, with the widened
   value set. Fix or pin `x >= 0 ⇒ len(x) >= 0`. Verify: the fuzz fails if any verdict is
   made unsound by hand. *(Note: the fuzz starts from a fixed seed corpus with one case per
-  verdict class, so a hand-made unsoundness in any class is sampled.)*
+  verdict class, so a hand-made unsoundness in any class is sampled.)* *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] 3.4 The relational atom: `out.f == in0.g` in `poc/contracts.py`'s closed vocabulary
   (evaluator and parser), and in the implication check by union-find over paths, no
   solver. Verify: S2's `ModerateContent.ok → FetchContext` edge becomes discharged once
   the pass-through node states the equality; the fuzz of C1.3 covers the new form; a form
-  beyond path equality is refused at parse.
-- [ ] 3.5 A discharged edge keeps its run-time check (the contract-composition
+  beyond path equality is refused at parse. *(Amended by task 0.2, design D18: only the
+  evaluator and parser half is built here. Verify instead: the atom evaluates on both
+  tiers' values, a writer's `sent.recipient == in0.recipient` holds of the reference body
+  and fails for a body paying another recipient, and a form beyond path equality is
+  refused at parse. The implication half, and the original Verify, are deferred with
+  C1.x.)*
+- [ ] ~~3.5~~ A discharged edge keeps its run-time check (the contract-composition
   requirement, extended to proofs by D9), and the vacuous class is pinned beside the
   contradicted one. Verify: a test fails if a discharged edge's run-time check is removed;
-  a corpus case pinned to the vacuous reason class.
+  a corpus case pinned to the vacuous reason class. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] C2.1 `tests/test_paper2_figures_pinned.py` green; `AGENTS.md` updated. *(Note: Papers
   3, 4 and 5's figure pins too, since the vocabulary, trace and parser change under
   them.)*
@@ -312,9 +323,9 @@ recorded here, before the next strand leans on it.
   - `tests/test_paper2_figures_pinned.py` stays green.
 - [ ] P2.2 Prove the generated statements for the three nodes, `respond`'s tool-scope
   clause included. Verify: the gate accepts them.
-- [ ] P2.3 Call bounds: the proved bound narrows the node's `Calls` budget (needs
+- [ ] ~~P2.3~~ Call bounds: the proved bound narrows the node's `Calls` budget (needs
   `add-resource-budgets`, now strand 2). Verify: a test that a declared budget larger than the proved
-  bound is narrowed, and a smaller one is kept.
+  bound is narrowed, and a smaller one is kept. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] 5.1 Receipts: per node, its generated statements, what is proven, what is checked,
   and what is assumed (the trusted base named in the claim, `rustc` and `wit-bindgen`
   included, and any unproved shell), rendered from the gate's audit. Verify: a node with
@@ -338,18 +349,18 @@ recorded here, before the next strand leans on it.
   change that. Verify: the entry names the version read and the date.
 - [ ] 5.9 Verify the strand (two subagents).
 
-## 6. Reflection for developer agents (only if task 0.2 keeps it)
+## 6. Reflection for developer agents (deferred by task 0.2, except 6.3)
 
-- [ ] 6.1 The generator: graph JSON and WIT to a per-node Rust module (signature, contract
+- [ ] ~~6.1~~ The generator: graph JSON and WIT to a per-node Rust module (signature, contract
   with typed predicate checks, granted interfaces, budget, trust labels); no
   handle-producing API. Verify: byte-identical regeneration; a test fails if the module
-  exposes a function returning a handle.
-- [ ] 6.2 Port one hand-written body to use it. Verify: same imports as the original;
-  contract and differential checks agree.
+  exposes a function returning a handle. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
+- [ ] ~~6.2~~ Port one hand-written body to use it. Verify: same imports as the original;
+  contract and differential checks agree. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] 6.3 The Blood watch entry in `docs/PRIOR-ART.md` (from `try-agent-language-experiments`
   1.1–1.2): announced versus verified, and the three checks, or "not yet public" with the
   date. Done whether or not the strand is kept.
-- [ ] 6.4 Verify the strand (two subagents).
+- [ ] ~~6.4~~ Verify the strand (two subagents). *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 
 ## 7. The pipeline end to end
 
@@ -357,10 +368,10 @@ recorded here, before the next strand leans on it.
   module, if built), it returns a body and a proof; the gate checks body, proof and
   budget; a refusal returns as the gate's reason. Verify: model-free, with stand-in
   developers that return a good, a widening and an unproved body.
-- [ ] 7.2 Escalation as a graph change: a developer's request for authority becomes a
+- [ ] ~~7.2~~ Escalation as a graph change: a developer's request for authority becomes a
   graph edit that goes back through the formal review and the reviewer, shown as a graph
   diff with the receipts it changes. Verify: no path gives a body authority its node's
-  clause does not name; the diff lists every changed grant, statement and receipt.
+  clause does not name; the diff lists every changed grant, statement and receipt. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] 7.3 Verify the strand, and the whole system, with two subagents.
 
 ## 8. The experiment

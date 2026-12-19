@@ -132,7 +132,7 @@ Note A, contract incompleteness). How the strands sit against Paper 1, using Pap
 | Property-based testing of the type system, "fuzzing of the wiring checker" (Technical Note A) | Not attempted | Strand 4 (4.3) |
 | Boundary event log, replay (Phase 2, "time") | Not attempted | Strand 1: replay from the effect log. Time-travel debugging is not built |
 | Graduated migration: opaque nodes first | Partial | Receipts: an unproved node says so |
-| Graph-diff review | Visual editor: not attempted | Strand 7: an escalation is shown as a graph diff with receipts. No editor |
+| Graph-diff review | Visual editor: not attempted | Strand 7's 7.2, **deferred by task 0.2** (D18): if built, an escalation is shown as a graph diff with receipts. No editor |
 | Compilation preserves the capability signature (Phase 3) | Partial | Unchanged: the derivation gate. A proof of it is out of scope; the compiler is trusted base |
 | User-level authorisation (principals) | Not attempted | **Out of scope** (open question 5, D15) |
 | Time as a structural dimension, FRP semantics | — | **Out of scope**: the graphs run once per activation |
@@ -266,3 +266,22 @@ further review). B2.1, merged from before value-bound grants existed, reclassifi
 payment is a security refusal, counted as one by every harness and by the former grants paper. So a
 spent bound grant keeps raising `CapabilityError`; only metered budgets (`Calls`,
 `Tokens`, `Requests`, `Bytes`, and an unbound `uses`) raise `BudgetExhausted`.
+
+**D18. The experiment's design, and what it keeps** (task 0.2; the author, 19 December
+2026, with the questions tool, each on the recommended option). `experiment.md` holds the
+design:
+- **Primary outcome.** Seeded coverage on banking (B): `cargo-mutants` over the reference
+  bodies, each observable mutant classed mechanically as stated, statable but not stated,
+  or not statable. The registered prediction is a coverage threshold c, proposed at 0.5
+  and fixed at 8.1 before any B or F computation, with a prompt-only sensitivity version
+  and a breakdown by field family beside it.
+- **The second domain F**, refining D7 and D14: Paper 3's feed-triage *and*
+  customer-support graphs (14 subjects), with Paper 3's committed P0 iteration-1 bodies.
+  F is not model-free: Claude readers read those bodies, and O5 pairs developer-agent
+  proofs on F's proved nodes. No model call writes an F body.
+- **Kept**, beyond instrumentation and provenance (D1): B1.1, B2.1, B3.1–B3.3; the
+  relational atom's evaluator and parser, C2.1 and 3.9; P1.2, P2.1–P2.2 and 5.1–5.4; 7.1
+  and 7.3.
+- **Deferred** (no outcome uses them; their deltas are moved at 8.2): B1.2, B2.2–B2.3;
+  C1.1–C1.3, 3.5, and the implication half of the atom, split into its own requirement;
+  P2.3; 6.1, 6.2 and 6.4; 7.2. 3.4's Verify is amended to the half that is built.

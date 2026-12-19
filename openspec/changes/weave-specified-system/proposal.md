@@ -113,12 +113,13 @@ Then seven strands, built in this order, each verified before the next leans on 
      property exposes a trusted-base fault (design D9).
    google/anneal is not tried; a watch entry records what would change that (design D12).
 6. **Reflection for developer agents** (the useful part of `try-agent-language-experiments`),
-   kept only if task 0.2 needs it: a per-node module generated from the graph, describing
+   kept only if task 0.2 needs it (it did not: deferred, design D18): a per-node module generated from the graph, describing
    authority and never granting it.
 7. **The pipeline end to end**: architect writes the graph; a developer agent writes the
    body and its proof against the generated statements; the gate checks body, proof and
    budget; escalation is a change to the graph, which goes back through review, shown to
-   the reviewer as a graph diff with its receipts.
+   the reviewer as a graph diff with its receipts (escalation deferred by task 0.2, design
+   D18; the developer step is kept).
 
 Then **the one experiment**, as designed at 0.2 and held to AGENTS.md's five
 pre-registration steps.
