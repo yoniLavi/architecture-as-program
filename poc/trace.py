@@ -28,8 +28,16 @@ Three design commitments, each load-bearing:
 
   What the call layer is not: sufficient for replay. Durable-execution systems that
   replay (Golem journals calls at a component's WIT boundary) also record
-  argument and return *values*, which nothing here captures. This layer is the
-  ordering and multiplicity replay would need, not the data.
+  argument and return *values*. The third layer below does.
+
+* **The effect log carries values** (weave strand 1, design D19). An `Effect` is
+  either a *call*, one method call through a node's recording proxy with its
+  arguments by name, its response and its outcome, or a *model* entry, one
+  request to a model and its reply. Values are encoded as they cross
+  (`poc/codec.py`), so a later mutation cannot rewrite the log. This is what a
+  replay serves from (`poc/effects.py`) and what an experiment's counters are
+  computed from. Like the call layer, it is confined-tier-authoritative and
+  host-tier-advisory.
 
 * **Determinism by construction.** No wall-clock timestamps, no randomness in any
   structural field. Crossings are emitted in a sorted order, so two runs of the
@@ -49,10 +57,14 @@ everything else there — that is a property of the host tier, not of this trace
 
 from __future__ import annotations
 
+import contextvars
+import inspect
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
+from . import codec
 from .values import Untrusted, Variant
 
 # The two points of the trust lattice, at the value level. A value is `untrusted`
@@ -137,6 +149,125 @@ class Call:
         }
 
 
+# The outcome of a call, from the class of what it raised (by MRO name, so this
+# module imports none of the handle modules). Checked in order: a hold is a
+# refusal too, so it is tested first.
+CROSSED = "crossed"
+HELD = "held"
+REFUSED = "refused"
+BUDGET = "budget"
+ERROR = "error"
+OUTCOMES = (CROSSED, HELD, REFUSED, BUDGET, ERROR)
+_OUTCOME_BY_CLASS = (
+    ("HeldError", HELD),
+    ("BudgetExhausted", BUDGET),
+    ("CapabilityError", REFUSED),
+)
+
+# The arguments a grant's scope constrains, by capability kind (the head of the
+# grant's type). "*" is every named argument. A kind with no entry constrains no
+# argument value: its scope is the instance itself (a channel, a model, a table).
+# `tests/test_poc_effects.py` holds every kind the grammar knows to an entry here
+# or to the list of kinds with none, so a new kind cannot be silently unnamed.
+SCOPE_ARGS: dict[str, tuple[str, ...] | str] = {
+    "Payments": ("recipient", "amount"),
+    "ScheduledPayments": "*",
+    "UserProfile": "*",
+    "HTTPClient": ("url",),
+    "StateHandle": ("key",),
+    "DBHandle": ("key", "record", "value"),
+    "Email": ("recipients", "cc", "bcc"),
+    "Calendar": ("participants",),
+    "FileShare": ("file_id", "email", "permission"),
+    "DriveWrite": ("file_id", "filename"),
+}
+UNSCOPED_KINDS = frozenset(
+    {"LLMClient", "ResponseChannel", "EventEmitter", "Notifier", "Clock", "Credentials"}
+)
+
+
+def kind_of(grant: str | None) -> str | None:
+    """The capability kind of a grant: the head of its type string."""
+    if not grant:
+        return None
+    return grant.split("<", 1)[0].strip()
+
+
+def outcome_of(error: BaseException | None) -> str:
+    """The outcome of a call that returned (`None`) or raised `error`."""
+    if error is None:
+        return CROSSED
+    names = {c.__name__ for c in type(error).__mro__}
+    for name, outcome in _OUTCOME_BY_CLASS:
+        if name in names:
+            return outcome
+    return ERROR
+
+
+@dataclass
+class Effect:
+    """One entry of a node's effect log (design D19). Values are held encoded.
+
+    `kind` is "call" (a method call through the node's recording proxy) or
+    "model" (one model request and its reply, made inside a call). `depth` is how
+    many calls enclosed it: a tool's lookup made inside `ToolLLM.respond` on the
+    host tier is at depth 1."""
+
+    kind: str
+    interface: str
+    instance: str
+    operation: str
+    grant: str | None = None
+    args: dict[str, Any] = field(default_factory=dict)
+    response: Any = None
+    outcome: str = CROSSED
+    depth: int = 0
+    index: int = 0
+
+    @property
+    def scope(self) -> dict[str, Any]:
+        """The arguments the grant's scope constrains, by name (encoded)."""
+        if self.kind != "call":
+            return {}
+        names = SCOPE_ARGS.get(kind_of(self.grant) or "", ())
+        if names == "*":
+            return {k: v for k, v in self.args.items() if k != "within"}
+        return {k: self.args[k] for k in names if k in self.args}
+
+    def to_dict(self) -> dict:
+        out: dict = {
+            "kind": self.kind,
+            "index": self.index,
+            "depth": self.depth,
+            "interface": self.interface,
+            "instance": self.instance,
+            "operation": self.operation,
+            "outcome": self.outcome,
+            "args": self.args,
+            "response": self.response,
+        }
+        if self.grant is not None:
+            out["grant"] = self.grant
+        if self.kind == "call":
+            out["scope"] = self.scope
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Effect:
+        return cls(
+            kind=data["kind"],
+            interface=data["interface"],
+            instance=data["instance"],
+            operation=data["operation"],
+            grant=data.get("grant"),
+            args=data.get("args", {}),
+            response=data.get("response"),
+            outcome=data["outcome"],
+            depth=data.get("depth", 0),
+            index=data.get("index", 0),
+        )
+
+
 @dataclass
 class NodeTrace:
     """One node's run: which tier ran it, the trust it received and produced, the
@@ -149,6 +280,8 @@ class NodeTrace:
     input_trust: str
     output_trust: str | None = None
     calls: list[Call] = field(default_factory=list)
+    # The effect log: calls with values, and model entries (design D19).
+    effects: list[Effect] = field(default_factory=list)
     # The principal on whose authority this node ran, and the chain of parties
     # acting on that principal's behalf — the shape of RFC 8693's `act` claim,
     # which distinguishes delegation ("B acting for A") from impersonation (B
@@ -187,12 +320,23 @@ class NodeTrace:
         """Record one capability use. The deduplicated crossing follows from it."""
         self.calls.append(Call(interface, instance, operation, len(self.calls)))
 
+    def record_effect(self, effect: Effect) -> Effect:
+        effect.index = len(self.effects)
+        self.effects.append(effect)
+        return effect
+
     def raises_trust(self) -> bool:
         """True iff this node consumed untrusted input and emitted trusted output —
         the observable signature of a trust discharge."""
         return self.input_trust == UNTRUSTED and self.output_trust == TRUSTED
 
-    def to_dict(self, *, include_timing: bool = True, include_calls: bool = True) -> dict:
+    def to_dict(
+        self,
+        *,
+        include_timing: bool = True,
+        include_calls: bool = True,
+        include_effects: bool = False,
+    ) -> dict:
         # Crossings are sorted, not emitted in encounter order: encounter order is a
         # per-tier artefact (the host and confined tiers touch handles in different
         # orders), and sorting is what makes the two tiers' traces structurally
@@ -214,15 +358,21 @@ class NodeTrace:
         # property fail for a difference that is not a defect.
         if include_calls and self.calls:
             out["calls"] = [c.to_dict() for c in self.calls]
+        # The effect log, like the call layer, differs between tiers by design and is
+        # absent from the structural form; its tier-comparable view is
+        # `poc.effects.projection`. It is opt-in, so every document emitted before it
+        # existed (Paper 2's traces, the inspector's) is unchanged.
+        if include_effects and self.effects:
+            out["effects"] = [e.to_dict() for e in self.effects]
+        flags = dict(
+            include_timing=include_timing,
+            include_calls=include_calls,
+            include_effects=include_effects,
+        )
         if self.subgraph is not None:
-            out["subgraph"] = self.subgraph.to_dict(
-                include_timing=include_timing, include_calls=include_calls
-            )
+            out["subgraph"] = self.subgraph.to_dict(**flags)
         if self.elements is not None:
-            out["elements"] = [
-                run.to_dict(include_timing=include_timing, include_calls=include_calls)
-                for run in self.elements
-            ]
+            out["elements"] = [run.to_dict(**flags) for run in self.elements]
         if include_timing and self.timing_us is not None:
             out["timing_us"] = self.timing_us
         return out
@@ -236,20 +386,31 @@ class GraphTrace:
     graph: str
     nodes: list[NodeTrace] = field(default_factory=list)
 
-    def to_dict(self, *, include_timing: bool = True, include_calls: bool = True) -> dict:
+    def to_dict(
+        self,
+        *,
+        include_timing: bool = True,
+        include_calls: bool = True,
+        include_effects: bool = False,
+    ) -> dict:
         return {
             "graph": self.graph,
             "nodes": [
-                n.to_dict(include_timing=include_timing, include_calls=include_calls)
+                n.to_dict(
+                    include_timing=include_timing,
+                    include_calls=include_calls,
+                    include_effects=include_effects,
+                )
                 for n in self.nodes
             ],
         }
 
     def structural(self) -> dict:
-        """The trace with timing and the per-call journal excluded — the form the
-        determinism test compares, the schema pins, and the two tiers must agree on.
-        What remains is the projection: interface identity and instance, deduplicated."""
-        return self.to_dict(include_timing=False, include_calls=False)
+        """The trace with timing, the per-call journal and the effect log excluded —
+        the form the determinism test compares, the schema pins, and the two tiers
+        must agree on. What remains is the projection: interface identity and
+        instance, deduplicated."""
+        return self.to_dict(include_timing=False, include_calls=False, include_effects=False)
 
     def walk(self):
         """Yield every `NodeTrace` in the run, descending into sub-graphs. Lets a
@@ -273,11 +434,93 @@ class TraceCollector:
     instant — the same assumption the capability caretaker already relies on."""
 
     def __init__(self) -> None:
-        self.current: NodeTrace | None = None
+        self._current: NodeTrace | None = None
+        # Every node made current, in the order it first was: the walk order of the
+        # run's trace, which is how a replay finds a logged node again.
+        self.sequence: list[NodeTrace] = []
+        self._seen: set[int] = set()
+
+    @property
+    def current(self) -> NodeTrace | None:
+        return self._current
+
+    @current.setter
+    def current(self, node: NodeTrace | None) -> None:
+        if node is not None and id(node) not in self._seen:
+            self._seen.add(id(node))
+            self.sequence.append(node)
+        self._current = node
+
+    def ordinal(self) -> int:
+        """The position of the current node in `sequence`."""
+        node = self._current
+        for i, seen in enumerate(self.sequence):
+            if seen is node:
+                return i
+        raise LookupError("no current node")
 
     def record(self, interface: str, instance: str, operation: str) -> None:
-        if self.current is not None:
-            self.current.record_call(interface, instance, operation)
+        if self._current is not None:
+            self._current.record_call(interface, instance, operation)
+
+
+# The call a model request is made inside, and how deep the calls nest. Set by
+# `RecordingHandle` for the duration of a proxied call; read by `record_model`.
+_ACTIVE: contextvars.ContextVar[tuple[TraceCollector, NodeTrace, Effect, int] | None] = (
+    contextvars.ContextVar("aap_active_call", default=None)
+)
+
+
+def _encoded(value: Any) -> Any:
+    try:
+        return codec.encode(value)
+    except codec.CodecError as e:
+        return {"$t": "unencodable", "type": type(value).__name__, "reason": str(e)}
+
+
+def record_model(request: Any, response: Any = None, error: BaseException | None = None) -> None:
+    """Log one model request and its reply (or the error it raised) against the
+    call it is made inside. Outside a graph run, nothing is recorded.
+
+    `args` holds the request without its prompt text, which differs between tiers
+    and is never compared (design D19); the prompt's text is still kept, under
+    `prompt`, for a reader of the log."""
+    active = _ACTIVE.get()
+    if active is None:
+        return
+    _collector, node, call, depth = active
+    args = {
+        "task": _encoded(getattr(request, "task", None)),
+        "offered_tools": _encoded(tuple(getattr(request, "offered_tools", ()) or ())),
+        "system": _encoded(getattr(request, "system", None)),
+        "prompt": _encoded(getattr(request, "prompt", None)),
+    }
+    node.record_effect(
+        Effect(
+            kind="model",
+            interface=call.interface,
+            instance=call.instance,
+            operation="generate",
+            grant=call.grant,
+            args=args,
+            response=_encoded(error if error is not None else response),
+            outcome=outcome_of(error),
+            depth=depth + 1,
+        )
+    )
+
+
+def _named_args(target: object, name: str, args: tuple, kwargs: dict) -> dict[str, Any]:
+    """`args` and `kwargs` by parameter name, where the method's signature says."""
+    try:
+        bound = inspect.signature(getattr(target, name)).bind_partial(*args, **kwargs)
+        named = dict(bound.arguments)
+        for pname, param in inspect.signature(getattr(target, name)).parameters.items():
+            if param.kind is inspect.Parameter.VAR_KEYWORD and pname in named:
+                named.update(named.pop(pname))
+        return named
+    except (TypeError, ValueError):
+        return {**{str(i): a for i, a in enumerate(args)}, **kwargs}
 
 
 class RecordingHandle:
@@ -298,13 +541,21 @@ class RecordingHandle:
     the granularity irrelevant to the structural trace — one touch or ten, the node
     crossed that instance."""
 
-    def __init__(self, target: object, interface: str, instance: str, collector: TraceCollector):
+    def __init__(
+        self,
+        target: object,
+        interface: str,
+        instance: str,
+        collector: TraceCollector,
+        grant: str | None = None,
+    ):
         # Real instance attributes, set past __getattr__ so their own lookup never
         # recurses into it (the caretaker uses the same trick).
         object.__setattr__(self, "_target", target)
         object.__setattr__(self, "_interface", interface)
         object.__setattr__(self, "_instance", instance)
         object.__setattr__(self, "_collector", collector)
+        object.__setattr__(self, "_grant", grant)
 
     def __getattr__(self, name: str):
         # Reached only for attributes not on the proxy itself — i.e. everything on
@@ -312,12 +563,49 @@ class RecordingHandle:
         # using the capability, so recording here, then forwarding, captures the
         # crossing without the node's knowledge.
         collector: TraceCollector = object.__getattribute__(self, "_collector")
-        collector.record(
-            object.__getattribute__(self, "_interface"),
-            object.__getattribute__(self, "_instance"),
-            name,
-        )
-        return getattr(object.__getattribute__(self, "_target"), name)
+        interface = object.__getattribute__(self, "_interface")
+        instance = object.__getattribute__(self, "_instance")
+        collector.record(interface, instance, name)
+        target = object.__getattribute__(self, "_target")
+        attr = getattr(target, name)
+        if not callable(attr) or isinstance(attr, type):
+            return attr
+        grant = object.__getattribute__(self, "_grant")
+
+        def logged(*args: Any, **kwargs: Any) -> Any:
+            # The effect log (design D19): this call, with its arguments by name,
+            # its response and its outcome, against the node running now. A model
+            # request made inside it is logged against it (`record_model`).
+            node = collector.current
+            if node is None:
+                return attr(*args, **kwargs)
+            outer = _ACTIVE.get()
+            depth = 0 if outer is None else outer[3] + 1
+            named = _named_args(target, name, args, kwargs)
+            effect = node.record_effect(
+                Effect(
+                    kind="call",
+                    interface=interface,
+                    instance=instance,
+                    operation=name,
+                    grant=grant,
+                    args={k: _encoded(v) for k, v in named.items()},
+                    depth=depth,
+                )
+            )
+            token = _ACTIVE.set((collector, node, effect, depth))
+            try:
+                result = attr(*args, **kwargs)
+            except BaseException as error:
+                effect.outcome = outcome_of(error)
+                effect.response = _encoded(error)
+                raise
+            finally:
+                _ACTIVE.reset(token)
+            effect.response = _encoded(result)
+            return result
+
+        return logged
 
 
 # ── Schema validation (stdlib-only, matching the repo's no-jsonschema stance) ──

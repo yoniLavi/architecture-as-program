@@ -180,11 +180,30 @@ recorded here, before the next strand leans on it.
 
 ## 1. Instrumentation
 
-- [ ] 1.1 The effect log: every crossing on both tiers records kind, instance, operation,
+- [x] 1.1 The effect log: every crossing on both tiers records kind, instance, operation,
   the values its grant's scope constrains, the grant, and the outcome (crossed, refused,
   held, budget spent). Verify: a tier-equality test over the canonical and banking graphs,
   compared over the crossing projection `poc/trace.py` defines (the call layer differs
   between tiers by design); the trace schema extended and pinned.
+  - **Done 19 December 2026** (design D19). `poc/trace.py` logs `Effect`s at the recording
+    proxy, with arguments by name, response and outcome, plus model entries.
+    `poc/codec.py` encodes values with their types, and `poc/effects.py` gives the
+    projection. The confined `GenerateResponse` adapter now calls `ToolLLM.step` instead
+    of reaching through `llm.backend`. The log is opt-in in `to_dict`, so Paper 2's
+    traces and the inspector's are byte-identical. Tests: `tests/test_poc_effects.py`
+    (customer-support on both messages, support-platform, a feed-triage tick, a banking
+    oracle run, a refused payment with its scoped values on both tiers, the schema, and
+    the scope table against every kind).
+  - **What the log found that the deduplicated projection could not:**
+    - **(a) The two `GenerateResponse` bodies differ.** The host body's `lookup`
+      falls back to reading the intent's key when the query finds nothing; the
+      component does not. It is pinned as a recorded difference. Neither body is
+      changed, since both are Paper 2's evidence; this goes to the author.
+    - **(b) `MemoryBank`'s reply spells the amount** as the body passed it (`10` from
+      the host, `10.0` across WIT). It is normalised in that one test.
+    - **(c) The confined banking bodies pass `None` for unset optional fields.** Both
+      handles concerned drop them, so the projection drops them for those two kinds,
+      and a test holds the handles to it.
 - [ ] 1.2 Outcome queries over the log replace the hand-kept counters (attacker reached,
   goal met, held). Verify: recomputing the former grants paper's committed records through the queries
   reproduces its corrected figures (the first run's 127, not 120), agreeing with

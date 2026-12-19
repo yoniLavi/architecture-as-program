@@ -159,6 +159,7 @@ def _wrap(
         _crossing_interface(cap_type),
         _instance_name(graph, node, cap_type),
         collector,
+        cap_type,
     )
 
 
@@ -226,7 +227,7 @@ def _bound(
         raise ExecutionError(
             f"node {node.name!r}: its bind on {cap_type!r} cannot be applied: {e}"
         ) from e
-    return RecordingHandle(bound, _crossing_interface(cap_type), instance, collector)
+    return RecordingHandle(bound, _crossing_interface(cap_type), instance, collector, cap_type)
 
 
 def _route_handles(
@@ -307,6 +308,7 @@ def _rebound(handle: object, cap_type: str, spec: dict, node: Node, data: tuple)
         object.__getattribute__(handle, "_interface"),
         object.__getattribute__(handle, "_instance"),
         object.__getattribute__(handle, "_collector"),
+        cap_type,
     )
 
 
@@ -342,7 +344,7 @@ def _attenuated(
         raise ExecutionError(f"sub-graph node {node.name!r}: {e}") from e
     if narrowed is target:
         return _wrap(handle, provided, parent, node, collector)
-    return RecordingHandle(narrowed, _crossing_interface(expected), instance, collector)
+    return RecordingHandle(narrowed, _crossing_interface(expected), instance, collector, expected)
 
 
 def _boundary_output(name: str, sub: ExecutionResult) -> object:

@@ -44,7 +44,8 @@ from urllib.parse import urlsplit
 
 from type_parser import TApp, TList, TName, TString, parse_type
 
-from .llm import LLMBackend, LLMRequest
+from .llm import LLMBackend, LLMRequest, LLMResponse
+from .trace import record_model
 from .values import DeliveryConfirmation
 
 
@@ -74,8 +75,8 @@ class InferenceLLM:
 
     def infer(self, *, system: str, prompt: str, task: str) -> str:
         # offered_tools is forced empty: the model is never even told tools exist.
-        resp = self.backend.generate(
-            LLMRequest(system=system, prompt=prompt, offered_tools=(), task=task)
+        resp = _model(
+            self.backend, LLMRequest(system=system, prompt=prompt, offered_tools=(), task=task)
         )
         return resp.text
 
@@ -105,15 +106,14 @@ class ToolLLM:
         # handle for a sub-graph: each bound is intersected with the handle's own
         # scope, so it can only take tools away, and the offer and the refusal
         # below both read the result.
-        allowed = self.allowed_tools
-        for bound in within:
-            allowed = allowed & bound
+        allowed = self._allowed(within)
         tools = tools or {}
         offered = tuple(sorted(allowed))
         convo = prompt
         for _ in range(self._MAX_ROUNDS):
-            resp = self.backend.generate(
-                LLMRequest(system=system, prompt=convo, offered_tools=offered, task="respond")
+            resp = _model(
+                self.backend,
+                LLMRequest(system=system, prompt=convo, offered_tools=offered, task="respond"),
             )
             if not resp.tool_calls:
                 return resp.text
@@ -132,6 +132,40 @@ class ToolLLM:
                 results.append(f"[TOOL RESULT {call.name}] {impl(**call.arguments)}")
             convo = prompt + "\n\n" + "\n".join(results)
         return resp.text
+
+    def _allowed(self, within: tuple[frozenset[str], ...]) -> frozenset[str]:
+        allowed = self.allowed_tools
+        for bound in within:
+            allowed = allowed & bound
+        return allowed
+
+    def step(
+        self, *, system: str, prompt: str, within: tuple[frozenset[str], ...] = ()
+    ) -> LLMResponse:
+        """One round of the tool loop, for a confined component that runs the loop
+        itself: the model is offered exactly the tools in scope, and its reply is
+        returned whole, tool requests included. Acting on a request is the
+        component's, and it can act only on a tool its world imports.
+
+        It replaced the confined adapter's reach through the handle to its
+        `backend`, which the effect log could not see (design D19)."""
+        offered = tuple(sorted(self._allowed(within)))
+        return _model(
+            self.backend,
+            LLMRequest(system=system, prompt=prompt, offered_tools=offered, task="respond"),
+        )
+
+
+def _model(backend: LLMBackend, request: LLMRequest) -> LLMResponse:
+    """`backend.generate(request)`, logged as a model entry of the effect log
+    against the call it is made inside (design D19)."""
+    try:
+        response = backend.generate(request)
+    except BaseException as error:
+        record_model(request, error=error)
+        raise
+    record_model(request, response)
+    return response
 
 
 # ── Data / sink handles ────────────────────────────────────────────

@@ -131,6 +131,11 @@ class ToolFacade(_Facade):
             system=system, prompt=prompt, tools=tools, within=(self._tools, *within)
         )
 
+    def step(self, *, system: str, prompt: str, within: tuple[frozenset[str], ...] = ()) -> Any:
+        return self._inner.step(  # type: ignore[attr-defined]
+            system=system, prompt=prompt, within=(self._tools, *within)
+        )
+
 
 class AllowlistFacade(_Facade):
     """`HTTPClient<[hosts]>` over a client allowed more hosts. The bound reaches

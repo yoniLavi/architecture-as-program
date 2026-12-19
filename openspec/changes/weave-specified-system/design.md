@@ -285,3 +285,31 @@ design:
 - **Deferred** (no outcome uses them; their deltas are moved at 8.2): B1.2, B2.2–B2.3;
   C1.1–C1.3, 3.5, and the implication half of the atom, split into its own requirement;
   P2.3; 6.1, 6.2 and 6.4; 7.2. 3.4's Verify is amended to the half that is built.
+
+**D19. Where the effect log records** (strand 1, 1.1; an implementation decision, not put
+to the author). Two kinds of entry, in one stream per node:
+- **A call:** every method call through a node's recording proxy (`RecordingHandle`), on
+  either tier, with its interface, instance, grant, operation, arguments by name,
+  response, and outcome. The outcome is `crossed`, `held` (`HeldError`), `refused`
+  (`CapabilityError`), `budget` (`BudgetExhausted`, from B2.1) or `error`. The proxy
+  already sits outside every facade, bind and caretaker, so a refusal by any of them is
+  observed as an outcome.
+- **A model entry:** every request to a model and its reply, recorded where a handle
+  calls its backend (three sites). Each is attributed to the call it happens inside.
+
+**The tier projection.** The host tier's `ToolLLM.respond` is one call that loops inside
+the handle; the confined tier's component loops itself and makes one `generate` call per
+round. So model-handle calls are excluded from the comparison across tiers, and their
+content is compared through the model entries instead: task, offered tools and reply,
+never prompt text. Every other call is compared by interface, instance, operation, the
+values its scope constrains, and outcome.
+
+**Replay.**
+- **Non-model handles** are replaced by replay targets that serve each logged response, or
+  raise the logged refusal, in order.
+- **Model handles** are rebuilt over a backend that serves the logged replies, so their
+  own scope checks run again.
+- **Divergence.** A call or reply the log does not hold, or whose operation or arguments
+  differ, is a divergence named by node, interface, instance and operation. That includes
+  reaching through a handle to a field, which the confined `GenerateResponse` adapter did
+  (`llm.backend`). It now calls a handle method instead.

@@ -35,7 +35,6 @@ from ..handles import (
     ResponseChannel,
     ToolLLM,
 )
-from ..llm import LLMRequest
 from ..values import (
     AgentResponse,
     ConversationContext,
@@ -132,14 +131,7 @@ def generate_response_sandbox(ctx: ConversationContext, llm: ToolLLM, db: ReadDB
         # Offer only the tools this handle's scope permits, exactly as the host
         # tier does. Whatever the model then requests, the component can only act
         # on a tool it has an import for.
-        resp = llm.backend.generate(
-            LLMRequest(
-                system=system,
-                prompt=prompt,
-                offered_tools=tuple(sorted(llm.allowed_tools)),
-                task="respond",
-            )
-        )
+        resp = llm.step(system=system, prompt=prompt)
         if resp.tool_calls:
             call = resp.tool_calls[0]
             query = str(call.arguments.get("query", "")) if call.arguments else ""
