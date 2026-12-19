@@ -130,6 +130,6 @@ What it cannot see:
 
 ## Entries
 
-| Entry | Records | Closes |
-|---|---|---|
-| [`01-grants/`](01-grants/) | Value-bound grants, payee and value provenance: the former grants paper, recovered from the tag `paper-5-before-fold` | `poc/architect/cost-registration.json`, `poc/architect/second-registration.json` |
+| Entry | Records | Closes | Status |
+|---|---|---|---|
+| [`01-grants/`](01-grants/) | Value-bound grants, payee and value provenance: the former grants paper, recovered from the tag `paper-5-before-fold` | `poc/architect/cost-registration.json`, `poc/architect/second-registration.json` | closed 19 December 2026 |

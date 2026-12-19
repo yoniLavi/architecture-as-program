@@ -196,7 +196,7 @@
 
 ## 5. Close
 
-- [ ] 5.1 Two read-only subagents verify the whole change before the archive
+- [x] 5.1 Two read-only subagents verify the whole change before the archive
   (conformance and adversarial). Findings, and what was done about each, are recorded
   here; any that changes a claim or the design goes to the author.
   *Run 19 December 2026, briefed with the change and the code. Conformance found nothing
@@ -251,10 +251,15 @@
      entry once a registration's run is done. **The author, 19 December 2026: reword
      8.1**; the check stays as it is. 8.1 now says the check requires an entry to name
      the registration, and that closing is the entry's own act, which no check forces.
-- [ ] 5.1a Close entry 01 (the author's answer, 19 December 2026): in its own commit
+- [x] 5.1a Close entry 01 (the author's answer, 19 December 2026): in its own commit
   after 5.1's fixes, add `closed` to `notebook/01-grants/entry.json` naming the commit
   that holds its final text, with the date and the artifact hashes
   (`check-notebook.py --hashes 01-grants`). Verify: the check reports it closed and
   passes; an in-place edit to the entry then fails it.
+  *Done 19 December 2026: `closed` names `969e1c9` (the last commit to change
+  `entry.typ`), date 2026-12-19, and `/dist/grants.json` at `eea6580a…e951`, the same
+  hash as `tests/grants_entry_pin.json`'s artifact. The check reports "1 closed" and
+  passes with `--require-artifacts`; with "What was found." edited in place it failed
+  ("its text before `= Addenda` has changed"), and the edit was reverted.*
 - [ ] 5.2 `make build` and `make spec-check` green; archive with the author's go. Write
   the `lab-notebook` spec's Purpose in the archive commit.
