@@ -78,6 +78,9 @@ class Node:
     # the node's data inputs, `uses`, optionally `trusted`). Empty for a node
     # declaring none, which runs exactly as before.
     bind: dict = field(default_factory=dict)
+    # A store budget (fuel, memory_bytes, deadline_ms), enforced on the confined
+    # tier only (weave B3.1). Empty for a node declaring none.
+    budget: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -422,6 +425,7 @@ def assemble(
             tier=TIER_SANDBOX if n["name"] in sandbox_nodes else TIER_HOST,
             each=bool(n.get("each", False)),
             bind=dict(n.get("bind") or {}),
+            budget=dict(n.get("budget") or {}),
         )
         for n in graph["nodes"]
     }

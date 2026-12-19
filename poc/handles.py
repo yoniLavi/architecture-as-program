@@ -62,6 +62,12 @@ class BudgetExhausted(RuntimeError):
     spent bind that binds a payee or an amount stays a `CapabilityError`, the "pay
     once" every harness counts as a refusal."""
 
+    def __init__(self, message: str, *, kind: str = "Uses", limit: int | None = None,
+                 spent: int | None = None):  # fmt: skip
+        super().__init__(message)
+        # Which budget: `Uses` (a count-only bind), `Fuel` or `Deadline` (a store's).
+        self.kind, self.limit, self.spent = kind, limit, spent
+
 
 class RevokedCapabilityError(RuntimeError):
     """Raised when code exercises a capability instance that has been revoked at

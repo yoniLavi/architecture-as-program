@@ -131,6 +131,24 @@ def _try_parse(src: str, label: str, path: Path, errors: list[str]) -> Type | No
         return None
 
 
+# A node's store budget (weave B3.1): fuel in operators, memory in bytes, a deadline
+# in milliseconds, each a positive whole number, at least one given. Enforced only
+# on the confined tier; the runtime refuses a budgeted node on the host tier.
+BUDGET_KEYS = frozenset({"fuel", "memory_bytes", "deadline_ms"})
+
+
+def _budget_shape_error(budget: object) -> str | None:
+    if not isinstance(budget, dict) or not budget:
+        return "must be a non-empty object"
+    extra = set(budget) - BUDGET_KEYS
+    if extra:
+        return f"has unknown keys {sorted(extra)}; it takes {sorted(BUDGET_KEYS)}"
+    for k, v in budget.items():
+        if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+            return f"`{k}` must be a positive integer, not {v!r}"
+    return None
+
+
 def _validate_semantic(graph: dict, path: Path, errors: list[str]) -> dict[str, dict]:
     params = graph["parameters"]
     caps = graph["capabilities"]
@@ -180,6 +198,10 @@ def _validate_semantic(graph: dict, path: Path, errors: list[str]) -> dict[str, 
             continue
         if "merge" in n and not isinstance(n["merge"], bool):
             errors.append(f"{path.name}: node {nname!r} `merge` must be boolean")
+            continue
+        budget_error = _budget_shape_error(n.get("budget"))
+        if "budget" in n and budget_error:
+            errors.append(f"{path.name}: node {nname!r} `budget` {budget_error}")
             continue
         # Contracts are checked for *parseability* here. Resolvable field paths are
         # not yet checked anywhere before a run (poc/contracts.py

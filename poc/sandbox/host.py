@@ -31,8 +31,12 @@ it was not granted", and it now fails naming the *interface*, not a bare symbol.
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -101,14 +105,117 @@ MEMORY_GUARD_SIZE = 64 * 1024
 
 def engine_config() -> Any:
     """The engine configuration both the runtime and the benchmark build from, so
-    the tier is measured as it is run."""
+    the tier is measured as it is run. Fuel and epoch interruption are on (weave
+    B3.1): every store is given fuel and a deadline (`StoreBudget`), unbounded unless
+    its node declares a `budget`."""
     import wasmtime
 
     config = wasmtime.Config()
     config.memory_reservation = MEMORY_RESERVATION
     config.memory_guard_size = MEMORY_GUARD_SIZE
     config.memory_may_move = True
+    config.consume_fuel = True
+    config.epoch_interruption = True
     return config
+
+
+# ── Store budgets (weave B3.1, after S1) ────────────────────────────
+#
+# CPU, memory and time are not reached through a handle, so no scope carries them;
+# the store bounds them, for a node that declares a `budget`:
+# * **fuel**, a count of executed WebAssembly operators: deterministic, the same on
+#   any machine and under any load, so it is the budget. wasmtime checks it at loop
+#   headers and function entries, so a guest is stopped within one check interval
+#   past its budget, and every fuel figure is stated with that slack;
+# * **a deadline**, kept by an epoch ticker (1ms) that runs only while a store with
+#   a deadline exists. It fires late, never early, but counts time the guest was
+#   descheduled, so it is a backstop, not a budget;
+# * **memory** (`set_limits`): growth past it fails. A Rust guest built with
+#   `panic = "abort"` traps on `unreachable` both when it panics and when an
+#   allocation fails, and the host cannot tell which: `GuestTrapped` says so.
+# A store with no budget gets fuel and a deadline too large to reach.
+
+UNBOUNDED_FUEL = 2**62
+_FAR_DEADLINE_TICKS = 10**12
+FUEL_TRAP = "all fuel consumed by WebAssembly"
+EPOCH_TRAP = "wasm trap: interrupt"
+UNREACHABLE_TRAP = "wasm `unreachable` instruction executed"
+
+
+@dataclass(frozen=True)
+class StoreBudget:
+    """A node's `budget`: fuel (operators), memory (bytes) and a deadline (ms)."""
+
+    fuel: int | None = None
+    memory_bytes: int | None = None
+    deadline_ms: int | None = None
+
+    @classmethod
+    def of(cls, spec: Mapping[str, Any] | None) -> StoreBudget:
+        spec = spec or {}
+        return cls(spec.get("fuel"), spec.get("memory_bytes"), spec.get("deadline_ms"))
+
+
+_BUDGET: ContextVar[StoreBudget | None] = ContextVar("store_budget", default=None)
+
+
+@contextmanager
+def store_budget(budget: StoreBudget) -> Iterator[None]:
+    """Every store built in the body of the `with` runs under `budget`."""
+    token = _BUDGET.set(budget)
+    try:
+        yield
+    finally:
+        _BUDGET.reset(token)
+
+
+class GuestTrapped(SandboxError):
+    """The guest trapped on `unreachable` under a memory limit: it panicked, or an
+    allocation was refused, and the host cannot tell which. Reported as ambiguous,
+    never as a budget or a capability."""
+
+
+_TICKER: threading.Thread | None = None
+_TICKER_LOCK = threading.Lock()
+
+
+def _start_ticker(engine: Any) -> None:
+    """Advance `engine`'s epoch every millisecond, from the first deadline on."""
+    global _TICKER
+    with _TICKER_LOCK:
+        if _TICKER is not None:
+            return
+
+        def tick() -> None:
+            while True:
+                time.sleep(0.001)
+                engine.increment_epoch()
+
+        _TICKER = threading.Thread(target=tick, name="epoch-ticker", daemon=True)
+        _TICKER.start()
+
+
+def _budget_error(error: BaseException, budget: StoreBudget, spent: int | None) -> Exception | None:
+    """The error a store bound raised, as the event it is; None if it is not one."""
+    from ..handles import BudgetExhausted
+
+    text = str(error)
+    if FUEL_TRAP in text:
+        return BudgetExhausted(
+            f"fuel exhausted: {spent} of a budget of {budget.fuel} operators",
+            kind="Fuel", limit=budget.fuel, spent=spent,
+        )  # fmt: skip
+    if EPOCH_TRAP in text:
+        return BudgetExhausted(
+            f"deadline passed: {budget.deadline_ms}ms", kind="Deadline",
+            limit=budget.deadline_ms, spent=None,
+        )  # fmt: skip
+    if UNREACHABLE_TRAP in text and budget.memory_bytes is not None:
+        return GuestTrapped(
+            f"the guest trapped under a {budget.memory_bytes}-byte memory limit: it "
+            f"panicked or an allocation was refused, and the host cannot tell which"
+        )
+    return None
 
 
 def _is_resource_exhaustion(error: Exception) -> bool:
@@ -323,6 +430,16 @@ class Sandbox:
 
         self._engine, self._component = _compiled(path)
         self._store = Store(self._engine)
+        self.budget = budget = _BUDGET.get() or StoreBudget()
+        self._store.set_fuel(budget.fuel if budget.fuel is not None else UNBOUNDED_FUEL)
+        self._fuel_start = self._store.get_fuel()
+        if budget.deadline_ms is not None:
+            _start_ticker(self._engine)
+            self._store.set_epoch_deadline(budget.deadline_ms)
+        else:
+            self._store.set_epoch_deadline(_FAR_DEADLINE_TICKS)
+        if budget.memory_bytes is not None:
+            self._store.set_limits(memory_size=budget.memory_bytes)
 
         linker = Linker(self._engine)
         # Define exactly the granted interfaces. Note what is NOT here: no
@@ -339,6 +456,11 @@ class Sandbox:
         try:
             self._instance = linker.instantiate(self._store, self._component)
         except Exception as e:  # wasmtime raises on an unsatisfied import
+            # A store bound first: fuel too small even to instantiate is a budget,
+            # not an ungranted import.
+            bounded = _budget_error(e, budget, self.fuel_spent())
+            if bounded is not None:
+                raise bounded from e
             # An unsatisfied import is the interesting failure and the one this
             # tier is built to produce, but it is not the only way instantiation
             # can fail — exhausting the host's address space lands here too, and
@@ -428,3 +550,16 @@ class Sandbox:
             raise SandboxTypeError(
                 f"value rejected at the typed boundary of {self.component_name!r}.{export}: {e}"
             ) from e
+        except Exception as e:
+            # A store bound (fuel, the deadline, memory) as the event it is. A host
+            # function's own error passes through as it was raised.
+            bounded = None if self._host_error is not None else _budget_error(
+                e, self.budget, self.fuel_spent()
+            )  # fmt: skip
+            if bounded is not None:
+                raise bounded from e
+            raise
+
+    def fuel_spent(self) -> int:
+        """Operators executed in this store so far, instantiation included."""
+        return self._fuel_start - self._store.get_fuel()

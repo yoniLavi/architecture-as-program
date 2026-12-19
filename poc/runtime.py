@@ -558,6 +558,20 @@ def _entry_node(graph: AssembledGraph) -> Node:
     return entries[0]
 
 
+def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles: list) -> object:
+    """Run a node under its store budget (weave B3.1). Only the confined tier can
+    enforce one: a budget on a host-tier node is refused, not silently ignored."""
+    if node.tier != TIER_SANDBOX:
+        raise ExecutionError(
+            f"node {node.name!r} declares a budget, which only the confined tier enforces; "
+            f"it runs on the {node.tier} tier"
+        )
+    from .sandbox.host import StoreBudget, store_budget
+
+    with store_budget(StoreBudget.of(node.budget)):
+        return impl(*data, *handles)
+
+
 def execute(
     graph: AssembledGraph,
     boundary_value: object,
@@ -731,7 +745,10 @@ def execute(
             entry.tier = result.tiers[node_name] = node.tier
             data = value if is_join else (value,)
             handles = _capability_handles(graph, node, collector, data)  # type: ignore[arg-type]
-            output = impl(*data, *handles)  # type: ignore[misc]
+            if node.budget:
+                output = _run_budgeted(node, impl, data, handles)
+            else:
+                output = impl(*data, *handles)  # type: ignore[misc]
 
         # Postconditions see the value the node actually emitted. A Variant is
         # checked on its payload, so a contract talks about the value that flows

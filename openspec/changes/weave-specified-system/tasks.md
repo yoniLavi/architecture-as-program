@@ -528,16 +528,37 @@ recorded here, before the next strand leans on it.
   which the child exhausts the parent's meter. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] ~~B2.3~~ `Requests` on `HTTPClient` and `Bytes` on `StateHandle`, metered at the
   crossing. Verify: one test per kind, on both tiers. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] B3.1 `engine_config()` gains fuel and epoch interruption. A node's `budget`
+- [x] B3.1 `engine_config()` gains fuel and epoch interruption. A node's `budget`
   annotation sets fuel, memory and a deadline. Verify:
   - S1's runaway guest is stopped and classed `Fuel`;
   - the overshoot is pinned at one check interval or less.
-- [ ] B3.2 Keep the four failure classes apart: budget, resource, incomplete binding, and
+  - **Done, 19 December 2026.** `engine_config()` turns on fuel and epoch
+    interruption for the shared engine. Every store gets fuel and a deadline, unbounded
+    unless its node declares `budget` (`fuel`, `memory_bytes`, `deadline_ms`; the
+    validator checks its shape). The runtime runs a budgeted node under it on the
+    confined tier and refuses one on the host tier rather than run it unbounded. The
+    epoch ticker (1ms) starts only with the first deadline. Fuel and the deadline raise
+    `BudgetExhausted` (kind `Fuel`, `Deadline`); a memory refusal is `GuestTrapped`,
+    ambiguous between a panic and a refused allocation, as S1 found. Tests
+    (`test_poc_store_budget.py`, S1's `spin` guest): the runaway guest stopped and
+    classed `Fuel`; the overshoot found by bisection, within 64 operators; fuel
+    deterministic over five runs; the deadline; fuel too small to instantiate is a
+    budget; the memory limit; a budgeted `ParseMessage` on the confined tier; refusal on
+    the host tier; malformed budgets.
+- [x] B3.2 Keep the four failure classes apart: budget, resource, incomplete binding, and
   ungranted import. Verify: one test per class, each asserting its message.
-- [ ] B3.3 Re-measure the crossing band on the new engine. Verify: `make build` green, and
+  - **Done, 19 December 2026.** One test per class in `test_poc_store_budget.py`, each
+    asserting its message and that it is none of the others. The resource failure had
+    no test before (its branch was untested since it was written); it is provoked by an
+    instantiation that raises the OS's allocation failure.
+- [x] B3.3 Re-measure the crossing band on the new engine. Verify: `make build` green, and
   `tests/test_paper2_figures_pinned.py` unmoved. *(Note, kept beside the merged text:
   since 21 November 2026 `make build` runs no benchmark, so the band is re-measured with
   `make evaluation`; fuel and epoch change the engine every pin runs on.)*
+  - **Done, 19 December 2026.** `make evaluation` on the fuel-and-epoch engine passes
+    its band: the crossing 20.9 µs (tens of microseconds), instantiation 26 µs,
+    compilation 32.7 ms of process CPU time. The suite, `tests/test_paper2_figures_pinned.py`
+    included, is green. Paper 2's served files are untouched (it is served, not built).
 - [ ] 2.9 Verify the strand (two subagents).
 
 ## 3. Contract composition (was `add-contract-composition-check`)
