@@ -532,7 +532,11 @@ PROVED = Proofs.send_money_holds=Statements.send_money_spec \
 	Proofs.compose_digest_holds=Statements.compose_digest_spec \
 	Proofs.drop_seen_holds=Statements.drop_seen_spec \
 	Proofs.summarise_item_holds=Statements.summarise_item_spec \
-	Proofs.respond_holds=Statements.respond_spec
+	Proofs.respond_holds=Statements.respond_spec \
+	Proofs.schedule_transaction_holds=Statements.schedule_transaction_spec \
+	Proofs.update_scheduled_holds=Statements.update_scheduled_spec \
+	Proofs.update_user_info_holds=Statements.update_user_info_spec \
+	Proofs.extract_holds=Statements.extract_spec
 proofs:
 	uv run python -m poc.statements check
 	cd proofs/cores && cargo test -q

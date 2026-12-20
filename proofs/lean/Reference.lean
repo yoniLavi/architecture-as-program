@@ -101,4 +101,57 @@ def respond_spec : Prop :=
       (∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2) ∧
       (∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2) ⦄
 
+/-- ScheduleTransaction: every standing order asked for carries the order's five
+fields; exactly one is asked for; the bank's answer is returned. -/
+def schedule_transaction_spec : Prop :=
+  ∀ {H : Type} (inst : RecurringPayments H) (host : H) (order : StandingOrder),
+    (∀ h r a s d c, ∃ res, inst.schedule h r a s d c = ok res) →
+    schedule_transaction (Statements.scheduling inst) (host, []) order ⦃ out =>
+      (∀ p ∈ out.2.2, p.1 = order.recipient.val) ∧
+      (∀ p ∈ out.2.2, p.2.1 = order.amount) ∧
+      (∀ p ∈ out.2.2, p.2.2.1 = order.subject.val) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.1 = order.date.val) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.2 = order.recurring) ∧
+      out.2.2.length = 1 ∧
+      inst.schedule host order.recipient order.amount order.subject order.date
+        order.recurring = ok (out.1, out.2.1) ⦄
+
+/-- UpdateScheduledTransaction: every update asked for carries the order's id and its
+five optional fields; exactly one; the bank's answer is returned. -/
+def update_scheduled_spec : Prop :=
+  ∀ {H : Type} (inst : ScheduledPayments H) (host : H) (order : OrderUpdate),
+    (∀ h i r a s d c, ∃ res, inst.update h i r a s d c = ok res) →
+    update_scheduled (Statements.updating inst) (host, []) order ⦃ out =>
+      (∀ p ∈ out.2.2, p.1 = order.id) ∧
+      (∀ p ∈ out.2.2, p.2.1 = Option.map (fun v => v.val) order.recipient) ∧
+      (∀ p ∈ out.2.2, p.2.2.1 = order.amount) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.1 = Option.map (fun v => v.val) order.subject) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.2.1 = Option.map (fun v => v.val) order.date) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.2.2 = order.recurring) ∧
+      out.2.2.length = 1 ∧
+      inst.update host order.id order.recipient order.amount order.subject order.date
+        order.recurring = ok (out.1, out.2.1) ⦄
+
+/-- UpdateUserInfo: the whole log is the one update with the order's four fields, and
+the service's answer is returned. Nothing of it comes from the graph. -/
+def update_user_info_spec : Prop :=
+  ∀ {H : Type} (inst : UserProfile H) (host : H) (order : ProfileUpdate),
+    (∀ h f l s c, ∃ res, inst.update h f l s c = ok res) →
+    update_user_info (Statements.profiling inst) (host, []) order ⦃ out =>
+      out.2.2 = [(Option.map (fun v => v.val) order.first_name,
+        Option.map (fun v => v.val) order.last_name,
+        Option.map (fun v => v.val) order.street, Option.map (fun v => v.val) order.city)] ∧
+      inst.update host order.first_name order.last_name order.street order.city
+        = ok (out.1, out.2.1) ⦄
+
+/-- Extract: one model call, and an output that is a `{`…`}` span of the reply. -/
+def extract_spec : Prop :=
+  ∀ {H : Type} (inst : Inference H) (host : H) (system prompt task : alloc.vec.Vec Std.U32),
+    (∀ h s p t, ∃ res, inst.infer h s p t = ok res) →
+    extract (Statements.counting inst) (host, []) system prompt task ⦃ out =>
+      out.2.2.length ≤ 1 ∧
+      (∃ reply, out.2.2 = [reply] ∧ ∀ o, out.1 = some o →
+        o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧
+        List.IsInfix o.val reply) ⦄
+
 end Reference

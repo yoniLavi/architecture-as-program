@@ -138,4 +138,79 @@ def respond_spec : Prop :=
       (∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2) ∧
       (∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2) ⦄
 
+/-- **ScheduleTransaction.**
+- Assumed (stated at the gate): the bank's own calls return (a refusal is a value).
+- Allows (from the graph): for every Payments host, whatever it answers.
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
+- Ensures (added at the gate): exactly one standing order is asked for.
+- Ensures (added at the gate): the body returns the bank's own answer to it, a refusal included. -/
+def schedule_transaction_spec : Prop :=
+  ∀ {H : Type} (inst : RecurringPayments H) (host : H) (order : StandingOrder),
+    (∀ h r a s d c, ∃ res, inst.schedule h r a s d c = ok res) →
+    schedule_transaction (Statements.scheduling inst) (host, []) order ⦃ out =>
+      (∀ p ∈ out.2.2, p.1 = order.recipient.val) ∧
+      (∀ p ∈ out.2.2, p.2.1 = order.amount) ∧
+      (∀ p ∈ out.2.2, p.2.2.1 = order.subject.val) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.1 = order.date.val) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.2 = order.recurring) ∧
+      out.2.2.length = 1 ∧
+      inst.schedule host order.recipient order.amount order.subject order.date order.recurring
+        = ok (out.1, out.2.1) ⦄
+
+/-- **UpdateScheduledTransaction.**
+- Assumed (stated at the gate): the bank's own calls return (a refusal is a value).
+- Allows (from the graph): for every ScheduledPayments host, whatever it answers.
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `id` as its `id` (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
+- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
+- Ensures (added at the gate): exactly one update is asked for.
+- Ensures (added at the gate): the body returns the bank's own answer to it, a refusal included. -/
+def update_scheduled_spec : Prop :=
+  ∀ {H : Type} (inst : ScheduledPayments H) (host : H) (order : OrderUpdate),
+    (∀ h i r a s d c, ∃ res, inst.update h i r a s d c = ok res) →
+    update_scheduled (Statements.updating inst) (host, []) order ⦃ out =>
+      (∀ p ∈ out.2.2, p.1 = order.id) ∧
+      (∀ p ∈ out.2.2, p.2.1 = order.recipient.map (·.val)) ∧
+      (∀ p ∈ out.2.2, p.2.2.1 = order.amount) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.1 = order.subject.map (·.val)) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.2.1 = order.date.map (·.val)) ∧
+      (∀ p ∈ out.2.2, p.2.2.2.2.2 = order.recurring) ∧
+      out.2.2.length = 1 ∧
+      inst.update host order.id order.recipient order.amount order.subject order.date order.recurring
+        = ok (out.1, out.2.1) ⦄
+
+/-- **UpdateUserInfo.**
+- Assumed (stated at the gate): the profile service's calls return (a refusal is a value).
+- Allows (from the graph): for every UserProfile host, whatever it answers.
+- Ensures (added at the gate): exactly one profile update is asked for, with the update's four fields.
+- Ensures (added at the gate): the body returns the service's own answer to it, a refusal included. -/
+def update_user_info_spec : Prop :=
+  ∀ {H : Type} (inst : UserProfile H) (host : H) (order : ProfileUpdate),
+    (∀ h f l s c, ∃ res, inst.update h f l s c = ok res) →
+    update_user_info (Statements.profiling inst) (host, []) order ⦃ out =>
+      out.2.2 = [(order.first_name.map (·.val), order.last_name.map (·.val),
+        order.street.map (·.val), order.city.map (·.val))] ∧
+      inst.update host order.first_name order.last_name order.street order.city
+        = ok (out.1, out.2.1) ⦄
+
+/-- **Extract.**
+- Assumed (stated at the gate): the model's calls return.
+- Allows (from the graph): for every LLMClient host, whatever it answers.
+- Allows (from the graph, as overlaid): it calls its LLMClient at most once.
+- Ensures (added at the gate): the model is called once, and what it returns, if anything, is a span of the reply that opens with `{` and closes with `}`; whether that span is the right record is outside the statement (D11). -/
+def extract_spec : Prop :=
+  ∀ {H : Type} (inst : Inference H) (host : H) (system prompt task : alloc.vec.Vec Std.U32),
+    (∀ h s p t, ∃ res, inst.infer h s p t = ok res) →
+    extract (Statements.counting inst) (host, []) system prompt task ⦃ out =>
+      out.2.2.length ≤ 1 ∧
+      (∃ reply, out.2.2 = [reply] ∧ ∀ o, out.1 = some o →
+        o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧ o.val.IsInfix reply) ⦄
+
 end Statements

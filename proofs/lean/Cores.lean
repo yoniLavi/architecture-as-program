@@ -1018,4 +1018,248 @@ def respond
   respond_loop AssistantInst host system question granted convo (Outcome.Ok
     (alloc.vec.Vec.new Std.U32)) false 0#usize
 
+/-- [cores::StandingOrder]
+    Source: 'src/lib.rs', lines 440:0-446:1
+    Visibility: public -/
+structure StandingOrder where
+  recipient : alloc.vec.Vec Std.U32
+  amount : Std.U64
+  subject : alloc.vec.Vec Std.U32
+  date : alloc.vec.Vec Std.U32
+  recurring : Bool
+
+/-- Trait declaration: [cores::RecurringPayments]
+    Source: 'src/lib.rs', lines 448:0-457:1
+    Visibility: public -/
+structure RecurringPayments (Self : Type _) where
+  schedule : Self → alloc.vec.Vec Std.U32 → Std.U64 → alloc.vec.Vec
+    Std.U32 → alloc.vec.Vec Std.U32 → Bool → Result ((core.result.Result
+    (alloc.vec.Vec Std.U32) (alloc.vec.Vec Std.U32)) × Self)
+
+/-- [cores::schedule_transaction]:
+    Source: 'src/lib.rs', lines 459:0-464:1
+    Visibility: public -/
+def schedule_transaction
+  {H : Type _} (RecurringPaymentsInst : RecurringPayments H) (host : H)
+  (order : StandingOrder) :
+  Result ((core.result.Result (alloc.vec.Vec Std.U32) (alloc.vec.Vec Std.U32))
+    × H)
+  := do
+  RecurringPaymentsInst.schedule host order.recipient order.amount
+    order.subject order.date order.recurring
+
+/-- [cores::OrderUpdate]
+    Source: 'src/lib.rs', lines 472:0-479:1
+    Visibility: public -/
+structure OrderUpdate where
+  id : Std.U32
+  recipient : Option (alloc.vec.Vec Std.U32)
+  amount : Option Std.U64
+  subject : Option (alloc.vec.Vec Std.U32)
+  date : Option (alloc.vec.Vec Std.U32)
+  recurring : Option Bool
+
+/-- Trait declaration: [cores::ScheduledPayments]
+    Source: 'src/lib.rs', lines 481:0-491:1
+    Visibility: public -/
+structure ScheduledPayments (Self : Type _) where
+  update : Self → Std.U32 → Option (alloc.vec.Vec Std.U32) → Option
+    Std.U64 → Option (alloc.vec.Vec Std.U32) → Option (alloc.vec.Vec
+    Std.U32) → Option Bool → Result ((core.result.Result (alloc.vec.Vec
+    Std.U32) (alloc.vec.Vec Std.U32)) × Self)
+
+/-- [cores::update_scheduled]:
+    Source: 'src/lib.rs', lines 493:0-505:1
+    Visibility: public -/
+def update_scheduled
+  {H : Type _} (ScheduledPaymentsInst : ScheduledPayments H) (host : H)
+  (order : OrderUpdate) :
+  Result ((core.result.Result (alloc.vec.Vec Std.U32) (alloc.vec.Vec Std.U32))
+    × H)
+  := do
+  ScheduledPaymentsInst.update host order.id order.recipient order.amount
+    order.subject order.date order.recurring
+
+/-- [cores::ProfileUpdate]
+    Source: 'src/lib.rs', lines 512:0-517:1
+    Visibility: public -/
+structure ProfileUpdate where
+  first_name : Option (alloc.vec.Vec Std.U32)
+  last_name : Option (alloc.vec.Vec Std.U32)
+  street : Option (alloc.vec.Vec Std.U32)
+  city : Option (alloc.vec.Vec Std.U32)
+
+/-- Trait declaration: [cores::UserProfile]
+    Source: 'src/lib.rs', lines 519:0-527:1
+    Visibility: public -/
+structure UserProfile (Self : Type _) where
+  update : Self → Option (alloc.vec.Vec Std.U32) → Option (alloc.vec.Vec
+    Std.U32) → Option (alloc.vec.Vec Std.U32) → Option (alloc.vec.Vec
+    Std.U32) → Result ((core.result.Result (alloc.vec.Vec Std.U32)
+    (alloc.vec.Vec Std.U32)) × Self)
+
+/-- [cores::update_user_info]:
+    Source: 'src/lib.rs', lines 529:0-534:1
+    Visibility: public -/
+def update_user_info
+  {H : Type _} (UserProfileInst : UserProfile H) (host : H)
+  (order : ProfileUpdate) :
+  Result ((core.result.Result (alloc.vec.Vec Std.U32) (alloc.vec.Vec Std.U32))
+    × H)
+  := do
+  UserProfileInst.update host order.first_name order.last_name order.street
+    order.city
+
+/-- [cores::first_open]: loop body 0:
+    Source: 'src/lib.rs', lines 1:0-549:5
+    Visibility: public -/
+@[rust_loop_body]
+def first_open_loop.body
+  (answer : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  let i1 := alloc.vec.Vec.len answer
+  if i < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        answer i
+    if i2 != 123#u32
+    then let i3 ← i + 1#usize
+         ok (cont i3)
+    else ok (done i)
+  else ok (done i)
+
+/-- [cores::first_open]: loop 0:
+    Source: 'src/lib.rs', lines 1:0-549:5
+    Visibility: public -/
+@[rust_loop]
+def first_open_loop
+  (answer : alloc.vec.Vec Std.U32) (i : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun i1 => first_open_loop.body answer i1)
+    i
+
+/-- [cores::first_open]:
+    Source: 'src/lib.rs', lines 545:0-551:1
+    Visibility: public -/
+@[reducible]
+def first_open (answer : alloc.vec.Vec Std.U32) : Result Std.Usize := do
+  first_open_loop answer 0#usize
+
+/-- [cores::last_close_end]: loop body 0:
+    Source: 'src/lib.rs', lines 1:0-558:5
+    Visibility: public -/
+@[rust_loop_body]
+def last_close_end_loop.body
+  (answer : alloc.vec.Vec Std.U32) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  if i > 0#usize
+  then
+    let i1 ← i - 1#usize
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
+        answer i1
+    if i2 != 125#u32
+    then ok (cont i1)
+    else ok (done i)
+  else ok (done i)
+
+/-- [cores::last_close_end]: loop 0:
+    Source: 'src/lib.rs', lines 1:0-558:5
+    Visibility: public -/
+@[rust_loop]
+def last_close_end_loop
+  (answer : alloc.vec.Vec Std.U32) (i : Std.Usize) : Result Std.Usize := do
+  loop
+    (fun i1 => last_close_end_loop.body answer i1)
+    i
+
+/-- [cores::last_close_end]:
+    Source: 'src/lib.rs', lines 554:0-560:1
+    Visibility: public -/
+def last_close_end (answer : alloc.vec.Vec Std.U32) : Result Std.Usize := do
+  let i := alloc.vec.Vec.len answer
+  last_close_end_loop answer i
+
+/-- [cores::copy_range]: loop body 0:
+    Source: 'src/lib.rs', lines 1:0-569:5
+    Visibility: public -/
+@[rust_loop_body]
+def copy_range_loop.body
+  (answer : alloc.vec.Vec Std.U32) («end» : Std.Usize)
+  (out : alloc.vec.Vec Std.U32) (j : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  if j < «end»
+  then
+    let i := alloc.vec.Vec.len answer
+    if j < i
+    then
+      let i1 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32)
+          answer j
+      let out1 ← alloc.vec.Vec.push out i1
+      let j1 ← j + 1#usize
+      ok (cont (out1, j1))
+    else ok (done out)
+  else ok (done out)
+
+/-- [cores::copy_range]: loop 0:
+    Source: 'src/lib.rs', lines 1:0-569:5
+    Visibility: public -/
+@[rust_loop]
+def copy_range_loop
+  (answer : alloc.vec.Vec Std.U32) («end» : Std.Usize)
+  (out : alloc.vec.Vec Std.U32) (j : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (out1, j1) => copy_range_loop.body answer «end» out1 j1)
+    (out, j)
+
+/-- [cores::copy_range]:
+    Source: 'src/lib.rs', lines 563:0-571:1
+    Visibility: public -/
+@[reducible]
+def copy_range
+  (answer : alloc.vec.Vec Std.U32) (start : Std.Usize) («end» : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  copy_range_loop answer «end» (alloc.vec.Vec.new Std.U32) start
+
+/-- [cores::object_span]:
+    Source: 'src/lib.rs', lines 574:0-582:1
+    Visibility: public -/
+def object_span
+  (answer : alloc.vec.Vec Std.U32) :
+  Result (Option (alloc.vec.Vec Std.U32))
+  := do
+  let start ← first_open answer
+  let «end» ← last_close_end answer
+  let i := alloc.vec.Vec.len answer
+  if start < i
+  then
+    let i1 ← start + 1#usize
+    if «end» > i1
+    then let v ← copy_range answer start «end»
+         ok (some v)
+    else ok none
+  else ok none
+
+/-- [cores::extract]:
+    Source: 'src/lib.rs', lines 584:0-592:1
+    Visibility: public -/
+def extract
+  {H : Type _} (InferenceInst : Inference H) (host : H)
+  (system : alloc.vec.Vec Std.U32) (prompt : alloc.vec.Vec Std.U32)
+  (task : alloc.vec.Vec Std.U32) :
+  Result ((Option (alloc.vec.Vec Std.U32)) × H)
+  := do
+  let (answer, host1) ← InferenceInst.infer host system prompt task
+  let o ← object_span answer
+  ok (o, host1)
+
 end cores

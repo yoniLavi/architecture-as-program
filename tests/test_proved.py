@@ -52,6 +52,7 @@ def test_every_proved_node_is_recorded_with_its_theorem():
     assert accepted == json.loads(json.dumps(proved.record()))
     assert set(accepted["nodes"]) == {
         "SendMoney", "ComposeDigest", "DropSeen", "SummariseItem", "GenerateResponse",
+        "ScheduleTransaction", "UpdateScheduledTransaction", "UpdateUserInfo", "Extract",
     }  # fmt: skip
 
 

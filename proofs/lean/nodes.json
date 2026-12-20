@@ -219,6 +219,141 @@
           "prose": "its answer is the model's own text, or empty when the rounds run out"
         }
       ]
+    },
+    "ScheduleTransaction": {
+      "def": "schedule_transaction_spec",
+      "binders": "{H : Type} (inst : RecurringPayments H) (host : H) (order : StandingOrder)",
+      "hosts": {
+        "Payments": "inst"
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h r a s d c, ∃ res, inst.schedule h r a s d c = ok res)",
+          "prose": "the bank's own calls return (a refusal is a value)"
+        }
+      ],
+      "run": "schedule_transaction (Statements.scheduling inst) (host, []) order",
+      "paths": {
+        "in0.recipient": "order.recipient.val",
+        "in0.amount": "order.amount",
+        "in0.subject": "order.subject.val",
+        "in0.date": "order.date.val",
+        "in0.recurring": "order.recurring"
+      },
+      "sent": {
+        "log": "out.2.2",
+        "var": "p",
+        "fields": {
+          "recipient": "p.1",
+          "amount": "p.2.1",
+          "subject": "p.2.2.1",
+          "date": "p.2.2.2.1",
+          "recurring": "p.2.2.2.2"
+        }
+      },
+      "supplement": [
+        {
+          "lean": "out.2.2.length = 1",
+          "prose": "exactly one standing order is asked for"
+        },
+        {
+          "lean": "inst.schedule host order.recipient order.amount order.subject order.date order.recurring\n        = ok (out.1, out.2.1)",
+          "prose": "the body returns the bank's own answer to it, a refusal included"
+        }
+      ]
+    },
+    "UpdateScheduledTransaction": {
+      "def": "update_scheduled_spec",
+      "binders": "{H : Type} (inst : ScheduledPayments H) (host : H) (order : OrderUpdate)",
+      "hosts": {
+        "ScheduledPayments": "inst"
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h i r a s d c, ∃ res, inst.update h i r a s d c = ok res)",
+          "prose": "the bank's own calls return (a refusal is a value)"
+        }
+      ],
+      "run": "update_scheduled (Statements.updating inst) (host, []) order",
+      "paths": {
+        "in0.id": "order.id",
+        "in0.recipient": "order.recipient.map (·.val)",
+        "in0.amount": "order.amount",
+        "in0.subject": "order.subject.map (·.val)",
+        "in0.date": "order.date.map (·.val)",
+        "in0.recurring": "order.recurring"
+      },
+      "sent": {
+        "log": "out.2.2",
+        "var": "p",
+        "fields": {
+          "id": "p.1",
+          "recipient": "p.2.1",
+          "amount": "p.2.2.1",
+          "subject": "p.2.2.2.1",
+          "date": "p.2.2.2.2.1",
+          "recurring": "p.2.2.2.2.2"
+        }
+      },
+      "supplement": [
+        {
+          "lean": "out.2.2.length = 1",
+          "prose": "exactly one update is asked for"
+        },
+        {
+          "lean": "inst.update host order.id order.recipient order.amount order.subject order.date order.recurring\n        = ok (out.1, out.2.1)",
+          "prose": "the body returns the bank's own answer to it, a refusal included"
+        }
+      ]
+    },
+    "UpdateUserInfo": {
+      "def": "update_user_info_spec",
+      "binders": "{H : Type} (inst : UserProfile H) (host : H) (order : ProfileUpdate)",
+      "hosts": {
+        "UserProfile": "inst"
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h f l s c, ∃ res, inst.update h f l s c = ok res)",
+          "prose": "the profile service's calls return (a refusal is a value)"
+        }
+      ],
+      "run": "update_user_info (Statements.profiling inst) (host, []) order",
+      "paths": {},
+      "supplement": [
+        {
+          "lean": "out.2.2 = [(order.first_name.map (·.val), order.last_name.map (·.val),\n        order.street.map (·.val), order.city.map (·.val))]",
+          "prose": "exactly one profile update is asked for, with the update's four fields"
+        },
+        {
+          "lean": "inst.update host order.first_name order.last_name order.street order.city\n        = ok (out.1, out.2.1)",
+          "prose": "the body returns the service's own answer to it, a refusal included"
+        }
+      ]
+    },
+    "Extract": {
+      "def": "extract_spec",
+      "binders": "{H : Type} (inst : Inference H) (host : H) (system prompt task : alloc.vec.Vec Std.U32)",
+      "hosts": {
+        "LLMClient": "inst"
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+          "prose": "the model's calls return"
+        }
+      ],
+      "run": "extract (Statements.counting inst) (host, []) system prompt task",
+      "paths": {},
+      "calls": {
+        "LLMClient": "out.2.2.length"
+      },
+      "supplement": [
+        {
+          "lean": "(∃ reply, out.2.2 = [reply] ∧ ∀ o, out.1 = some o →\n        o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧ o.val.IsInfix reply)",
+          "prose": "the model is called once, and what it returns, if anything, is a span of the reply that opens with `{` and closes with `}`; whether that span is the right record is outside the statement (D11)"
+        }
+      ]
     }
   }
 }

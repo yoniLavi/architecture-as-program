@@ -11,3 +11,7 @@ example : Statements.compose_digest_spec = Reference.compose_digest_spec := rfl
 example : Statements.drop_seen_spec = Reference.drop_seen_spec := rfl
 example : Statements.summarise_item_spec = Reference.summarise_item_spec := rfl
 example : Statements.respond_spec = Reference.respond_spec := rfl
+example : Statements.schedule_transaction_spec = Reference.schedule_transaction_spec := rfl
+example : Statements.update_scheduled_spec = Reference.update_scheduled_spec := rfl
+example : Statements.update_user_info_spec = Reference.update_user_info_spec := rfl
+example : Statements.extract_spec = Reference.extract_spec := rfl

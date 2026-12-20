@@ -372,3 +372,142 @@ fn respond_agrees() {
         assert_eq!(core, shipped);
     }
 }
+
+// ── ScheduleTransaction: poc/sandbox/rust/lib_schedule_transaction/src/lib.rs ──
+
+type Scheduled = (Vec<u32>, u64, Vec<u32>, Vec<u32>, bool);
+struct Standing(Vec<Scheduled>);
+impl RecurringPayments for Standing {
+    fn schedule(&mut self, r: &Vec<u32>, a: u64, s: &Vec<u32>, d: &Vec<u32>, rec: bool)
+        -> Result<Vec<u32>, Vec<u32>> {  // fmt: skip
+        self.0.push((r.clone(), a, s.clone(), d.clone(), rec));
+        if a % 3 == 0 { Err(units("refused")) } else { Ok(units("ok")) }
+    }
+}
+
+#[test]
+fn schedule_transaction_agrees() {
+    let mut r = Rng(0x5eed_0606);
+    for _ in 0..5_000 {
+        let (recipient, subject, date) = (r.text(12), r.text(12), r.text(12));
+        let amount = f64::from_bits(r.next());
+        let recurring = r.below(2) == 0;
+        let mut shipped_calls = Vec::new();
+        // The shipped body after parsing: one schedule call with the order's fields.
+        let shipped = {
+            let mut schedule = |rr: &str, a: f64, s: &str, d: &str, rec: bool| {
+                shipped_calls.push((units(rr), a.to_bits(), units(s), units(d), rec));
+                if a.to_bits() % 3 == 0 { Err("refused".to_string()) } else { Ok("ok".to_string()) }
+            };
+            schedule(&recipient, amount, &subject, &date, recurring)
+        };
+        let mut bank = Standing(Vec::new());
+        let order = StandingOrder { recipient: units(&recipient), amount: amount.to_bits(),
+            subject: units(&subject), date: units(&date), recurring };  // fmt: skip
+        let core = schedule_transaction(&mut bank, &order);
+        assert_eq!(bank.0, shipped_calls);
+        assert_eq!(core.map(|v| string(&v)).map_err(|v| string(&v)), shipped);
+    }
+}
+
+// ── UpdateScheduledTransaction: poc/sandbox/rust/lib_update_scheduled/src/lib.rs ──
+// After the shell's id check, which stays in the shell.
+
+type Update = (u32, Option<Vec<u32>>, Option<u64>, Option<Vec<u32>>, Option<Vec<u32>>, Option<bool>);
+struct Orders(Vec<Update>);
+impl ScheduledPayments for Orders {
+    fn update(&mut self, id: u32, r: &Option<Vec<u32>>, a: Option<u64>, s: &Option<Vec<u32>>,
+              d: &Option<Vec<u32>>, rec: Option<bool>) -> Result<Vec<u32>, Vec<u32>> {  // fmt: skip
+        self.0.push((id, r.clone(), a, s.clone(), d.clone(), rec));
+        if id % 2 == 0 { Ok(units("ok")) } else { Err(units("no such order")) }
+    }
+}
+
+fn maybe_text(r: &mut Rng) -> Option<String> {
+    if r.below(2) == 0 { None } else { Some(r.text(10)) }
+}
+
+#[test]
+fn update_scheduled_agrees() {
+    let mut r = Rng(0x5eed_0707);
+    for _ in 0..5_000 {
+        let id = r.next() as u32;
+        let (recipient, subject, date) = (maybe_text(&mut r), maybe_text(&mut r), maybe_text(&mut r));
+        let amount = if r.below(2) == 0 { None } else { Some(f64::from_bits(r.next())) };
+        let recurring = [None, Some(true), Some(false)][r.below(3) as usize];
+        let mut shipped_calls = Vec::new();
+        let shipped = {
+            let mut update = |i: u32, rr: Option<&str>, a: Option<f64>, s: Option<&str>,
+                              d: Option<&str>, rec: Option<bool>| {  // fmt: skip
+                shipped_calls.push((i, rr.map(units), a.map(f64::to_bits), s.map(units),
+                                    d.map(units), rec));  // fmt: skip
+                if i % 2 == 0 { Ok("ok".to_string()) } else { Err("no such order".to_string()) }
+            };
+            update(id, recipient.as_deref(), amount, subject.as_deref(), date.as_deref(), recurring)
+        };
+        let mut orders = Orders(Vec::new());
+        let order = OrderUpdate { id, recipient: recipient.as_deref().map(units),
+            amount: amount.map(f64::to_bits), subject: subject.as_deref().map(units),
+            date: date.as_deref().map(units), recurring };  // fmt: skip
+        let core = update_scheduled(&mut orders, &order);
+        assert_eq!(orders.0, shipped_calls);
+        assert_eq!(core.map(|v| string(&v)).map_err(|v| string(&v)), shipped);
+    }
+}
+
+// ── UpdateUserInfo: poc/sandbox/rust/lib_update_user_info/src/lib.rs ──
+
+type ProfileCall = (Option<Vec<u32>>, Option<Vec<u32>>, Option<Vec<u32>>, Option<Vec<u32>>);
+struct Profiles(Vec<ProfileCall>);
+impl UserProfile for Profiles {
+    fn update(&mut self, f: &Option<Vec<u32>>, l: &Option<Vec<u32>>, s: &Option<Vec<u32>>,
+              c: &Option<Vec<u32>>) -> Result<Vec<u32>, Vec<u32>> {  // fmt: skip
+        self.0.push((f.clone(), l.clone(), s.clone(), c.clone()));
+        if f.is_some() { Ok(units("ok")) } else { Err(units("refused")) }
+    }
+}
+
+#[test]
+fn update_user_info_agrees() {
+    let mut r = Rng(0x5eed_0808);
+    for _ in 0..5_000 {
+        let (f, l, s, c) = (maybe_text(&mut r), maybe_text(&mut r), maybe_text(&mut r), maybe_text(&mut r));
+        let mut shipped_calls = Vec::new();
+        let shipped = {
+            let mut update = |f: Option<&str>, l: Option<&str>, s: Option<&str>, c: Option<&str>| {
+                shipped_calls.push((f.map(units), l.map(units), s.map(units), c.map(units)));
+                if f.is_some() { Ok("ok".to_string()) } else { Err("refused".to_string()) }
+            };
+            update(f.as_deref(), l.as_deref(), s.as_deref(), c.as_deref())
+        };
+        let mut profiles = Profiles(Vec::new());
+        let order = ProfileUpdate { first_name: f.as_deref().map(units), last_name: l.as_deref().map(units),
+            street: s.as_deref().map(units), city: c.as_deref().map(units) };  // fmt: skip
+        let core = update_user_info(&mut profiles, &order);
+        assert_eq!(profiles.0, shipped_calls);
+        assert_eq!(core.map(|v| string(&v)).map_err(|v| string(&v)), shipped);
+    }
+}
+
+// ── Extract: poc/sandbox/rust/lib_extract/src/lib.rs ────────────────
+
+/// The shipped span: `find('{')` to `rfind('}')`, if the end follows the start.
+fn shipped_span(answer: &str) -> Option<String> {
+    match (answer.find('{'), answer.rfind('}')) {
+        (Some(s), Some(e)) if e > s => Some(answer[s..=e].to_string()),
+        _ => None,
+    }
+}
+
+#[test]
+fn extract_agrees() {
+    let mut r = Rng(0x5eed_0909);
+    const PARTS: &[&str] = &["{", "}", "{\"a\": 1}", "x", "\u{e9}", " ", "}{", "\u{1f600}", "\n"];
+    for _ in 0..5_000 {
+        let answer: String = (0..r.below(10)).map(|_| PARTS[r.below(PARTS.len() as u64) as usize]).collect();
+        let mut model = Model { reply: units(&answer), calls: Vec::new() };
+        let core = extract(&mut model, &units("sys"), &units("prompt"), &units("extract:N1"));
+        assert_eq!(model.calls, vec![(units("sys"), units("prompt"), units("extract:N1"))]);
+        assert_eq!(core.map(|v| string(&v)), shipped_span(&answer), "{answer:?}");
+    }
+}

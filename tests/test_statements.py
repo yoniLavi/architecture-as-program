@@ -187,6 +187,12 @@ def test_what_the_contract_language_could_not_state():
     assert {c.origin for c in drop.part("post") + drop.part("supplement")} == {S.AT_GATE}
     respond = by_node["GenerateResponse"]
     assert {c.origin for c in respond.part("post")} == set()
+    # A profile update is not a payment, so `sent` cannot reach it: all at the gate.
+    profile = by_node["UpdateUserInfo"]
+    assert profile.part("post") == [] and profile.part("supplement")
+    # The payment writers' field equalities are the relational atom, as overlaid.
+    for writer in ("SendMoney", "ScheduleTransaction", "UpdateScheduledTransaction"):
+        assert {c.origin for c in by_node[writer].part("post")} == {S.AS_OVERLAID}
 
 
 # ── One test per entry of MISLEADING ─────────────────────────────────

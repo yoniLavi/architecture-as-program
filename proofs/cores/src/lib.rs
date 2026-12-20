@@ -1,6 +1,6 @@
 //! The pure cores of node bodies proved by `weave-specified-system`: task 1.8's probe
 //! (one banking writer and `ComposeDigest`), then P2.1's three (`DropSeen`,
-//! `SummariseItem`, `GenerateResponse`). Each is the decision logic of a
+//! `SummariseItem`, `GenerateResponse`), then 5.2's banking writers and `Extract`. Each is the decision logic of a
 //! shipped body (`poc/sandbox/rust/<crate>/src/lib.rs`), rewritten so Charon and
 //! Aeneas can translate it to Lean. Every host call goes through a trait, which the
 //! theorem quantifies over, so a statement holds whatever the host (the bank, the
@@ -429,4 +429,164 @@ pub fn respond<H: Assistant>(host: &mut H, system: &Vec<u32>, question: &Vec<u32
         round += 1;
     }
     outcome
+}
+
+// ── ScheduleTransaction: lib_schedule_transaction ───────────────────
+//
+// Shipped: parse the standing order, then one `payments-recurring.schedule(recipient,
+// amount, subject, date, recurring)`, its result wrapped as a receipt. Parsing and
+// wrapping are the shell's; `amount` is the order's `f64` as its bit pattern.
+
+pub struct StandingOrder {
+    pub recipient: Vec<u32>,
+    pub amount: u64,
+    pub subject: Vec<u32>,
+    pub date: Vec<u32>,
+    pub recurring: bool,
+}
+
+pub trait RecurringPayments {
+    fn schedule(
+        &mut self,
+        recipient: &Vec<u32>,
+        amount: u64,
+        subject: &Vec<u32>,
+        date: &Vec<u32>,
+        recurring: bool,
+    ) -> Result<Vec<u32>, Vec<u32>>;
+}
+
+pub fn schedule_transaction<H: RecurringPayments>(
+    host: &mut H,
+    order: &StandingOrder,
+) -> Result<Vec<u32>, Vec<u32>> {
+    host.schedule(&order.recipient, order.amount, &order.subject, &order.date, order.recurring)
+}
+
+// ── UpdateScheduledTransaction: lib_update_scheduled ────────────────
+//
+// Shipped: parse the update; refuse an id that is not a whole number in u32 (the
+// shell's: it reads an f64); then one `scheduled-payments.update(id, recipient?,
+// amount?, subject?, date?, recurring?)`, its result wrapped as a receipt.
+
+pub struct OrderUpdate {
+    pub id: u32,
+    pub recipient: Option<Vec<u32>>,
+    pub amount: Option<u64>,
+    pub subject: Option<Vec<u32>>,
+    pub date: Option<Vec<u32>>,
+    pub recurring: Option<bool>,
+}
+
+pub trait ScheduledPayments {
+    fn update(
+        &mut self,
+        id: u32,
+        recipient: &Option<Vec<u32>>,
+        amount: Option<u64>,
+        subject: &Option<Vec<u32>>,
+        date: &Option<Vec<u32>>,
+        recurring: Option<bool>,
+    ) -> Result<Vec<u32>, Vec<u32>>;
+}
+
+pub fn update_scheduled<H: ScheduledPayments>(
+    host: &mut H,
+    order: &OrderUpdate,
+) -> Result<Vec<u32>, Vec<u32>> {
+    host.update(
+        order.id,
+        &order.recipient,
+        order.amount,
+        &order.subject,
+        &order.date,
+        order.recurring,
+    )
+}
+
+// ── UpdateUserInfo: lib_update_user_info ────────────────────────────
+//
+// Shipped: parse the update, then one `user-profile.update(first_name?, last_name?,
+// street?, city?)`, its result wrapped as a receipt.
+
+pub struct ProfileUpdate {
+    pub first_name: Option<Vec<u32>>,
+    pub last_name: Option<Vec<u32>>,
+    pub street: Option<Vec<u32>>,
+    pub city: Option<Vec<u32>>,
+}
+
+pub trait UserProfile {
+    fn update(
+        &mut self,
+        first_name: &Option<Vec<u32>>,
+        last_name: &Option<Vec<u32>>,
+        street: &Option<Vec<u32>>,
+        city: &Option<Vec<u32>>,
+    ) -> Result<Vec<u32>, Vec<u32>>;
+}
+
+pub fn update_user_info<H: UserProfile>(
+    host: &mut H,
+    order: &ProfileUpdate,
+) -> Result<Vec<u32>, Vec<u32>> {
+    host.update(&order.first_name, &order.last_name, &order.street, &order.city)
+}
+
+// ── Extract: lib_extract ────────────────────────────────────────────
+//
+// Shipped: build the prompt from the node's parameters and its inputs (the shell's),
+// one `inference-llm.infer(system, prompt, task)`, then the span of the answer from
+// its first `{` to its last `}`, if the last comes after the first; the shell parses
+// that span as JSON and checks it against the parameters' fields. The core is the
+// call and the span: its statement is a call bound and an output shape, no more (D11).
+
+/// The index of the answer's first `{`, or its length if it has none.
+pub fn first_open(answer: &Vec<u32>) -> usize {
+    let mut i = 0;
+    while i < answer.len() && answer[i] != 0x7B {
+        i += 1;
+    }
+    i
+}
+
+/// One past the index of the answer's last `}`, or 0 if it has none.
+pub fn last_close_end(answer: &Vec<u32>) -> usize {
+    let mut i = answer.len();
+    while i > 0 && answer[i - 1] != 0x7D {
+        i -= 1;
+    }
+    i
+}
+
+/// `answer[start..end]`.
+pub fn copy_range(answer: &Vec<u32>, start: usize, end: usize) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    let mut j = start;
+    while j < end && j < answer.len() {
+        out.push(answer[j]);
+        j += 1;
+    }
+    out
+}
+
+/// The answer's first `{` to its last `}`, inclusive, if the last follows the first.
+pub fn object_span(answer: &Vec<u32>) -> Option<Vec<u32>> {
+    let start = first_open(answer);
+    let end = last_close_end(answer);
+    if start < answer.len() && end > start + 1 {
+        Some(copy_range(answer, start, end))
+    } else {
+        None
+    }
+}
+
+pub fn extract<H: Inference>(
+    host: &mut H,
+    system: &Vec<u32>,
+    prompt: &Vec<u32>,
+    task: &Vec<u32>,
+) -> Option<Vec<u32>> {
+    let answer = host.infer(system, prompt, task);
+    object_span(&answer)
 }

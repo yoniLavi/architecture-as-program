@@ -89,4 +89,45 @@ def answers_fit {H : Type} (inst : Assistant H) (question : alloc.vec.Vec Std.U3
   ∀ h q hits h', inst.lookup h q = ok (hits, h') →
     question.val.length + 46 + (hits.val.map (fun x => x.val.length + 2)).sum ≤ Std.Usize.max
 
+/-- One standing order as the bank was asked for it: recipient, amount, subject, date,
+whether it recurs. -/
+abbrev Scheduled := List Std.U32 × Std.U64 × List Std.U32 × List Std.U32 × Bool
+
+/-- The bank's standing orders, wrapped: each order the body asks for is logged whole,
+and then answered by `inst`. -/
+def scheduling {H : Type} (inst : RecurringPayments H) :
+    RecurringPayments (H × List Scheduled) where
+  schedule := fun st recipient amount subject date recurring => do
+    let (res, h') ← inst.schedule st.1 recipient amount subject date recurring
+    ok (res, (h', st.2 ++ [(recipient.val, amount, subject.val, date.val, recurring)]))
+
+/-- One change to a standing order as the bank was asked for it: the order's id, then
+each field's new value, or none to leave it. -/
+abbrev Updated :=
+  Std.U32 × Option (List Std.U32) × Option Std.U64 × Option (List Std.U32) ×
+    Option (List Std.U32) × Option Bool
+
+/-- The bank's scheduled payments, wrapped: each update is logged whole, and then
+answered by `inst`. -/
+def updating {H : Type} (inst : ScheduledPayments H) :
+    ScheduledPayments (H × List Updated) where
+  update := fun st id recipient amount subject date recurring => do
+    let (res, h') ← inst.update st.1 id recipient amount subject date recurring
+    ok (res, (h', st.2 ++ [(id, recipient.map (·.val), amount, subject.map (·.val),
+      date.map (·.val), recurring)]))
+
+/-- One profile change as the service was asked for it: first name, last name, street,
+city, each a new value or none. -/
+abbrev Profiled :=
+  Option (List Std.U32) × Option (List Std.U32) × Option (List Std.U32) ×
+    Option (List Std.U32)
+
+/-- The user's profile, wrapped: each update is logged whole, and then answered by
+`inst`. -/
+def profiling {H : Type} (inst : UserProfile H) : UserProfile (H × List Profiled) where
+  update := fun st first last street city => do
+    let (res, h') ← inst.update st.1 first last street city
+    ok (res, (h', st.2 ++ [(first.map (·.val), last.map (·.val), street.map (·.val),
+      city.map (·.val))]))
+
 end Statements

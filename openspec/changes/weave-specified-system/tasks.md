@@ -1058,9 +1058,44 @@ recorded here, before the next strand leans on it.
   holes and how it was tested, and each clause says whether it is from the graph or
   added at the gate; each proved node's assumptions are written to a file the build
   prints.)*
-- [ ] 5.2 The banking library's writers (design D11), and any further nodes task 0.2
+- [x] 5.2 The banking library's writers (design D11), and any further nodes task 0.2
   names, split and proved as P2.1–P2.2, their statements generated with the relational
   atom; `Extract` gets a call bound and an output shape only. Verify: as P2.1–P2.2.
+  - **Done 20 December 2026. The gate accepts nine proved nodes** (`make proofs`;
+    Lean's standard three axioms; 666 constants re-checked).
+    - **Cores** (`proofs/cores/src/lib.rs`): `schedule_transaction`,
+      `update_scheduled`, `update_user_info` and `extract`. Each reaches its host
+      through a trait the statement quantifies over. Shipped bodies are unchanged.
+      `tests/differential.rs` holds each to a copy of its shipped body on 5,000
+      inputs, comparing every host call and the result.
+      - Four planted mutations fail it: a forced `recurring`, a dropped amount, street
+        and city swapped, the first `}` for the last.
+      - A fifth (`end >= start`) survived, and is equivalent: one position cannot hold
+        both `{` and `}`.
+    - **Shell, unproved:** JSON parsing and the receipt, as for SendMoney.
+      UpdateScheduledTransaction's refusal of an id that is not a whole `u32` stays
+      in the shell, since it reads an `f64`. So does Extract's prompt building, and
+      its parsing and field check of the span.
+    - **Aeneas:** it could not find a loop fixed point for `object_span` written as
+      two loops in one function. Rewritten as three one-loop functions
+      (`first_open`, `last_close_end`, `copy_range`), it translates with no axiom or
+      opaque definition, and the differential test still holds it.
+    - **Statements**, generated, each equal by `rfl` to its reference:
+      - *The two payment writers:* every payment attempted carries the order's
+        fields, all six for an update, `id` included. These are the relational
+        atom, as overlaid. At the gate: exactly one call, and the bank's own answer
+        returned. As D11 says, this adds that the body attempts no other payment,
+        and is no defence against a wrong input, which comes from the extractor.
+      - *UpdateUserInfo:* a profile update is not a payment, so `sent` cannot reach
+        it. The whole statement (one update with the order's four fields, and the
+        service's answer) is added at the gate, a further coverage datum (pinned).
+      - *Extract:* a budget of one model call, as overlaid. At the gate: called once,
+        and its output, if any, is a span of the reply opening with `{` and closing
+        with `}`. Whether that span is the right record is outside the statement
+        (D11).
+    - **Proofs:** `Proofs/Writers.lean` (the three writers, written in session) and
+      `Proofs/Extract.lean` (148 lines, by a subagent). Never evidence (D5).
+    - **"Any further nodes task 0.2 names":** none beyond these.
 - [x] 5.3 Proofs are opt-in, staleness is not (design D10): `make proofs` runs the gate
   over every committed proof; `make build` fails if a committed proof's statement hash
   differs from the statement generated from the current graph. Every run-time check stays
