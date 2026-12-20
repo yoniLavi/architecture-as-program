@@ -789,13 +789,50 @@ recorded here, before the next strand leans on it.
     - **Not classed:** a `ScheduledPayments` update's `id` (which order is changed) is not
       a value field, so a choice of order by content is not classed. Termination is not
       classed (4.1).
-- [ ] 4.3 Fuzz the wiring checker: a generator of graphs over every edge type, variant,
+- [x] 4.3 Fuzz the wiring checker: a generator of graphs over every edge type, variant,
   trust label and grant form, with a running oracle (no `Untrusted<_>` into a trusted slot
   except through a declared discharge; no handle a clause does not name), importing
   neither `graph_validator` nor the runtime's label propagation; the classifier's classes
   on the generated graphs are held by 4.1's check. Verify: the pinned corpus's laundering
   cases are rediscovered by the generator; a validator with the per-variant trust check
   removed fails the fuzz; a runtime planted to inject an extra handle fails it.
+  - **Done 20 December 2026** (`poc/wirefuzz.py`, `tests/test_wirefuzz.py`, about 8 s).
+    - **The generator** builds graphs from its own data model: whole, ported, join and
+      merge edges; sums, some with a repeated role; three trust labels (none,
+      `Untrusted<_>` at the top, `Untrusted<_>` inside a constructor); dischargers;
+      every one of `grantforms`' 2,513 grant forms (`grants[index]` in graph `index`),
+      plus a tool-scoped client. Each choice is sometimes made wrong on purpose.
+    - **The oracle** carries taint in the values and imports neither the validator,
+      `type_parser` nor `poc.trace` (a test reads its imports). It reports laundered
+      (a tainted value in a slot with no `Untrusted<_>`), sink (one reaching a tool
+      client) and handle (a handle the clause does not name, or a missing one). It runs
+      accepted graphs on the runtime, once per variant index, and every graph abstractly
+      over all variants, so a rejected graph can be shown to have been an escape.
+    - **The run:** 3,013 graphs, 1,124 accepted, 1,651 runs, **no escape**. The rejected
+      graphs held 3,655 escapes the oracle found.
+    - **Rediscovered**, each as an escape rejected by the case's pinned reason class:
+      `launder_trust` and `launder_trust_via_variant` (lattice), `untrusted_into_tool_node`
+      and `launder_trust_by_declaration` (sink), `launder_via_duplicate_role` (one
+      variant per port).
+    - **The falsifiers:** with `output_variant_levels` replaced by the whole sum's level
+      (the validator before 30 September 2026), the fuzz finds accepted launderings. A
+      runtime whose `_capability_handles` appends a handle from outside the clause fails
+      on handle escapes.
+    - **The classifier, held by 4.1:** 300 generated banking library graphs (a selector
+      on random predicates, perhaps a model reading a bill, perhaps a `Branch` on the
+      model or the record, payee and amount each from a constant, the record,
+      arithmetic or the model) all pass the noninterference check under the weave's
+      classifier. Under data-only classes some fail, so the generator reaches
+      dependences the check can catch.
+    - **Found: 32 accepted graphs are refused at provisioning.** Budgets on
+      `LLMClient`, `HTTPClient` and `StateHandle` (`Calls`, `Tokens`, `Requests`,
+      `Bytes`) parse and validate, but `provision` does not know the shape. This fails
+      closed, and follows from deferring the meters (B1.2). A test pins that these are
+      the only such graphs.
+    - **Limits, stated:** no sub-graph or per-item node is generated, so composition is
+      not fuzzed. Taint is data taint, as the lattice is: a branch chosen by tainted data
+      does not taint what the branch carries (the provenance classifier's control rule
+      is not the lattice's). One seed.
 - [ ] 4.4 Receipts carry "proved", "checked" or "enforced" per property (built with strand
   5's 5.1 rendering, which comes later in order). Verify: a writer held only by 4.1 reads "checked over generated inputs".
 - [ ] 4.9 Verify the strand (two subagents).
