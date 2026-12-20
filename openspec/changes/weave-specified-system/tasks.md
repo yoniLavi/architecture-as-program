@@ -1474,9 +1474,35 @@ recorded here, before the next strand leans on it.
     - a budget of 50 operators is refused as `budget`, a generous one passes;
     - a trial passes each refusal, and nothing else, to the next attempt;
     - the repository is untouched.
-  - **Open in 7.1:** shells for the other eight proved nodes. The banking writers and
-    Extract have no contract inputs in `poc.generation.check`, so their contract stage
-    needs a source.
+  - **Shells for SummariseItem, ComposeDigest and GenerateResponse** (20 December 2026).
+    Each converts values, passes its shipped body's system text verbatim, and binds
+    its host trait. A test holds every shell, with its shipped core, equal to the
+    hand-written component on all its contract inputs (4, 24, 3 and 24 inputs). Two
+    changes to the cores made the sections fit to be written one at a time:
+    - **The core's `Importance` is renamed** to the WIT's cases (`MustRead`,
+      `WorthALook`, `Skip`, for `High`, `Medium`, `Low`). Its names had been made up
+      apart from the WIT's, and only pass through, so any bijection would have been
+      correct, but `Low ↔ must-read` would mislead.
+    - **Shared code no longer sits in one node's section.** The text helpers, the
+      feed types and `Inference` were in ComposeDigest's section of `lib.rs`, and
+      the shared lemmas were in `Proofs/Probe.lean` with SendMoney's and
+      ComposeDigest's theorems. A developer rewriting ComposeDigest would have
+      rewritten SummariseItem's helpers, or deleted DropSeen's lemmas. Now:
+      - `lib.rs` has a shared text section, which no developer edits;
+      - `Probe.lean` is split into `Text.lean` (the shared lemmas, offered in every
+        brief), `SendMoney.lean` and `ComposeDigest.lean`.
+
+      Both changes are deliberate re-pins of `Cores.lean`; the translation diff is
+      the rename and shifted source-line comments only. `make proofs` accepts both,
+      and the mutations are 14 of 14 as expected.
+  - `make developer-standins`: 8 of 8 as expected (DropSeen's five, and the good
+    stand-in of the other three, each accepted in about 70 s).
+  - **A CI fix.** The first commit's tests failed on CI, which has cargo and
+    wasm-tools but no Lean: the scratch tree demanded Lean's packages even for the Rust
+    stages. They are now linked only where present, and the translate stage reports
+    their absence as a harness fault.
+  - **Open in 7.1:** shells for the four writers and Extract. They have no contract
+    inputs in `poc.generation.check`, so their contract stage needs a source.
 - [ ] ~~7.2~~ Escalation as a graph change: a developer's request for authority becomes a
   graph edit that goes back through the formal review and the reviewer, shown as a graph
   diff with the receipts it changes. Verify: no path gives a body authority its node's

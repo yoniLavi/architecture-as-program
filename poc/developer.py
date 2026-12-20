@@ -94,6 +94,39 @@ TARGETS: dict[str, Target] = {
             theorem="Proofs.drop_seen_holds",
             statement="Statements.drop_seen_spec",
         ),
+        Target(
+            node="SummariseItem",
+            graph="triage-item",
+            section="SummariseItem",
+            artifact="node_summarise_item",
+            shell="summarise_item",
+            entry="summarise_item",
+            proof="Proofs/SummariseItem.lean",
+            theorem="Proofs.summarise_item_holds",
+            statement="Statements.summarise_item_spec",
+        ),
+        Target(
+            node="ComposeDigest",
+            graph="feed-triage",
+            section="ComposeDigest",
+            artifact="node_compose_digest",
+            shell="compose_digest",
+            entry="compose_digest",
+            proof="Proofs/ComposeDigest.lean",
+            theorem="Proofs.compose_digest_holds",
+            statement="Statements.compose_digest_spec",
+        ),
+        Target(
+            node="GenerateResponse",
+            graph="customer-support",
+            section="GenerateResponse",
+            artifact="node_generate_response",
+            shell="generate_response",
+            entry="respond",
+            proof="Proofs/Respond.lean",
+            theorem="Proofs.respond_holds",
+            statement="Statements.respond_spec",
+        ),
     )
 }
 
@@ -338,9 +371,10 @@ def scratch(work: Path, root: Path = REPO) -> None:
     lake = work / "proofs" / "lean" / ".lake"
     lake.mkdir()
     packages = (root / "proofs" / "lean" / ".lake" / "packages").resolve()
-    if not packages.is_dir():
-        raise HarnessFault("proofs/lean/.lake/packages is missing: run `lake build` there once")
-    (lake / "packages").symlink_to(packages)
+    # Absent where Lean is not installed (CI): the Rust stages need none of it, and the
+    # translate stage refuses to start without it (a harness fault, never a verdict).
+    if packages.is_dir():
+        (lake / "packages").symlink_to(packages)
     # Aeneas's Lean library is a path package at the same relative place.
     vendor = work / VENDOR.relative_to(REPO)
     vendor.parent.mkdir(parents=True)
@@ -486,6 +520,8 @@ def gate(
         return halt
 
     # 5. translate
+    if not (work / "proofs" / "lean" / ".lake" / "packages").is_dir():
+        raise HarnessFault("proofs/lean/.lake/packages is missing: run `lake build` there once")
     cores = work / "proofs" / "cores"
     charon = _run(
         [str(VENDOR / "charon" / "bin" / "charon"), "cargo", "--preset=aeneas"],

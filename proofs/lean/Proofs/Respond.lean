@@ -2,7 +2,7 @@
 Proof of GenerateResponse's statement (`Statements.respond_spec`), checked by
 `../../gate/check.sh`.
 -/
-import Proofs.Probe
+import Proofs.Text
 
 open Aeneas Aeneas.Std Result
 open cores

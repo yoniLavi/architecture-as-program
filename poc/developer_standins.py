@@ -8,8 +8,9 @@ Each is a fixed core and proof for DropSeen, built from the shipped files:
   does not state uniqueness, so only the proof can refuse it) with the committed proof,
   and by a proof that is `sorry`.
 
-`python -m poc.developer_standins` runs all five through the whole gate and fails
-unless each comes out as `EXPECTED` says. It is not a test, because the proof gate
+`python -m poc.developer_standins` runs all five through the whole gate, and the good
+stand-in (the shipped core and proof) of every other target, and fails unless each
+comes out as expected. It is not a test, because the proof gate
 runs Lake on the real project, and Lake asks the system `git` about mathlib, which no
 test may run (AGENTS.md; `tests/test_proof_gate.py` uses a dependency-free fixture
 for that reason). `make developer-standins` runs it.
@@ -96,19 +97,35 @@ EXPECTED = {
 }
 
 
+def shipped(target: dev.Target) -> dev.Submission:
+    """A target's shipped core and committed proof: the good stand-in for any node."""
+    a, b = dev.section_span(LIB, target.section)
+    return dev.Submission(LIB[a:b], (REPO / "proofs" / "lean" / target.proof).read_text())
+
+
+def cases() -> list[tuple[str, dev.Target, dev.Submission, str, str]]:
+    """DropSeen's five, then the good stand-in for every other target."""
+    out = [(name, DROP_SEEN, sub, stage, phrase) for name, (sub, stage, phrase) in EXPECTED.items()]
+    for node, target in sorted(dev.TARGETS.items()):
+        if target is not DROP_SEEN:
+            out.append((f"good {node}", target, shipped(target), "accepted", ""))
+    return out
+
+
 def main() -> int:
     failed = 0
+    todo = cases()
     with tempfile.TemporaryDirectory(prefix="developer-standins-") as tmp:
         work = Path(tmp)
-        for k, (name, (sub, stage, phrase)) in enumerate(EXPECTED.items(), 1):
-            print(f"[{k}/{len(EXPECTED)}] {name}: gating…", flush=True)
-            v = dev.gate(DROP_SEEN, sub, work / name, cache=work / "cache")
+        for k, (name, target, sub, stage, phrase) in enumerate(todo, 1):
+            print(f"[{k}/{len(todo)}] {name}: gating…", flush=True)
+            v = dev.gate(target, sub, work / name.replace(" ", "-"), cache=work / "cache")
             ok = v.stage == stage and phrase in v.reason and str(work) not in v.reason
             failed += not ok
             print(f"  {'as expected' if ok else 'UNEXPECTED'}: {v.stage} ({v.seconds}s)")
             if not ok:
                 print("  " + v.reason[:2000].replace("\n", "\n  "))
-    print(f"{len(EXPECTED) - failed} of {len(EXPECTED)} as expected")
+    print(f"{len(todo) - failed} of {len(todo)} as expected")
     return 1 if failed else 0
 
 

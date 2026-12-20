@@ -2,7 +2,7 @@
 Proofs of the banking writers' statements (weave 5.2): each body is one host call, so
 each statement follows from what the recorder logs of it and the host's answer.
 -/
-import Proofs.Probe
+import Proofs.Text
 
 open Aeneas Aeneas.Std Result
 open cores

@@ -150,7 +150,7 @@ fn compose_digest_agrees() {
         });
         let verdicts: Vec<Verdict> = entries.iter().map(|(c, t, s)| Verdict {
             id: units("i"), feed: units("f"), title: units(t), link: units("l"),
-            category: *c, importance: Importance::Low, summary: units(s), kept: true,
+            category: *c, importance: Importance::Skip, summary: units(s), kept: true,
         }).collect();
         let date = r.text(12);
         let mut model = Model { reply: units(&reply), calls: Vec::new() };
@@ -265,7 +265,7 @@ fn summarise_item_agrees() {
             shipped_calls.push((units(s), units(p), units(t)));
             reply.clone()
         });
-        let (category, importance) = (CATEGORIES[r.below(6) as usize], Importance::High);
+        let (category, importance) = (CATEGORIES[r.below(6) as usize], Importance::MustRead);
         let mut model = Model { reply: units(&reply), calls: Vec::new() };
         let v = summarise_item(&mut model, &units(SUMMARISE_SYSTEM),
                                Classified { item: core_item(&item), category, importance });  // fmt: skip
@@ -273,7 +273,7 @@ fn summarise_item_agrees() {
         assert_eq!((string(&v.id), string(&v.feed), string(&v.title), string(&v.link),
                     string(&v.summary), v.kept), shipped);  // fmt: skip
         assert!(matches!((v.category, category), (a, b) if a as u8 == b as u8));
-        assert!(matches!(v.importance, Importance::High));
+        assert!(matches!(v.importance, Importance::MustRead));
     }
 }
 

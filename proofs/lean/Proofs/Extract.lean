@@ -1,7 +1,7 @@
 /-
 Proof of Extract's statement. Checked by `../../gate/check.sh`.
 -/
-import Proofs.Probe
+import Proofs.Text
 
 open Aeneas Aeneas.Std Result
 open cores

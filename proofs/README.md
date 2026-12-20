@@ -25,8 +25,14 @@ strand 5; its early probe is task 1.8).
     from the generator (not before it, and with each supplement copied, so they check
     the graph's clauses, not the gate's), and their `rfl` equality with the generated
     ones;
-  - `Proofs.lean` and `Proofs/`: the proofs, one module per node (`Probe.lean` holds
-    the 1.8 probe's two and the text lemmas the others reuse).
+  - `Proofs.lean` and `Proofs/`: the proofs, one module per node (the three writers
+    after SendMoney share `Writers.lean`). `Text.lean` holds the lemmas on the shared
+    text helpers, which sit in `lib.rs`'s shared sections; a developer (weave 7.1)
+    replaces one node's module and never `Text.lean`.
+  - `shells/`: the fixed shell of each node a developer can write (weave 7.1), a
+    workspace of its own. A shell links its node's core and binds its host trait to
+    the WIT imports, so the core proved is the code that runs. Shells are trusted, and
+    a test holds each to its shipped component on the contract's inputs.
 
   `statements.sha256` pins everything but the proofs: the Lean files above, and how
   the project builds (`lakefile.toml`, `lake-manifest.json`, `lean-toolchain`, and

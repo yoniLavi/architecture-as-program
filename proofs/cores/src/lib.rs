@@ -42,12 +42,10 @@ pub fn send_money<H: Payments>(host: &mut H, order: &Order) -> Result<Vec<u32>, 
     host.send(&order.recipient, order.amount, &order.subject, &order.date)
 }
 
-// ── ComposeDigest: node_compose_digest ──────────────────────────────
+// ── Shared by the feed nodes: text ──────────────────────────────────
 //
-// Shipped: with nothing selected, an empty overview and no model call. Otherwise
-// one `inference_llm::infer(SYSTEM, lines, "digest")`, where each line is
-// `- [category] title: summary`, and the overview is `one_line(reply, 600)`. The
-// date, the entries and the considered ids pass through.
+// The types, the model trait and the text helpers SummariseItem and ComposeDigest
+// share. No developer edits this section (weave 7.1): a core is one node's section.
 
 #[derive(Clone, Copy)]
 pub enum Category {
@@ -61,9 +59,11 @@ pub enum Category {
 
 #[derive(Clone, Copy)]
 pub enum Importance {
-    Low,
-    Medium,
-    High,
+    // The WIT enum's cases, in its order (`must-read`, `worth-a-look`, `skip`), so a
+    // shell maps each to its namesake.
+    MustRead,
+    WorthALook,
+    Skip,
 }
 
 pub struct Verdict {
@@ -77,29 +77,10 @@ pub struct Verdict {
     pub kept: bool,
 }
 
-pub struct Selection {
-    pub entries: Vec<Verdict>,
-    pub considered: Vec<Vec<u32>>,
-}
-
-pub struct RunInfo {
-    pub date: Vec<u32>,
-    pub started: u64,
-}
-
-pub struct Digest {
-    pub date: Vec<u32>,
-    pub overview: Vec<u32>,
-    pub entries: Vec<Verdict>,
-    pub considered: Vec<Vec<u32>>,
-}
-
 pub trait Inference {
     /// `inference-llm.infer`: the model's reply, whatever it is.
     fn infer(&mut self, system: &Vec<u32>, prompt: &Vec<u32>, task: &Vec<u32>) -> Vec<u32>;
 }
-
-pub const MAX_OVERVIEW: usize = 600;
 
 /// `char::is_whitespace`: the Unicode White_Space property, spelled out.
 pub fn is_space(c: u32) -> bool {
@@ -164,6 +145,32 @@ pub fn push_word(out: &mut Vec<u32>, xs: &[u32]) {
         i += 1;
     }
 }
+
+// ── ComposeDigest: node_compose_digest ──────────────────────────────
+//
+// Shipped: with nothing selected, an empty overview and no model call. Otherwise
+// one `inference_llm::infer(SYSTEM, lines, "digest")`, where each line is
+// `- [category] title: summary`, and the overview is `one_line(reply, 600)`. The
+// date, the entries and the considered ids pass through.
+
+pub struct Selection {
+    pub entries: Vec<Verdict>,
+    pub considered: Vec<Vec<u32>>,
+}
+
+pub struct RunInfo {
+    pub date: Vec<u32>,
+    pub started: u64,
+}
+
+pub struct Digest {
+    pub date: Vec<u32>,
+    pub overview: Vec<u32>,
+    pub entries: Vec<Verdict>,
+    pub considered: Vec<Vec<u32>>,
+}
+
+pub const MAX_OVERVIEW: usize = 600;
 
 pub fn push_category(out: &mut Vec<u32>, c: Category) {
     match c {

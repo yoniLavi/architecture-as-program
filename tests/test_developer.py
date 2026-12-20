@@ -81,7 +81,7 @@ def test_the_brief_gives_the_statement_the_trait_and_the_signature():
     )
     # the rest of the crate is whole: another node's core is there to read
     assert LIB[:_A] in b.cores_rs and LIB[_B:] in b.cores_rs
-    assert {"Proofs/Probe.lean", "Proofs/Writers.lean"} <= set(b.proofs)
+    assert {"Proofs/Text.lean", "Proofs/Writers.lean"} <= set(b.proofs)
 
 
 def test_the_gate_reason_drops_traces_and_absolute_paths(tmp_path):
@@ -104,12 +104,49 @@ def cache(tmp_path_factory):
     return tmp_path_factory.mktemp("developer-cache")
 
 
+def _shipped(target: dev.Target) -> dev.Submission:
+    a, b = dev.section_span(LIB, target.section)
+    return dev.Submission(LIB[a:b], (REPO / "proofs" / "lean" / target.proof).read_text())
+
+
+@pytest.mark.parametrize("node", sorted(dev.TARGETS))
+def test_no_brief_gives_its_answer(node):
+    target = dev.TARGETS[node]
+    b = dev.brief(target)
+    shipped = _shipped(target)
+    assert target.proof not in b.proofs
+    assert shipped.core not in b.cores_rs
+    theorem = target.theorem.removeprefix("Proofs.")
+    whole = "\n".join([b.statement_lean, b.hosts_lean, b.cores_rs, *b.proofs.values()])
+    assert theorem not in whole
+    assert re.search(rf"fn {target.entry}\b[^{{]*\{{\s*todo!\(\)\s*\}}", b.section_stub)
+    # a shared lemma module is offered; another node's proof module is too
+    assert "Proofs/Text.lean" in b.proofs
+
+
 @RUST
-def test_a_good_core_passes_the_rust_stages(tmp_path, cache):
+@pytest.mark.parametrize("node", sorted(dev.TARGETS))
+def test_each_shell_runs_its_shipped_core_as_the_shipped_component_does(node, tmp_path, cache):
+    """The shell is trusted: with the shipped core it passes every Rust stage, and on
+    every contract input it gives what the hand-written component gives."""
     _wasmtime()
-    v = dev.gate(DROP_SEEN, GOOD, tmp_path / "w", cache=cache, until="contract")
-    assert (v.stage, v.accepted) == ("unfinished", False), v.reason
-    assert v.reason == "stopped after contract, as asked"
+    import json
+    import os
+    import subprocess
+    import sys
+
+    target = dev.TARGETS[node]
+    work = tmp_path / "w"
+    v = dev.gate(target, _shipped(target), work, cache=cache, until="contract")
+    assert v.stage == "unfinished", v.reason
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(REPO / "scripts"), str(REPO)]))
+    done = subprocess.run(
+        [sys.executable, "-m", "poc.generation.check", node,
+         str(work / f"{target.artifact}.wasm"), "--differential"],
+        cwd=REPO, env=env, capture_output=True, text=True, timeout=300, check=True,
+    )  # fmt: skip
+    result = json.loads(done.stdout)
+    assert result["equal"] and result["inputs"] > 0, result
 
 
 @RUST
