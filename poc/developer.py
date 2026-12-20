@@ -45,6 +45,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from .polite import lower_priority
+
 REPO = Path(__file__).resolve().parents[1]
 PROOFS = REPO / "proofs"
 WIT = REPO / "poc" / "sandbox" / "wit"
@@ -438,9 +440,16 @@ def scratch(work: Path, root: Path = REPO) -> None:
     vendor.symlink_to(VENDOR)
 
 
+# Cargo's parallelism, as the generation harness caps it (`pipeline.CARGO_JOBS`): a
+# trial is one of many, and the machine has other work (the author, 20 December 2026,
+# after a run of these builds helped make it unresponsive).
+CARGO_JOBS = 2
+
+
 def _cargo_env(target_dir: Path) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith("CARGO_TARGET")}
     env["CARGO_TARGET_DIR"] = str(target_dir)
+    env["CARGO_BUILD_JOBS"] = str(CARGO_JOBS)
     return env
 
 
@@ -462,6 +471,8 @@ def gate(
     never accepted."""
     if until is not None and until not in STAGES:
         raise ValueError(f"no stage {until!r}")
+    # Every build, translation and proof check below inherits the lowest priority.
+    lower_priority()
     t0 = time.monotonic()
 
     def stopped(stage: str) -> Verdict | None:

@@ -537,10 +537,12 @@ PROVED = Proofs.send_money_holds=Statements.send_money_spec \
 	Proofs.update_scheduled_holds=Statements.update_scheduled_spec \
 	Proofs.update_user_info_holds=Statements.update_user_info_spec \
 	Proofs.extract_holds=Statements.extract_spec
+# At the lowest priority, cargo at two jobs (the author, 20 December 2026: be nice to
+# the machine).
 proofs:
 	uv run python -m poc.statements check
-	cd proofs/cores && cargo test -q
-	proofs/gate/check.sh proofs/lean proofs/statements.sha256 Aeneas Proofs $(PROVED)
+	cd proofs/cores && CARGO_BUILD_JOBS=2 nice -n 19 cargo test -q
+	nice -n 19 proofs/gate/check.sh proofs/lean proofs/statements.sha256 Aeneas Proofs $(PROVED)
 	uv run python -m poc.proved record
 
 # The planted mutations behind strand 5's "caught" claims (weave 5.9): each must fail

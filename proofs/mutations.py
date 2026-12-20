@@ -187,7 +187,7 @@ def run(m: Mutation, target: Path) -> tuple[bool, str]:
         f.write_text(text.replace(m.old, m.new))
         suite, _, name = m.test.rpartition("::")
         args = ["cargo", "test", "-q", "--test", suite or "differential", "--", "--exact", name]
-        env = {**os.environ, "CARGO_TARGET_DIR": str(target)}
+        env = {**os.environ, "CARGO_TARGET_DIR": str(target), "CARGO_BUILD_JOBS": "2"}
         r = subprocess.run(args, cwd=work / "proofs/cores", env=env, capture_output=True,
                            text=True, timeout=900)  # fmt: skip
         out = (r.stdout + r.stderr).strip().splitlines()
@@ -197,7 +197,19 @@ def run(m: Mutation, target: Path) -> tuple[bool, str]:
         return r.returncode != 0, last
 
 
+def lower_priority() -> None:
+    """Nice 19 and, on macOS, background QoS, inherited by every cargo build: the same
+    as `poc/polite.py`, which this stdlib script cannot import (the author, 20 December
+    2026, after builds like these helped make the machine unresponsive)."""
+    os.nice(max(0, 19 - os.nice(0)))
+    if sys.platform == "darwin" and shutil.which("taskpolicy"):
+        subprocess.run(
+            ["taskpolicy", "-b", "-p", str(os.getpid())], capture_output=True, check=False
+        )
+
+
 def main(argv: list[str]) -> int:
+    lower_priority()
     chosen = [m for m in MUTATIONS if not argv or m.name in argv]
     if argv and len(chosen) != len(argv):
         print(f"unknown: {sorted(set(argv) - {m.name for m in MUTATIONS})}")

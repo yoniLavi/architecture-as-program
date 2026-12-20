@@ -1539,6 +1539,19 @@ recorded here, before the next strand leans on it.
     expected in about 17 min: DropSeen's five, and the good stand-in of each other
     target, accepted in 67 to 105 s. `make proofs` accepts the split proof modules,
     and the mutations are 14 of 14. No model was called.
+  - **Made nice to the machine (the author, 20 December 2026).** The machine became
+    unresponsive and crashed after the afternoon's builds: my hand-run suites used
+    plain `-n auto`, so the developer tests ran on every worker, each building the
+    shells into a cache of its own with cargo at full parallelism, all at normal
+    priority. Changes:
+    - the gate lowers its priority (`poc/polite.py`) and caps cargo at two jobs;
+    - the mutation script does the same, with the stdlib;
+    - `make proofs` runs at nice 19, cargo at two jobs;
+    - the heavy hooks (pytest, `make build`, ui-check) run at nice 19;
+    - the developer tests share one build cache across workers, behind a lock, and a
+      test checks that a gate run leaves its process at nice 19;
+    - the slow translate test is gone, since `make developer-standins` covers that
+      stage.
 - [ ] ~~7.2~~ Escalation as a graph change: a developer's request for authority becomes a
   graph edit that goes back through the formal review and the reviewer, shown as a graph
   diff with the receipts it changes. Verify: no path gives a body authority its node's

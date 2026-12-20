@@ -45,13 +45,6 @@ RUST = pytest.mark.skipif(
     not (shutil.which("cargo") and shutil.which("wasm-tools") and _offline_crates()),
     reason="needs cargo, wasm-tools and the shells' crates in cargo's cache",
 )
-TRANSLATE = pytest.mark.skipif(
-    not (
-        (REPO / "proofs" / "lean" / ".lake" / "packages").is_dir()
-        and (dev.VENDOR / "bin" / "aeneas").exists()
-    ),
-    reason="needs the built Lean packages and the vendored Charon and Aeneas",
-)
 
 
 def _wasmtime():
@@ -115,7 +108,32 @@ def test_the_gate_reason_drops_traces_and_absolute_paths(tmp_path):
 
 @pytest.fixture(scope="module")
 def cache(tmp_path_factory):
-    return tmp_path_factory.mktemp("developer-cache")
+    """One build cache for every pytest worker, and one gate at a time across them.
+
+    Under `-n auto` without `--dist loadfile`, these tests spread over every worker,
+    and each built the shells into a cache of its own at once: eight cargo builds of
+    eight jobs each (the author, 20 December 2026, after the machine became
+    unresponsive). The workers share a base directory; the lock serialises the gate."""
+    import fcntl
+
+    shared = tmp_path_factory.getbasetemp().parent / "developer-cache"
+    shared.mkdir(exist_ok=True)
+    lock = (shared / ".lock").open("w")
+    real_gate = dev.gate
+
+    def gate(*args, **kwargs):
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            return real_gate(*args, **kwargs)
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+    dev.gate = gate  # trial() calls gate through the module too
+    try:
+        yield shared
+    finally:
+        dev.gate = real_gate
+        lock.close()
 
 
 def _shipped(target: dev.Target) -> dev.Submission:
@@ -287,23 +305,16 @@ def test_the_repository_is_untouched_by_a_trial(tmp_path, cache):
     before = {p: p.read_bytes() for p in (REPO / "proofs").rglob("*") if p.is_file()
               and ".lake" not in p.parts and "target" not in p.parts}  # fmt: skip
     dev.gate(DROP_SEEN, NO_DEDUP, tmp_path / "w", cache=cache, until="shell")
+    # and the gate ran at the lowest priority, which its builds inherit
+    import os
+
+    assert os.nice(0) == 19
     after = {p: p.read_bytes() for p in before}
     assert before == after
 
 
-# ── translation (slow: Charon and Aeneas) ────────────────────────────
-#
-# The proof stage itself is not tested here: it runs Lake on the real project, and
-# Lake runs the system `git`, which no test may. `make developer-standins` runs all
-# five stand-ins through the whole gate (poc/developer_standins.py).
-
-
-@pytest.mark.slow
-@RUST
-@TRANSLATE
-def test_an_unproved_core_passes_every_stage_before_the_proof(tmp_path, cache):
-    """The no-dedup core passes every Rust stage, the contract included, and
-    translates: only the proof can refuse it."""
-    _wasmtime()
-    v = dev.gate(DROP_SEEN, NO_DEDUP, tmp_path / "w", cache=cache, until="translate")
-    assert v.stage == "unfinished", v.reason
+# The translate and proof stages are not tested here: the proof stage runs Lake on the
+# real project, and Lake runs the system `git`, which no test may; and translation is
+# a full Charon and Aeneas run, too heavy for every commit's hook. `make
+# developer-standins` runs every stand-in through the whole gate
+# (poc/developer_standins.py), the no-dedup core passing every stage before the proof.

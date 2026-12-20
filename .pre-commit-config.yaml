@@ -8,6 +8,9 @@
 # Install once per clone with:  uv run pre-commit install
 # Update pinned hook versions:  uv run pre-commit autoupdate
 
+# The heavy hooks (pytest, make build, ui-check) run at nice 19: a commit's checks
+# share the machine with everything else on it (the author, 20 December 2026, after
+# builds helped make it unresponsive).
 repos:
   # ── Phase 1: file-modifying hooks ─────────────────────────────────
 
@@ -74,7 +77,7 @@ repos:
       - id: pytest
         name: pytest (code, tests, graphs)
         description: The suite less the record regenerations marked slow
-        entry: uv run --group poc --group agentdojo pytest -n auto --dist loadfile -m "not slow"
+        entry: nice -n 19 uv run --group poc --group agentdojo pytest -n auto --dist loadfile -m "not slow"
         language: system
         pass_filenames: false
         files: ^(poc/|scripts/|tests/|graphs/|pyproject\.toml$|uv\.lock$)
@@ -85,7 +88,7 @@ repos:
       - id: pytest-corpus
         name: pytest (corpus checks)
         description: Freeze, hedge, citation and notebook checks, and the figure pins that read paper sources
-        entry: bash -c 'uv run --group poc --group agentdojo pytest -n auto --dist loadfile tests/test_check_*.py tests/test_paper*_figures_pinned.py tests/test_grants_entry_pinned.py'
+        entry: bash -c 'nice -n 19 uv run --group poc --group agentdojo pytest -n auto --dist loadfile tests/test_check_*.py tests/test_paper*_figures_pinned.py tests/test_grants_entry_pinned.py'
         language: system
         pass_filenames: false
         files: ^(papers/|notebook/|citations\.bib$|ui/screenshots/)
@@ -100,10 +103,10 @@ repos:
       - id: pytest-slow
         name: pytest (record regenerations)
         description: Regenerate committed records from their trials and compare
-        entry: uv run --group poc --group agentdojo pytest -n auto --dist loadfile -m slow
+        entry: nice -n 19 uv run --group poc --group agentdojo pytest -n auto --dist loadfile -m slow
         language: system
         pass_filenames: false
-        files: ^(poc/(?!feeds/|generation/|generated/)|graphs/|scripts/(graph_validator|type_parser)\.py$|tests/test_(grants_second|workspace_library|cost_registered|poc_stress|proof_gate|mutations|developer)\.py$|poc/generation/check\.py$|proofs/gate/|proofs/cores/|proofs/shells/|proofs/mutations\.py$|pyproject\.toml$|uv\.lock$)
+        files: ^(poc/(?!feeds/|generation/|generated/)|graphs/|scripts/(graph_validator|type_parser)\.py$|tests/test_(grants_second|workspace_library|cost_registered|poc_stress|proof_gate|mutations)\.py$|proofs/gate/|proofs/cores/|proofs/mutations\.py$|pyproject\.toml$|uv\.lock$)
         stages: [pre-commit]
 
       # NO_TEST=1: the pytest hooks above have just run what this commit can affect,
@@ -111,7 +114,7 @@ repos:
       - id: make-build
         name: make build
         description: Compile proposal (PDF / Markdown / HTML) and grammar card
-        entry: make build NO_TEST=1
+        entry: nice -n 19 make build NO_TEST=1
         language: system
         pass_filenames: false
         # Trigger on anything that can affect the built outputs.
@@ -178,7 +181,7 @@ repos:
       - id: ui-check
         name: make ui-check (typecheck + build of the inspector)
         description: The inspector UI typechecks and builds
-        entry: bash -c 'command -v npm >/dev/null || { echo "npm not on PATH; skipped"; exit 0; }; make ui-check'
+        entry: bash -c 'command -v npm >/dev/null || { echo "npm not on PATH; skipped"; exit 0; }; nice -n 19 make ui-check'
         language: system
         pass_filenames: false
         files: ^ui/
