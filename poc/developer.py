@@ -199,11 +199,15 @@ class Brief:
 
     - the statement it must prove, in Lean and in prose;
     - the Lean definitions the statement uses (`Hosts.lean`);
-    - the core crate with its own section reduced to the host trait and the entry
-      function's signature: the shared types and the other nodes' cores stay;
-    - the other nodes' proofs, whose lemmas it may import.
+    - the core crate's shared sections whole, and every node's section reduced to its
+      traits and types, without comments, its own keeping the entry function's
+      signature;
+    - the shared lemma module, `Proofs/Text.lean`, the one proof module it may import.
 
-    Never its node's shipped core body or proof: those are the answer."""
+    Never its node's shipped core body or proof, the prose describing a shipped core
+    (each section's comments), or the other nodes' proofs, whose writers' proofs are
+    near-copies of one another (the author, 20 December 2026, on the 7.3 reviews: the
+    statement is the whole specification)."""
 
     node: str
     statement_lean: str
@@ -248,7 +252,8 @@ def _items(text: str) -> list[tuple[str, str]]:
             "trait"
             if re.match(r"(pub )?trait ", stripped)
             else "fn"
-            if re.match(r"(pub )?fn ", stripped)
+            # an `impl` block is code, as a function is: the stub drops both
+            if re.match(r"(pub(\([a-z]+\))? )?((const|async|unsafe) )*fn |impl\b", stripped)
             else "struct"
             if re.match(r"(pub )?(struct|enum) ", stripped)
             else "other"
@@ -279,14 +284,24 @@ def _items(text: str) -> list[tuple[str, str]]:
     return out
 
 
-def stub(section_text: str, entry: str) -> str:
-    """The section as a developer sees it: its comments, traits and types whole, every
-    function removed, and the entry function's signature kept with `todo!()` for a
-    body."""
+def _uncommented(item: str) -> str:
+    return "\n".join(line for line in item.splitlines() if not line.strip().startswith("//")).strip(
+        "\n"
+    )
+
+
+def stub(section_text: str, entry: str | None) -> str:
+    """The section as a developer sees it: its traits and types whole, without
+    comments (a section's comments describe its shipped core), every function and
+    `impl` removed, and the entry function's signature, if `entry` is given, kept with
+    `todo!()` for a body."""
     kept = []
     for kind, item in _items(section_text):
+        item = _uncommented(item)
+        if not item:
+            continue
         if kind == "fn":
-            if re.search(rf"\bfn {re.escape(entry)}\b", item):
+            if entry and re.search(rf"\bfn {re.escape(entry)}\b", item):
                 sig = item[: item.index("{")].rstrip()
                 kept.append(f"{sig} {{\n    todo!()\n}}")
             continue
@@ -306,6 +321,10 @@ def _lean_def(text: str, name: str) -> str:
     return m.group(0).rstrip() + "\n"
 
 
+# The proof modules a brief shows and a proof may import: the shared lemmas only.
+SHARED_PROOFS = ("Proofs/Text.lean",)
+
+
 def brief(target: Target, root: Path = REPO) -> Brief:
     lean = root / "proofs" / "lean"
     statements = (lean / "Statements.lean").read_text()
@@ -315,12 +334,14 @@ def brief(target: Target, root: Path = REPO) -> Brief:
     lib = (root / "proofs" / "cores" / "src" / "lib.rs").read_text()
     start, end = section_span(lib, target.section)
     section_stub = stub(lib[start:end], target.entry)
-    cores_rs = lib[:start] + section_stub + lib[end:]
-    proofs = {
-        f"Proofs/{p.name}": p.read_text()
-        for p in sorted((lean / "Proofs").glob("*.lean"))
-        if f"Proofs/{p.name}" != target.proof
-    }
+    # every node's section stubbed, this one with its entry; shared sections whole
+    spans = sorted((section_span(lib, t.section), t) for t in TARGETS.values())
+    cores_rs, at = "", 0
+    for (a, b), t in spans:
+        cores_rs += lib[at:a] + (section_stub if t is target else stub(lib[a:b], None))
+        at = b
+    cores_rs += lib[at:]
+    proofs = {name: (lean / name).read_text() for name in SHARED_PROOFS}
     return Brief(
         node=target.node,
         statement_lean=_lean_def(statements, short),
@@ -382,6 +403,111 @@ def _run(cmd: list[str], cwd: Path, timeout: int, env: dict | None = None):
         return None
 
 
+# What a core may not contain (the 7.3 reviews). Each makes the proved core differ from
+# the running one, reads a file at build time (whose contents a compile error would hand
+# back), or reaches past the shell. Charon translates the core for the host target and
+# the dev profile, the shell builds it for wasm32 in release: `cfg`, `debug_assert` and
+# `env!` would let the two differ. Lexical and deliberately broad: a core is plain Rust
+# over a host trait, and none of the shipped cores uses any of these.
+FORBIDDEN_RUST = {
+    "cfg": r"\bcfg(_attr)?\s*[(!]",
+    "a file include": r"\binclude(_str|_bytes)?\s*!",
+    "an environment read": r"\b(option_)?env\s*!",
+    "a module or path attribute": r"\bmod\s+\w+\s*;|#\s*\[\s*path\b",
+    "a macro definition": r"\bmacro_rules\s*!",
+    "extern or unsafe": r"\b(extern|unsafe)\b",
+    "a link or export attribute": (
+        r"\b(link_section|link_name|export_name|no_mangle|used)\b|#\s*\[\s*link\b"
+    ),
+    "an inner attribute": r"#\s*!\s*\[",
+    "inline assembly": r"\b(global_)?asm\s*!",
+    "a debug-only assertion": r"\bdebug_assert(_eq|_ne)?\s*!",
+}
+
+# What a proof module may not contain, beyond `check.sh`'s scan: anything that defines
+# syntax or runs code at elaboration (in the 7.3 review a proof read the shipped proof
+# from disk and elaborated it), or reaches Lean's own API.
+FORBIDDEN_LEAN = {
+    "a syntax or macro command": (
+        r"^\s*(elab|elab_rules|macro|macro_rules|syntax|notation|infix[lr]?|prefix|postfix"
+        r"|declare_syntax_cat)\b"
+    ),
+    "Lean's own API": r"\bLean\.|\bopen\s+[^\n]*\b(Lean|IO|System)\b|\bIO\b|\breadFile\b",
+}
+ALLOWED_IMPORTS = re.compile(r"Statements|Hosts|Cores|Aeneas(\.\S+)?|Mathlib(\.\S+)?|Proofs\.Text")
+
+
+def _strip_rust_comments(code: str) -> str:
+    code = re.sub(r"/\*.*?\*/", " ", code, flags=re.S)
+    return re.sub(r"//[^\n]*", " ", code)
+
+
+def screen(target: Target, submission: Submission) -> str | None:
+    """Why the splice stage refuses a submission, or None."""
+    code = _strip_rust_comments(submission.core)
+    for what, pattern in FORBIDDEN_RUST.items():
+        if m := re.search(pattern, code):
+            return f"the core may not use {what} (`{m.group(0).strip()}`)"
+    if _ANY_HEADER.search(submission.core):
+        return "the core may not contain a section header line (`// ── …`)"
+    proof = re.sub(r"/-.*?-/", " ", submission.proof, flags=re.S)
+    proof = re.sub(r"--[^\n]*", " ", proof)
+    for what, pattern in FORBIDDEN_LEAN.items():
+        if m := re.search(pattern, proof, re.M):
+            return f"the proof may not use {what} (`{m.group(0).strip()}`)"
+    for m in re.finditer(r"^\s*import\s+(.+)$", proof, re.M):
+        for name in m.group(1).split():
+            if not ALLOWED_IMPORTS.fullmatch(name):
+                return f"the proof may not import {name}"
+    return None
+
+
+def scrub(text: str, work: Path) -> str:
+    """A reason as a developer is shown it: no absolute path of the scratch tree (in its
+    `/private` form too, on macOS), the repository or the home directory."""
+    bases: list[Path] = []
+    for base in (work / "proofs" / "lean", work / "proofs" / "shells", work / "proofs", work):
+        bases += [base, base.resolve()]
+    bases += [REPO, REPO.resolve(), Path.home()]
+    for base in sorted({str(b) for b in bases}, key=len, reverse=True):
+        text = text.replace(f"{base}/", "").replace(base, "…")
+    return text
+
+
+# Messages that say the environment failed, not the submission: a harness fault, which
+# stops a run and is never charged to the developer (AGENTS.md).
+_ENVIRONMENTAL = (
+    "--offline was specified",
+    "failed to download",
+    "no matching package",
+    "REFUSED: a pinned statement or code file changed",
+    "is not pinned",
+    "REFUSED: a dependency's sources differ",
+    "REFUSED: no sandbox",
+    "REFUSED: a lakefile.lean",
+    "cannot allocate memory",
+    "mmap failed",
+)
+
+
+def _environmental(text: str) -> str | None:
+    return next((m for m in _ENVIRONMENTAL if m in text), None)
+
+
+def _outcome(stdout: str, stderr: str) -> dict:
+    """The contract checker's verdict. A body runs inside wasmtime and fails by
+    trapping, which the checker reports; a checker that prints no verdict failed
+    itself (an import error, a crash), and one that reports a harness fault says so:
+    both stop the run, never charged to the developer."""
+    try:
+        outcome = json.loads(stdout)
+    except json.JSONDecodeError:
+        raise HarnessFault(f"the contract checker gave no verdict: {_tail(stderr, 1500)}") from None
+    if "harness_fault" in outcome:
+        raise HarnessFault(outcome["harness_fault"])
+    return outcome
+
+
 def _tail(text: str, limit: int = 3000) -> str:
     text = text.strip()
     return text if len(text) <= limit else "…" + text[-limit:]
@@ -401,10 +527,7 @@ def gate_reason(said: str, work: Path) -> str:
         for line in said.splitlines()
         if not line.lstrip().startswith("trace:") and "LEAN_PATH=" not in line
     ]
-    text = "\n".join(kept)
-    for base in (work / "proofs" / "lean", work, REPO):
-        text = text.replace(f"{base}/", "")
-    return _tail(text, 4000)
+    return _tail(scrub("\n".join(kept), work), 4000)
 
 
 def scratch(work: Path, root: Path = REPO) -> None:
@@ -492,8 +615,11 @@ def gate(
     lib = lib_path.read_text()
     start, end = section_span(lib, target.section)
     core = submission.core.rstrip("\n") + "\n\n"
-    if _ANY_HEADER.search(core):
-        return refused("splice", "the core may not contain a section header line (`// ── …`)")
+    # The shipped proof is the answer: not in the tree a submission is built in. The
+    # proof stage writes the submission's in its place.
+    (work / "proofs" / "lean" / target.proof).unlink()
+    if why := screen(target, submission):
+        return refused("splice", why)
     lib_path.write_text(lib[:start] + core + lib[end:])
 
     # 2. shell
@@ -518,15 +644,22 @@ def gate(
     if done is None:
         return refused("shell", f"the build did not finish within {CARGO_TIMEOUT_S}s")
     if done.returncode != 0:
+        if env := _environmental(done.stderr):
+            raise HarnessFault(
+                f"the shell build failed for the environment ({env}): {_tail(done.stderr, 800)}"
+            )
         return refused(
-            "shell", "the shell does not build against this core:\n" + _errors(done.stderr)
+            "shell",
+            "the shell does not build against this core:\n" + scrub(_errors(done.stderr), work),
         )
     module = cache / "shells" / TARGET / "release" / f"shell_{target.shell}.wasm"
     component = work / f"{target.artifact}.wasm"
     wrapped = _run(["wasm-tools", "component", "new", str(module), "-o", str(component)], work, 120)
     if wrapped is None or wrapped.returncode != 0:
         detail = "" if wrapped is None else _tail(wrapped.stderr, 1500)
-        return refused("shell", "the built module could not be made a component: " + detail)
+        return refused(
+            "shell", "the built module could not be made a component: " + scrub(detail, work)
+        )
     if halt := stopped("shell"):
         return halt
 
@@ -577,21 +710,14 @@ def gate(
             f"contract's inputs",
             sorted(actual),
         )
-    try:
-        outcome = json.loads(done.stdout)
-    except json.JSONDecodeError:
-        return refused(
-            "contract", "the body crashed the process running it: " + _tail(done.stderr, 1500)
-        )
-    if "harness_fault" in outcome:
-        raise HarnessFault(outcome["harness_fault"])
+    outcome = _outcome(done.stdout, done.stderr)
     # The fixed input set reports one verdict; the generation check, contract and run.
     contract = outcome["contract"] if g is not None else outcome
     if not contract["ok"]:
         stage = "budget" if contract.get("class") == "budget" else "contract"
-        return refused(stage, contract["detail"], sorted(actual))
+        return refused(stage, scrub(contract["detail"], work), sorted(actual))
     if g is not None and outcome["run"].get("ok") is False:
-        return refused("contract", outcome["run"]["detail"], sorted(actual))
+        return refused("contract", scrub(outcome["run"]["detail"], work), sorted(actual))
 
     if halt := stopped("contract"):
         return halt
@@ -599,6 +725,9 @@ def gate(
     # 5. translate
     if not (work / "proofs" / "lean" / ".lake" / "packages").is_dir():
         raise HarnessFault("proofs/lean/.lake/packages is missing: run `lake build` there once")
+    for tool in (VENDOR / "charon" / "bin" / "charon", VENDOR / "bin" / "aeneas"):
+        if not tool.exists():
+            raise HarnessFault(f"{tool.relative_to(REPO)} is missing: run the S3 setup")
     cores = work / "proofs" / "cores"
     charon = _run(
         [str(VENDOR / "charon" / "bin" / "charon"), "cargo", "--preset=aeneas"],
@@ -609,7 +738,8 @@ def gate(
     if charon is None or charon.returncode != 0:
         return refused(
             "translate",
-            "Charon could not read the core: " + _errors("" if charon is None else charon.stderr),
+            "Charon could not read the core: "
+            + scrub(_errors("" if charon is None else charon.stderr), work),
         )
     lean = work / "proofs" / "lean"
     aeneas = _run(
@@ -628,7 +758,7 @@ def gate(
         return refused(
             "translate",
             "Aeneas could not translate the core: "
-            + _errors("" if aeneas is None else aeneas.stderr),
+            + scrub(_errors("" if aeneas is None else aeneas.stderr), work),
         )
     pins = work / "proofs" / "statements.sha256"
     new_hash = hashlib.sha256((lean / "Cores.lean").read_bytes()).hexdigest()
@@ -663,6 +793,8 @@ def gate(
             "proof", f"the proof gate did not finish within {GATE_TIMEOUT_S}s", sorted(actual)
         )
     said = (done.stdout + done.stderr).strip()
+    if env := _environmental(said):
+        raise HarnessFault(f"the proof gate refused for the environment ({env})")
     if done.returncode != 0 or "ACCEPTED" not in said:
         return refused("proof", gate_reason(said, work), sorted(actual))
     return Verdict(True, "accepted", "", round(time.monotonic() - t0, 1), tuple(sorted(actual)))

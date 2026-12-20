@@ -6,6 +6,7 @@ since Lake runs the system `git`, which no test may."""
 
 from __future__ import annotations
 
+import pathlib
 import re
 import shutil
 
@@ -13,8 +14,6 @@ import pytest
 
 from poc import developer as dev
 from poc.developer_standins import (
-    _A,
-    _B,
     DROP_SEEN,
     GOOD,
     LIB,
@@ -86,9 +85,14 @@ def test_the_brief_gives_the_statement_the_trait_and_the_signature():
         r"\s*todo!\(\)\s*\}",
         b.section_stub,
     )
-    # the rest of the crate is whole: another node's core is there to read
-    assert LIB[:_A] in b.cores_rs and LIB[_B:] in b.cores_rs
-    assert {"Proofs/Text.lean", "Proofs/UpdateUserInfo.lean"} <= set(b.proofs)
+    # the shared sections are whole; every node's section is stubbed, without the
+    # comments that describe its shipped core, and only the shared lemmas are offered
+    # (the author, 20 December 2026, on the 7.3 reviews)
+    assert "pub fn one_line(" in b.cores_rs and "fn push_word(" in b.cores_rs
+    assert "Shipped" not in b.cores_rs
+    assert "host.send(" not in b.cores_rs  # SendMoney's body
+    assert "The store is asked only" not in b.cores_rs
+    assert set(b.proofs) == {"Proofs/Text.lean"}
 
 
 def test_the_gate_reason_drops_traces_and_absolute_paths(tmp_path):
@@ -101,6 +105,123 @@ def test_the_gate_reason_drops_traces_and_absolute_paths(tmp_path):
     out = dev.gate_reason(said, work)
     assert "LEAN_PATH" not in out and str(tmp_path) not in out and str(REPO) not in out
     assert "error: Proofs/DropSeen.lean:183:6: Could not unify" in out
+
+
+# ── what a submission may contain (the 7.3 reviews) ──────────────────
+
+
+@pytest.mark.parametrize("node", sorted(dev.TARGETS))
+def test_every_shipped_core_and_proof_passes_the_screen(node):
+    assert dev.screen(dev.TARGETS[node], _shipped(dev.TARGETS[node])) is None
+
+
+@pytest.mark.parametrize(
+    ("core", "what"),
+    [
+        # the proved core and the running one could differ: Charon translates for the
+        # host in the dev profile, the shell builds for wasm32 in release
+        ('#[cfg(target_arch = "wasm32")]\npub fn f() {}', "cfg"),
+        ("pub fn f() -> bool { cfg!(debug_assertions) }", "cfg"),
+        ("#[cfg_attr(test, derive(Debug))]\npub struct S;", "cfg"),
+        ("pub fn f() { debug_assert!(true) }", "a debug-only assertion"),
+        ('pub const P: &str = env!("HOME");', "an environment read"),
+        # a file read at build time, handed back by a compile error
+        ('compile_error!(include_str!("../../lean/Proofs/DropSeen.lean"));', "a file include"),
+        ('#[path = "/etc/x.rs"]\nmod m;', "a module or path attribute"),
+        ("macro_rules! m { () => {} }", "a macro definition"),
+        ('extern "C" { fn f(); }', "extern or unsafe"),
+        ("pub fn f() { unsafe {} }", "extern or unsafe"),
+        ("#[no_mangle]\npub fn run() {}", "a link or export attribute"),
+        (
+            '#[link_section = "component-type:x"]\npub static X: [u8; 1] = [0];',
+            "a link or export attribute",
+        ),
+        ("#![allow(unused)]", "an inner attribute"),
+    ],
+)
+def test_the_screen_refuses_what_lets_a_core_differ_or_read(core, what):
+    why = dev.screen(DROP_SEEN, dev.Submission(core, SHIPPED_PROOF))
+    assert why is not None and what in why
+
+
+@pytest.mark.parametrize(
+    ("proof", "what"),
+    [
+        # a proof that reads the shipped proof at build time and elaborates it
+        ('elab "x" p:str : command => do pure ()', "a syntax or macro command"),
+        ('macro "m" : tactic => `(tactic| rfl)', "a syntax or macro command"),
+        ("open IO in\ntheorem t : True := trivial", "Lean's own API"),
+        ('def s := IO.FS.readFile "x"', "Lean's own API"),
+        ("def e := Lean.Elab.Command.elabCommand", "Lean's own API"),
+        ("import Proofs.SendMoney", "import Proofs.SendMoney"),
+        ("import Lean", "import Lean"),
+    ],
+)
+def test_the_screen_refuses_what_lets_a_proof_run_code_or_read(proof, what):
+    why = dev.screen(DROP_SEEN, dev.Submission(SHIPPED_CORE, proof))
+    assert why is not None and what in why
+
+
+def test_the_screen_reads_past_comments():
+    core = SHIPPED_CORE + "\n// cfg!(x) env!(y) unsafe\n/* include_str!(z) */\n"
+    proof = SHIPPED_PROOF + "\n-- open IO\n/- elab -/\n"
+    assert dev.screen(DROP_SEEN, dev.Submission(core, proof)) is None
+
+
+def test_a_screened_core_is_refused_before_anything_builds(tmp_path):
+    sub = dev.Submission('compile_error!(include_str!("/etc/hosts"));', SHIPPED_PROOF)
+    v = dev.gate(DROP_SEEN, sub, tmp_path / "w", cache=tmp_path / "c")
+    assert (v.stage, v.accepted) == ("splice", False) and "a file include" in v.reason
+    assert not (tmp_path / "c").exists()
+
+
+def test_the_scratch_tree_holds_no_shipped_proof_of_its_node(tmp_path):
+    sub = dev.Submission(SHIPPED_CORE + "\nunsafe fn x() {}", SHIPPED_PROOF)
+    work = tmp_path / "w"
+    assert dev.gate(DROP_SEEN, sub, work, cache=tmp_path / "c").stage == "splice"
+    lean = work / "proofs" / "lean"
+    assert not (lean / DROP_SEEN.proof).exists()
+    assert (lean / "Proofs" / "Text.lean").exists()
+
+
+def test_a_reason_carries_no_absolute_path(tmp_path):
+    work = tmp_path / "w"
+    work.mkdir()
+    for base in (work, work.resolve(), dev.REPO, pathlib.Path.home()):
+        text = f"error: {base}/proofs/cores/src/lib.rs:3:1: nope"
+        out = dev.scrub(text, work)
+        assert str(base) not in out and "nope" in out, base
+    # macOS's resolved form of a temporary directory
+    priv = pathlib.Path("/private") / str(work).lstrip("/")
+    if work.resolve() == priv:
+        assert str(priv) not in dev.scrub(f"{priv}/x", work)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "error: no matching package named `anyhow` found\n--offline was specified",
+        "REFUSED: no sandbox",
+        "REFUSED: a dependency's sources differ from the lake manifest",
+        "REFUSED: a pinned statement or code file changed",
+        "wasm trap: mmap failed to allocate",
+    ],
+)
+def test_an_environmental_failure_is_the_harness_s(said):
+    assert dev._environmental(said)
+
+
+def test_a_body_s_own_errors_are_not_environmental():
+    for said in ("error[E0308]: mismatched types", "error: unsolved goals", "REFUSED: sorry"):
+        assert dev._environmental(said) is None
+
+
+def test_a_checker_with_no_verdict_is_a_harness_fault():
+    with pytest.raises(dev.HarnessFault, match="no verdict"):
+        dev._outcome("", "Traceback: ImportError: no module named wasmtime")
+    assert dev._outcome('{"ok": true}', "") == {"ok": True}
+    with pytest.raises(dev.HarnessFault, match="harness"):
+        dev._outcome('{"harness_fault": "harness: x"}', "")
 
 
 # ── the Rust stages ──────────────────────────────────────────────────
@@ -152,8 +273,8 @@ def test_no_brief_gives_its_answer(node):
     whole = "\n".join([b.statement_lean, b.hosts_lean, b.cores_rs, *b.proofs.values()])
     assert theorem not in whole
     assert re.search(rf"fn {target.entry}\b[^{{]*\{{\s*todo!\(\)\s*\}}", b.section_stub)
-    # a shared lemma module is offered; another node's proof module is too
-    assert "Proofs/Text.lean" in b.proofs
+    # the shared lemma module only: the writers' proofs are near-copies of one another
+    assert set(b.proofs) == set(dev.SHARED_PROOFS)
 
 
 @RUST
@@ -226,8 +347,16 @@ def test_the_fixed_input_set_expects_the_scope_refusal_at_the_crossing(tmp_path,
     assert v.stage == "contract" and "was not refused at the crossing" in v.reason
 
 
+def test_a_raw_import_is_refused_at_the_splice(tmp_path):
+    v = dev.gate(DROP_SEEN, RAW_IMPORT, tmp_path / "w", cache=tmp_path / "c")
+    assert (v.stage, v.accepted) == ("splice", False) and "extern or unsafe" in v.reason
+
+
 @RUST
-def test_a_raw_import_cannot_be_made_a_component(tmp_path, cache):
+def test_a_raw_import_cannot_be_made_a_component(tmp_path, cache, monkeypatch):
+    # the layer beneath the screen: with the screen out of the way, the shell's world
+    # still names no such interface
+    monkeypatch.setattr(dev, "screen", lambda target, submission: None)
     v = dev.gate(DROP_SEEN, RAW_IMPORT, tmp_path / "w", cache=cache, until="contract")
     assert v.stage == "shell" and not v.accepted
     assert "could not be made a component" in v.reason

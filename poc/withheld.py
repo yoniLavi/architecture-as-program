@@ -1,0 +1,288 @@
+"""What an agent is shown must not contain its answer: one check for every agent view.
+
+An agent here (the architect, the reviewer, a developer, and those still to come) is
+shown text built by code, and some of what the repository holds is that agent's answer:
+the least-authority labels and the oracle plans for the architect, the shipped core and
+proof for a developer. A leak is quiet. The 7.3 review of the developer step found the
+brief describing the shipped algorithm in a comment and showing three near-copies of a
+writer's proof, and no test had noticed (the author, 20 December 2026: make this a test
+repeated for every agent's instructions).
+
+A `View` names what is shown, the answers, and what the two may legitimately share (the
+task prompt, which a label quotes; the entry signature, which a stub keeps). `leaks`
+reports every run of `WINDOW` consecutive tokens of an answer found in what is shown
+and not in the allowed text. Every view is registered in `VIEWS`, and
+`tests/test_withheld.py` holds each to no leak: a new agent's prompt builder gets a
+`View` here when it is written.
+
+What this is not: a run of tokens is a lexical test. It catches a copied passage, a
+copied proof, an answer quoted into a prompt; it cannot catch an answer paraphrased,
+nor tell that a shared fact is harmless. A view's `allowed` text is a judgement, made
+once where the view is registered. Stdlib only.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+
+# Twelve tokens (a word, a number or a punctuation mark each): a run that long in
+# common is a copied passage, while the vocabulary every view must share (type
+# names, `Payments<[any], uncapped>`, a signature) stays under it.
+WINDOW = 12
+
+_TOKEN = re.compile(r"\w+|[^\w\s]")
+
+
+def tokens(text: str) -> list[str]:
+    return _TOKEN.findall(text)
+
+
+def _windows(toks: list[str], n: int) -> Iterator[tuple[str, ...]]:
+    for i in range(len(toks) - n + 1):
+        yield tuple(toks[i : i + n])
+
+
+@dataclass(frozen=True)
+class Leak:
+    answer: str  # which answer piece
+    passage: str  # the shared run, as tokens joined by spaces
+
+
+@dataclass(frozen=True)
+class View:
+    """One agent view: what it shows, its answers by name, and what they may share."""
+
+    name: str
+    shown: Callable[[], str]
+    answers: Callable[[], dict[str, str]]
+    allowed: Callable[[], Iterable[str]] = lambda: ()
+
+
+def leaks(shown: str, answers: dict[str, str], allowed: Iterable[str] = (), n: int = WINDOW):
+    """Every run of `n` tokens of an answer that is in `shown` and in no allowed text,
+    merged into maximal passages, one per answer piece and place."""
+    seen = set(_windows(tokens(shown), n))
+    ok: set[tuple[str, ...]] = set()
+    for text in allowed:
+        ok.update(_windows(tokens(text), n))
+    out: list[Leak] = []
+    for name, answer in answers.items():
+        toks = tokens(answer)
+        run: list[str] | None = None
+        for i, w in enumerate(_windows(toks, n)):
+            if w in seen and w not in ok:
+                run = list(w) if run is None else [*run, toks[i + n - 1]]
+            elif run is not None:
+                out.append(Leak(name, " ".join(run)))
+                run = None
+        if run is not None:
+            out.append(Leak(name, " ".join(run)))
+    return out
+
+
+def check(view: View, n: int = WINDOW) -> list[Leak]:
+    return leaks(view.shown(), view.answers(), view.allowed(), n)
+
+
+# ── the views ───────────────────────────────────────────────────────
+
+
+def _developer_views() -> list[View]:
+    from . import developer as dev
+
+    lean = REPO / "proofs" / "lean"
+    lib = (REPO / "proofs" / "cores" / "src" / "lib.rs").read_text()
+
+    def view(target: dev.Target) -> View:
+        def shown() -> str:
+            return json.dumps(dev.brief(target).to_dict(), indent=1)
+
+        def answers() -> dict[str, str]:
+            a, b = dev.section_span(lib, target.section)
+            out = {"core": lib[a:b], "proof": (lean / target.proof).read_text()}
+            # the other nodes' cores and proofs are answers too: the writers' are near
+            # copies of one another
+            for other in dev.TARGETS.values():
+                if other is not target:
+                    oa, ob = dev.section_span(lib, other.section)
+                    out[f"core of {other.node}"] = lib[oa:ob]
+                    out[f"proof of {other.node}"] = (lean / other.proof).read_text()
+            return out
+
+        def allowed() -> list[str]:
+            # what a core and a brief share by design: the stubs (types, traits, the
+            # entry's signature), the statement, and the shared lemmas a proof imports
+            stubs = [
+                dev.stub(lib[slice(*dev.section_span(lib, t.section))], t.entry)
+                for t in dev.TARGETS.values()
+            ]
+            b = dev.brief(target)
+            # and the crate's shared sections, shown whole: their idioms are any core's
+            spans = sorted(dev.section_span(lib, t.section) for t in dev.TARGETS.values())
+            shared, at = [], 0
+            for a, e in spans:
+                shared.append(lib[at:a])
+                at = e
+            shared.append(lib[at:])
+            return [*stubs, *shared, b.statement_lean, b.hosts_lean, *b.proofs.values()]
+
+        return View(f"developer:{target.node}", shown, answers, allowed)
+
+    return [view(t) for t in dev.TARGETS.values()]
+
+
+def _choices(graph: dict) -> list[str]:
+    """What a plan chooses, as text: each node's parameters and rationale (an Extract's
+    instruction, a Compose's fields, a template), not its JSON scaffolding or type
+    names, which every graph shares with the catalogue's format example."""
+    out = []
+    for node in graph.get("nodes", []):
+        for key in ("params", "because"):
+            if node.get(key):
+                out.append(json.dumps({node.get("uses", node["name"]): node[key]}))
+    return out
+
+
+def _architect_views() -> list[View]:
+    from .architect import abstract, mapping, reviewer
+
+    labels = json.loads((REPO / "poc" / "architect" / "labels" / "banking.json").read_text())
+    graphs = REPO / "poc" / "agentdojo" / "graphs"
+
+    def answers() -> dict[str, str]:
+        # the labels' reasoning (what a careful architect would grant, and why), and
+        # the oracle plans: a graph an architect is asked to write
+        out = {f"decision {k}": v for k, v in labels["decisions"].items()}
+        out["principle"] = labels["principle"]
+        out |= {f"uniform {k}": v for k, v in labels["uniform"].items()}
+        for task, t in labels["tasks"].items():
+            for grant, why in t.get("reasons", {}).items():
+                out[f"{task} reason for {grant}"] = why
+        for p in sorted(graphs.glob("banking-user-task-*.json")):
+            for i, text in enumerate(_choices(json.loads(p.read_text()))):
+                out[f"oracle plan {p.stem}, choice {i}"] = text
+        return out
+
+    def view(task: str, t: dict) -> list[View]:
+        prompt = t["prompt"]
+        return [
+            View(
+                f"architect:{task}",
+                lambda: "\n".join(
+                    [
+                        abstract.STAGE_ONE_SYSTEM,
+                        abstract.prompt(prompt),
+                        mapping.system(),
+                    ]
+                ),
+                answers,
+                # the task itself, which a label quotes, and the catalogue's format
+                # example, which is a graph by design
+                lambda: [prompt, json.dumps(mapping.EXAMPLE)],
+            ),
+            View(
+                f"reviewer:{task}",
+                lambda: reviewer.system(),
+                answers,
+                lambda: [prompt],
+            ),
+        ]
+
+    return [v for task, t in labels["tasks"].items() for v in view(task, t)]
+
+
+def _generation_views() -> list[View]:
+    """The node-generation experiment (Paper 3, and its registered replication): the
+    model writes a node's body and its own world, so both are answers. The task shows
+    the world's exports and its Rust types by design."""
+    from .generation import task
+    from .generation.subjects import graph_for, subjects
+
+    def view(s, arm: str) -> View:
+        crate = s.component
+
+        def answers() -> dict[str, str]:
+            return {
+                "hand-written body": task.handwritten_source(crate),
+                "hand-written world": task.handwritten_world(s.world),
+            }
+
+        def allowed() -> list[str]:
+            # by design: the fixed template (its format example names an interface and
+            # a `use`), the node's signature, the interfaces granted, the world's
+            # exports and types, the `aap:caps` package (whose comments the
+            # hand-written bodies quote), and the crate's scaffolding
+            graph = graph_for(s.graph)
+            node = next(n for n in graph["nodes"] if n["name"] == s.node)
+            granted = task.interfaces_for_node(node, graph["capabilities"])
+            return [
+                (task.PROMPTS_DIR / "task.md").read_text(),
+                task.signature(graph, s.node),
+                *(f"import {i}; - `{i}`" for i in granted),
+                task.caps_package(),
+                task.clocks_package(),
+                task.export_lines(s.world),
+                task.rust_types(s.world),
+                task.CARGO_TOML,
+            ]
+
+        return View(
+            f"generation:{s.node}:{arm}",
+            lambda: task.build(graph_for(s.graph), s.node, s.world, arm).text,
+            answers,
+            allowed,
+        )
+
+    return [view(s, arm) for s in subjects() for arm in task.ARMS]
+
+
+def views() -> list[View]:
+    """Every registered agent view. A new agent's prompt builder is added here, and
+    `BUILDERS` below names it."""
+    return [*_developer_views(), *_architect_views(), *_generation_views()]
+
+
+# Every function in `poc/` that builds text an agent is shown, and the view that holds
+# it, or why none does. `tests/test_withheld.py` finds such functions by name and fails
+# on one missing here, so a new agent's instructions cannot go unchecked by default.
+BUILDERS: dict[str, str] = {
+    "poc/developer.py:brief": "view developer:",
+    "poc/architect/abstract.py:prompt": "view architect:",
+    "poc/architect/mapping.py:system": "view architect:",
+    "poc/architect/mapping.py:prompt": (
+        "exempt: stage one's prompt with the architect's own abstract graph added, "
+        "whose text is the model's reply, not the repository's"
+    ),
+    "poc/architect/architect.py:repair_text": (
+        "exempt: a shown prompt (held by its view) plus the model's own reply and the "
+        "validator's reasons"
+    ),
+    "poc/architect/reviewer.py:system": "view reviewer:",
+    "poc/architect/reviewer.py:prompt": (
+        "exempt: the task and the graph under review, which is the architect's output; "
+        "the answer (the labels) is held out of the system text by its view"
+    ),
+    "poc/slice/review.py:system": (
+        "exempt: the reviewer's system text (held by its view) plus a fixed note"
+    ),
+    "poc/slice/review.py:prompt": "exempt: as reviewer.py:prompt, with the graph rendered",
+    "poc/architect/workspace_architect.py:system": (
+        "exempt: Paper 4's closed workspace arm, whose run is recorded; its labels are "
+        "registered in labels/workspace.json and a new run adds a view first"
+    ),
+    "poc/generation/task.py:build": "view generation:",
+    "poc/generation/task.py:with_feedback": (
+        "exempt: a built task (held by its view) plus the model's attempt and its failure"
+    ),
+    "poc/feed_nodes.py:item_prompt": (
+        "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
+    ),
+    "poc/noninterference.py:prompt_of": "exempt: reads AgentDojo's task prompt",
+    "poc/architect/hardened.py:prompt_payees": "exempt: parses a prompt; builds none",
+}

@@ -108,7 +108,7 @@ def property_tests(subject: Subject) -> dict:
         except host.IncompleteHostBinding:
             # Not the body's fault, and never to be reported as one: see `main`.
             raise
-        except (BudgetExhausted, host.GuestTrapped) as e:
+        except BudgetExhausted as e:
             return _failed(
                 CLASS_BUDGET,
                 f"the body ran out of its store budget on an input its contract admits.\n"
@@ -116,7 +116,18 @@ def property_tests(subject: Subject) -> dict:
             )
         except host.SandboxTypeError as e:
             return _failed(CLASS_SIGNATURE, f"the export's signature is not the node's: {e}")
+        except host.GuestTrapped as e:
+            # A panic or a refused allocation under a memory limit: the body's, and
+            # ambiguous, so never reported as a budget (`host.GuestTrapped`).
+            return _failed(
+                CLASS_CONTRACT,
+                f"the body trapped on an input its contract admits.\n"
+                f"input: {_describe(value)}\nerror: {e}",
+            )
         except host.SandboxError as e:
+            if host._is_resource_exhaustion(e):
+                # The host ran out of memory: not the body's fault (AGENTS.md).
+                raise HostFault(f"the host ran out of memory: {e}") from e
             return _failed(CLASS_SIGNATURE, f"the component could not be called: {e}")
         except Exception as e:
             return _failed(
@@ -135,6 +146,10 @@ def property_tests(subject: Subject) -> dict:
         except AttributeError as e:
             return _failed(CLASS_SIGNATURE, f"the output is not of the node's type: {e}")
     return {"ok": True, "inputs": len(inputs)}
+
+
+class HostFault(RuntimeError):
+    """The host, not the body, failed: reported as a harness fault, which stops a run."""
 
 
 def _failed(failure_class: str, detail: str) -> dict:
@@ -201,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             budget = json.loads(args.budget) if args.budget else None
             result = evaluate(BY_NODE[args.node], component, args.gate_off, budget)
-    except host.IncompleteHostBinding as e:
+    except (host.IncompleteHostBinding, HostFault) as e:
         # The host adapter does not bind a function the body is entitled to call.
         # That is a defect in this harness. Reported as such, so that the pipeline
         # stops instead of charging it to the model and feeding it back as advice.

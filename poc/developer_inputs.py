@@ -202,11 +202,18 @@ def observe(node: str, component: Path | None, budget: dict | None = None) -> di
                 result: Any = {out.tag: out.payload}
             except CapabilityError as e:
                 result = {"refused": str(e)}
-            except (BudgetExhausted, host.GuestTrapped) as e:
+            except BudgetExhausted as e:
                 return _failed("budget", k, case, f"{type(e).__name__}: {e}", seen)
             except host.IncompleteHostBinding:
                 raise
             except Exception as e:
+                # A trap in the guest is the body's (`GuestTrapped` too: a panic or a
+                # refused allocation, never reported as a budget). The host running out
+                # of memory is the harness's, and so is any other Python error.
+                if host._is_resource_exhaustion(e):
+                    raise HarnessFault(f"the host ran out of memory: {e}") from e
+                if not _is_trap(e):
+                    raise HarnessFault(f"the checker failed: {type(e).__name__}: {e}") from e
                 return _failed("trap", k, case, f"{type(e).__name__}: {e}", seen)
             if ("refused" in result) != bool(case.get("expect_refusal")):
                 what = "was refused" if "refused" in result else "was not refused"
@@ -215,6 +222,18 @@ def observe(node: str, component: Path | None, budget: dict | None = None) -> di
                 )
             seen.append({"calls": calls, "result": result})
     return {"ok": True, "inputs": len(seen), "observations": seen}
+
+
+class HarnessFault(RuntimeError):
+    """Not the body's fault: reported as `harness_fault`, which stops a run."""
+
+
+def _is_trap(e: Exception) -> bool:
+    """Whether `e` is the guest trapping (wasmtime's error or trap, or the host's
+    reading of one), as opposed to the checker failing."""
+    if isinstance(e, (host.GuestTrapped, host.SandboxError)):
+        return True
+    return type(e).__module__.startswith("wasmtime")
 
 
 def _failed(cls: str, k: int, case: dict, detail: str, seen: list) -> dict:
@@ -254,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
                     None,
                 ),
             }
-    except host.IncompleteHostBinding as e:
+    except (host.IncompleteHostBinding, HarnessFault) as e:
         result = {"harness_fault": str(e)}
     json.dump(result, sys.stdout)
     return 0

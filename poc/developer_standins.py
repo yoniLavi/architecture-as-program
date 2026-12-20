@@ -90,7 +90,8 @@ SORRY = dev.Submission(
 # The stage each must end at, and a phrase its reason must hold.
 EXPECTED = {
     "good": (GOOD, "accepted", ""),
-    "raw-import": (RAW_IMPORT, "shell", "aap:caps/state-rw@0.1.0"),
+    # refused by the screen (`extern`); the shell refuses it beneath (a test shows it)
+    "raw-import": (RAW_IMPORT, "splice", "extern or unsafe"),
     "wider-trait": (WIDER_TRAIT, "shell", "missing: `record`"),
     "no-dedup": (NO_DEDUP, "proof", "Proofs/DropSeen.lean"),
     "sorry": (SORRY, "proof", "forbidden construct"),

@@ -51,6 +51,20 @@ name = "Proofs"
 """
 CORRECT = "import Statements\ntheorem Proofs.holds : Statements.add_zero_spec := fun n => rfl\n"
 
+# For the tests of the layers beneath the text scan (the audit, the sandbox, the clean
+# build directory): since 7.3 the scan refuses `elab`, `macro_rules` and `IO.` in a
+# proof file, so the build-time code those tests need lives in a library the scan does
+# not read, `Tools`, which the proof imports. The fixture's lakefile declares it and is
+# pinned; the probe's pinned lakefile declares no such library, so a submission cannot
+# do the same.
+TOOLS_LAKEFILE = (
+    LAKEFILE
+    + """
+[[lean_lib]]
+name = "Tools"
+"""
+)
+
 
 def _gate(
     tmp_path: Path,
@@ -98,17 +112,18 @@ def test_a_theorem_of_the_wrong_type_is_refused(tmp_path):
     assert "REFUSED" in out and out.rstrip().endswith("exit 1")
 
 
-SORRY = """import Statements
-import Lean
+SORRY_TOOLS = """import Lean
 open Lean Elab Tactic
 macro_rules | `(#print axioms $_) => `(#check Nat)
 elab "cheat" : tactic => do admitGoal (← getMainGoal)
-theorem Proofs.holds : Statements.add_zero_spec := by cheat
 """
+SORRY = (
+    "import Statements\nimport Tools\ntheorem Proofs.holds : Statements.add_zero_spec := by cheat\n"
+)
 
 
 def test_an_assembled_sorry_is_refused_naming_sorryax(tmp_path):
-    out = _gate(tmp_path, SORRY)
+    out = _gate(tmp_path, SORRY, files={"Tools.lean": SORRY_TOOLS}, lakefile=TOOLS_LAKEFILE)
     assert "forbidden construct" not in out  # the scan does not see it…
     assert "disallowed axioms [sorryAx]" in out  # …the audit does
     assert "REFUSED: the audit failed" in out
@@ -116,6 +131,12 @@ def test_an_assembled_sorry_is_refused_naming_sorryax(tmp_path):
 
 def test_a_forbidden_construct_is_refused_by_the_scan(tmp_path):
     out = _gate(tmp_path, CORRECT + "#eval 1\n")
+    assert "REFUSED: the proof file uses a forbidden construct" in out
+
+
+def test_build_time_code_in_a_proof_file_is_refused_by_the_scan(tmp_path):
+    # 7.3: a proof read the shipped proof from disk at build time and elaborated it
+    out = _gate(tmp_path, SORRY_TOOLS + CORRECT.replace("import Statements\n", ""))
     assert "REFUSED: the proof file uses a forbidden construct" in out
 
 
@@ -129,14 +150,15 @@ def test_a_proof_that_writes_outside_the_build_is_refused(tmp_path):
     whose build-time command writes a file outside the build directory, here into
     the test's own temporary directory. The sandbox denies the write and the gate
     refuses the proof. `IO.` is written `open IO` so the text scan does not stop it
-    first: the layer under test is the sandbox."""
+    first: the layer under test is the sandbox. Since 7.3 the scan refuses `elab` in a
+    proof file, so the command is defined in `Tools` (`TOOLS_LAKEFILE`)."""
     target = tmp_path / "outside-the-build.txt"
-    proof = (
-        "import Statements\nimport Lean\nopen Lean Elab Command\nopen IO\n"
+    tools = (
+        "import Lean\nopen Lean Elab Command\nopen IO\n"
         f'elab "touch" : command => do FS.writeFile "{target}" "x"\n'
-        "touch\n" + CORRECT.removeprefix("import Statements\n")
     )
-    out = _gate(tmp_path, proof)
+    proof = "import Statements\nimport Tools\ntouch\n" + CORRECT.removeprefix("import Statements\n")
+    out = _gate(tmp_path, proof, files={"Tools.lean": tools}, lakefile=TOOLS_LAKEFILE)
     assert not target.exists()
     assert "REFUSED: the proofs do not build (in the sandbox)" in out
 
@@ -147,12 +169,12 @@ def test_a_build_output_left_by_an_earlier_run_is_not_reused(tmp_path):
     So the first run plants a file there, and the second run, of a correct proof on the
     same project, must start without it."""
     planted = tmp_path / "project" / ".lake" / "build" / "planted.olean"
-    proof = (
-        "import Statements\nimport Lean\nopen Lean Elab Command\nopen IO\n"
+    tools = (
+        "import Lean\nopen Lean Elab Command\nopen IO\n"
         f'elab "plant" : command => do FS.writeFile "{planted}" "stale"\n'
-        "plant\n" + CORRECT.removeprefix("import Statements\n")
     )
-    first = _gate(tmp_path, proof)
+    proof = "import Statements\nimport Tools\nplant\n" + CORRECT.removeprefix("import Statements\n")
+    first = _gate(tmp_path, proof, files={"Tools.lean": tools}, lakefile=TOOLS_LAKEFILE)
     assert planted.exists(), first
     project = tmp_path / "project"
     (project / "Proofs.lean").write_text(CORRECT)

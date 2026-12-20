@@ -1450,7 +1450,9 @@ recorded here, before the next strand leans on it.
       `trace:` lines are dropped from that reason and paths made relative, since the
       first no-dedup refusal was mostly an absolute `LEAN_PATH`.
     - **A finding about the derivation stage.** With a fixed shell, no core reaches it
-      with an extra import:
+      with an extra import by the two routes tried (a later review named a third, a
+      `link_section` custom section naming another world, which the splice screen now
+      refuses; 7.3):
       - a raw `extern` import of `state-rw` cannot be made a component, since the
         shell's world does not name the interface;
       - a widened host trait does not build against the shell.
@@ -1473,7 +1475,9 @@ recorded here, before the next strand leans on it.
       - a `sorry` is refused by the gate's scan;
     - a budget of 50 operators is refused as `budget`, a generous one passes;
     - a trial passes each refusal, and nothing else, to the next attempt;
-    - the repository is untouched.
+    - the repository is untouched, through the Rust stages (the test stops after
+      `shell`; translate and proof write only under the scratch tree, and Lake's
+      sandbox denies the proof any write outside it).
   - **Shells for SummariseItem, ComposeDigest and GenerateResponse** (20 December 2026).
     Each converts values, passes its shipped body's system text verbatim, and binds
     its host trait. A test holds every shell, with its shipped core, equal to the
@@ -1556,7 +1560,88 @@ recorded here, before the next strand leans on it.
   graph edit that goes back through the formal review and the reviewer, shown as a graph
   diff with the receipts it changes. Verify: no path gives a body authority its node's
   clause does not name; the diff lists every changed grant, statement and receipt. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] 7.3 Verify the strand, and the whole system, with two subagents.
+- [x] 7.3 Verify the strand, and the whole system, with two subagents.
+  - **After the fixes**: `make developer-standins` 13 of 13 as expected (the raw-import
+    stand-in now refused at `splice` by the screen; a test shows the shell refusing it
+    beneath, with the screen bypassed), the mutations 14 of 14 under the widened scan,
+    the suite green on two workers at nice 19, and `tests/test_withheld.py` clean on
+    all 86 views. No model was called.
+  - **Run 20 December 2026**: a conformance and an adversarial subagent, read-only and
+    briefed with the change and the code only. Neither ran a proof; the adversarial
+    one ran one `rustc` and one `lean` probe in the scratchpad (its `lean` run outside
+    the project installed toolchain `v4.37.1` under `~/.elan`, reported to the author).
+  - **Blocking, both reviews: the proved core need not be the one that runs.** Charon
+    translates the core for the host target in the dev profile, the shell builds it for
+    wasm32 in release, and nothing refused `cfg`, `cfg!(debug_assertions)` or `env!`, so
+    a core could be honest in the proof and do otherwise at run time, and the fixed
+    input set would not see it. **Fixed**: the splice stage screens every core
+    (`developer.screen`: `cfg`, includes, `env!`, `mod`/`#[path]`, `macro_rules!`,
+    `extern`, `unsafe`, link and export attributes, inner attributes, `asm!`,
+    `debug_assert!`; none of the nine shipped cores uses one), and the shells' release
+    profile turns on overflow checks and debug assertions, so arithmetic behaves as it
+    does where Aeneas proves it.
+  - **Blocking, adversarial: a submission could read any file and get it back in its
+    refusal.** `compile_error!(include_str!(…))` at the shell stage (shown with
+    `rustc`), and a Lean `elab` reading a file at the proof stage, reached the shipped
+    proof in the scratch tree, the repository through the `.lake/packages` link, and any
+    file of the user's; the reason would go to a model and into committed records.
+    **Fixed**: the screen refuses includes in a core, and in a proof syntax and macro
+    commands, `IO`, `Lean.` and every import but the statement, the hosts, the
+    translation, Aeneas, Mathlib and `Proofs.Text`; `check.sh`'s scan refuses `elab`,
+    `macro`, `syntax`, `readFile` and Lean's elaborator and parser APIs on its own; the
+    node's shipped proof is deleted from the scratch tree before anything builds.
+  - **Should-fix, adversarial: a proof could elaborate the shipped proof at build time**
+    (demonstrated: no axioms, so accepted). Closed by the same screen.
+  - **Should-fix, both: harness faults charged to the developer.** A checker printing
+    no verdict, a host out of memory, an uncached crate, and the proof gate's
+    environmental refusals (no sandbox, a dependency's sources, a pin) were refusals.
+    **Fixed**: each is a `HarnessFault` (`developer._outcome`, `_environmental`, the
+    checkers' host faults), tested. `GuestTrapped` is a contract failure, never a
+    budget, in both checkers, as its docstring says. Not fixed: a wall-clock timeout
+    stays the body's (`did not terminate`); 8.0g's run guard must tell a loaded machine
+    from a slow body, and the registration must fix the deadlines.
+  - **Should-fix, both: the brief gave much of the answer**: each section's comments
+    described its shipped core, and the brief carried every other proof, the writers'
+    near-copies of one another. **Decided by the author** (20 December 2026, "Statement
+    + shared lemmas only"): the brief shows the statement, the hosts, the shared
+    sections whole, every node's section stubbed without comments, and `Proofs/Text.lean`
+    only. The requirement is updated.
+  - **The leak check, made general** (the author, 20 December 2026: "make this a test
+    that we repeat for all architect instructions in the future"). `poc/withheld.py`
+    registers every agent view (each developer brief, the architect's and reviewer's
+    instructions per labelled task, the generation experiment's tasks in every arm: 86
+    views) with its answers (shipped cores and proofs; the labels' reasons and the
+    oracle plans' choices; the hand-written bodies and worlds) and the text it shares
+    by design, and `tests/test_withheld.py` holds each to no run of twelve tokens of an
+    answer outside that text. Every prompt builder in `poc/` must be registered or
+    exempted with a reason, so a new agent's instructions are checked by default. The
+    check is shown catching both leaks the reviews found, against the brief as it was.
+    It is lexical: it catches a copied passage, not a paraphrase. On the existing
+    views it found nothing beyond the developer brief: the architect's hits were the
+    catalogue's format example's JSON, and the generation tasks' were the `caps.wit`
+    comments and the template's format example, shown by design.
+  - **Minor, fixed**: absolute paths in shell-, contract- and translate-stage reasons
+    (now `developer.scrub`, with macOS's `/private` form and the home directory); a
+    stub keeping `impl` blocks and `pub(crate)`/`const fn`; the Makefile's "five
+    stand-ins"; the two records above that overstated.
+  - **Carried to strand 8, for its registration** (conformance 5, 6 and 9; adversarial
+    9):
+    - B's subjects are seven components and 7.1 has targets for five; a writer's core
+      is one host call, with parsing and the receipt in the trusted shell, so B's
+      agent-written bodies and its seeded mutants are different populations;
+    - the reader is to see "the node's signature, contract, types and task
+      description", and the brief is a Lean statement and a core crate: 8.0d
+      reconciles them;
+    - "readers on B: about 90 first attempts" counts all nine targets; 50 are banking;
+    - a trial records gate seconds, not the developer's model seconds or a brief hash;
+    - accepted cores are rebuilt into components by `gate(until="shell")`, with no
+      helper yet; 8.0f's control `one_line_spec` is not a target;
+    - no graph declares a budget, so the registration fixes the trial budget;
+    - the shells are trusted base, held equal to the shipped components on few inputs
+      (3 for ComposeDigest), and only where crates are cached (not CI);
+    - the fixed input set passes any non-trapping Extract core, and checks the writers
+      only on their scope case: by design (the author's choice), and the proof is
+      what checks behaviour.
 
 ## 8. The experiment
 
