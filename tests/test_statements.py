@@ -332,6 +332,17 @@ def misleading_amount_bits(tmp_path):
     assert any("compared as its bit pattern" in line for line in S.render_prose(st))
 
 
+def misleading_reply_form(tmp_path):
+    from poc import receipts
+
+    overlay, binding = S.load()
+    for node, graph in (("ComposeDigest", "feed-triage"), ("SummariseItem", "triage-item")):
+        st = next(s for s in S.generate_all(overlay, binding) if s.node == node)
+        assert any("is a space or one of its reply's" in x for x in S.render_prose(st))
+        g = json.loads((ROOT / "graphs" / f"{graph}.json").read_text())
+        assert any("first line cut to length" in h for h in receipts.receipt(g, node)["holes"])
+
+
 CASES = {
     "present": misleading_present,
     "sent-vacuous": misleading_sent_vacuous,
@@ -344,6 +355,7 @@ CASES = {
     "overlay-unchecked": misleading_overlay_unchecked,
     "len-code-points": misleading_len_code_points,
     "amount-bits": misleading_amount_bits,
+    "reply-form": misleading_reply_form,
 }
 
 

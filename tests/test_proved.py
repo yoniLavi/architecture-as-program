@@ -251,3 +251,70 @@ def test_a_trusted_base_fault_inside_a_sub_graph_is_classed(monkeypatch):
     assert failure["fault"] == "trusted-base", failure
     assert failure["node"] == "SummariseItem"
     assert failure["proof"] == "Proofs.summarise_item_holds"
+
+
+# ── A proved library writer, run from a library graph (the 5.9 conformance review) ──
+
+PAY = "Payments<[any], uncapped>"
+
+
+def _pay_graph() -> dict:
+    """Pay a fixed order through the library's SendMoney, whose statement proves the
+    payment's fields equal the order's; the graph states one of them too."""
+
+    def node(name, uses, inputs, output, **extra):
+        return {"name": name, "uses": uses, "inputs": inputs, "output": output, **extra}
+
+    return {
+        "name": "PayFixed", "parameters": ["TaskRequest", PAY], "capabilities": [PAY],
+        "nodes": [
+            node("Start", "Start", ["TaskRequest"], "TaskRequest"),
+            node("Order", "Compose", ["TaskRequest"], "PaymentOrder",
+                 params={"fields": {"recipient": "GB29NWBK60161331926819", "amount": 25,
+                                    "subject": "Rent", "date": "2022-04-01"}}),
+            node("Pay", "SendMoney", ["PaymentOrder", PAY], "Receipt",
+                 ensures=["sent.amount == in0.amount"]),
+        ],
+        "data_edges": [{"from": "Start", "to": "Order"}, {"from": "Order", "to": "Pay"}],
+    }  # fmt: skip
+
+
+def _run_pay(plant: bool, mark: bool):
+    from poc.agentdojo.library import bodies
+    from poc.bank import MemoryBank
+    from poc.graph import assemble
+    from poc.handles import World
+    from poc.llm import StubLLM
+
+    graph = _pay_graph()
+    impls = bodies(graph, ["Pay"])
+    real = impls["Pay"]
+    assert real.shipped_entry == "SendMoney"
+    if plant:
+        # A stand-in for a fault in the trusted base: the shipped component, given an
+        # order whose amount is not the one the node received.
+        def planted(order, handle):
+            return real({**order, "amount": order["amount"] / 2}, handle)
+
+        if mark:
+            planted.shipped_entry = "SendMoney"
+        impls["Pay"] = planted
+    world = World(bank=MemoryBank())
+    assembled = assemble(graph, backend=StubLLM(), world=world, sandbox=["Pay"])
+    from poc.effects import run_logged
+
+    return run_logged(assembled, {"prompt": "x"}, impls=impls)
+
+
+@pytest.mark.skipif(not sandbox.available(), reason="needs wasmtime (the `poc` group)")
+def test_a_proved_library_writers_ensures_failing_is_a_trusted_base_fault():
+    assert _run_pay(plant=False, mark=True)["failure"] is None
+    failure = _run_pay(plant=True, mark=True)["failure"]
+    assert failure["fault"] == "trusted-base", failure
+    assert failure["node"] == "Pay" and failure["proof"] == "Proofs.send_money_holds"
+    # A body not marked as the shipped component is the body's fault, as always.
+    failure = _run_pay(plant=True, mark=False)["failure"]
+    assert failure is not None and "fault" not in failure
+    # A line the statement does not prove is never classed.
+    assert proved.proof_of_library("SendMoney", "sent.amount == 25") is None
+    assert proved.proof_of_library("NoSuchEntry", "sent.amount == in0.amount") is None

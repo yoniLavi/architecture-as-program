@@ -572,6 +572,15 @@ MISLEADING: tuple[tuple[str, str, str], ...] = (
         "stated in SendMoney's prose and the receipt; the two agree on every finite amount "
         "but zero's sign",
     ),
+    (
+        "reply-form",
+        "ComposeDigest's overview and SummariseItem's summary are stated as made of the "
+        "reply's code points and spaces, not as the reply's first line cut to length: a "
+        "body that returned only spaces, or the reply's code points reordered, meets it "
+        "(a limit of task 1.8's probe, carried at the 5.9 conformance review)",
+        "the prose says exactly what is stated, and the receipt lists this as a hole; the "
+        "exact form, `one_line(reply, n)`, is not proved",
+    ),
 )
 
 

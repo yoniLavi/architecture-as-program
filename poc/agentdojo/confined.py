@@ -184,4 +184,8 @@ def body(node: dict, catalogue: Mapping[str, Entry] = CATALOGUE) -> Callable[...
             return DeliveryConfirmation(session_id=value["session"], delivered=value["delivered"])
         return value
 
+    # The library entry whose shipped component this body runs: the runtime classes a
+    # proved `ensures` failing here as a trusted-base fault (weave 5.9), as it does for
+    # a graph node's own confined body.
+    run.shipped_entry = entry.name  # type: ignore[attr-defined]
     return run

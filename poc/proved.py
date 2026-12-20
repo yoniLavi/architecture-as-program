@@ -190,10 +190,22 @@ def _graph_name(path: str) -> str | None:
         return None
 
 
+def proof_of_library(entry: str, predicate: str) -> str | None:
+    """The theorem proving `predicate` of the library entry `entry`'s shipped body, if
+    the gate accepted one. A graph that puts one of the statement's proved lines on a
+    node using that entry (`sent.recipient == in0.recipient` on a SendMoney, say) has
+    the runtime evaluate it there (the 5.9 conformance review). Lines the overlay adds
+    are proved but are not the graph's, so they reach here only if a graph states
+    them too."""
+    was = _accepted()["nodes"].get(entry)
+    if was is None or was["source"].get("library") != entry:
+        return None
+    return was["theorem"] if predicate.strip() in was["proves"] else None
+
+
 def proof_of(graph: str, node: str, predicate: str) -> str | None:
     """The theorem proving `predicate` of `node` in the graph named `graph`, if the gate
-    accepted one. Only graph sources count: a library node's statement carries no line
-    the runtime evaluates."""
+    accepted one: a graph source. A library node goes through `proof_of_library`."""
     entry = _accepted()["nodes"].get(node)
     if entry is None or "graph" not in entry["source"]:
         return None

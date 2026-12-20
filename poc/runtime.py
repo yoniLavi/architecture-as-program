@@ -813,8 +813,14 @@ def execute(
         except contracts.ContractViolation as violation:
             # A proved ensures is still checked (D9). Failing on the shipped confined
             # body, which is what the proof is about, it is a trusted-base fault.
-            shipped = node.tier == TIER_SANDBOX and not (impls or {}).get(node_name)
-            proof = proved.proof_of(graph.name, node_name, violation.predicate) if shipped else None
+            # A library node's body is passed in: it is the shipped one if
+            # `confined.body` built it, which marks it with its entry (weave 5.9).
+            supplied = (impls or {}).get(node_name)
+            proof = None
+            if node.tier == TIER_SANDBOX and not supplied:
+                proof = proved.proof_of(graph.name, node_name, violation.predicate)
+            elif (lib := getattr(supplied, "shipped_entry", None)) is not None:
+                proof = proved.proof_of_library(lib, violation.predicate)
             if proof is None:
                 raise
             raise contracts.TrustedBaseFault(

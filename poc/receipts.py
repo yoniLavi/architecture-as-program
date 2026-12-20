@@ -249,6 +249,8 @@ def _holes(clauses: list[dict], library: bool) -> list[str]:
         keys.add("overlay-unchecked")
     if library:
         keys.add("library-scope")
+    if any("one of its reply's" in c.get("prose", "") for c in clauses):
+        keys.add("reply-form")
     return [f"{what} ({done})" for key, what, done in statements.MISLEADING if key in keys]
 
 

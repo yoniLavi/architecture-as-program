@@ -925,7 +925,7 @@ recorded here, before the next strand leans on it.
 
 ## 5. Proved cores and receipts (was `add-proved-cores`)
 
-- [ ] P1.1 *(Done under 1.8, this change's design D13; text kept.)* Move the hardened gate and `Audit.lean` out of the spike, with the sandbox
+- [x] P1.1 *(Done under 1.8, this change's design D13; text kept.)* Move the hardened gate and `Audit.lean` out of the spike, with the sandbox
   property for Linux (D2). Verify, as tests:
   - the review's attacks are refused (a `macro_rules` rewrite of `#print axioms`,
     `sorryAx`, and a build-time `#eval` write);
@@ -1291,6 +1291,63 @@ recorded here, before the next strand leans on it.
     - two `requires` contradiction probes were refused;
     - `Cores.lean` has no axiom or opaque;
     - a fault in a sub-graph was classed correctly.
+  - **Conformance review, 20 December 2026** (one read-only subagent, briefed with the
+    change and the code, run in parallel with the adversarial review). One finding
+    blocked; five more were to fix, and seven were notes.
+    1. *Blocks, fixed with adversarial 2.* An unpinned lakefile `srcDir` let the gate
+       accept a proof of a statement other than the pinned one. It could also redirect
+       `Reference` and `Agree`, which would remove the `rfl` check's protection.
+    2. *Fixed with adversarial 3 and 4.* Nothing in `make build` tied the proved core
+       to the code that runs. The staleness check now re-hashes the shipped crates, the
+       cores, the tests and the pinned files. The writers' shells are held, line for
+       line, to their shipped `run`. The other five nodes' differential copies are
+       adapted by hand, not verbatim: a change to their shipped body fails `make
+       build` until `make proofs` runs again. But `make proofs` checks the copy only by
+       the differential test, not against the file. The trusted base says so.
+    3. *Fixed.* Trusted-base classing never reached the five proofs of library nodes.
+       `confined.body` now marks the body it builds with its library entry. The
+       runtime classes a proved `ensures` failing in a marked body as a trusted-base
+       fault, through `proved.proof_of_library`. Tested on a library graph whose
+       SendMoney node states `sent.amount == in0.amount`:
+       - the honest run passes;
+       - a planted halved amount is a trusted-base fault naming `send_money_holds`;
+       - the same plant without the mark is the body's fault;
+       - a line the statement does not prove is never classed.
+
+       A scope or value-bound refusal is enforcement, not a proved property (the
+       statement holds for every grant, MISLEADING's `library-scope`), and is not
+       classed.
+    4. *Fixed with adversarial 14.* The sub-graph fault test.
+    5. *Fixed as a stated limit.* Task 1.8's limit was dropped. The overview and the
+       summary are stated as the reply's code points and spaces, not as
+       `one_line(reply, n)`. This is now MISLEADING's `reply-form`, with a test, and a
+       hole in both receipts. The exact form is not proved.
+    6. *Bookkeeping.* P1.1 is now ticked (done under 1.8). The spec delta's "a proved
+       call bound narrows the declared budget", and its trusted-base clause about a
+       meter narrowed to a proved bound, are unbuilt: P2.3, B2.2 and B2.3 were deferred
+       by D18. Their deltas move out at 8.2, as D18 says; until then this strand meets
+       its delta on every other point.
+    7. *Note, for the author.* The receipt has an API route and no UI panel. The route
+       serves canonical graphs only, so no banking writer's receipt is reachable, and it
+       passes no provenance. Whether serving the receipt as JSON counts as "the
+       inspector can show it" is the author's call.
+    8. *Fixed with adversarial 8.* The pair check.
+    9. *Note, not done.* The planted mutations claimed in 1.8, P2.1 and 5.2 are not
+       committed, so they cannot be re-run. The reviewer reproduced one (`MAX_ROUNDS =
+       4` fails `respond_agrees`). The new shell test's two mutations (the feature
+       removed, two fields swapped) are recorded above, and are not committed either.
+    10. *Fixed with adversarial 11.* The reference's independence.
+    11. *Note.*
+        - The stale-output gate test plants a dummy file, not a forged compiled
+          statement: it guards the mechanism, which is what would fail.
+        - The Linux `bwrap` profile is run nowhere, since CI has no `lake`. A stated
+          limit.
+    12. *Fixed with adversarial 3.* `check-proofs` now re-hashes the pinned files
+        itself.
+    13. *Minor, partly done.* The audit's base is now `Aeneas`, so its header is true.
+        The receipt test still accepts any of the three origin labels. The tree test
+        (`test_statements.py`) holds each clause's origin.
+
 
 ## 6. Reflection for developer agents (deferred by task 0.2, except 6.3)
 
