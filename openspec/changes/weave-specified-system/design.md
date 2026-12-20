@@ -313,3 +313,50 @@ values its scope constrains, and outcome.
   differ, is a divergence named by node, interface, instance and operation. That includes
   reaching through a handle to a field, which the confined `GenerateResponse` adapter did
   (`llm.backend`). It now calls a handle method instead.
+
+**D20. Where a proved node's statement comes from** (P1.2; the author, 20 December 2026).
+The graphs cannot state most of what S3 and the 1.8 probe proved: DropSeen and
+GenerateResponse have no contract, and "exactly the unrecorded ids", "no line break" or
+"only the reply's characters" are outside the contract language. So:
+- **Generated, plus a pinned supplement.** The gate generates every clause the graph
+  states (the contract, the capability clause, the call budget) and conjoins a
+  hand-written supplement for the rest. The receipt labels each clause "from the graph"
+  or "added at the gate". A contract edit still changes the generated part, and so its
+  hash, and stales the proof.
+- **A proof overlay** (`proofs/overlay.json`) adds contract lines and a `Calls` budget
+  per node, read by statement generation only, as Paper 3's `contracts.json` overlays
+  customer-support. No graph moves, so no pinned figure can; and a `Calls` budget there
+  never reaches the runtime, which refuses budgeted handles (B2.2 is deferred). Receipts
+  say "from the graph, as overlaid", and an overlay edit stales a proof as a graph edit
+  does.
+
+**D21. What is taken from Rattle, and what stays open for it** (the author, 20 December
+2026, after reading `anthropics/rattle` at `3237c1496bb7`: a Rust-like language whose
+contracts and proofs are in its own prover, AnTT, verified down to an x86-64 Linux model).
+- **Taken:**
+  - *One contract shape:* a statement is `total allows pre run post`, with the
+    capability clause and budget as `allows`, `requires` as `pre`, `ensures` as
+    `post`, and D20's supplement as a further, labelled conjunct.
+  - *Checking what a statement says:* a test proves each generated statement equal, by
+    `rfl`, to one written independently, so the generator is checked, not trusted.
+  - *A list of statements that mislead:* the ways a contract or a generated statement
+    says less than it reads, each with a test; the strand's adversarial review extends
+    it.
+  - *A clean build for every verdict:* the gate builds the proof library from an empty
+    build directory each run, so nothing a proof's build-time code writes is reused.
+  - *Receipts shaped as a threat model:* what is guaranteed, what is trusted, what is
+    assumed, known holes, how it was tested; each proved node's assumptions in a file the
+    build prints.
+- **Not used now:** the language itself. It targets native x86-64 Linux only (we ship
+  wasm components), takes a foreign call's contract as an axiom where our statements
+  quantify over every host, needs Bazel and an hours-long bootstrap, and is an
+  unmaintained research preview. A `docs/PRIOR-ART.md` watch entry records this with 5.4.
+- **Kept open for later use** (the author: avoid decisions that would make adopting it
+  harder):
+  - statements are generated as a prover-neutral tree and rendered to Lean as a last
+    step, so an AnTT renderer would replace only that step;
+  - cores stay plain Rust with host calls behind a trait, the shape a Rattle generic
+    function is checked against;
+  - nothing in a statement's meaning depends on Aeneas's encoding; the Lean-specific
+    parts are the renderer, the supplement's text and the proofs, and the supplement is
+    kept small for that reason.

@@ -1,14 +1,22 @@
 ## ADDED Requirements
 
 ### Requirement: The gate owns every proved node's statement
-For each proved node, the gate SHALL generate the theorem statement and its prose from the graph (the node's contract, its capability clause and its call budget) and pin both by hash; a proof SHALL be accepted only against that pinned statement.
+For each proved node, the gate SHALL generate the theorem statement and its prose from the graph as overlaid (contract, capability clause, call budget), conjoin any pinned supplement for what the graph cannot state, and pin both by hash; a proof SHALL be accepted only against that pinned statement, and each clause SHALL say whether it is from the graph or the supplement.
 
 #### Scenario: A contract changes
-- **WHEN** a node's `ensures` is edited in the graph
+- **WHEN** a node's `ensures` is edited in the graph, or in the proof overlay
 - **THEN** its generated statement and prose change, and the old proof is refused until it is redone
 
+#### Scenario: The generator is checked
+- **WHEN** a statement is generated for a proved node
+- **THEN** a test proves it equal, by `rfl`, to a statement written independently of the generator
+
+#### Scenario: A clause the graph cannot state
+- **WHEN** a node's statement includes a supplement clause
+- **THEN** its receipt labels that clause "added at the gate", apart from the clauses generated from the graph
+
 ### Requirement: The gate checks the compiled environment, not printed output
-The gate SHALL build the proof in a sandbox with no network and no writes outside the build directory, SHALL confirm the compiled statements are unchanged after the build, and SHALL audit in a separate process that never elaborates the proof file.
+The gate SHALL build the proof from an empty build directory, in a sandbox with no network and no writes outside it, SHALL confirm the compiled statements are unchanged after the build, and SHALL audit in a separate process that never elaborates the proof file.
 
 #### Scenario: A proof file redefines the axiom report
 - **WHEN** a proof file uses `macro_rules` to make `#print axioms` print a clean list over `sorry` proofs
@@ -17,6 +25,10 @@ The gate SHALL build the proof in a sandbox with no network and no writes outsid
 #### Scenario: A proof file writes outside the build
 - **WHEN** a proof file's `#eval` writes a file into the repository during the build
 - **THEN** the write is denied and the gate refuses the proof
+
+#### Scenario: A stale build output
+- **WHEN** a build output from an earlier run is left where the proof would be built
+- **THEN** the gate does not reuse it, and judges the proof as built afresh
 
 #### Scenario: A theorem of the wrong type
 - **WHEN** the named theorem proves `True` instead of the pinned statement

@@ -933,6 +933,11 @@ recorded here, before the next strand leans on it.
   - a correct proof is accepted.
 - [ ] P1.2 The gate generates each statement and its prose from the graph (D1, D3).
   Verify: changing a node's contract changes its pinned statement, and its prose with it.
+  *(Amended by D20 and D21, 20 December 2026: generated from the graph as overlaid by
+  `proofs/overlay.json`, plus a pinned, labelled supplement; built as a prover-neutral
+  tree of the shape `total allows pre run post` and rendered to Lean last. Verify also:
+  each generated statement equals, by `rfl`, one written independently; a list of
+  statements that mislead, each entry with a test; an overlay edit stales a proof.)*
 - [ ] P2.1 Split the three spiked nodes into a core and a shell, with differential tests.
   Strengthen `respond`'s effects to carry the tool (D3). Verify:
   - the derivation rows are unchanged, or any byte change is reported to the author;
@@ -948,7 +953,11 @@ recorded here, before the next strand leans on it.
   no proof has a receipt that says so, and the inspector can show it; each statement's
   prose is rendered from the same AST as the statement (a test fails on a mismatched
   pair); a statement of partial correctness says "partial"; a money writer's provenance
-  entry reads as `poc/receipts.py` gives it, "not held" included (4.4, 4.9).
+  entry reads as `poc/receipts.py` gives it, "not held" included (4.4, 4.9). *(D21: the
+  receipt has the threat model's sections, what is guaranteed, trusted, assumed, known
+  holes and how it was tested, and each clause says whether it is from the graph or
+  added at the gate; each proved node's assumptions are written to a file the build
+  prints.)*
 - [ ] 5.2 The banking library's writers (design D11), and any further nodes task 0.2
   names, split and proved as P2.1–P2.2, their statements generated with the relational
   atom; `Extract` gets a call bound and an output shape only. Verify: as P2.1–P2.2.
@@ -960,10 +969,12 @@ recorded here, before the next strand leans on it.
   (no Lean or Aeneas in `make build`); a proved node still evaluates its `requires` and
   `ensures` at run time; a planted failure of a proved property, and of a meter narrowed
   to a proved bound, is classed in the effect log as a trusted-base fault naming the node
-  and its proof.
+  and its proof. *(D21: the gate builds the proof library from an empty build directory
+  on every run; a test plants a stale build output and shows it is not reused.)*
 - [ ] 5.4 The Anneal watch entry in `docs/PRIOR-ART.md` (design D12): what it offers,
   why it is not used here (no host-call model, native target, alpha), and what would
-  change that. Verify: the entry names the version read and the date.
+  change that. Verify: the entry names the version read and the date. *(D21: and a
+  Rattle watch entry beside it, the same way, with what was taken from it.)*
 - [ ] 5.9 Verify the strand (two subagents).
 
 ## 6. Reflection for developer agents (deferred by task 0.2, except 6.3)
