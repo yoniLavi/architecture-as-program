@@ -38,8 +38,12 @@ The validator SHALL be tested over generated graphs drawing every edge type, sum
 - **THEN** the validator rejects it, or the oracle reports the escape and the test fails
 
 ### Requirement: The provenance argument is stated as proved or as checked, never both
-For each property of the claim, the receipt SHALL say whether it is proved for every input (a kernel-checked proof), checked over generated inputs (the noninterference test or the fuzz), or enforced at run time only. No receipt SHALL render a checked property as proved.
+For each property of the claim, the receipt SHALL say whether it is proved for every input (a kernel-checked proof), checked over generated inputs (the noninterference test or the fuzz), or enforced at run time only, and SHALL say "not held" for a property none of them holds. No receipt SHALL render a checked property as proved.
 
 #### Scenario: Provenance without a proof
 - **WHEN** a writer's provenance is held only by the noninterference test
 - **THEN** its receipt reads "checked over generated inputs", not "proved"
+
+#### Scenario: A value the check never reached
+- **WHEN** a writer value is classed structured, and no run of the check reached its writer
+- **THEN** its receipt reads "not held", not "checked"

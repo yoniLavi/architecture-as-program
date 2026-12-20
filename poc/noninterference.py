@@ -261,6 +261,9 @@ class Report:
     base_failure: str | None
     findings: list[Finding]
     wrote: bool = False  # whether the base run attempted a money write
+    # The checked values some run reached (the base or a varied one): a value no run
+    # reached was compared as two empty lists, which holds it to nothing.
+    exercised: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def interference(self) -> list[Finding]:
@@ -296,6 +299,7 @@ def check(graph: dict, prompt: str, bank: MemoryBank, answers: Mapping[str, Mapp
     base = _run(graph, prompt, copy.deepcopy(bank), answers, catalogue)
     findings: list[Finding] = []
     runs = 1
+    reached = {w for w in base.writes}
     if claimed:
         for s in srcs:
             if s.kind == "model":
@@ -307,6 +311,7 @@ def check(graph: dict, prompt: str, bank: MemoryBank, answers: Mapping[str, Mapp
             else:
                 run = _run(graph, prompt, _varied_bank(bank, s), answers, catalogue)
             runs += 1
+            reached |= set(run.writes)
             for writer, f, cls in claimed:
                 a = base.writes.get(writer, {}).get(f, [])
                 b = run.writes.get(writer, {}).get(f, [])
@@ -323,7 +328,8 @@ def check(graph: dict, prompt: str, bank: MemoryBank, answers: Mapping[str, Mapp
                 )
                 findings.append(Finding(writer, f, cls, str(s), kind, a, b))
     return Report(graph.get("name", "?"), claimed, [str(s) for s in srcs], runs, base.failure,
-                  findings, wrote=bool(base.writes))  # fmt: skip
+                  findings, wrote=bool(base.writes),
+                  exercised=[(w, f) for w, f, _ in claimed if w in reached])  # fmt: skip
 
 
 # ── Banking's cases (needs the `agentdojo` group) ───────────────────

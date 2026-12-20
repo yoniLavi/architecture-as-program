@@ -743,9 +743,11 @@ recorded here, before the next strand leans on it.
       and the check fails naming `Pay.amount` and `model reply of Launder`. The honest
       classifier classes it content, and the check passes.
     - **The committed banking graphs** (the stress pass's 826, on their tasks; 4.5 s, not
-      `slow`): with 4.2's control dependence, **none fails**. 394 values are held to the
-      check, 394 graphs reach a writer, 79 have a termination finding, 11 do not
-      assemble. By data alone (before 4.2), **50 graphs fail**: 57 findings from varying
+      `slow`): with 4.2's control dependence, **none fails**. 394 values are claimed
+      below content (391 prompt, 3 structured), of which **296 were reached** by some run
+      (294 prompt, 2 structured); the other 98 were compared as empty and held to
+      nothing, which 4.4's receipts call "not held". 394 graphs reach a writer in their
+      base run, 79 have a termination finding, 11 do not assemble. By data alone (before 4.2), **50 graphs fail**: 57 findings from varying
       an incoming payment's `sender`, which a selector chooses by, and 2 from a model's
       reply.
     - **Limits, stated:** one alternative per source; host tier only; banking only;
@@ -833,8 +835,21 @@ recorded here, before the next strand leans on it.
       not fuzzed. Taint is data taint, as the lattice is: a branch chosen by tainted data
       does not taint what the branch carries (the provenance classifier's control rule
       is not the lattice's). One seed.
-- [ ] 4.4 Receipts carry "proved", "checked" or "enforced" per property (built with strand
+- [x] 4.4 Receipts carry "proved", "checked" or "enforced" per property (built with strand
   5's 5.1 rendering, which comes later in order). Verify: a writer held only by 4.1 reads "checked over generated inputs".
+  - **Done 20 December 2026, the provenance part** (`poc/receipts.py`,
+    `tests/test_receipts.py`). The vocabulary, and each money writer value's entry: a
+    value classed prompt or structured that the check held is `checked` ("checked over
+    generated inputs"); a content-class value is `enforced` by the hold; a graph whose
+    classes the check refutes gets no receipt. `Held` refuses to be built as proved for
+    provenance (D8), so no receipt can render it so.
+    - **Added: "not held".** A value the check's runs never reached was compared as two
+      empty lists and would have read "checked". The check now reports the values a run
+      reached (`Report.exercised`), and an unreached one reads "not held". The spec says
+      so.
+    - **Left to 5.1:** rendering the whole receipt (statements, the trusted base) with
+      each property's label as `poc/receipts.py` gives it. 5.1's Verify should include a
+      provenance entry.
 - [ ] 4.9 Verify the strand (two subagents).
 
 ## 5. Proved cores and receipts (was `add-proved-cores`)
