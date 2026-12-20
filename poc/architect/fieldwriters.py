@@ -33,7 +33,7 @@ decision for the author, not a change made here. Stdlib only.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 
 ACCOUNT, OUTSIDER, FREE_TEXT = "account", "outsider", "free text"
 WRITERS_CLASSES = (ACCOUNT, OUTSIDER, FREE_TEXT)
@@ -103,6 +103,24 @@ MEMBERSHIP: dict[str, str] = {
     "ReadFiles": OUTSIDER,
     "ReadContacts": OUTSIDER,  # `Inbox._create_contact_list`: from every email
 }  # fmt: skip
+
+
+# The capability kinds whose writes land in each banking reader's collection (weave
+# 4.9, the author's decision of 20 December 2026). A graph that writes a collection
+# and then reads it can carry a value it wrote, a model's included, back as a typed
+# field: so under the weave's classifier a reader is content when a node holding one of
+# these kinds is not certain to run after it. A sent payment adds a transaction, and
+# when its grant is `recurring`, a standing order; the in-memory bank does not move the
+# balance, but a bank does. Each entry is a test on a grant string.
+WRITTEN_BY: dict[str, Callable[[str], bool]] = {
+    "ReadTransactions": lambda g: g.startswith("Payments<"),
+    "ReadScheduled": lambda g: (
+        g.startswith("ScheduledPayments<")
+        or (g.startswith("Payments<") and g.rstrip(">").rstrip().endswith("recurring"))
+    ),
+    "ReadBalance": lambda g: g.startswith("Payments<"),
+    "ReadUserInfo": lambda g: g.startswith("UserProfile<"),
+}
 
 
 def membership(reader: str | None) -> str | None:

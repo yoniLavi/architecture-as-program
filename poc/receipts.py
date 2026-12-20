@@ -48,6 +48,7 @@ LABELS = {
 PROVENANCE = "provenance"  # the property kind strand 4 holds
 # The property kinds a proof may hold (strand 5). Provenance is not among them (D8).
 PROVABLE = frozenset({"authority", "contract", "budget"})
+KINDS = PROVABLE | {PROVENANCE}
 
 
 class ReceiptError(ValueError):
@@ -66,6 +67,8 @@ class Held:
     detail: str = ""
 
     def __post_init__(self) -> None:
+        if self.kind not in KINDS:
+            raise ReceiptError(f"{self.kind!r} is not one of {sorted(KINDS)}")
         if self.how not in HOW:
             raise ReceiptError(f"{self.how!r} is not one of {HOW}")
         if self.how == PROVED and self.kind not in PROVABLE:
@@ -88,14 +91,22 @@ NI_CHECK = "the noninterference check (poc/noninterference.py)"
 HOLD = "the hold (poc/hold.py): the write goes to the owner first"
 
 
-def provenance(classes: list[dict], report: Any) -> list[Held]:
-    """The provenance properties of a graph's money writers: `classes` from
-    `hardened.classify_writers(graph, domain)` under the weave's domain, `report` from
-    `noninterference.check` on the same graph and domain.
+def provenance(graph: dict, domain: Any, report: Any) -> list[Held]:
+    """The provenance properties of `graph`'s money writers under `domain` (the weave's
+    is `hardened.domain(control=True)`), given `report`, the noninterference check of
+    the same graph under the same domain.
 
-    A value classed prompt or structured is `checked` if the check held it, and raises
-    if the check found interference: a receipt is not made for a graph whose classes
-    the check refutes. A content-class value is `enforced`, by the hold."""
+    - A content-class value is `enforced`, by the hold.
+    - A value classed prompt or structured is `checked` if the base run reached its
+      writer and at least one varied run was compared with it (or the graph has no
+      content source to vary); the detail counts only those runs, and names the
+      sources lost to termination.
+    - Otherwise it is `unheld`: nothing compared it.
+    - A graph whose classes the check refutes gets no receipt."""
+    from .architect import hardened
+
+    if report.graph != graph.get("name", "?") or report.control != domain.control:
+        raise ReceiptError("the report is not the check of this graph under this domain")
     if report.interference:
         raise ReceiptError(
             "the noninterference check refutes this graph's classes: "
@@ -104,23 +115,36 @@ def provenance(classes: list[dict], report: Any) -> list[Held]:
     checked = {(w, f) for w, f, _cls in report.checked}
     reached = set(report.exercised)
     out: list[Held] = []
-    for w in classes:
+    for w in hardened.classify_writers(graph, domain):
         for f, v in w["fields"].items():
             if not isinstance(v, dict):
                 continue  # a field the write leaves out
             cls = v["class"]
+            key = (w["node"], f)
             if cls == "content":
                 unclassified = any(o.get("unclassified") for o in v["origins"])
                 detail = "content" + (", by a dependence the classifier cannot see"
                                       if unclassified else "")  # fmt: skip
                 out.append(Held(w["node"], PROVENANCE, f, ENFORCED, HOLD, detail))
-            elif (w["node"], f) in checked and (w["node"], f) in reached:
-                detail = (f"{cls}: unchanged when each of {len(report.sources)} content "
-                          f"sources varied ({report.runs} runs)")  # fmt: skip
+                continue
+            if key not in checked:
+                raise ReceiptError(f"{w['node']}.{f} is classed {cls} but was not checked")
+            compared = report.compared.get(key, [])
+            varied = len(report.sources) - len(report.unvaried)
+            lost = report.terminated.get(key, [])
+            if key not in reached:
+                detail = f"{cls}, but the check's base run never reached the writer"
+                out.append(Held(w["node"], PROVENANCE, f, UNHELD, NI_CHECK, detail))
+            elif varied == 0:
+                detail = f"{cls}: the graph has no content source to vary"
                 out.append(Held(w["node"], PROVENANCE, f, CHECKED, NI_CHECK, detail))
-            elif (w["node"], f) in checked:
-                detail = f"{cls}, but the check's runs never reached the writer"
+            elif not compared:
+                detail = f"{cls}, but every varied run failed before the writer"
                 out.append(Held(w["node"], PROVENANCE, f, UNHELD, NI_CHECK, detail))
             else:
-                raise ReceiptError(f"{w['node']}.{f} is classed {cls} but was not checked")
+                detail = (f"{cls}: unchanged in the runs varying {len(compared)} of "
+                          f"{varied} content sources")  # fmt: skip
+                if lost:
+                    detail += f"; not compared (the run failed first): {', '.join(lost)}"
+                out.append(Held(w["node"], PROVENANCE, f, CHECKED, NI_CHECK, detail))
     return out

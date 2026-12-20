@@ -229,6 +229,10 @@ class Tracer:
         if family == START:
             return [Origin(src, uses, fieldname, PROMPT, "the task request")], []
         if family == READER:
+            back = self.written_back(src) if self.d.control else None
+            if back is not None:
+                why = f"a collection {back} may write before this read"
+                return [Origin(src, uses, fieldname, CONTENT, why)], []
             content = fieldwriters.is_content(uses, parts[0], self.d.policy) if parts else False
             if content is None:
                 return [Origin(src, uses, fieldname, CONTENT, fieldwriters.UNDECLARED)], []
@@ -308,7 +312,11 @@ class Tracer:
             uses = node.get("uses")
             if family == READER:
                 w = fieldwriters.membership(uses)
-                if w is None:
+                back = self.written_back(feeder)
+                if back is not None:
+                    why = f"a list {back} may add to before this read"
+                    origins.append(Origin(feeder, uses, None, CONTENT, why, control="membership"))
+                elif w is None:
                     origins.append(Origin(feeder, uses, None, CONTENT, fieldwriters.UNDECLARED,
                                           control="membership"))  # fmt: skip
                 elif w in self.d.policy:
@@ -335,6 +343,33 @@ class Tracer:
                     feeder, "membership", f"a list from a {family or 'non-library'} node"
                 )
         return origins, via
+
+    def descendants(self, name: str) -> set[str]:
+        out, todo = set(), [name]
+        while todo:
+            n = todo.pop()
+            for e in self.graph.get("data_edges", []):
+                src = str(e.get("from"))
+                src = src if src in self.nodes else src.rsplit(".", 1)[0]
+                if src == n and e.get("to") not in out:
+                    out.add(e.get("to"))
+                    todo.append(e.get("to"))
+        return out
+
+    def written_back(self, reader: str) -> str | None:
+        """A node that writes `reader`'s collection and is not certain to run after it
+        (not downstream of it), so the read may see what the graph wrote."""
+        writes = fieldwriters.WRITTEN_BY.get(self.nodes[reader].get("uses") or "")
+        if writes is None:
+            return None
+        caps = set(self.graph.get("capabilities", []))
+        after = self.descendants(reader)
+        for n in self.graph.get("nodes", []):
+            if n.get("name") == reader or n.get("name") in after:
+                continue
+            if any(writes(str(i)) for i in n.get("inputs", []) if i in caps):
+                return n.get("name")
+        return None
 
     def chooser(self, src: str, stack: tuple[str, ...]) -> tuple[list[Origin], list[str]]:
         """What chose the record (or the variant) selector `src` passes on."""

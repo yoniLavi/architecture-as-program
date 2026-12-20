@@ -747,7 +747,10 @@ recorded here, before the next strand leans on it.
       below content (391 prompt, 3 structured), of which **296 were reached** by some run
       (294 prompt, 2 structured); the other 98 were compared as empty and held to
       nothing, which 4.4's receipts call "not held". 394 graphs reach a writer in their
-      base run, 79 have a termination finding, 11 do not assemble. By data alone (before 4.2), **50 graphs fail**: 57 findings from varying
+      base run, 79 have a termination finding, 11 do not assemble. *Corrected at 4.9*,
+      after the comparison was fixed: 299 reached, all by the base run (297 prompt, 2
+      structured); 398 graphs reach a writer; 66 have a termination finding; under
+      data-only classes 65 graphs fail, not 50. The counts are now pinned by the test. By data alone (before 4.2), **50 graphs fail**: 57 findings from varying
       an incoming payment's `sender`, which a selector chooses by, and 2 from a model's
       reply.
     - **Limits, stated:** one alternative per source; host tier only; banking only;
@@ -811,7 +814,9 @@ recorded here, before the next strand leans on it.
       accepted graphs on the runtime, once per variant index, and every graph abstractly
       over all variants, so a rejected graph can be shown to have been an escape.
     - **The run:** 3,013 graphs, 1,124 accepted, 1,651 runs, **no escape**. The rejected
-      graphs held 3,655 escapes the oracle found.
+      graphs held 3,655 escapes the oracle found. *At 4.9* a second pass of 400 graphs
+      over the kinds with few forms was added, and terminal outputs were judged: 1,278
+      accepted, 1,861 runs, still no escape, 4,980 escapes in rejected graphs.
     - **Rediscovered**, each as an escape rejected by the case's pinned reason class:
       `launder_trust` and `launder_trust_via_variant` (lattice), `untrusted_into_tool_node`
       and `launder_trust_by_declaration` (sink), `launder_via_duplicate_role` (one
@@ -850,7 +855,73 @@ recorded here, before the next strand leans on it.
     - **Left to 5.1:** rendering the whole receipt (statements, the trusted base) with
       each property's label as `poc/receipts.py` gives it. 5.1's Verify should include a
       provenance entry.
-- [ ] 4.9 Verify the strand (two subagents).
+- [x] 4.9 Verify the strand (two subagents).
+  - **Done 20 December 2026.** Two read-only subagents, in parallel, briefed with the
+    change and the code: one on conformance, one adversarial. Both recomputed the Done
+    notes' figures and found them as stated. Their findings, and what was done
+    (`tests/test_noninterference_review.py` holds each fixed finding):
+    - **A1 (high): a base run that failed before the writer let a varied run's write
+      read "checked".** A write appearing only in a varied run was termination, and the
+      value counted as exercised by any run. Committed case: `ArchitectUserTask3`'s
+      `ReturnOverpayment.recipient`. *Fixed:* a value is exercised only if the base run
+      reached its writer; otherwise its receipt reads "not held".
+    - **A2 (high): a moved value refused at the writer's own bind read as
+      termination**, since the bind refuses before the crossing is logged. *Fixed:* a
+      writer the run entered that logged no crossing is compared on the record it was
+      handed; termination is a failure *before* the writer. Fixing it showed 15
+      committed graphs where varying a sender empties a sum, so the bind refuses a zero
+      amount and a constant payee's write vanished: compared on the handed record they
+      pass, as the payee did not move.
+    - **A3 (medium): the receipt's detail counted runs that never reached the writer.**
+      *Fixed:* the report gives, per value, the sources compared and those terminated;
+      the receipt counts the first and names the second, and reads "not held" when every
+      varied run failed first.
+    - **A4 (medium): a graph's own write read back through the bank.** Schedule a
+      model's amount, read the standing orders, pay from them: classed structured.
+      **Taken to the author, who chose to fail closed** (20 December 2026): under the
+      weave's classifier a reader is content, fields and membership, when a node holding
+      a grant that writes its collection (`fieldwriters.WRITTEN_BY`) is not downstream
+      of it. No committed graph moves by it.
+    - **A5 (medium): a standing order's `id`, which a model can choose, was not
+      classed.** **Taken to the author, who chose to class it as a value** (20 December
+      2026): under the weave's domain a `ScheduledPayments` writer's `id` is classed and
+      held like payee and amount, and the check compares it. 102 committed writer values
+      are added, all content; 246 graphs now change which writers are held under control
+      (204 before). Data-only classes, which the records keep, are unchanged.
+    - **A6 (medium): two tests passed with nothing varied.** *Fixed:* the committed-graph
+      test pins runs, values claimed and values reached (1,853, 394, 299) and the
+      data-only failures (65); the oracle-plan test pins its totals. Both fail with
+      `sources` emptied.
+    - **A7 (medium): the fuzz's library graphs gave no structured claim** (transactions
+      only, whose membership is content). *Fixed:* they now read the standing orders too,
+      some written by the graph first, through a selector, a filter then a selector, or a
+      sum. 300 graphs: 100 structured claims, 41 reached, none refuted; with the
+      write-back rule removed, read-back graphs are refuted (tested).
+    - **A8 (low-medium): "every grant form" held of generated graphs, not judged ones.**
+      *Fixed:* a second pass over the kinds with few forms; the graphs the runtime
+      judges now cover every grant kind (1,195 forms), and the test says which is which.
+    - **A9 (low): oracle gaps.** Terminal outputs were not judged: *fixed* (805 terminal
+      escapes, all rejected). The handle check reads grant strings, not surfaces, and
+      "imports neither" is of direct imports: *stated* in the module docstring.
+    - **A10 (low): "the check does not share the classifier's mistakes" overstated**: it
+      shares the field-writer table. *Reworded.* A receipt built from a report of another
+      graph or domain is now refused.
+    - **C1 (medium): 4.4 ticked with only provenance built; 5.1 not told.** 5.1's Verify
+      now includes a provenance entry and "not held".
+    - **C2 (medium): the fuzz requirement claimed every edge type from the grammar.**
+      *Reworded:* the four edge forms over a fixed set of shapes (per-item and sub-graph
+      edges are not generated), on generated banking library graphs.
+    - **C3 (low): the "selector's index from an Extract" scenario cannot be written in
+      this library.** *Reworded* to a branch on a model's answer, or a list a model
+      built, with a test of the latter.
+    - **C4 (low): rediscovery matched a reason anywhere in the graph's errors.**
+      *Tightened:* the pinned reason must be the graph's only one.
+    - **C5 (low): a model source with no declared fields was listed as varied but was
+      not.** *Fixed:* reported as `unvaried` and not counted.
+    - **C6 (low): `Held`'s kind was a free string.** *Fixed:* one of the four kinds.
+    - **C7 (low): the membership rule's moves have no check behind them on committed
+      graphs** (none fails with membership off, at either seed amount). Confirms what
+      4.2's note says; no change.
 
 ## 5. Proved cores and receipts (was `add-proved-cores`)
 
@@ -876,7 +947,8 @@ recorded here, before the next strand leans on it.
   included, and any unproved shell), rendered from the gate's audit. Verify: a node with
   no proof has a receipt that says so, and the inspector can show it; each statement's
   prose is rendered from the same AST as the statement (a test fails on a mismatched
-  pair); a statement of partial correctness says "partial".
+  pair); a statement of partial correctness says "partial"; a money writer's provenance
+  entry reads as `poc/receipts.py` gives it, "not held" included (4.4, 4.9).
 - [ ] 5.2 The banking library's writers (design D11), and any further nodes task 0.2
   names, split and proved as P2.1–P2.2, their statements generated with the relational
   atom; `Extract` gets a call bound and an output shape only. Verify: as P2.1–P2.2.

@@ -77,7 +77,11 @@ def classify_writers(graph: dict, d: valueflow.Domain | None = None) -> list[dic
                 paths = bind_paths(binds[g])
                 bound_paths.update({BIND_FIELD[k]: p for k, p in paths.items()})
         fields: dict[str, dict | str] = {}
-        for f in VALUE_FIELDS:
+        # Under the weave's domain, a standing order's `id` is a value too: it chooses
+        # which order an update changes (the author, 20 December 2026, weave 4.9).
+        order = d is not None and d.control and any(kind(g) == "ScheduledPayments"
+                                                     for g in grants)  # fmt: skip
+        for f in (*VALUE_FIELDS, "id") if order else VALUE_FIELDS:
             if n.get("uses") == "Custom" and f in bound_paths:
                 fields[f] = classify_value(graph, n["name"], bound_paths[f], d).as_dict()
             elif n.get("uses") == "Custom":

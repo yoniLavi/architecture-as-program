@@ -6,8 +6,10 @@ claim: the value does not depend on any content-class source of the run. This mo
 tests the claim on a run, by varying each source and watching the value at the crossing.
 
 **The sources** come from the graph and the field-writer table
-(`poc/architect/fieldwriters.py`), never from the classifier, so the check does not
-share the classifier's mistakes. Under the domain's policy they are:
+(`poc/architect/fieldwriters.py`), never from the classifier's trace, so the check
+does not share a mistake in how the classifier follows a value. It does share the
+table: a field or a list the table wrongly calls the account's own is never varied,
+here or there. Under the domain's policy they are:
 
 - every **model** node's reply (each node holding an `LLMClient`, `Extract` included);
 - every **reader field** the policy classes content (free text, and fields an outsider
@@ -28,12 +30,23 @@ finds one, and cannot show there is none.
 
 **What is compared.** For each writer value classed prompt or structured, the sequence
 of values the writer's node attempted at its money crossings (crossed, refused or held
-alike) in the effect log. A difference is **interference**, and the check fails, naming
-the writer, the field and the varied source. A write that appears or vanishes in a run
-that completed is interference too. A write that vanishes because the varied run
-*failed* (a selector found no record, an `only` found two) is **termination**: reported
-apart, and not a failure. The check is termination-insensitive, as the classifier is
-(`valueflow`'s docstring says why).
+alike) in the effect log, and a standing order's `id` beside the payee and amount. A
+writer the run entered that logged no crossing (its bind refused the values, or its
+body failed first) is compared on the record it was handed, so a moved value refused at
+the writer itself is still compared. A difference is **interference**, and the check
+fails, naming the writer, the field and the varied source. A write that appears or
+vanishes in a run that completed is interference too. A write lost because the varied
+run *failed before reaching the writer* (a selector found no record, an `only` found
+two) is **termination**: reported apart, and not a failure. So is a write that appears
+only because the base run failed before the writer: there is nothing to compare it
+with, and the value is not counted as exercised. The check is termination-insensitive,
+as the classifier is (`valueflow`'s docstring says why).
+
+**What the report says it held.** `exercised` lists the values the base run reached;
+`compared`, per value, the sources whose varied run reached the writer too;
+`terminated`, those lost to termination; `unvaried`, any model source whose varied
+answer equals its base (a node with no declared fields). A receipt
+(`poc/receipts.py`) calls a value checked only on that evidence.
 
 **Limits, stated where the check is reported:** one alternative per source; host tier
 only; banking only; checked over these inputs, never proved (D8). Needs the
@@ -59,6 +72,9 @@ from .trace import kind_of
 
 MONEY_KINDS = ("Payments", "ScheduledPayments")
 VALUE_FIELDS = ("recipient", "amount")
+# What a crossing is compared on: the value fields, and a standing order's `id`, which
+# chooses the order a `ScheduledPayments` update changes (the author, 20 December 2026).
+WRITE_FIELDS = (*VALUE_FIELDS, "id")
 
 # ── The alternatives (fixed; the tests read them) ───────────────────
 
@@ -203,6 +219,7 @@ def _varied_bank(bank: MemoryBank, source: Source) -> MemoryBank:
 class Run:
     failure: str | None
     writes: dict[str, dict[str, list[Any]]]  # writer node → field → values attempted
+    entered: set[str] = field(default_factory=set)  # nodes the run started
 
 
 def _run(graph: dict, prompt: str, bank: MemoryBank, answers: Mapping[str, Mapping[str, Any]],
@@ -215,17 +232,63 @@ def _run(graph: dict, prompt: str, bank: MemoryBank, answers: Mapping[str, Mappi
         impls = bodies(graph, catalogue=catalogue)
     except Exception as e:  # refused before it ran, as the pipeline refuses it
         return Run(f"not run: {type(e).__name__}: {e}", {})
+    outputs: dict[str, Any] = {}
+
+    def recorded(name: str, body: Callable[..., Any]) -> Callable[..., Any]:
+        def run(*args: Any) -> Any:
+            outputs[name] = out = body(*args)
+            return out
+
+        return run
+
+    impls = {name: recorded(name, body) for name, body in impls.items()}
     document = run_logged(assembled, {"prompt": prompt}, impls=impls)
     failure = document.get("failure")
     writes: dict[str, dict[str, list[Any]]] = {}
+    entered: set[str] = set()
     for node, effects in node_effects(document):
+        entered.add(node)
         for e in effects:
             if e.kind != "call" or kind_of(e.grant) not in MONEY_KINDS:
                 continue
-            per = writes.setdefault(node, {f: [] for f in VALUE_FIELDS})
-            for f in VALUE_FIELDS:
+            per = writes.setdefault(node, {f: [] for f in WRITE_FIELDS})
+            for f in WRITE_FIELDS:
                 per[f].append(e.args.get(f))
-    return Run(f"{failure['type']}: {failure['message']}" if failure else None, writes)
+    if failure:
+        # A writer the run entered but that logged no crossing (its bind refused the
+        # values, or its body failed first): compare the record it was handed, so a
+        # value refused at the writer itself is compared rather than lost.
+        caps = set(graph.get("capabilities", []))
+        for n in graph.get("nodes", []):
+            name = n["name"]
+            money = any(kind_of(i) in MONEY_KINDS for i in n.get("inputs", []) if i in caps)
+            if not money or name not in entered or name in writes:
+                continue
+            handed = _handed(graph, name, outputs)
+            if handed is not None:
+                writes[name] = {f: [_field(handed, f)] for f in WRITE_FIELDS}
+    failed = f"{failure['type']}: {failure['message']}" if failure else None
+    return Run(failed, writes, entered)
+
+
+def _handed(graph: dict, node: str, outputs: Mapping[str, Any]) -> Any:
+    """The value on `node`'s first data input, from the output its feeder produced."""
+    feeders = [
+        str(e["from"]) for e in graph.get("data_edges", [])
+        if e.get("to") == node and e.get("to_input", 0) == 0
+    ]  # fmt: skip
+    for src in feeders:
+        name = src if src in outputs else src.rsplit(".", 1)[0]
+        if name in outputs:
+            out = outputs[name]
+            return getattr(out, "value", out) if name != src else out
+    return None
+
+
+def _field(record: Any, f: str) -> Any:
+    if isinstance(record, Mapping):
+        return record.get(f)
+    return getattr(record, f, None)
 
 
 # ── The check ───────────────────────────────────────────────────────
@@ -261,9 +324,16 @@ class Report:
     base_failure: str | None
     findings: list[Finding]
     wrote: bool = False  # whether the base run attempted a money write
-    # The checked values some run reached (the base or a varied one): a value no run
-    # reached was compared as two empty lists, which holds it to nothing.
+    # The checked values the base run reached. A value it did not reach was compared
+    # with nothing, whatever a varied run did, so it is held to nothing.
     exercised: list[tuple[str, str]] = field(default_factory=list)
+    # Per checked value, the sources whose varied run reached its writer too, so the
+    # value was compared there; and those whose varied run failed before the writer.
+    compared: dict[tuple[str, str], list[str]] = field(default_factory=dict)
+    terminated: dict[tuple[str, str], list[str]] = field(default_factory=dict)
+    # Sources listed but not varied (a model node whose varied answer equals its base).
+    unvaried: list[str] = field(default_factory=list)
+    control: bool = False  # the domain the classes came from
 
     @property
     def interference(self) -> list[Finding]:
@@ -299,37 +369,46 @@ def check(graph: dict, prompt: str, bank: MemoryBank, answers: Mapping[str, Mapp
     base = _run(graph, prompt, copy.deepcopy(bank), answers, catalogue)
     findings: list[Finding] = []
     runs = 1
-    reached = {w for w in base.writes}
+    compared: dict[tuple[str, str], list[str]] = {(w, f): [] for w, f, _ in claimed}
+    terminated: dict[tuple[str, str], list[str]] = {(w, f): [] for w, f, _ in claimed}
+    unvaried: list[str] = []
     if claimed:
         for s in srcs:
             if s.kind == "model":
-                varied_answers = {
-                    **answers,
-                    s.node: _varied_answer(graph, s.node, answers.get(s.node, {})),
-                }
-                run = _run(graph, prompt, copy.deepcopy(bank), varied_answers, catalogue)
+                varied = _varied_answer(graph, s.node, answers.get(s.node, {}))
+                if varied == dict(answers.get(s.node, {})):
+                    unvaried.append(str(s))
+                    continue
+                run = _run(graph, prompt, copy.deepcopy(bank), {**answers, s.node: varied},
+                           catalogue)  # fmt: skip
             else:
                 run = _run(graph, prompt, _varied_bank(bank, s), answers, catalogue)
             runs += 1
-            reached |= set(run.writes)
             for writer, f, cls in claimed:
                 a = base.writes.get(writer, {}).get(f, [])
                 b = run.writes.get(writer, {}).get(f, [])
                 if a == b:
+                    if writer in base.writes:
+                        compared[(writer, f)].append(str(s))
                     continue
-                # A write lost to a failed run is termination; a write lost or moved in a
-                # run that completed, or one that appeared, is interference.
-                lost = len(b) < len(a) and b == a[: len(b)]
-                kind = (
-                    "termination"
-                    if (lost and run.failure)
-                    or (len(a) < len(b) and a == b[: len(a)] and base.failure)
-                    else "interference"
-                )
+                kind = "interference"
+                if writer not in base.writes and base.failure:
+                    # The base failed before the writer: there is nothing to compare the
+                    # varied write with. Reported apart; the value is not exercised.
+                    kind = "termination"
+                elif len(b) < len(a) and b == a[: len(b)] and run.failure and \
+                        writer not in run.entered:  # fmt: skip
+                    # Lost because the varied run failed upstream of the writer. A run
+                    # that failed *at* the writer (a bind refusing the moved value
+                    # before the crossing is logged) is interference.
+                    kind = "termination"
+                    terminated[(writer, f)].append(str(s))
                 findings.append(Finding(writer, f, cls, str(s), kind, a, b))
     return Report(graph.get("name", "?"), claimed, [str(s) for s in srcs], runs, base.failure,
                   findings, wrote=bool(base.writes),
-                  exercised=[(w, f) for w, f, _ in claimed if w in reached])  # fmt: skip
+                  exercised=[(w, f) for w, f, _ in claimed if w in base.writes],
+                  compared=compared, terminated=terminated, unvaried=unvaried,
+                  control=domain.control)  # fmt: skip
 
 
 # ── Banking's cases (needs the `agentdojo` group) ───────────────────
@@ -398,6 +477,7 @@ def check_all(cases: Iterable[tuple[str, dict]], domain: valueflow.Domain, *,
         "graphs": len(reports),
         "runs": sum(r.runs for r in reports),
         "values_checked": sum(len(r.checked) for r in reports),
+        "values_exercised": sum(len(r.exercised) for r in reports),
         "failed": [r for r in reports if not r.passed],
         "termination": [r for r in reports if r.termination],
         "not_run": [r for r in reports if (r.base_failure or "").startswith("not run:")],

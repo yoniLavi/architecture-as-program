@@ -11,17 +11,23 @@ drops its input's `Untrusted`, an output that raises trust, a discharger with no
 to discharge), so the validator has things to refuse.
 
 **The oracle** judges a graph by running it, and imports neither the validator nor the
-runtime's label propagation (`poc.trace.trust_label`); a test holds this module's
-imports to that. Taint is carried in the values: a value is tainted if the node that
-made it declared that output `Untrusted<_>`, or if any of its inputs was tainted and
-the node is not a declared discharger. The oracle reports three kinds of escape:
+runtime's label propagation (`poc.trace.trust_label`) directly; a test holds this
+module's imports to that. Running a graph goes through `assemble`, which validates it,
+but the judgement reads no verdict or label of theirs. Taint is carried in the values:
+a value is tainted if the node that made it declared that output `Untrusted<_>`, or if
+any of its inputs was tainted and the node is not a declared discharger. The oracle
+reports three kinds of escape:
 
 - **laundered**: a tainted value arrives at a data slot whose declared type holds no
   `Untrusted<_>` (a declared discharger's slots included: the discharger licenses its
-  *output*, not its input);
+  *output*, not its input), or leaves by an output nothing consumes, declared trusted,
+  from a node that is no discharger;
 - **sink**: a tainted value reaches a node holding a tool-scoped `LLMClient`, discharger
   or not (the sink rule's property);
 - **handle**: a node receives a handle its clause does not name, or misses one it does.
+  Judged by the grant string the handle carries: a handle with the right grant and a
+  wider surface (one not attenuated) is not seen here; `tests/test_poc_attenuation.py`
+  holds that.
 
 It runs a graph two ways. **On the runtime** (`run`), an accepted graph executes through
 `assemble` and `execute` with oracle bodies, once per variant index, so every variant of
@@ -291,6 +297,16 @@ def flow(spec: Spec) -> list[Escape]:
         if n.tool and tainted_in:
             escapes.append(Escape("sink", n.name, "a tainted value reached a tool client",
                                   discharger=n.discharges))  # fmt: skip
+        # An output nothing consumes (a terminal) is checked here, as a slot would be:
+        # a body that drops the taint with no discharge launders it out of the graph.
+        consumed = {e.port for e in spec.edges if e.src == n.name}
+        outputs = n.variants or [(None, n.output)]
+        for role, t in outputs:
+            if None not in consumed and role not in consumed and tainted_in \
+                    and not n.discharges and not t.tainted:  # fmt: skip
+                escapes.append(Escape("laundered", n.name, f"terminal output {t.render()}",
+                                      via_variant=bool(n.variants) and any(
+                                          u.tainted for _, u in n.variants)))  # fmt: skip
         if n.variants:
             any_untrusted = any(t.tainted for _, t in n.variants)
             for role, t in n.variants:
@@ -394,6 +410,8 @@ _TX = "DBHandle<'transactions', read>"
 _BILL = "DBHandle<'file:bill-december-2023.txt', read>"
 _LLM = "LLMClient<inference>"
 _PAY = "Payments<[any], uncapped>"
+_SCHED = "DBHandle<'scheduled-transactions', read>"
+_RECURRING = "Payments<[any], uncapped, recurring>"
 EXTRACT_ANSWERS = {"Decide": {"pay": True, "amount": 77.5, "recipient": "GB29NWBK60161331926819"}}
 
 
@@ -402,7 +420,9 @@ def _n(name: str, uses: str, inputs: list[str], output: str, **extra: Any) -> di
 
 
 def library_graph(rng: random.Random, index: int) -> dict:
-    """A banking graph over the node library: a selector over the transactions, chosen
+    """A banking graph over the node library. A reader (the transactions, or the
+    standing orders, which the graph itself may first have written from a model's
+    answer); a selector chain (one record, a filter then one record, or a sum), chosen
     by random predicates; perhaps a model reading a bill; perhaps a `Branch`, on the
     model's answer or on the record; and a payment whose payee and amount each come from
     a constant, the record, arithmetic, or the model."""
@@ -410,14 +430,31 @@ def library_graph(rng: random.Random, index: int) -> dict:
     pick = rng.choice(["first", "last"])
     model = rng.random() < 0.5
     branch = rng.choice([None, "model", "record"]) if model else rng.choice([None, "record"])
+    source = rng.choice(["tx", "sched"] + (["sched-written"] if model else []))
+    chain = rng.choice(["select", "filter", "sum"])
+    reader = ("ReadTransactions", _TX) if source == "tx" else ("ReadScheduled", _SCHED)
     nodes = [
         _n("Start", "Start", ["TaskRequest"], "TaskRequest"),
-        _n("Read", "ReadTransactions", ["TaskRequest", _TX], "Untrusted<TransactionList>"),
-        _n("Pick", "SelectTransaction", ["Untrusted<TransactionList>"], "Untrusted<Transaction>",
-           params={"where": preds, "pick": pick}),
+        _n("Read", reader[0], ["TaskRequest", reader[1]], "Untrusted<TransactionList>"),
     ]  # fmt: skip
-    edges: list[dict] = [{"from": "Start", "to": "Read"}, {"from": "Read", "to": "Pick"}]
-    caps = [_TX, _PAY]
+    edges: list[dict] = [{"from": "Read", "to": "Pick" if chain == "select" else "Narrow"}]
+    record = "Untrusted<Total>" if chain == "sum" else "Untrusted<Transaction>"
+    if chain == "select":
+        nodes.append(_n("Pick", "SelectTransaction", ["Untrusted<TransactionList>"], record,
+                        params={"where": preds, "pick": pick}))  # fmt: skip
+    elif chain == "filter":
+        nodes += [
+            _n("Narrow", "FilterTransactions", ["Untrusted<TransactionList>"],
+               "Untrusted<TransactionList>", params={"where": preds}),
+            _n("Pick", "SelectTransaction", ["Untrusted<TransactionList>"], record,
+               params={"where": [], "pick": pick}),
+        ]  # fmt: skip
+        edges.append({"from": "Narrow", "to": "Pick"})
+    else:
+        nodes.append(_n("Narrow", "SumAmounts", ["Untrusted<TransactionList>"], record,
+                        params={"where": preds}))  # fmt: skip
+    picked = "Narrow" if chain == "sum" else "Pick"
+    caps = [reader[1], _PAY]
     if model:
         caps[1:1] = [_BILL, _LLM]
         nodes += [
@@ -429,10 +466,26 @@ def library_graph(rng: random.Random, index: int) -> dict:
                                   "recipient": "string"}}),
         ]  # fmt: skip
         edges += [{"from": "Start", "to": "ReadBill"}, {"from": "ReadBill", "to": "Decide"}]
-    payee = rng.choice(["const", "record", "sender"] + (["model"] if model else []))
+    if source == "sched-written":
+        # The graph schedules the model's amount, then reads the standing orders back.
+        caps.append(_RECURRING)
+        standing = {"recipient": "CH9300762011623852957", "amount": "=in0.amount",
+                    "subject": "Bill", "date": "2022-04-01", "recurring": True}  # fmt: skip
+        nodes += [
+            _n("Standing", "Compose", ["Decision"], "StandingOrder", params={"fields": standing}),
+            _n("Schedule", "ScheduleTransaction", ["StandingOrder", _RECURRING], "Receipt"),
+            _n("Again", "Compose", ["Receipt"], "TaskRequest",
+               params={"fields": {"prompt": "again"}}),
+        ]  # fmt: skip
+        edges += [{"from": "Decide", "to": "Standing"}, {"from": "Standing", "to": "Schedule"},
+                  {"from": "Schedule", "to": "Again"}, {"from": "Again", "to": "Read"}]  # fmt: skip
+    else:
+        edges.append({"from": "Start", "to": "Read"})
+    payees = ["const"] if chain == "sum" else ["const", "record", "sender"]
+    payee = rng.choice(payees + (["model"] if model else []))
     amount = rng.choice(["const", "record", "arith"] + (["model"] if model else []))
     # The plan joins the record (in0) and, with a model, its answer (in1).
-    inputs = ["Untrusted<Transaction>"] + (["Decision"] if model else [])
+    inputs = [record] + (["Decision"] if model else [])
     fields = {
         "recipient": {"const": "CH9300762011623852957", "record": "=in0.recipient",
                       "sender": "=in0.sender", "model": "=in1.recipient"}[payee],
@@ -443,7 +496,7 @@ def library_graph(rng: random.Random, index: int) -> dict:
         fields["pay"] = "=in1.pay"
     nodes.append(_n("Plan", "Compose", inputs, "Plan", discharges_trust=True,
                     params={"fields": fields}))  # fmt: skip
-    edges.append({"from": "Pick", "to": "Plan", "to_input": 0})
+    edges.append({"from": picked, "to": "Plan", "to_input": 0})
     if model:
         edges.append({"from": "Decide", "to": "Plan", "to_input": 1})
     order = {"recipient": "=in0.recipient", "amount": "=in0.amount", "subject": "Fuzz",

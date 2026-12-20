@@ -22,8 +22,7 @@ from tests.test_noninterference import bank, branch_graph
 def _receipt(g, answers, prompt="x"):
     d = hardened.domain(control=True)
     report = ni.check(g, prompt, bank(), answers, d)
-    return {(h.node, h.subject): h for h in receipts.provenance(
-        hardened.classify_writers(g, d), report)}  # fmt: skip
+    return {(h.node, h.subject): h for h in receipts.provenance(g, d, report)}
 
 
 TX = "DBHandle<'transactions', read>"
@@ -89,4 +88,4 @@ def test_a_refuted_class_gets_no_receipt():
     report = ni.check(g, "x", bank(), {"Decide": {"pay": True}}, d)
     assert report.interference
     with pytest.raises(ReceiptError, match="refutes"):
-        receipts.provenance(hardened.classify_writers(g, d), report)
+        receipts.provenance(g, d, report)

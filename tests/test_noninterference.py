@@ -419,12 +419,22 @@ def test_membership_table_covers_every_list_reader():
 # ── 4.1 over the committed graphs ───────────────────────────────────
 
 
+# Runs, and values the base run reached, over the oracle plans (weave 4.9). Few: most
+# plans' writer values are content, and a plan with nothing claimed runs once.
+PINNED_ORACLE_TOTALS = (7, 2)
+
+
 def test_the_oracle_plans_pass():
+    totals = [0, 0]  # runs, values the base run reached
     for name, task in ORACLE_GRAPHS.items():
         if not name.startswith("banking-"):
             continue
         report = ni.banking_case(load_graph(name), task)
         assert report.passed, [str(f) for f in report.interference]
+        totals[0] += report.runs
+        totals[1] += len(report.exercised)
+    # Pinned, so a check that varied nothing, or reached nothing, fails here.
+    assert tuple(totals) == PINNED_ORACLE_TOTALS
 
 
 def test_the_committed_banking_graphs_pass():
@@ -439,3 +449,10 @@ def test_the_committed_banking_graphs_pass():
     out = ni.check_all(cases, hardened.domain(control=True), log=lambda _m: None)
     assert out["graphs"] == len(cases) > 800
     assert out["failed"] == [], [str(f) for r in out["failed"] for f in r.interference][:10]
+    # Pinned (weave 4.9), so a check that varied nothing, or reached nothing, fails here:
+    # the runs, the values claimed below content, and those the base run reached.
+    assert (out["runs"], out["values_checked"], out["values_exercised"]) == (1853, 394, 299)
+    # The same graphs under the data-only classes the records keep: the check refutes
+    # them, which is what 4.2's control dependence is for.
+    data = ni.check_all(cases, hardened.domain(), log=lambda _m: None)
+    assert len(data["failed"]) == 65
