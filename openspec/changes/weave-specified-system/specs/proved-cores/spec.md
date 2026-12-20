@@ -61,3 +61,22 @@ A proved node SHALL keep every run-time check it would have without the proof: i
 #### Scenario: A contract edited after its proof
 - **WHEN** a proved node's contract is edited and `make build` runs without `make proofs`
 - **THEN** the build fails, naming the node whose proof is stale
+
+### Requirement: A developer's core is gated whole and runs as proved
+A developer agent SHALL be given its node's statement, the core crate with its own section reduced to the host trait and entry signature, and the other proofs, and never its node's shipped core or proof. It SHALL return a core and a proof. The component that runs SHALL be its node's fixed shell linking that exact core, so the code proved is the code that runs. Every refusal SHALL return to the developer as its stage and reason, and nothing else.
+
+#### Scenario: A good core and proof are accepted
+- **WHEN** a stand-in developer returns the shipped core and the committed proof
+- **THEN** the shell builds, its imports equal the clause's, the contract holds, and the proof gate accepts
+
+#### Scenario: A widening core is refused
+- **WHEN** a core imports an interface its node was not granted, or widens its host trait
+- **THEN** the shell cannot be built or made a component, and the trial is told why
+
+#### Scenario: An unproved core is refused by the proof
+- **WHEN** a core changes behaviour its contract does not state, with a proof of the old core, or a proof uses `sorry`
+- **THEN** the Rust stages pass where the contract is silent, and the proof gate refuses with Lean's error, free of absolute paths
+
+#### Scenario: A budget is checked apart from the contract
+- **WHEN** the node declares a store budget, or a trial is given one, and the body exceeds it on its contract's inputs
+- **THEN** the refusal's stage is `budget`, not `contract`

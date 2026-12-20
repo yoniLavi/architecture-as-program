@@ -1,0 +1,213 @@
+"""The developer-agent step (weave 7.1), with model-free stand-in developers.
+
+A stand-in (`poc/developer_standins.py`) returns a fixed core and proof. These tests
+stop before the proof stage (`until=`); `make developer-standins` runs the whole gate,
+since Lake runs the system `git`, which no test may."""
+
+from __future__ import annotations
+
+import re
+import shutil
+
+import pytest
+
+from poc import developer as dev
+from poc.developer_standins import (
+    _A,
+    _B,
+    DROP_SEEN,
+    GOOD,
+    LIB,
+    NO_DEDUP,
+    RAW_IMPORT,
+    REPO,
+    SHIPPED_CORE,
+    SHIPPED_PROOF,
+    SORRY,
+    WIDER_TRAIT,
+)
+
+RUST = pytest.mark.skipif(
+    not (shutil.which("cargo") and shutil.which("wasm-tools")),
+    reason="needs cargo and wasm-tools",
+)
+TRANSLATE = pytest.mark.skipif(
+    not (
+        (REPO / "proofs" / "lean" / ".lake" / "packages").is_dir()
+        and (dev.VENDOR / "bin" / "aeneas").exists()
+    ),
+    reason="needs the built Lean packages and the vendored Charon and Aeneas",
+)
+
+
+def _wasmtime():
+    return pytest.importorskip("wasmtime")
+
+
+def test_the_stand_ins_differ_from_the_shipped_files():
+    for sub in (RAW_IMPORT, WIDER_TRAIT, NO_DEDUP):
+        assert sub.core != SHIPPED_CORE
+    assert SORRY.proof != SHIPPED_PROOF and "sorry" in SORRY.proof
+
+
+# ── the brief ────────────────────────────────────────────────────────
+
+
+def test_the_brief_never_gives_the_answer():
+    b = dev.brief(DROP_SEEN)
+    # the shipped body: its helper and its loop are gone
+    assert "kept_already" not in b.section_stub
+    assert SHIPPED_CORE not in b.cores_rs
+    assert "fresh.push" not in b.section_stub
+    # the shipped proof: its module is not offered, and no line of its tactic proof
+    # appears anywhere in the brief
+    assert DROP_SEEN.proof not in b.proofs
+    whole = "\n".join([b.statement_lean, b.hosts_lean, b.cores_rs, *b.proofs.values()])
+    assert "DSInv" not in whole and "drop_seen_holds" not in whole
+
+
+def test_the_brief_gives_the_statement_the_trait_and_the_signature():
+    b = dev.brief(DROP_SEEN)
+    assert b.statement_lean.lstrip().startswith("/-- **DropSeen.**")
+    assert "def drop_seen_spec : Prop :=" in b.statement_lean
+    assert "SummariseItem" not in b.statement_lean
+    assert "it keeps each id once" in b.statement_prose
+    assert "pub trait Seen {" in b.section_stub
+    assert "fn recorded(&mut self, id: &Vec<u32>) -> bool;" in b.section_stub
+    assert re.search(
+        r"pub fn drop_seen<H: Seen>\(host: &mut H, items: &Vec<FeedItem>\) -> Vec<FeedItem> \{"
+        r"\s*todo!\(\)\s*\}",
+        b.section_stub,
+    )
+    # the rest of the crate is whole: another node's core is there to read
+    assert LIB[:_A] in b.cores_rs and LIB[_B:] in b.cores_rs
+    assert {"Proofs/Probe.lean", "Proofs/Writers.lean"} <= set(b.proofs)
+
+
+def test_the_gate_reason_drops_traces_and_absolute_paths(tmp_path):
+    work = tmp_path / "w"
+    said = (
+        "REFUSED: the proofs do not build (in the sandbox)\n"
+        f"trace: .> LEAN_PATH={REPO}/proofs/lean/.lake/packages/x lean {work}/proofs/lean/P.lean\n"
+        f"error: {work}/proofs/lean/Proofs/DropSeen.lean:183:6: Could not unify\n"
+    )
+    out = dev.gate_reason(said, work)
+    assert "LEAN_PATH" not in out and str(tmp_path) not in out and str(REPO) not in out
+    assert "error: Proofs/DropSeen.lean:183:6: Could not unify" in out
+
+
+# ── the Rust stages ──────────────────────────────────────────────────
+
+
+@pytest.fixture(scope="module")
+def cache(tmp_path_factory):
+    return tmp_path_factory.mktemp("developer-cache")
+
+
+@RUST
+def test_a_good_core_passes_the_rust_stages(tmp_path, cache):
+    _wasmtime()
+    v = dev.gate(DROP_SEEN, GOOD, tmp_path / "w", cache=cache, until="contract")
+    assert (v.stage, v.accepted) == ("unfinished", False), v.reason
+    assert v.reason == "stopped after contract, as asked"
+
+
+@RUST
+def test_a_raw_import_cannot_be_made_a_component(tmp_path, cache):
+    v = dev.gate(DROP_SEEN, RAW_IMPORT, tmp_path / "w", cache=cache, until="contract")
+    assert v.stage == "shell" and not v.accepted
+    assert "could not be made a component" in v.reason
+    assert "aap:caps/state-rw@0.1.0" in v.reason
+
+
+@RUST
+def test_a_widened_host_trait_does_not_build_against_the_shell(tmp_path, cache):
+    v = dev.gate(DROP_SEEN, WIDER_TRAIT, tmp_path / "w", cache=cache, until="contract")
+    assert v.stage == "shell" and not v.accepted
+    assert "missing: `record`" in v.reason
+
+
+@RUST
+def test_the_derivation_stage_holds_the_shell_to_the_clause(tmp_path, cache):
+    """With a fixed shell no core reaches this stage with an extra import (the two
+    tests above): it checks the shell, which is trusted. Shown firing on a graph whose
+    DropSeen is granted nothing, so the shell's `state-read` is ungranted."""
+    _wasmtime()
+    import json
+
+    graph = json.loads((REPO / "graphs" / "feed-triage.json").read_text())
+    # The clause is the node's capability inputs: drop its one, the store.
+    for node in graph["nodes"]:
+        if node["name"] == "DropSeen":
+            node["inputs"] = [i for i in node["inputs"] if not i.startswith("StateHandle")]
+    v = dev.gate(DROP_SEEN, GOOD, tmp_path / "w", cache=cache, graph=graph, until="contract")
+    assert v.stage == "derivation" and not v.accepted
+    assert "state-read" in v.reason
+
+
+@RUST
+def test_a_budget_is_checked_and_reported_apart_from_the_contract(tmp_path, cache):
+    _wasmtime()
+    tight = dev.gate(
+        DROP_SEEN, GOOD, tmp_path / "a", cache=cache, budget={"fuel": 50}, until="contract"
+    )
+    assert tight.stage == "budget" and "fuel exhausted" in tight.reason
+    ample = dev.gate(
+        DROP_SEEN, GOOD, tmp_path / "b", cache=cache, budget={"fuel": 50_000_000},
+        until="contract",
+    )  # fmt: skip
+    assert ample.stage == "unfinished", ample.reason
+
+
+@RUST
+def test_a_core_may_not_carry_a_section_header(tmp_path, cache):
+    sub = dev.Submission("// ── Extract: lib_extract ──────\n" + SHIPPED_CORE, SHIPPED_PROOF)
+    v = dev.gate(DROP_SEEN, sub, tmp_path / "w", cache=cache, until="contract")
+    assert v.stage == "splice"
+
+
+@RUST
+def test_a_trial_returns_each_refusal_and_nothing_else(tmp_path, cache):
+    _wasmtime()
+    seen: list[tuple] = []
+
+    def developer(brief, refusals):
+        seen.append(tuple(refusals))
+        return WIDER_TRAIT if not refusals else GOOD
+
+    record = dev.trial(
+        developer, DROP_SEEN, tmp_path / "t", cache=cache, max_attempts=2,
+        until="contract", progress=lambda line: None,
+    )  # fmt: skip
+    assert len(record.attempts) == 2 and record.accepted_on is None
+    assert seen[0] == ()
+    (refusal,) = seen[1]
+    assert isinstance(refusal, dev.Verdict)
+    assert refusal.stage == "shell" and "missing: `record`" in refusal.reason
+
+
+@RUST
+def test_the_repository_is_untouched_by_a_trial(tmp_path, cache):
+    before = {p: p.read_bytes() for p in (REPO / "proofs").rglob("*") if p.is_file()
+              and ".lake" not in p.parts and "target" not in p.parts}  # fmt: skip
+    dev.gate(DROP_SEEN, NO_DEDUP, tmp_path / "w", cache=cache, until="shell")
+    after = {p: p.read_bytes() for p in before}
+    assert before == after
+
+
+# ── translation (slow: Charon and Aeneas) ────────────────────────────
+#
+# The proof stage itself is not tested here: it runs Lake on the real project, and
+# Lake runs the system `git`, which no test may. `make developer-standins` runs all
+# five stand-ins through the whole gate (poc/developer_standins.py).
+
+
+@pytest.mark.slow
+@RUST
+@TRANSLATE
+def test_an_unproved_core_passes_every_stage_before_the_proof(tmp_path, cache):
+    """The no-dedup core passes every Rust stage, the contract included, and
+    translates: only the proof can refuse it."""
+    _wasmtime()
+    v = dev.gate(DROP_SEEN, NO_DEDUP, tmp_path / "w", cache=cache, until="translate")
+    assert v.stage == "unfinished", v.reason

@@ -26,6 +26,7 @@ import sys
 from pathlib import Path
 
 from .. import contracts
+from ..handles import BudgetExhausted
 from ..sandbox import host
 from ..sandbox.feed_nodes import FEED_SANDBOX_REGISTRY
 from ..sandbox.interfaces import (
@@ -50,6 +51,9 @@ ADAPTERS = {**SANDBOX_REGISTRY, **FEED_SANDBOX_REGISTRY, "Heartbeat": heartbeat_
 CLASS_CONTRACT = "contract"
 CLASS_SIGNATURE = "signature"
 CLASS_RUN = "run"
+# A store budget ran out (weave 7.1's `--budget`): reported apart from a contract
+# failure, since the body may be right and only too costly.
+CLASS_BUDGET = "budget"
 
 
 def _stand_ins(calls: dict[str, int]) -> dict:
@@ -104,6 +108,12 @@ def property_tests(subject: Subject) -> dict:
         except host.IncompleteHostBinding:
             # Not the body's fault, and never to be reported as one: see `main`.
             raise
+        except (BudgetExhausted, host.GuestTrapped) as e:
+            return _failed(
+                CLASS_BUDGET,
+                f"the body ran out of its store budget on an input its contract admits.\n"
+                f"input: {_describe(value)}\nerror: {type(e).__name__}: {e}",
+            )
         except host.SandboxTypeError as e:
             return _failed(CLASS_SIGNATURE, f"the export's signature is not the node's: {e}")
         except host.SandboxError as e:
@@ -131,7 +141,9 @@ def _failed(failure_class: str, detail: str) -> dict:
     return {"ok": False, "class": failure_class, "detail": detail}
 
 
-def evaluate(subject: Subject, component: Path | None, gate_off: bool) -> dict:
+def evaluate(
+    subject: Subject, component: Path | None, gate_off: bool, budget: dict | None = None
+) -> dict:
     """Both steps for one component. The run step is skipped once the contract
     step has failed: a body that breaks its contract is not put into a graph."""
     calls: dict[str, int] = {}
@@ -140,6 +152,8 @@ def evaluate(subject: Subject, component: Path | None, gate_off: bool) -> dict:
             stack.enter_context(host.substituted({subject.component: component}))
         if gate_off:
             stack.enter_context(host.permissive(_stand_ins(calls)))
+        if budget:
+            stack.enter_context(host.store_budget(host.StoreBudget.of(budget)))
         contract = property_tests(subject)
         run: dict = {"ok": None}
         if contract["ok"]:
@@ -175,13 +189,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--differential", action="store_true", help="compare with the hand-written body"
     )
+    parser.add_argument(
+        "--budget",
+        help="a store budget as JSON (fuel, memory_bytes, deadline_ms), for every store",
+    )
     args = parser.parse_args(argv)
     component = None if args.component == "-" else Path(args.component)
     try:
         if args.differential:
             result = differential(BY_NODE[args.node], component)
         else:
-            result = evaluate(BY_NODE[args.node], component, args.gate_off)
+            budget = json.loads(args.budget) if args.budget else None
+            result = evaluate(BY_NODE[args.node], component, args.gate_off, budget)
     except host.IncompleteHostBinding as e:
         # The host adapter does not bind a function the body is entitled to call.
         # That is a defect in this harness. Reported as such, so that the pipeline

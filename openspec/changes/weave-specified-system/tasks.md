@@ -1416,6 +1416,67 @@ recorded here, before the next strand leans on it.
   module, if built), it returns a body and a proof; the gate checks body, proof and
   budget; a refusal returns as the gate's reason. Verify: model-free, with stand-in
   developers that return a good, a widening and an unproved body.
+  - **The shape (the author, 20 December 2026: "Core + fixed shell").** A developer
+    writes its node's section of `proofs/cores/src/lib.rs` (the core) and the proof
+    module. The component that runs is the node's fixed shell (`proofs/shells/<node>/`,
+    a workspace of its own): it links that exact core and binds its host trait to the
+    WIT imports, so the core proved is the code that runs, with no hand-copied twin
+    (the gap both 5.9 reviews named). The rejected alternative was a whole component
+    with the core beside it, tied only by a differential test.
+  - **Built (`poc/developer.py`)**, DropSeen first:
+    - **The brief.** A developer gets:
+      - the statement, in Lean with its docstring and in prose;
+      - `Hosts.lean`;
+      - the core crate, with its own section reduced to traits, types and the entry
+        signature over `todo!()`;
+      - the other nodes' proofs.
+
+      It never gets its node's shipped core or proof, which a test checks (no
+      `kept_already`, no `DSInv`, no `drop_seen_holds`). Aeneas's skill files, which
+      S3's pilot showed its models, are not in the brief: the prompt that 8.x builds
+      from it decides that, and the registration states it.
+    - **The gate**, in a scratch tree with the repository's layout (Lean's packages and
+      the vendored Aeneas linked, never written):
+      1. splice;
+      2. shell (cargo, then `wasm-tools component new`);
+      3. derivation (`interfaces.py`, unchanged);
+      4. contract, and budget reported apart (`poc.generation.check`, given a
+         `--budget` option and a `budget` failure class);
+      5. translate (the pinned Charon and Aeneas; `Cores.lean` re-pinned for the
+         trial only);
+      6. proof (`proofs/gate/check.sh`, unchanged).
+
+      The first refusal goes back to the developer as its stage and reason. Lean's
+      `trace:` lines are dropped from that reason and paths made relative, since the
+      first no-dedup refusal was mostly an absolute `LEAN_PATH`.
+    - **A finding about the derivation stage.** With a fixed shell, no core reaches it
+      with an extra import:
+      - a raw `extern` import of `state-rw` cannot be made a component, since the
+        shell's world does not name the interface;
+      - a widened host trait does not build against the shell.
+
+      So the derivation stage now checks the shell, which is trusted. A test shows
+      it firing on a graph that grants DropSeen nothing.
+  - **Verified with stand-ins** (`poc/developer_standins.py`; no model call). The full
+    gate runs as `make developer-standins` (3.5 min, 5 of 5 as expected), not as a
+    test: the proof stage runs Lake on the real project, and Lake runs the system
+    `git` for mathlib, which no test may, so the first slow tests were stopped by
+    the suite's git shim. `tests/test_developer.py` covers everything before the proof
+    stage. The results:
+    - **good** (the shipped core and the committed proof): accepted end to end, in
+      about 140 s;
+    - **widening**, two ways: refused at `shell`;
+    - **unproved**, two ways:
+      - a core without its dedup, with the committed proof, passes every Rust stage,
+        the contract included (DropSeen's contract does not state uniqueness), and
+        Lean refuses it;
+      - a `sorry` is refused by the gate's scan;
+    - a budget of 50 operators is refused as `budget`, a generous one passes;
+    - a trial passes each refusal, and nothing else, to the next attempt;
+    - the repository is untouched.
+  - **Open in 7.1:** shells for the other eight proved nodes. The banking writers and
+    Extract have no contract inputs in `poc.generation.check`, so their contract stage
+    needs a source.
 - [ ] ~~7.2~~ Escalation as a graph change: a developer's request for authority becomes a
   graph edit that goes back through the formal review and the reviewer, shown as a graph
   diff with the receipts it changes. Verify: no path gives a body authority its node's
