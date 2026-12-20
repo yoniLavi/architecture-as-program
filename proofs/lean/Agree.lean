@@ -1,0 +1,10 @@
+/-
+Each generated statement equals its independently written reference, by `rfl` (weave
+P1.2, design D21). Built by the gate before the proofs, so a generator that drops,
+weakens or reorders a clause refuses every proof until the two agree again.
+-/
+import Statements
+import Reference
+
+example : Statements.send_money_spec = Reference.send_money_spec := rfl
+example : Statements.compose_digest_spec = Reference.compose_digest_spec := rfl

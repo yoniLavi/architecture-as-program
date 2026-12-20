@@ -1,0 +1,520 @@
+"""Proved nodes' statements, generated from the graph (weave P1.2, design D20, D21).
+
+The gate owns every proved node's statement: this module writes it, from the graph as
+overlaid (`proofs/overlay.json`), so a contract edit changes the statement, its prose
+and its hash, and the old proof is refused until it is redone.
+
+**One shape** (D21, after Rattle's `partial allows pre run post`). A statement is
+
+    total allows pre run post
+
+read as: for every host the clause grants, under the assumptions and the `requires`,
+the core *returns* (no panic, overflow or divergence) and the `allows` and `ensures`
+clauses hold of what it returned and what it asked of its host. Its parts:
+
+- **assumed**: what is assumed of the host and the machine (its calls return; the
+  prompt fits in memory). Written with the renderer's binding; never from the graph.
+- **pre**: the node's `requires`, from the graph and the overlay.
+- **allows**: the capability clause, as the hosts the statement quantifies over (one
+  per granted kind, checked against the binding), and each `Calls` budget.
+- **post**: the node's `ensures`, from the graph and then the overlay, relational atoms
+  included (`out.f == inN.g`, and `sent.f == in0.g` over every payment attempted).
+- **supplement**: the clauses the graph cannot state (D20), pinned with the binding
+  and labelled "added at the gate".
+
+**Prover-neutral first** (D21: keep the way open to Rattle). `generate` builds a tree of
+`Clause`s that names graph paths, never Lean. `render_lean` turns it into Lean through
+the binding (`proofs/lean/nodes.json`, whose `paths` read each graph path off the
+core's terms); `render_prose` turns the same tree into English. Both read one tree, so
+a clause's prose and its Lean cannot drift apart. Only the renderer, the binding, the
+supplement's text and `Hosts.lean` are Lean-specific.
+
+**Fail closed.** A path the binding does not map, a granted kind it does not model, a
+scoped grant it cannot state, a predicate form it cannot render, or `requires` that
+contradict each other, refuse generation with a reason. `MISLEADING` lists the ways a
+generated statement can still say less than it reads; each has a test.
+
+Stdlib-only, so the staleness check (5.3) can run in `make build`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import contracts
+
+ROOT = Path(__file__).resolve().parents[1]
+OVERLAY = ROOT / "proofs" / "overlay.json"
+BINDING = ROOT / "proofs" / "lean" / "nodes.json"
+LEAN_OUT = ROOT / "proofs" / "lean" / "Statements.lean"
+JSON_OUT = ROOT / "proofs" / "statements.json"
+
+# Where a clause comes from: what the receipt says of it (5.1).
+FROM_GRAPH = "from the graph"
+AS_OVERLAID = "from the graph, as overlaid"
+AT_GATE = "added at the gate"
+ASSUMED = "stated at the gate"
+# The parts of `total allows pre run post`, in the order they are rendered.
+PARTS = ("assumed", "pre", "allows", "post", "supplement")
+
+_LEAN_OPS = {"==": "=", "!=": "≠", "<=": "≤", ">=": "≥", "<": "<", ">": ">"}
+_PROSE_OPS = {"==": "exactly", "!=": "not", "<=": "at most", ">=": "at least",
+              "<": "under", ">": "over"}  # fmt: skip
+_CAPABILITY = re.compile(r"^([A-Z][A-Za-z]*)(?:<(.*)>)?$")
+
+
+class StatementError(ValueError):
+    """A statement could not be generated: the reason names the node and the cause."""
+
+
+# ── The tree ────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class Clause:
+    """One conjunct (or, under `pre`/`assumed`, one hypothesis) of a statement.
+
+    `atom` is prover-neutral: a tuple whose first element names its form, over graph
+    paths (`in1.date`, `out.overview`, `sent.amount`) or a capability kind."""
+
+    part: str
+    origin: str
+    source: str  # the contract line, the budget, or the supplement's prose
+    atom: tuple
+
+    def as_dict(self) -> dict:
+        return {"part": self.part, "origin": self.origin, "source": self.source,
+                "atom": list(self.atom)}  # fmt: skip
+
+
+@dataclass
+class Statement:
+    node: str
+    definition: str
+    clauses: list[Clause] = field(default_factory=list)
+
+    def part(self, name: str) -> list[Clause]:
+        return [c for c in self.clauses if c.part == name]
+
+
+# ── Reading the graph as overlaid ───────────────────────────────────
+
+
+def _kind(grant: str) -> tuple[str, str | None]:
+    m = _CAPABILITY.match(grant.strip())
+    if m is None:
+        raise StatementError(f"not a capability type: {grant!r}")
+    return m.group(1), m.group(2)
+
+
+def node_source(name: str, spec: dict, root: Path = ROOT) -> dict:
+    """The node as the graph declares it: its data inputs, its grants, its contract."""
+    source = spec.get("source", {})
+    if "graph" in source:
+        graph = json.loads((root / source["graph"]).read_text())
+        caps = set(graph.get("capabilities", []))
+        node = next((n for n in graph["nodes"] if n["name"] == name), None)
+        if node is None:
+            raise StatementError(f"{name}: no node of that name in {source['graph']}")
+        return {
+            "where": source["graph"],
+            "data": [i for i in node["inputs"] if i not in caps],
+            "grants": [i for i in node["inputs"] if i in caps],
+            "requires": list(node.get("requires", [])),
+            "ensures": list(node.get("ensures", [])),
+        }
+    if "library" in source:
+        from .agentdojo.library import CATALOGUE  # stdlib-only (AGENTS.md)
+
+        entry = CATALOGUE.get(source["library"])
+        if entry is None:
+            raise StatementError(f"{name}: no library entry {source['library']!r}")
+        # A library node is proved for every grant of its kind: the scope is the
+        # graph's, enforced at the crossing, and not stated here.
+        grants = [entry.capability] if entry.capability else []
+        return {"where": f"library:{entry.name}", "data": list(entry.inputs or ()),
+                "grants": grants, "requires": [], "ensures": []}  # fmt: skip
+    raise StatementError(f"{name}: the overlay gives no source")
+
+
+def _atom(text: str, *, side: str, join: bool) -> tuple:
+    """A predicate's tree form, its paths made absolute (`in0.x`, `out.x`)."""
+    contracts.parse(text)  # the contract language's own check comes first
+
+    def rooted(path: str) -> str:
+        if side == "out":
+            return f"out.{path}"
+        return path if join else f"in0.{path}"
+
+    s = text.strip()
+    if m := contracts._RE_REL.match(s):
+        return ("eq", m.group(1), m.group(2))
+    if m := contracts._RE_LEN.match(s):
+        return ("len", rooted(m.group(1)), m.group(2), int(m.group(3)))
+    if m := contracts._RE_IN.match(s):
+        items = [contracts._literal(p) for p in m.group(2).split(",") if p.strip()]
+        return ("in", rooted(m.group(1)), items)
+    if m := contracts._RE_PRESENT.match(s):
+        return ("present", rooted(m.group(1)))
+    if m := contracts._RE_CMP.match(s):
+        return ("cmp", rooted(m.group(1)), m.group(2), contracts._literal(m.group(3)))
+    raise StatementError(f"no tree form for {text!r}")  # unreachable: parse accepted it
+
+
+def _contradiction(atoms: list[tuple]) -> str | None:
+    """Two `requires` on one length or number that no input meets: the statement would
+    then hold of every body (MISLEADING's `vacuous-requires`)."""
+    bounds: dict[str, list[float]] = {}
+    for a in atoms:
+        if a[0] == "len" or (
+            a[0] == "cmp" and isinstance(a[3], int) and not isinstance(a[3], bool)
+        ):
+            key = f"len({a[1]})" if a[0] == "len" else a[1]
+            lo, hi = bounds.setdefault(key, [float("-inf"), float("inf")])
+            op, n = a[2], a[3]
+            if op == "==":
+                lo, hi = max(lo, n), min(hi, n)
+            elif op == ">=":
+                lo = max(lo, n)
+            elif op == ">":
+                lo = max(lo, n + 1)
+            elif op == "<=":
+                hi = min(hi, n)
+            elif op == "<":
+                hi = min(hi, n - 1)
+            bounds[key] = [lo, hi]
+            if lo > hi:
+                return key
+    return None
+
+
+def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Statement:
+    """The statement of one proved node, as a prover-neutral tree."""
+    src = node_source(name, spec, root)
+    join = len(src["data"]) > 1
+    st = Statement(name, binding["def"])
+    for a in binding.get("assumptions", []):
+        st.clauses.append(Clause("assumed", ASSUMED, a["prose"], ("lean", a["lean"])))
+
+    pre: list[tuple] = []
+    for origin, lines in ((FROM_GRAPH, src["requires"]), (AS_OVERLAID, spec.get("requires", []))):
+        for line in lines:
+            atom = _atom(line, side="in", join=join)
+            if atom[0] == "eq":
+                raise StatementError(f"{name}: a relational atom in `requires`: {line!r}")
+            pre.append(atom)
+            st.clauses.append(Clause("pre", origin, line, atom))
+    if (bad := _contradiction(pre)) is not None:
+        raise StatementError(f"{name}: its `requires` contradict each other on {bad}; "
+                             f"the statement would hold of every body")  # fmt: skip
+
+    # The capability clause: one quantified host per granted kind, as the binding has
+    # them. A kind the core never sees would be stated of nothing (MISLEADING).
+    kinds = {}
+    for grant in src["grants"]:
+        kind, scope = _kind(grant)
+        kinds[kind] = scope
+    modelled = set(binding.get("hosts", {}))
+    if set(kinds) != modelled:
+        raise StatementError(f"{name}: the clause grants {sorted(kinds)}, the binding "
+                             f"quantifies over hosts for {sorted(modelled)}")  # fmt: skip
+    for kind, scope in sorted(kinds.items()):
+        if scope not in (None, "inference") and src["where"].startswith("graphs/"):
+            raise StatementError(f"{name}: no rendering of the scope of {kind}<{scope}>")
+        st.clauses.append(Clause("allows", FROM_GRAPH, f"{kind}<{scope}>" if scope else kind,
+                                 ("host", kind, scope or "")))  # fmt: skip
+    for kind, n in sorted(spec.get("budget", {}).items()):
+        if kind not in kinds:
+            raise StatementError(f"{name}: a budget on {kind}, which the clause does not grant")
+        st.clauses.append(Clause("allows", AS_OVERLAID, f"Calls<'{n}'> on {kind}",
+                                 ("calls", kind, int(n))))  # fmt: skip
+
+    for origin, lines in ((FROM_GRAPH, src["ensures"]), (AS_OVERLAID, spec.get("ensures", []))):
+        for line in lines:
+            st.clauses.append(Clause("post", origin, line, _atom(line, side="out", join=join)))
+    for s in binding.get("supplement", []):
+        st.clauses.append(Clause("supplement", AT_GATE, s["prose"], ("lean", s["lean"])))
+    return st
+
+
+# ── Rendering: Lean ─────────────────────────────────────────────────
+
+
+def _path(name: str, binding: dict, path: str) -> str:
+    lean = binding.get("paths", {}).get(path)
+    if lean is None:
+        raise StatementError(f"{name}: the binding does not map the path {path!r}")
+    return lean
+
+
+def _paren(expr: str) -> str:
+    return f"({expr})" if " " in expr else expr
+
+
+def _lean_atom(name: str, binding: dict, atom: tuple) -> str:
+    form = atom[0]
+    if form == "lean":
+        return atom[1]
+    if form == "len":
+        return f"{_paren(_path(name, binding, atom[1]))}.length {_LEAN_OPS[atom[2]]} {atom[3]}"
+    if form == "cmp":
+        value = atom[3]
+        if isinstance(value, bool):
+            return f"{_path(name, binding, atom[1])} {_LEAN_OPS[atom[2]]} {str(value).lower()}"
+        raise StatementError(f"{name}: no Lean rendering of a comparison with {value!r}")
+    if form == "present":
+        # A typed core's field is always there (MISLEADING's `present`).
+        return "True"
+    if form == "in":
+        raise StatementError(f"{name}: no Lean rendering of set membership yet")
+    if form == "eq":
+        left, right = atom[1], atom[2]
+        if left.split(".")[0] == "sent" or right.split(".")[0] == "sent":
+            sent = binding.get("sent")
+            if sent is None:
+                raise StatementError(f"{name}: a `sent` atom, and the binding logs no payments")
+
+            def side(p: str) -> str:
+                if p.split(".")[0] != "sent":
+                    return _path(name, binding, p)
+                f = p.split(".", 1)[1]
+                if f not in sent["fields"]:
+                    raise StatementError(f"{name}: the payment log has no field {f!r}")
+                return sent["fields"][f]
+
+            return f"(∀ {sent['var']} ∈ {sent['log']}, {side(left)} = {side(right)})"
+        return f"{_path(name, binding, left)} = {_path(name, binding, right)}"
+    if form == "calls":
+        count = binding.get("calls", {}).get(atom[1])
+        if count is None:
+            raise StatementError(f"{name}: the binding cannot count calls on {atom[1]}")
+        return f"{count} ≤ {atom[2]}"
+    if form == "host":
+        return ""  # stated by the quantifier, checked against the binding in `generate`
+    raise StatementError(f"{name}: unknown atom {form!r}")
+
+
+def render_lean_def(st: Statement, binding: dict) -> str:
+    hyps = [_lean_atom(st.node, binding, c.atom) for c in st.part("assumed") + st.part("pre")]
+    post = [
+        _lean_atom(st.node, binding, c.atom)
+        for c in st.part("allows") + st.part("post") + st.part("supplement")
+    ]
+    post = [p for p in post if p] or ["True"]
+    doc = "\n".join(f"- {line}" for line in render_prose(st))
+    lines = [f"/-- **{st.node}.**\n{doc} -/", f"def {st.definition} : Prop :=",
+             f"  ∀ {binding['binders']},"]  # fmt: skip
+    lines += [f"    {h} →" for h in hyps]
+    lines.append(f"    {binding['run']} ⦃ out =>")
+    lines.append("      " + " ∧\n      ".join(post) + " ⦄")
+    return "\n".join(lines)
+
+
+_HEADER = """/-
+GENERATED by `poc/statements.py` from the graph as overlaid (`../overlay.json`) and the
+binding (`nodes.json`): weave P1.2, design D20 and D21. Never edit by hand; regenerate
+with `uv run python -m poc.statements write`. Pinned by hash in `../statements.sha256`.
+
+Each statement has the shape `total allows pre run post`: for every host its clause
+grants, under the assumptions and the node's `requires`, the core returns (Aeneas's
+total-correctness triple `x ⦃ r => P r ⦄`), and the budget, the `ensures` and the
+supplement hold. Each definition's prose is rendered from the same tree as its Lean.
+-/
+import Hosts
+
+open Aeneas Aeneas.Std Result
+open cores
+
+namespace Statements
+"""
+
+
+def render_lean(statements: list[Statement], binding: dict) -> str:
+    defs = [render_lean_def(st, binding["nodes"][st.node]) for st in statements]
+    return _HEADER + "\n" + "\n\n".join(defs) + "\n\nend Statements\n"
+
+
+# ── Rendering: prose ────────────────────────────────────────────────
+
+
+def _field(path: str) -> str:
+    root, _, rest = path.partition(".")
+    if root == "out":
+        return f"its output's `{rest}`"
+    if root == "sent":
+        return f"the payment's `{rest}`"
+    return f"input {root[2:]}'s `{rest}`"
+
+
+# What a `sent` field's equality means, where it differs from the run-time atom's.
+_SENT_NOTES = {"amount": ", compared as its bit pattern"}
+
+
+def _prose_atom(c: Clause) -> str:
+    a = c.atom
+    form = a[0]
+    if form == "lean":
+        return c.source
+    if form == "len":
+        return f"{_field(a[1])} is {_PROSE_OPS[a[2]]} {a[3]} code points long"
+    if form == "cmp":
+        return f"{_field(a[1])} is {_PROSE_OPS[a[2]]} {json.dumps(a[3])}"
+    if form == "present":
+        return (f"{_field(a[1])} is present (this holds by the core's types, so it says "
+                f"nothing more)")  # fmt: skip
+    if form == "in":
+        return f"{_field(a[1])} is one of {a[2]}"
+    if form == "eq":
+        if "sent" in (a[1].split(".")[0], a[2].split(".")[0]):
+            other = a[2] if a[1].startswith("sent.") else a[1]
+            f = (a[1] if a[1].startswith("sent.") else a[2]).split(".", 1)[1]
+            note = _SENT_NOTES.get(f, "")
+            return (f"every payment it attempts has {_field(other)} as its `{f}`{note} (of "
+                    f"none, if it attempts none)")  # fmt: skip
+        return f"{_field(a[1])} equals {_field(a[2])}"
+    if form == "calls":
+        times = "once" if a[2] == 1 else f"{a[2]} times"
+        return f"it calls its {a[1]} at most {times}"
+    if form == "host":
+        scope = f" (`{a[2]}`)" if a[2] else ""
+        return f"for every {a[1]} host{scope}, whatever it answers"
+    raise StatementError(f"unknown atom {form!r}")
+
+
+def render_prose(st: Statement) -> list[str]:
+    """One line per clause, each labelled with its part and where it comes from. The
+    statement as a whole adds that the core returns: no panic, overflow or divergence."""
+    labels = {"assumed": "Assumed", "pre": "Given", "allows": "Allows", "post": "Ensures",
+              "supplement": "Ensures"}  # fmt: skip
+    return [
+        f"{labels[part]} ({c.origin}): {_prose_atom(c)}." for part in PARTS for c in st.part(part)
+    ]
+
+
+# ── Ways a statement can say less than it reads ─────────────────────
+
+# Each entry: (key, what can mislead, what the generator does). Every key has a test in
+# `tests/test_statements.py`; the strand's adversarial review extends the list (D21,
+# after Rattle's "contracts that mislead").
+MISLEADING: tuple[tuple[str, str, str], ...] = (
+    (
+        "present",
+        "`present(path)` holds of every value of a typed core",
+        "rendered `True`, and its prose says it adds nothing",
+    ),
+    (
+        "sent-vacuous",
+        "a `sent` atom holds of a body that attempts no payment",
+        "its prose says so; 'exactly one' must be stated apart (SendMoney's supplement)",
+    ),
+    (
+        "vacuous-requires",
+        "contradictory `requires` make the statement hold of every body",
+        "refused, for lengths and integer comparisons on one path",
+    ),
+    (
+        "unmapped-path",
+        "a path the binding does not read would be dropped from the statement",
+        "refused, naming the path",
+    ),
+    (
+        "unmodelled-grant",
+        "a granted kind the core never sees is stated of nothing",
+        "refused unless the binding quantifies over a host for exactly the granted kinds",
+    ),
+    (
+        "library-scope",
+        "a library node is proved for every grant of its kind, so its "
+        "scope (payees, cap) is not in its statement",
+        "its `allows` prose names the kind only; the scope is the crossing's to enforce",
+    ),
+    (
+        "overlay-unchecked",
+        "an overlay line is stated and proved, but not checked at run "
+        "time, since the runtime never reads the overlay",
+        "labelled 'as overlaid', apart from the graph's own lines",
+    ),
+    (
+        "len-code-points",
+        "`len` counts code points, not bytes or UTF-16 units",
+        "both the contract checker and the core's text (Vec<u32> of scalar values) count "
+        "code points",
+    ),
+    (
+        "amount-bits",
+        "a payment's amount is compared as its bit pattern: the proof's "
+        "equality is of bits, the run-time atom's of floats (NaN differs from itself, and "
+        "-0.0 equals 0.0)",
+        "stated in SendMoney's prose and the receipt; the two agree on every finite amount "
+        "but zero's sign",
+    ),
+)
+
+
+# ── All of it ───────────────────────────────────────────────────────
+
+
+def load(overlay: Path = OVERLAY, binding: Path = BINDING) -> tuple[dict, dict]:
+    return json.loads(overlay.read_text()), json.loads(binding.read_text())
+
+
+def generate_all(overlay: dict, binding: dict, root: Path = ROOT) -> list[Statement]:
+    names = list(overlay["nodes"])
+    if set(names) != set(binding["nodes"]):
+        raise StatementError(
+            f"the overlay names {sorted(names)}, the binding {sorted(binding['nodes'])}"
+        )
+    return [generate(n, overlay["nodes"][n], binding["nodes"][n], root) for n in names]
+
+
+def as_json(statements: list[Statement], binding: dict) -> dict:
+    out = {}
+    for st in statements:
+        lean = render_lean_def(st, binding["nodes"][st.node])
+        out[st.node] = {
+            "definition": f"Statements.{st.definition}",
+            "sha256": hashlib.sha256(lean.encode()).hexdigest(),
+            "prose": render_prose(st),
+            "clauses": [c.as_dict() for c in st.clauses],
+        }
+    return {"_doc": "GENERATED by poc/statements.py (weave P1.2); never edit.",
+            "statements": out}  # fmt: skip
+
+
+def outputs(root: Path = ROOT) -> dict[Path, str]:
+    overlay, binding = load(
+        root / "proofs" / "overlay.json", root / "proofs" / "lean" / "nodes.json"
+    )
+    statements = generate_all(overlay, binding, root)
+    return {
+        root / "proofs" / "lean" / "Statements.lean": render_lean(statements, binding),
+        root / "proofs" / "statements.json": json.dumps(as_json(statements, binding),
+                                                        indent=2, ensure_ascii=False) + "\n",
+    }  # fmt: skip
+
+
+def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
+    ap = argparse.ArgumentParser(description="Generate or check proved nodes' statements.")
+    ap.add_argument("action", choices=["write", "check"])
+    args = ap.parse_args(argv)
+    stale = []
+    for path, text in outputs(root).items():
+        if args.action == "write":
+            path.write_text(text)
+            print(f"wrote {path.relative_to(root)}")
+        elif not path.exists() or path.read_text() != text:
+            stale.append(str(path.relative_to(root)))
+    if stale:
+        print("STALE: regenerate with `uv run python -m poc.statements write`: " + ", ".join(stale))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

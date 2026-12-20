@@ -525,6 +525,7 @@ spec-check:
 PROVED = Proofs.send_money_holds=Statements.send_money_spec \
 	Proofs.compose_digest_holds=Statements.compose_digest_spec
 proofs:
+	uv run python -m poc.statements check
 	cd proofs/cores && cargo test -q
 	proofs/gate/check.sh proofs/lean proofs/statements.sha256 Cores Proofs $(PROVED)
 

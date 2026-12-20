@@ -17,8 +17,12 @@
 #   2. a text scan of the proof library finds no axiom, opaque, kernel escape, or
 #      build-time code execution command (defence in depth only: a macro can
 #      assemble any of them, which is why 3-6 exist);
-#   3. every library except the proofs builds *first*, outside the proof's reach,
-#      and its compiled .olean files are hashed;
+#   3. the project's build directory is emptied, and every library except the proofs
+#      builds *first*, from source, outside the proof's reach, and its compiled
+#      .olean files are hashed. Emptying it first matters: the sandbox lets a proof's
+#      build write in the build directory, so an earlier run's proof could have left
+#      compiled statements there that a later build would reuse (weave D21, after
+#      Rattle: a verdict counts only from an empty cache);
 #   4. the proofs build inside a sandbox with no network and no writes outside the
 #      build directory (macOS `sandbox-exec`; Linux `bwrap`). Where neither exists
 #      the gate refuses: a proof file runs code at build time;
@@ -45,6 +49,11 @@ FORBIDDEN='^\s*(axiom|opaque|unsafe|@\[extern|@\[implemented_by|initialize|built
 if grep -nE "$FORBIDDEN" $PROOF_FILES; then
   echo "REFUSED: the proof file uses a forbidden construct"; exit 1
 fi
+
+# A clean build for every verdict: nothing an earlier run left in the project's build
+# directory is reused. (Dependencies' builds, Aeneas's included, live in their own
+# directories, which the sandbox never lets a proof write.)
+rm -rf .lake/build
 
 # Every library but the proofs: read from the lakefile's [[lean_lib]] names.
 LIBS="$(awk '/^\[\[lean_lib\]\]/{f=1;next} f&&/^name *=/{gsub(/[" ]/,"",$0); sub(/name=/,"",$0); print; f=0}' lakefile.toml | grep -vx "$PROOFS" | tr '\n' ' ')"

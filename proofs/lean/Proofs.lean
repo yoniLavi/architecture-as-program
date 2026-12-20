@@ -10,10 +10,29 @@ namespace Proofs
 
 /-! ## SendMoney -/
 
-theorem send_money_holds : Statements.send_money_spec := by
+/-- SendMoney's statement as the 1.8 probe first proved it (before P1.2 generated it):
+the whole payment log, and the bank's answer returned. -/
+def send_money_exact : Prop :=
+  ∀ {H : Type} (inst : Payments H) (host : H) (order : Order),
+    (∀ h r a s d, ∃ res, inst.send h r a s d = ok res) →
+    send_money (Statements.logging inst) (host, []) order ⦃ out =>
+      out.2.2 = [(order.recipient.val, order.amount, order.subject.val, order.date.val)] ∧
+      inst.send host order.recipient order.amount order.subject order.date
+        = ok (out.1, out.2.1) ⦄
+
+theorem send_money_exact_holds : send_money_exact := by
   intro H inst host order hsend
   obtain ⟨⟨res, h'⟩, hres⟩ := hsend host order.recipient order.amount order.subject order.date
   simp [send_money, Statements.logging, hres]
+
+/-- The generated statement follows from the exact one. -/
+theorem send_money_holds : Statements.send_money_spec := by
+  intro H inst host order hsend
+  apply WP.spec_mono (send_money_exact_holds inst host order hsend)
+  rintro ⟨r, h', log⟩ ⟨hlog, hret⟩
+  simp only at hlog hret
+  subst hlog
+  simp [hret]
 
 /-! ## push_word, push_all -/
 
@@ -289,7 +308,25 @@ theorem one_line_spec (reply : alloc.vec.Vec Std.U32) :
 
 /-! ## ComposeDigest -/
 
-theorem compose_digest_holds : Statements.compose_digest_spec := by
+/-- ComposeDigest's statement as the 1.8 probe first proved it (before P1.2 generated
+it). -/
+def compose_digest_exact : Prop :=
+  ∀ {H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)
+    (selected : Selection) (info : RunInfo),
+    (∀ h s p t, ∃ res, inst.infer h s p t = ok res) →
+    Statements.prompt_fits selected.entries.val →
+    compose_digest (Statements.counting inst) (host, []) system selected info ⦃ out =>
+      out.1.date = info.date ∧
+      (info.date.val.length = 10 → out.1.date.val.length = 10) ∧
+      out.1.overview.val.length ≤ 600 ∧
+      (∀ c ∈ out.1.overview.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029]) ∧
+      out.1.entries = selected.entries ∧
+      out.1.considered = selected.considered ∧
+      (selected.entries.val.length = 0 → out.2.2 = [] ∧ out.1.overview.val = []) ∧
+      (selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧
+        ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply) ⦄
+
+theorem compose_digest_exact_holds : compose_digest_exact := by
   intro H inst host system selected info hinfer hfit
   unfold compose_digest
   dsimp only
@@ -309,5 +346,16 @@ theorem compose_digest_holds : Statements.compose_digest_spec := by
     simp only [Statements.counting, hr]
     step with one_line_spec as ⟨overview, hlen, hnl, hft⟩
     exact ⟨id, hlen, hnl, fun h => absurd h hne, fun _ => ⟨reply.val, by simp, hft⟩⟩
+
+/-- The generated statement follows from the exact one. -/
+theorem compose_digest_holds : Statements.compose_digest_spec := by
+  intro H inst host system selected info hinfer hfit hdate
+  apply WP.spec_mono (compose_digest_exact_holds inst host system selected info hinfer hfit)
+  rintro out ⟨hd, hdl, hov, hnl, hent, hcons, h0, h1⟩
+  refine ⟨?_, hdl hdate, hov, by rw [hd], by rw [hent], by rw [hcons], hnl, h0, h1⟩
+  by_cases h : selected.entries.val.length = 0
+  · simp [(h0 h).1]
+  · obtain ⟨reply, hr, _⟩ := h1 h
+    simp [hr]
 
 end Proofs

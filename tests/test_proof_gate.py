@@ -120,3 +120,27 @@ def test_a_proof_that_writes_outside_the_build_is_refused(tmp_path):
     out = _gate(tmp_path, proof)
     assert not target.exists()
     assert "REFUSED: the proofs do not build (in the sandbox)" in out
+
+
+def test_a_build_output_left_by_an_earlier_run_is_not_reused(tmp_path):
+    """Weave D21 (after Rattle: a verdict counts only from an empty cache). A proof's
+    build-time command may write inside the build directory: the sandbox allows it.
+    So the first run plants a file there, and the second run, of a correct proof on the
+    same project, must start without it."""
+    planted = tmp_path / "project" / ".lake" / "build" / "planted.olean"
+    proof = (
+        "import Statements\nimport Lean\nopen Lean Elab Command\nopen IO\n"
+        f'elab "plant" : command => do FS.writeFile "{planted}" "stale"\n'
+        "plant\n" + CORRECT.removeprefix("import Statements\n")
+    )
+    first = _gate(tmp_path, proof)
+    assert planted.exists(), first
+    project = tmp_path / "project"
+    (project / "Proofs.lean").write_text(CORRECT)
+    r = subprocess.run(
+        [str(GATE), str(project), str(tmp_path / "pins.sha256"), "Init", "Proofs",
+         "Proofs.holds=Statements.add_zero_spec"],
+        capture_output=True, text=True, timeout=600,
+    )  # fmt: skip
+    assert "ACCEPTED" in r.stdout, r.stdout + r.stderr
+    assert not planted.exists()

@@ -931,13 +931,54 @@ recorded here, before the next strand leans on it.
     `sorryAx`, and a build-time `#eval` write);
   - a theorem of the wrong type is refused;
   - a correct proof is accepted.
-- [ ] P1.2 The gate generates each statement and its prose from the graph (D1, D3).
+- [x] P1.2 The gate generates each statement and its prose from the graph (D1, D3).
   Verify: changing a node's contract changes its pinned statement, and its prose with it.
   *(Amended by D20 and D21, 20 December 2026: generated from the graph as overlaid by
   `proofs/overlay.json`, plus a pinned, labelled supplement; built as a prover-neutral
   tree of the shape `total allows pre run post` and rendered to Lean last. Verify also:
   each generated statement equals, by `rfl`, one written independently; a list of
   statements that mislead, each entry with a test; an overlay edit stales a proof.)*
+  - **Done 20 December 2026** (`poc/statements.py`, `proofs/overlay.json`,
+    `proofs/lean/{nodes.json,Hosts.lean,Reference.lean,Agree.lean}`,
+    `tests/test_statements.py`; the gate test gains one case).
+    - **The generator** reads the graph as overlaid and builds a prover-neutral tree of
+      clauses in five parts (assumed, pre, allows, post, supplement), each labelled
+      from the graph, as overlaid, added at the gate, or stated at the gate (the
+      assumptions). Lean and prose are both rendered from that tree. It reuses the
+      contract language's own regular expressions, so there is one grammar.
+    - **The capability clause** enters as the hosts the statement quantifies over: the
+      generator refuses unless the binding quantifies over a host for exactly the
+      granted kinds. A `Calls` budget enters as a bound on the recorded calls.
+    - **The two probe nodes now prove their generated statements.** SendMoney: the four
+      `sent` atoms, as overlaid, plus "exactly one payment" and "returns the bank's
+      answer" added at the gate. ComposeDigest: its graph `requires` became a
+      hypothesis, its two graph `ensures`, three passthrough atoms and a budget of one
+      model call as overlaid, and three clauses added at the gate. The 1.8 proofs are
+      kept as lemmas about the statements as first proved, and each generated statement
+      follows from its lemma by `spec_mono`. `make proofs` accepts both (about 40 s,
+      axioms Lean's standard three).
+    - **Checked, not trusted:** `Agree.lean` proves each generated statement equal by
+      `rfl` to `Reference.lean`'s, written by hand before the generator. The two share
+      an author, so their independence is limited; `Reference.lean` says so.
+    - **Stale:** a test generates from the committed graph, overlay and binding and
+      compares with the committed files, so a contract or overlay edit fails the suite
+      until the statements are regenerated, and then the gate refuses the old proof
+      (the pins change). 5.3 moves this check into `make build`.
+    - **Statements that mislead** (`statements.MISLEADING`, nine entries, each tested):
+      `present(...)` is vacuous over typed cores; a `sent` atom holds of no payment;
+      contradictory `requires` (refused); an unmapped path (refused); a granted kind the
+      core never sees (refused); a library node's scope is not in its statement;
+      overlay lines are not checked at run time; `len` counts code points; a payment's
+      amount is compared as its bit pattern, where the run-time atom compares floats.
+    - **Found while building the clean-build fix (D21):** the gate's sandbox lets a
+      proof's build write in `.lake/build`, which also holds the compiled statements.
+      A forged statement left there by an earlier run would have been hashed as the
+      "before" state of the next. The gate now empties the project's build directory
+      first; a test plants a file through a proof's build and shows a second run starts
+      without it.
+    - **Not yet:** set membership (`in [...]`) and string comparisons have no Lean
+      rendering and are refused; a grant's scope beyond `inference` is refused for a
+      graph node (P2.2's tool scope needs it).
 - [ ] P2.1 Split the three spiked nodes into a core and a shell, with differential tests.
   Strengthen `respond`'s effects to carry the tool (D3). Verify:
   - the derivation rows are unchanged, or any byte change is reported to the author;

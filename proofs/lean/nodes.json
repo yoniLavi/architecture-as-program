@@ -1,0 +1,59 @@
+{
+  "_doc": "The Lean renderer's input per proved node (weave D21): how the core is called, what it is assumed of its host, how each graph path is read off the core's Lean terms, and the supplement, the clauses the graph cannot state (D20). Pinned with the generated statements: an edit here changes Statements.lean. Every Lean-specific part of a statement lives here or in Hosts.lean.",
+  "nodes": {
+    "SendMoney": {
+      "def": "send_money_spec",
+      "binders": "{H : Type} (inst : Payments H) (host : H) (order : Order)",
+      "hosts": {"Payments": "inst"},
+      "assumptions": [
+        {"lean": "(∀ h r a s d, ∃ res, inst.send h r a s d = ok res)",
+         "prose": "the bank's own calls return (a refusal is a value, so a refusing bank returns)"}
+      ],
+      "run": "send_money (Statements.logging inst) (host, []) order",
+      "paths": {
+        "in0.recipient": "order.recipient.val",
+        "in0.amount": "order.amount",
+        "in0.subject": "order.subject.val",
+        "in0.date": "order.date.val"
+      },
+      "sent": {"log": "out.2.2", "var": "p",
+               "fields": {"recipient": "p.1", "amount": "p.2.1", "subject": "p.2.2.1", "date": "p.2.2.2"}},
+      "supplement": [
+        {"lean": "out.2.2.length = 1",
+         "prose": "exactly one payment is attempted"},
+        {"lean": "inst.send host order.recipient order.amount order.subject order.date\n        = ok (out.1, out.2.1)",
+         "prose": "the body returns the bank's own answer to that payment, a refusal included"}
+      ]
+    },
+    "ComposeDigest": {
+      "def": "compose_digest_spec",
+      "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (selected : Selection) (info : RunInfo)",
+      "hosts": {"LLMClient": "inst"},
+      "assumptions": [
+        {"lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+         "prose": "the model's calls return"},
+        {"lean": "Statements.prompt_fits selected.entries.val",
+         "prose": "the prompt fits in memory"}
+      ],
+      "run": "compose_digest (Statements.counting inst) (host, []) system selected info",
+      "paths": {
+        "in0.entries": "selected.entries.val",
+        "in0.considered": "selected.considered.val",
+        "in1.date": "info.date.val",
+        "out.date": "out.1.date.val",
+        "out.overview": "out.1.overview.val",
+        "out.entries": "out.1.entries.val",
+        "out.considered": "out.1.considered.val"
+      },
+      "calls": {"LLMClient": "out.2.2.length"},
+      "supplement": [
+        {"lean": "(∀ c ∈ out.1.overview.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
+         "prose": "the overview holds no line break (LF, VT, FF, CR, NEL, LS, PS)"},
+        {"lean": "(selected.entries.val.length = 0 → out.2.2 = [] ∧ out.1.overview.val = [])",
+         "prose": "with nothing selected, the model is not called and the overview is empty"},
+        {"lean": "(selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧\n        ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply)",
+         "prose": "with anything selected, the model is called once, and every code point of the overview is a space or one of its reply's"}
+      ]
+    }
+  }
+}
