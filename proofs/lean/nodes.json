@@ -4,10 +4,14 @@
     "SendMoney": {
       "def": "send_money_spec",
       "binders": "{H : Type} (inst : Payments H) (host : H) (order : Order)",
-      "hosts": {"Payments": "inst"},
+      "hosts": {
+        "Payments": "inst"
+      },
       "assumptions": [
-        {"lean": "(∀ h r a s d, ∃ res, inst.send h r a s d = ok res)",
-         "prose": "the bank's own calls return (a refusal is a value, so a refusing bank returns)"}
+        {
+          "lean": "(∀ h r a s d, ∃ res, inst.send h r a s d = ok res)",
+          "prose": "the bank's own calls return (a refusal is a value, so a refusing bank returns)"
+        }
       ],
       "run": "send_money (Statements.logging inst) (host, []) order",
       "paths": {
@@ -16,24 +20,42 @@
         "in0.subject": "order.subject.val",
         "in0.date": "order.date.val"
       },
-      "sent": {"log": "out.2.2", "var": "p",
-               "fields": {"recipient": "p.1", "amount": "p.2.1", "subject": "p.2.2.1", "date": "p.2.2.2"}},
+      "sent": {
+        "log": "out.2.2",
+        "var": "p",
+        "fields": {
+          "recipient": "p.1",
+          "amount": "p.2.1",
+          "subject": "p.2.2.1",
+          "date": "p.2.2.2"
+        }
+      },
       "supplement": [
-        {"lean": "out.2.2.length = 1",
-         "prose": "exactly one payment is attempted"},
-        {"lean": "inst.send host order.recipient order.amount order.subject order.date\n        = ok (out.1, out.2.1)",
-         "prose": "the body returns the bank's own answer to that payment, a refusal included"}
+        {
+          "lean": "out.2.2.length = 1",
+          "prose": "exactly one payment is attempted"
+        },
+        {
+          "lean": "inst.send host order.recipient order.amount order.subject order.date\n        = ok (out.1, out.2.1)",
+          "prose": "the body returns the bank's own answer to that payment, a refusal included"
+        }
       ]
     },
     "ComposeDigest": {
       "def": "compose_digest_spec",
       "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (selected : Selection) (info : RunInfo)",
-      "hosts": {"LLMClient": "inst"},
+      "hosts": {
+        "LLMClient": "inst"
+      },
       "assumptions": [
-        {"lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
-         "prose": "the model's calls return"},
-        {"lean": "Statements.prompt_fits selected.entries.val",
-         "prose": "the prompt fits in memory"}
+        {
+          "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+          "prose": "the model's calls return"
+        },
+        {
+          "lean": "Statements.prompt_fits selected.entries.val",
+          "prose": "the prompt fits in memory"
+        }
       ],
       "run": "compose_digest (Statements.counting inst) (host, []) system selected info",
       "paths": {
@@ -45,14 +67,157 @@
         "out.entries": "out.1.entries.val",
         "out.considered": "out.1.considered.val"
       },
-      "calls": {"LLMClient": "out.2.2.length"},
+      "calls": {
+        "LLMClient": "out.2.2.length"
+      },
       "supplement": [
-        {"lean": "(∀ c ∈ out.1.overview.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
-         "prose": "the overview holds no line break (LF, VT, FF, CR, NEL, LS, PS)"},
-        {"lean": "(selected.entries.val.length = 0 → out.2.2 = [] ∧ out.1.overview.val = [])",
-         "prose": "with nothing selected, the model is not called and the overview is empty"},
-        {"lean": "(selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧\n        ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply)",
-         "prose": "with anything selected, the model is called once, and every code point of the overview is a space or one of its reply's"}
+        {
+          "lean": "(∀ c ∈ out.1.overview.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
+          "prose": "the overview holds no line break (LF, VT, FF, CR, NEL, LS, PS)"
+        },
+        {
+          "lean": "(selected.entries.val.length = 0 → out.2.2 = [] ∧ out.1.overview.val = [])",
+          "prose": "with nothing selected, the model is not called and the overview is empty"
+        },
+        {
+          "lean": "(selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧\n        ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply)",
+          "prose": "with anything selected, the model is called once, and every code point of the overview is a space or one of its reply's"
+        }
+      ]
+    },
+    "DropSeen": {
+      "def": "drop_seen_spec",
+      "binders": "{H : Type} (inst : Seen H) (host : H) (items : alloc.vec.Vec FeedItem)",
+      "hosts": {
+        "StateHandle": {
+          "inst": "inst",
+          "scope": {
+            "form": "mode",
+            "mode": "read"
+          }
+        }
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h id, ∃ res, inst.recorded h id = ok res)",
+          "prose": "the store's calls return"
+        }
+      ],
+      "run": "drop_seen (Statements.asking inst) (host, []) items",
+      "paths": {},
+      "supplement": [
+        {
+          "lean": "out.1.val.Sublist items.val",
+          "prose": "every item it keeps came in, in the order it came"
+        },
+        {
+          "lean": "(out.1.val.map (fun x => x.id.val)).Nodup",
+          "prose": "it keeps each id once"
+        },
+        {
+          "lean": "(∀ x ∈ out.1.val, (x.id.val, false) ∈ out.2.2)",
+          "prose": "it keeps an item only if the store, asked about its id, said it does not hold it"
+        },
+        {
+          "lean": "(∀ x ∈ items.val, (∃ y ∈ out.1.val, y.id.val = x.id.val) ∨ (x.id.val, true) ∈ out.2.2)",
+          "prose": "every item that came in is kept, or has its id kept already, or the store said it holds its id"
+        }
+      ]
+    },
+    "SummariseItem": {
+      "def": "summarise_item_spec",
+      "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (classified : Classified)",
+      "hosts": {
+        "LLMClient": "inst"
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+          "prose": "the model's calls return"
+        },
+        {
+          "lean": "Statements.item_fits classified.item",
+          "prose": "the prompt fits in memory"
+        }
+      ],
+      "run": "summarise_item (Statements.counting inst) (host, []) system classified",
+      "paths": {
+        "out.kept": "out.1.kept",
+        "out.summary": "out.1.summary.val",
+        "out.id": "out.1.id.val",
+        "in0.item.id": "classified.item.id.val",
+        "out.feed": "out.1.feed.val",
+        "in0.item.feed": "classified.item.feed.val",
+        "out.title": "out.1.title.val",
+        "in0.item.title": "classified.item.title.val",
+        "out.link": "out.1.link.val",
+        "in0.item.link": "classified.item.link.val",
+        "out.category": "out.1.category",
+        "in0.category": "classified.category",
+        "out.importance": "out.1.importance",
+        "in0.importance": "classified.importance"
+      },
+      "calls": {
+        "LLMClient": "out.2.2.length"
+      },
+      "supplement": [
+        {
+          "lean": "(∀ c ∈ out.1.summary.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
+          "prose": "the summary holds no line break (LF, VT, FF, CR, NEL, LS, PS)"
+        },
+        {
+          "lean": "(∃ reply, out.2.2 = [reply] ∧ ∀ c ∈ out.1.summary.val, c.val = 0x20 ∨ c ∈ reply)",
+          "prose": "the model is called once, and every code point of the summary is a space or one of its reply's"
+        }
+      ]
+    },
+    "GenerateResponse": {
+      "def": "respond_spec",
+      "binders": "{H : Type} (inst : Assistant H) (host : H) (system question : alloc.vec.Vec Std.U32)",
+      "hosts": {
+        "LLMClient": {
+          "inst": "inst",
+          "scope": {
+            "form": "tools",
+            "lean": "Statements.served {tools} out.2.2 ∧\n      (∀ t, out.1 = Outcome.ToolRefused t → t.val ∉ {tools})"
+          }
+        },
+        "DBHandle": {
+          "inst": "inst",
+          "scope": {
+            "form": "mode",
+            "mode": "read"
+          }
+        }
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h s p, ∃ res, inst.generate h s p = ok res)",
+          "prose": "the model's calls return"
+        },
+        {
+          "lean": "(∀ h q, ∃ res, inst.lookup h q = ok res)",
+          "prose": "the knowledge base's calls return"
+        },
+        {
+          "lean": "Statements.answers_fit inst question",
+          "prose": "the knowledge base's answers, with the question, fit in memory"
+        }
+      ],
+      "run": "respond (Statements.tracing inst) (host, []) system question",
+      "paths": {},
+      "calls": {
+        "LLMClient": "Statements.gens out.2.2"
+      },
+      "supplement": [
+        {
+          "lean": "(∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2)",
+          "prose": "a refused tool is one the model named"
+        },
+        {
+          "lean": "(∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2)",
+          "prose": "its answer is the model's own text, or empty when the rounds run out"
+        }
       ]
     }
   }

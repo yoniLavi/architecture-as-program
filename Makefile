@@ -519,11 +519,14 @@ spec-check:
 	openspec validate --all --strict --no-interactive
 	openspec validate --archived --no-interactive
 
-# The proved cores (weave strand 5; task 1.8's probe): the differential tests, then the
-# gate on every proof. Not a build step: it needs Lean, Rust and Aeneas's Lean library
+# The proved cores (weave strand 5): the statements are current, the differential tests
+# pass, then the gate on every proof. Not a build step: it needs Lean, Rust and Aeneas's Lean library
 # (spikes/specified-architecture/s3/setup.sh), and Lake runs the system git.
 PROVED = Proofs.send_money_holds=Statements.send_money_spec \
-	Proofs.compose_digest_holds=Statements.compose_digest_spec
+	Proofs.compose_digest_holds=Statements.compose_digest_spec \
+	Proofs.drop_seen_holds=Statements.drop_seen_spec \
+	Proofs.summarise_item_holds=Statements.summarise_item_spec \
+	Proofs.respond_holds=Statements.respond_spec
 proofs:
 	uv run python -m poc.statements check
 	cd proofs/cores && cargo test -q

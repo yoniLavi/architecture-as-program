@@ -51,4 +51,54 @@ def compose_digest_spec : Prop :=
       (selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧
         ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply) ⦄
 
+/-- DropSeen: what it keeps came in, in order, once per id, each one the store denied
+holding; and nothing that came in is lost unless its id was kept or the store held it.
+The graph states none of this; it is all the gate's. -/
+def drop_seen_spec : Prop :=
+  ∀ {H : Type} (inst : Seen H) (host : H) (items : alloc.vec.Vec FeedItem),
+    (∀ h id, ∃ res, inst.recorded h id = ok res) →
+    drop_seen (Statements.asking inst) (host, []) items ⦃ out =>
+      List.Sublist out.1.val items.val ∧
+      List.Nodup (List.map (fun x => x.id.val) out.1.val) ∧
+      (∀ x ∈ out.1.val, (x.id.val, false) ∈ out.2.2) ∧
+      (∀ x ∈ items.val, (∃ y ∈ out.1.val, y.id.val = x.id.val) ∨ (x.id.val, true) ∈ out.2.2) ⦄
+
+/-- SummariseItem: the graph's two ensures, the overlay's six passthroughs and its
+budget of one call, and the gate's two clauses on the summary. -/
+def summarise_item_spec : Prop :=
+  ∀ {H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)
+    (classified : Classified),
+    (∀ h s p t, ∃ res, inst.infer h s p t = ok res) →
+    Statements.item_fits classified.item →
+    summarise_item (Statements.counting inst) (host, []) system classified ⦃ out =>
+      out.2.2.length ≤ 1 ∧
+      out.1.kept = true ∧
+      out.1.summary.val.length ≤ 400 ∧
+      out.1.id.val = classified.item.id.val ∧
+      out.1.feed.val = classified.item.feed.val ∧
+      out.1.title.val = classified.item.title.val ∧
+      out.1.link.val = classified.item.link.val ∧
+      out.1.category = classified.category ∧
+      out.1.importance = classified.importance ∧
+      (∀ c ∈ out.1.summary.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029]) ∧
+      (∃ reply, out.2.2 = [reply] ∧ ∀ c ∈ out.1.summary.val, c.val = 0x20 ∨ c ∈ reply) ⦄
+
+/-- The one tool GenerateResponse's clause grants, `lookup`, as code points. -/
+abbrev lookup_tool : List Std.U32 := [108#u32, 111#u32, 111#u32, 107#u32, 117#u32, 112#u32]
+
+/-- GenerateResponse: lookups only for a model call naming `lookup`, refusals only of
+other tools, at most three model calls, a refused tool is the model's, and the answer
+is the model's text or empty. -/
+def respond_spec : Prop :=
+  ∀ {H : Type} (inst : Assistant H) (host : H) (system question : alloc.vec.Vec Std.U32),
+    (∀ h s p, ∃ res, inst.generate h s p = ok res) →
+    (∀ h q, ∃ res, inst.lookup h q = ok res) →
+    Statements.answers_fit inst question →
+    respond (Statements.tracing inst) (host, []) system question ⦃ out =>
+      Statements.served [lookup_tool] out.2.2 ∧
+      (∀ t, out.1 = Outcome.ToolRefused t → t.val ∉ [lookup_tool]) ∧
+      Statements.gens out.2.2 ≤ 3 ∧
+      (∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2) ∧
+      (∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2) ⦄
+
 end Reference

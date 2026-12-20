@@ -8,3 +8,6 @@ import Reference
 
 example : Statements.send_money_spec = Reference.send_money_spec := rfl
 example : Statements.compose_digest_spec = Reference.compose_digest_spec := rfl
+example : Statements.drop_seen_spec = Reference.drop_seen_spec := rfl
+example : Statements.summarise_item_spec = Reference.summarise_item_spec := rfl
+example : Statements.respond_spec = Reference.respond_spec := rfl

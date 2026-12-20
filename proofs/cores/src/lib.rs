@@ -1,5 +1,6 @@
-//! The pure cores of node bodies proved by `weave-specified-system` (task 1.8's
-//! probe: one banking writer and `ComposeDigest`). Each is the decision logic of a
+//! The pure cores of node bodies proved by `weave-specified-system`: task 1.8's probe
+//! (one banking writer and `ComposeDigest`), then P2.1's three (`DropSeen`,
+//! `SummariseItem`, `GenerateResponse`). Each is the decision logic of a
 //! shipped body (`poc/sandbox/rust/<crate>/src/lib.rs`), rewritten so Charon and
 //! Aeneas can translate it to Lean. Every host call goes through a trait, which the
 //! theorem quantifies over, so a statement holds whatever the host (the bank, the
@@ -221,4 +222,211 @@ pub fn compose_digest<H: Inference>(
         entries: selected.entries,
         considered: selected.considered,
     }
+}
+
+// ── Shared by the feed nodes: the feed item ─────────────────────────
+
+#[derive(Clone)]
+pub struct FeedItem {
+    pub id: Vec<u32>,
+    pub feed: Vec<u32>,
+    pub title: Vec<u32>,
+    pub link: Vec<u32>,
+    pub published: Vec<u32>,
+    pub text: Vec<u32>,
+}
+
+/// Equal text, code point by code point.
+pub fn same(a: &Vec<u32>, b: &Vec<u32>) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut eq = true;
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            eq = false;
+        }
+        i += 1;
+    }
+    eq
+}
+
+// ── DropSeen: node_drop_seen ────────────────────────────────────────
+//
+// Shipped: keep each item whose id is new to this batch and that the `seen` store
+// does not hold, in input order. The store is asked only about an id not already
+// kept in this batch.
+
+pub trait Seen {
+    /// `state-read.get(id).is_some()`: whether the store holds the id.
+    fn recorded(&mut self, id: &Vec<u32>) -> bool;
+}
+
+/// Whether an item with this id is already kept.
+pub fn kept_already(fresh: &Vec<FeedItem>, id: &Vec<u32>) -> bool {
+    let mut found = false;
+    let mut i = 0;
+    while i < fresh.len() {
+        if same(&fresh[i].id, id) {
+            found = true;
+        }
+        i += 1;
+    }
+    found
+}
+
+pub fn drop_seen<H: Seen>(host: &mut H, items: &Vec<FeedItem>) -> Vec<FeedItem> {
+    let mut fresh: Vec<FeedItem> = Vec::new();
+    let mut i = 0;
+    while i < items.len() {
+        if !kept_already(&fresh, &items[i].id) {
+            if !host.recorded(&items[i].id) {
+                fresh.push(items[i].clone());
+            }
+        }
+        i += 1;
+    }
+    fresh
+}
+
+// ── SummariseItem: node_summarise_item ──────────────────────────────
+//
+// Shipped: one `infer(SYSTEM, "Title: {title}\nSource: {feed}\nText: {text}",
+// "summarise")`, and the verdict carries the item's fields, its classification, the
+// reply as one line of at most 400 code points, and `kept: true`.
+
+pub struct Classified {
+    pub item: FeedItem,
+    pub category: Category,
+    pub importance: Importance,
+}
+
+pub const MAX_SUMMARY: usize = 400;
+
+/// The prompt: `Title: {title}\nSource: {feed}\nText: {text}`.
+pub fn item_prompt(item: &FeedItem) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    push_word(&mut out, &[0x54, 0x69, 0x74, 0x6c, 0x65, 0x3a, 0x20]);
+    push_all(&mut out, &item.title);
+    push_word(&mut out, &[0x0a, 0x53, 0x6f, 0x75, 0x72, 0x63, 0x65, 0x3a, 0x20]);
+    push_all(&mut out, &item.feed);
+    push_word(&mut out, &[0x0a, 0x54, 0x65, 0x78, 0x74, 0x3a, 0x20]);
+    push_all(&mut out, &item.text);
+    out
+}
+
+/// `system` is the body's fixed system text, which the shell passes in.
+pub fn summarise_item<H: Inference>(
+    host: &mut H,
+    system: &Vec<u32>,
+    classified: Classified,
+) -> Verdict {
+    let prompt = item_prompt(&classified.item);
+    let mut task: Vec<u32> = Vec::new();
+    push_word(&mut task, &[0x73, 0x75, 0x6d, 0x6d, 0x61, 0x72, 0x69, 0x73, 0x65]);
+    let reply = host.infer(system, &prompt, &task);
+    Verdict {
+        id: classified.item.id,
+        feed: classified.item.feed,
+        title: classified.item.title,
+        link: classified.item.link,
+        category: classified.category,
+        importance: classified.importance,
+        summary: one_line(&reply, MAX_SUMMARY),
+        kept: true,
+    }
+}
+
+// ── GenerateResponse: node_generate_response ────────────────────────
+//
+// Shipped: up to MAX_ROUNDS model calls. A call for the granted tool is answered from
+// the knowledge base and the conversation becomes the question plus the tool's result;
+// a call for any other tool ends the run with an error naming it; a text reply ends it
+// with that text; running out of rounds ends it with empty text. The shell formats the
+// error's message from the tool.
+
+pub enum Reply {
+    Text(Vec<u32>),
+    Call(Vec<u32>, Vec<u32>), // tool, query
+}
+
+pub enum Outcome {
+    Ok(Vec<u32>),
+    ToolRefused(Vec<u32>),
+}
+
+/// The model (`tool-llm`) and the knowledge base (`kb-read`): the node's two grants.
+pub trait Assistant {
+    fn generate(&mut self, system: &Vec<u32>, prompt: &Vec<u32>) -> Reply;
+    fn lookup(&mut self, query: &Vec<u32>) -> Vec<Vec<u32>>;
+}
+
+pub const MAX_ROUNDS: usize = 3;
+
+/// The one tool the node's clause grants: `lookup`.
+pub fn granted_tool() -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    push_word(&mut out, &[0x6c, 0x6f, 0x6f, 0x6b, 0x75, 0x70]);
+    out
+}
+
+/// The conversation after a lookup: the question, then the tool's result.
+pub fn with_result(question: &Vec<u32>, hits: &Vec<Vec<u32>>) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    push_all(&mut out, question);
+    push_word(
+        &mut out,
+        &[
+            0x0a, 0x0a, 0x5b, 0x54, 0x4f, 0x4f, 0x4c, 0x20, 0x52, 0x45, 0x53, 0x55, 0x4c, 0x54,
+            0x20, 0x6c, 0x6f, 0x6f, 0x6b, 0x75, 0x70, 0x5d, 0x20,
+        ],
+    );
+    if hits.len() == 0 {
+        push_word(
+            &mut out,
+            &[
+                0x6e, 0x6f, 0x20, 0x6b, 0x6e, 0x6f, 0x77, 0x6c, 0x65, 0x64, 0x67, 0x65, 0x2d,
+                0x62, 0x61, 0x73, 0x65, 0x20, 0x6d, 0x61, 0x74, 0x63, 0x68,
+            ],
+        );
+    } else {
+        let mut i = 0;
+        while i < hits.len() {
+            if i > 0 {
+                push_word(&mut out, &[0x3b, 0x20]);
+            }
+            push_all(&mut out, &hits[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+pub fn respond<H: Assistant>(host: &mut H, system: &Vec<u32>, question: &Vec<u32>) -> Outcome {
+    let granted = granted_tool();
+    let mut convo: Vec<u32> = Vec::new();
+    push_all(&mut convo, question);
+    let mut outcome = Outcome::Ok(Vec::new());
+    let mut done = false;
+    let mut round = 0;
+    while round < MAX_ROUNDS && !done {
+        match host.generate(system, &convo) {
+            Reply::Text(text) => {
+                outcome = Outcome::Ok(text);
+                done = true;
+            }
+            Reply::Call(tool, query) => {
+                if !same(&tool, &granted) {
+                    outcome = Outcome::ToolRefused(tool);
+                    done = true;
+                } else {
+                    let hits = host.lookup(&query);
+                    convo = with_result(question, &hits);
+                }
+            }
+        }
+        round += 1;
+    }
+    outcome
 }

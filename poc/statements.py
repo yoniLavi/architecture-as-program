@@ -194,6 +194,42 @@ def _contradiction(atoms: list[tuple]) -> str | None:
     return None
 
 
+_TOOLS = re.compile(r"^\[(.*)\]$")
+_MODE = re.compile(r"^'([^']+)'\s*,\s*(read|read-write)$")
+
+
+def _scope_atom(name: str, kind: str, scope: str | None, host: str | dict) -> tuple:
+    """A granted kind's place in the statement: a host quantified over, and its scope.
+
+    - no scope, or `inference`: the host, and nothing more to state;
+    - a tool list (`[lookup]`): stated by the binding's template, filled with the
+      graph's list, so editing the list changes the statement;
+    - a store's name and mode (`'seen', read`): the mode is stated by the host's
+      interface (the quantified host offers only reads), checked here against the
+      grant; the name is the shell's routing and is not stated (MISLEADING).
+    """
+    form = host.get("scope") if isinstance(host, dict) else None
+    if scope in (None, "inference"):
+        return ("host", kind, scope or "")
+    if (m := _TOOLS.match(scope)) is not None:
+        if not form or form.get("form") != "tools" or "{tools}" not in form.get("lean", ""):
+            raise StatementError(f"{name}: no rendering of the tool scope of {kind}<{scope}>")
+        tools = [t.strip().strip("'\"") for t in m.group(1).split(",") if t.strip()]
+        return ("tools", kind, tools)
+    if (m := _MODE.match(scope)) is not None:
+        if not form or form.get("form") != "mode":
+            raise StatementError(f"{name}: no rendering of the mode of {kind}<{scope}>")
+        if form["mode"] != "read" and m.group(2) == "read":
+            raise StatementError(f"{name}: the binding's {kind} host can write; the grant reads")
+        return ("mode", kind, m.group(1), form["mode"])
+    raise StatementError(f"{name}: no rendering of the scope of {kind}<{scope}>")
+
+
+def _lean_text(text: str) -> str:
+    """A text as the cores hold it: its code points, as a Lean `List Std.U32`."""
+    return "[" + ", ".join(f"{ord(c):#x}#u32" for c in text) + "]"
+
+
 def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Statement:
     """The statement of one proved node, as a prover-neutral tree."""
     src = node_source(name, spec, root)
@@ -224,11 +260,11 @@ def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Stateme
     if set(kinds) != modelled:
         raise StatementError(f"{name}: the clause grants {sorted(kinds)}, the binding "
                              f"quantifies over hosts for {sorted(modelled)}")  # fmt: skip
+    library = src["where"].startswith("library:")
     for kind, scope in sorted(kinds.items()):
-        if scope not in (None, "inference") and src["where"].startswith("graphs/"):
-            raise StatementError(f"{name}: no rendering of the scope of {kind}<{scope}>")
-        st.clauses.append(Clause("allows", FROM_GRAPH, f"{kind}<{scope}>" if scope else kind,
-                                 ("host", kind, scope or "")))  # fmt: skip
+        grant = f"{kind}<{scope}>" if scope else kind
+        atom = _scope_atom(name, kind, None if library else scope, binding["hosts"][kind])
+        st.clauses.append(Clause("allows", FROM_GRAPH, grant, atom))
     for kind, n in sorted(spec.get("budget", {}).items()):
         if kind not in kinds:
             raise StatementError(f"{name}: a budget on {kind}, which the clause does not grant")
@@ -295,8 +331,11 @@ def _lean_atom(name: str, binding: dict, atom: tuple) -> str:
         if count is None:
             raise StatementError(f"{name}: the binding cannot count calls on {atom[1]}")
         return f"{count} ≤ {atom[2]}"
-    if form == "host":
+    if form in ("host", "mode"):
         return ""  # stated by the quantifier, checked against the binding in `generate`
+    if form == "tools":
+        template = binding["hosts"][atom[1]]["scope"]["lean"]
+        return template.replace("{tools}", "[" + ", ".join(_lean_text(t) for t in atom[2]) + "]")
     raise StatementError(f"{name}: unknown atom {form!r}")
 
 
@@ -384,6 +423,14 @@ def _prose_atom(c: Clause) -> str:
     if form == "host":
         scope = f" (`{a[2]}`)" if a[2] else ""
         return f"for every {a[1]} host{scope}, whatever it answers"
+    if form == "tools":
+        named = " or ".join(f"`{t}`" for t in a[2])
+        return (f"for every {a[1]} host, whatever it answers, the body acts only on tool "
+                f"calls naming {named}, and refuses any other")  # fmt: skip
+    if form == "mode":
+        return (f"for every {a[1]} host offering only `{a[3]}` (by its interface), whatever "
+                f"it answers; the instance, `'{a[2]}'`, is the shell's to route, and is not "
+                f"stated")  # fmt: skip
     raise StatementError(f"unknown atom {form!r}")
 
 
@@ -433,6 +480,18 @@ MISLEADING: tuple[tuple[str, str, str], ...] = (
         "a library node is proved for every grant of its kind, so its "
         "scope (payees, cap) is not in its statement",
         "its `allows` prose names the kind only; the scope is the crossing's to enforce",
+    ),
+    (
+        "instance-name",
+        "a store's or handle's instance name (`'seen'`) is not in the statement: it "
+        "holds for whichever instance the shell routes",
+        "its `allows` prose says so",
+    ),
+    (
+        "tool-scope-template",
+        "a tool scope is stated by the binding's template, so a template that ignored "
+        "the list would state no scope",
+        "a template must name `{tools}`; the reference statement and `rfl` hold the rest",
     ),
     (
         "overlay-unchecked",

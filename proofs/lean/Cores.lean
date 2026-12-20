@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace cores
 
 /-- [cores::Order]
-    Source: 'src/lib.rs', lines 22:0-27:1
+    Source: 'src/lib.rs', lines 23:0-28:1
     Visibility: public -/
 structure Order where
   recipient : alloc.vec.Vec Std.U32
@@ -30,7 +30,7 @@ structure Order where
   date : alloc.vec.Vec Std.U32
 
 /-- Trait declaration: [cores::Payments]
-    Source: 'src/lib.rs', lines 29:0-38:1
+    Source: 'src/lib.rs', lines 30:0-39:1
     Visibility: public -/
 structure Payments (Self : Type _) where
   send : Self → alloc.vec.Vec Std.U32 → Std.U64 → alloc.vec.Vec Std.U32
@@ -38,7 +38,7 @@ structure Payments (Self : Type _) where
     Std.U32) (alloc.vec.Vec Std.U32)) × Self)
 
 /-- [cores::send_money]:
-    Source: 'src/lib.rs', lines 40:0-42:1
+    Source: 'src/lib.rs', lines 41:0-43:1
     Visibility: public -/
 def send_money
   {H : Type _} (PaymentsInst : Payments H) (host : H) (order : Order) :
@@ -48,7 +48,7 @@ def send_money
   PaymentsInst.send host order.recipient order.amount order.subject order.date
 
 /-- [cores::Category]
-    Source: 'src/lib.rs', lines 52:0-59:1
+    Source: 'src/lib.rs', lines 53:0-60:1
     Visibility: public -/
 @[discriminant isize]
 inductive Category where
@@ -60,28 +60,28 @@ inductive Category where
 | Other : Category
 
 /-- [cores::{impl core::clone::Clone for cores::Category}::clone]:
-    Source: 'src/lib.rs', lines 51:9-51:14
+    Source: 'src/lib.rs', lines 52:9-52:14
     Visibility: public -/
 def Category.Insts.CoreCloneClone.clone
   (self : Category) : Result Category := do
   ok self
 
 /-- Trait implementation: [cores::{impl core::clone::Clone for cores::Category}]
-    Source: 'src/lib.rs', lines 51:9-51:14 -/
+    Source: 'src/lib.rs', lines 52:9-52:14 -/
 @[reducible]
 def Category.Insts.CoreCloneClone : core.clone.Clone Category := {
   clone := Category.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [cores::{impl core::marker::Copy for cores::Category}]
-    Source: 'src/lib.rs', lines 51:16-51:20 -/
+    Source: 'src/lib.rs', lines 52:16-52:20 -/
 @[reducible]
 def Category.Insts.CoreMarkerCopy : core.marker.Copy Category := {
   cloneInst := Category.Insts.CoreCloneClone
 }
 
 /-- [cores::Importance]
-    Source: 'src/lib.rs', lines 62:0-66:1
+    Source: 'src/lib.rs', lines 63:0-67:1
     Visibility: public -/
 @[discriminant isize]
 inductive Importance where
@@ -90,28 +90,28 @@ inductive Importance where
 | High : Importance
 
 /-- [cores::{impl core::clone::Clone for cores::Importance}::clone]:
-    Source: 'src/lib.rs', lines 61:9-61:14
+    Source: 'src/lib.rs', lines 62:9-62:14
     Visibility: public -/
 def Importance.Insts.CoreCloneClone.clone
   (self : Importance) : Result Importance := do
   ok self
 
 /-- Trait implementation: [cores::{impl core::clone::Clone for cores::Importance}]
-    Source: 'src/lib.rs', lines 61:9-61:14 -/
+    Source: 'src/lib.rs', lines 62:9-62:14 -/
 @[reducible]
 def Importance.Insts.CoreCloneClone : core.clone.Clone Importance := {
   clone := Importance.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [cores::{impl core::marker::Copy for cores::Importance}]
-    Source: 'src/lib.rs', lines 61:16-61:20 -/
+    Source: 'src/lib.rs', lines 62:16-62:20 -/
 @[reducible]
 def Importance.Insts.CoreMarkerCopy : core.marker.Copy Importance := {
   cloneInst := Importance.Insts.CoreCloneClone
 }
 
 /-- [cores::Verdict]
-    Source: 'src/lib.rs', lines 68:0-77:1
+    Source: 'src/lib.rs', lines 69:0-78:1
     Visibility: public -/
 structure Verdict where
   id : alloc.vec.Vec Std.U32
@@ -124,21 +124,21 @@ structure Verdict where
   kept : Bool
 
 /-- [cores::Selection]
-    Source: 'src/lib.rs', lines 79:0-82:1
+    Source: 'src/lib.rs', lines 80:0-83:1
     Visibility: public -/
 structure Selection where
   entries : alloc.vec.Vec Verdict
   considered : alloc.vec.Vec (alloc.vec.Vec Std.U32)
 
 /-- [cores::RunInfo]
-    Source: 'src/lib.rs', lines 84:0-87:1
+    Source: 'src/lib.rs', lines 85:0-88:1
     Visibility: public -/
 structure RunInfo where
   date : alloc.vec.Vec Std.U32
   started : Std.U64
 
 /-- [cores::Digest]
-    Source: 'src/lib.rs', lines 89:0-94:1
+    Source: 'src/lib.rs', lines 90:0-95:1
     Visibility: public -/
 structure Digest where
   date : alloc.vec.Vec Std.U32
@@ -147,19 +147,19 @@ structure Digest where
   considered : alloc.vec.Vec (alloc.vec.Vec Std.U32)
 
 /-- Trait declaration: [cores::Inference]
-    Source: 'src/lib.rs', lines 96:0-99:1
+    Source: 'src/lib.rs', lines 97:0-100:1
     Visibility: public -/
 structure Inference (Self : Type _) where
   infer : Self → alloc.vec.Vec Std.U32 → alloc.vec.Vec Std.U32 →
     alloc.vec.Vec Std.U32 → Result ((alloc.vec.Vec Std.U32) × Self)
 
 /-- [cores::MAX_OVERVIEW]
-    Source: 'src/lib.rs', lines 101:0-101:36
+    Source: 'src/lib.rs', lines 102:0-102:36
     Visibility: public -/
 @[global_simps, irreducible] def MAX_OVERVIEW : Std.Usize := 600#usize
 
 /-- [cores::is_space]:
-    Source: 'src/lib.rs', lines 104:0-116:1
+    Source: 'src/lib.rs', lines 105:0-117:1
     Visibility: public -/
 def is_space (c : Std.U32) : Result Bool := do
   if c >= 9#u32
@@ -250,7 +250,7 @@ def is_space (c : Std.U32) : Result Bool := do
                        else ok (c = 12288#u32)
 
 /-- [cores::truncate]: loop body 0:
-    Source: 'src/lib.rs', lines 1:0-147:5
+    Source: 'src/lib.rs', lines 1:0-148:5
     Visibility: public -/
 @[rust_loop_body]
 def truncate_loop.body
@@ -274,7 +274,7 @@ def truncate_loop.body
   else ok (done out)
 
 /-- [cores::truncate]: loop 0:
-    Source: 'src/lib.rs', lines 1:0-147:5
+    Source: 'src/lib.rs', lines 1:0-148:5
     Visibility: public -/
 @[rust_loop]
 def truncate_loop
@@ -287,7 +287,7 @@ def truncate_loop
     (out, i)
 
 /-- [cores::truncate]:
-    Source: 'src/lib.rs', lines 141:0-149:1
+    Source: 'src/lib.rs', lines 142:0-150:1
     Visibility: public -/
 @[reducible]
 def truncate
@@ -297,7 +297,7 @@ def truncate
   truncate_loop xs limit (alloc.vec.Vec.new Std.U32) 0#usize
 
 /-- [cores::one_line]: loop body 0:
-    Source: 'src/lib.rs', lines 123:4-137:5
+    Source: 'src/lib.rs', lines 124:4-138:5
     Visibility: public -/
 @[rust_loop_body]
 def one_line_loop.body
@@ -337,7 +337,7 @@ def one_line_loop.body
   else ok (done out)
 
 /-- [cores::one_line]: loop 0:
-    Source: 'src/lib.rs', lines 123:4-137:5
+    Source: 'src/lib.rs', lines 124:4-138:5
     Visibility: public -/
 @[rust_loop]
 def one_line_loop
@@ -351,7 +351,7 @@ def one_line_loop
     (out, pending_space, i)
 
 /-- [cores::one_line]:
-    Source: 'src/lib.rs', lines 119:0-139:1
+    Source: 'src/lib.rs', lines 120:0-140:1
     Visibility: public -/
 def one_line
   (text : alloc.vec.Vec Std.U32) (limit : Std.Usize) :
@@ -361,7 +361,7 @@ def one_line
   truncate out limit
 
 /-- [cores::push_all]: loop body 0:
-    Source: 'src/lib.rs', lines 153:4-156:5
+    Source: 'src/lib.rs', lines 154:4-157:5
     Visibility: public -/
 @[rust_loop_body]
 def push_all_loop.body
@@ -380,7 +380,7 @@ def push_all_loop.body
   else ok (done out)
 
 /-- [cores::push_all]: loop 0:
-    Source: 'src/lib.rs', lines 153:4-156:5
+    Source: 'src/lib.rs', lines 154:4-157:5
     Visibility: public -/
 @[rust_loop]
 def push_all_loop
@@ -392,7 +392,7 @@ def push_all_loop
     (out, i)
 
 /-- [cores::push_all]:
-    Source: 'src/lib.rs', lines 151:0-157:1
+    Source: 'src/lib.rs', lines 152:0-158:1
     Visibility: public -/
 @[reducible]
 def push_all
@@ -402,7 +402,7 @@ def push_all
   push_all_loop out xs 0#usize
 
 /-- [cores::push_word]: loop body 0:
-    Source: 'src/lib.rs', lines 161:4-164:5
+    Source: 'src/lib.rs', lines 162:4-165:5
     Visibility: public -/
 @[rust_loop_body]
 def push_word_loop.body
@@ -420,7 +420,7 @@ def push_word_loop.body
   else ok (done out)
 
 /-- [cores::push_word]: loop 0:
-    Source: 'src/lib.rs', lines 161:4-164:5
+    Source: 'src/lib.rs', lines 162:4-165:5
     Visibility: public -/
 @[rust_loop]
 def push_word_loop
@@ -432,7 +432,7 @@ def push_word_loop
     (out, i)
 
 /-- [cores::push_word]:
-    Source: 'src/lib.rs', lines 159:0-165:1
+    Source: 'src/lib.rs', lines 160:0-166:1
     Visibility: public -/
 @[reducible]
 def push_word
@@ -442,7 +442,7 @@ def push_word
   push_word_loop out xs 0#usize
 
 /-- [cores::push_category]:
-    Source: 'src/lib.rs', lines 167:0-178:1
+    Source: 'src/lib.rs', lines 168:0-179:1
     Visibility: public -/
 def push_category
   (out : alloc.vec.Vec Std.U32) (c : Category) :
@@ -492,7 +492,7 @@ def push_category
     push_word out s
 
 /-- [cores::lines]: loop body 0:
-    Source: 'src/lib.rs', lines 184:4-196:5
+    Source: 'src/lib.rs', lines 185:4-197:5
     Visibility: public -/
 @[rust_loop_body]
 def lines_loop.body
@@ -525,7 +525,7 @@ def lines_loop.body
   else ok (done out)
 
 /-- [cores::lines]: loop 0:
-    Source: 'src/lib.rs', lines 184:4-196:5
+    Source: 'src/lib.rs', lines 185:4-197:5
     Visibility: public -/
 @[rust_loop]
 def lines_loop
@@ -538,7 +538,7 @@ def lines_loop
     (out, i)
 
 /-- [cores::lines]:
-    Source: 'src/lib.rs', lines 181:0-198:1
+    Source: 'src/lib.rs', lines 182:0-199:1
     Visibility: public -/
 @[reducible]
 def lines
@@ -546,7 +546,7 @@ def lines
   lines_loop entries (alloc.vec.Vec.new Std.U32) 0#usize
 
 /-- [cores::compose_digest]:
-    Source: 'src/lib.rs', lines 202:0-224:1
+    Source: 'src/lib.rs', lines 203:0-225:1
     Visibility: public -/
 def compose_digest
   {H : Type _} (InferenceInst : Inference H) (host : H)
@@ -580,5 +580,442 @@ def compose_digest
          entries := selected.entries,
          considered := selected.considered
        }, host1)
+
+/-- [cores::FeedItem]
+    Source: 'src/lib.rs', lines 230:0-237:1
+    Visibility: public -/
+structure FeedItem where
+  id : alloc.vec.Vec Std.U32
+  feed : alloc.vec.Vec Std.U32
+  title : alloc.vec.Vec Std.U32
+  link : alloc.vec.Vec Std.U32
+  published : alloc.vec.Vec Std.U32
+  text : alloc.vec.Vec Std.U32
+
+/-- [cores::{impl core::clone::Clone for cores::FeedItem}::clone]:
+    Source: 'src/lib.rs', lines 229:9-229:14
+    Visibility: public -/
+def FeedItem.Insts.CoreCloneClone.clone
+  (self : FeedItem) : Result FeedItem := do
+  let v ← alloc.vec.CloneVec.clone core.clone.CloneU32 self.id
+  let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU32 self.feed
+  let v2 ← alloc.vec.CloneVec.clone core.clone.CloneU32 self.title
+  let v3 ← alloc.vec.CloneVec.clone core.clone.CloneU32 self.link
+  let v4 ← alloc.vec.CloneVec.clone core.clone.CloneU32 self.published
+  let v5 ← alloc.vec.CloneVec.clone core.clone.CloneU32 self.text
+  ok
+    { id := v, feed := v1, title := v2, link := v3, published := v4, text := v5
+    }
+
+/-- Trait implementation: [cores::{impl core::clone::Clone for cores::FeedItem}]
+    Source: 'src/lib.rs', lines 229:9-229:14 -/
+@[reducible]
+def FeedItem.Insts.CoreCloneClone : core.clone.Clone FeedItem := {
+  clone := FeedItem.Insts.CoreCloneClone.clone
+}
+
+/-- [cores::same]: loop body 0:
+    Source: 'src/lib.rs', lines 246:4-251:5
+    Visibility: public -/
+@[rust_loop_body]
+def same_loop.body
+  (a : alloc.vec.Vec Std.U32) (b : alloc.vec.Vec Std.U32) (eq : Bool)
+  (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := alloc.vec.Vec.len a
+  if i < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) a i
+    let i3 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) b i
+    let eq1 ← if i2 != i3
+                then ok false
+                else ok eq
+    let i4 ← i + 1#usize
+    ok (cont (eq1, i4))
+  else ok (done eq)
+
+/-- [cores::same]: loop 0:
+    Source: 'src/lib.rs', lines 246:4-251:5
+    Visibility: public -/
+@[rust_loop]
+def same_loop
+  (a : alloc.vec.Vec Std.U32) (b : alloc.vec.Vec Std.U32) (eq : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (eq1, i1) => same_loop.body a b eq1 i1)
+    (eq, i)
+
+/-- [cores::same]:
+    Source: 'src/lib.rs', lines 240:0-253:1
+    Visibility: public -/
+def same
+  (a : alloc.vec.Vec Std.U32) (b : alloc.vec.Vec Std.U32) : Result Bool := do
+  let i := alloc.vec.Vec.len a
+  let i1 := alloc.vec.Vec.len b
+  if i != i1
+  then ok false
+  else same_loop a b true 0#usize
+
+/-- Trait declaration: [cores::Seen]
+    Source: 'src/lib.rs', lines 261:0-264:1
+    Visibility: public -/
+structure Seen (Self : Type _) where
+  recorded : Self → alloc.vec.Vec Std.U32 → Result (Bool × Self)
+
+/-- [cores::kept_already]: loop body 0:
+    Source: 'src/lib.rs', lines 270:4-275:5
+    Visibility: public -/
+@[rust_loop_body]
+def kept_already_loop.body
+  (fresh : alloc.vec.Vec FeedItem) (id : alloc.vec.Vec Std.U32) (found : Bool)
+  (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
+  := do
+  let i1 := alloc.vec.Vec.len fresh
+  if i < i1
+  then
+    let fi ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice FeedItem)
+        fresh i
+    let b ← same fi.id id
+    let found1 ← if b
+                   then ok true
+                   else ok found
+    let i2 ← i + 1#usize
+    ok (cont (found1, i2))
+  else ok (done found)
+
+/-- [cores::kept_already]: loop 0:
+    Source: 'src/lib.rs', lines 270:4-275:5
+    Visibility: public -/
+@[rust_loop]
+def kept_already_loop
+  (fresh : alloc.vec.Vec FeedItem) (id : alloc.vec.Vec Std.U32) (found : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => kept_already_loop.body fresh id found1 i1)
+    (found, i)
+
+/-- [cores::kept_already]:
+    Source: 'src/lib.rs', lines 267:0-277:1
+    Visibility: public -/
+@[reducible]
+def kept_already
+  (fresh : alloc.vec.Vec FeedItem) (id : alloc.vec.Vec Std.U32) :
+  Result Bool
+  := do
+  kept_already_loop fresh id false 0#usize
+
+/-- [cores::drop_seen]: loop body 0:
+    Source: 'src/lib.rs', lines 282:4-289:5
+    Visibility: public -/
+@[rust_loop_body]
+def drop_seen_loop.body
+  {H : Type _} (SeenInst : Seen H) (items : alloc.vec.Vec FeedItem) (host : H)
+  (fresh : alloc.vec.Vec FeedItem) (i : Std.Usize) :
+  Result (ControlFlow (H × (alloc.vec.Vec FeedItem) × Std.Usize)
+    ((alloc.vec.Vec FeedItem) × H))
+  := do
+  let i1 := alloc.vec.Vec.len items
+  if i < i1
+  then
+    let fi ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice FeedItem)
+        items i
+    let b ← kept_already fresh fi.id
+    let (host1, fresh1) ←
+      if b
+      then ok (host, fresh)
+      else
+        do
+        let (b1, host2) ← SeenInst.recorded host fi.id
+        let v ←
+          if b1
+          then ok fresh
+          else
+            do
+            let fi1 ← FeedItem.Insts.CoreCloneClone.clone fi
+            alloc.vec.Vec.push fresh fi1
+        ok (host2, v)
+    let i2 ← i + 1#usize
+    ok (cont (host1, fresh1, i2))
+  else ok (done (fresh, host))
+
+/-- [cores::drop_seen]: loop 0:
+    Source: 'src/lib.rs', lines 282:4-289:5
+    Visibility: public -/
+@[rust_loop]
+def drop_seen_loop
+  {H : Type _} (SeenInst : Seen H) (host : H) (items : alloc.vec.Vec FeedItem)
+  (fresh : alloc.vec.Vec FeedItem) (i : Std.Usize) :
+  Result ((alloc.vec.Vec FeedItem) × H)
+  := do
+  loop
+    (fun (host1, fresh1, i1) => drop_seen_loop.body SeenInst items host1 fresh1
+      i1)
+    (host, fresh, i)
+
+/-- [cores::drop_seen]:
+    Source: 'src/lib.rs', lines 279:0-291:1
+    Visibility: public -/
+@[reducible]
+def drop_seen
+  {H : Type _} (SeenInst : Seen H) (host : H) (items : alloc.vec.Vec FeedItem)
+  :
+  Result ((alloc.vec.Vec FeedItem) × H)
+  := do
+  drop_seen_loop SeenInst host items (alloc.vec.Vec.new FeedItem) 0#usize
+
+/-- [cores::Classified]
+    Source: 'src/lib.rs', lines 299:0-303:1
+    Visibility: public -/
+structure Classified where
+  item : FeedItem
+  category : Category
+  importance : Importance
+
+/-- [cores::MAX_SUMMARY]
+    Source: 'src/lib.rs', lines 305:0-305:35
+    Visibility: public -/
+@[global_simps, irreducible] def MAX_SUMMARY : Std.Usize := 400#usize
+
+/-- [cores::item_prompt]:
+    Source: 'src/lib.rs', lines 308:0-317:1
+    Visibility: public -/
+def item_prompt (item : FeedItem) : Result (alloc.vec.Vec Std.U32) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        84#u32, 105#u32, 116#u32, 108#u32, 101#u32, 58#u32, 32#u32
+        ]))
+  let out ← push_word (alloc.vec.Vec.new Std.U32) s
+  let out1 ← push_all out item.title
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        10#u32, 83#u32, 111#u32, 117#u32, 114#u32, 99#u32, 101#u32, 58#u32,
+        32#u32
+        ]))
+  let out2 ← push_word out1 s1
+  let out3 ← push_all out2 item.feed
+  let s2 ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        10#u32, 84#u32, 101#u32, 120#u32, 116#u32, 58#u32, 32#u32
+        ]))
+  let out4 ← push_word out3 s2
+  push_all out4 item.text
+
+/-- [cores::summarise_item]:
+    Source: 'src/lib.rs', lines 320:0-339:1
+    Visibility: public -/
+def summarise_item
+  {H : Type _} (InferenceInst : Inference H) (host : H)
+  (system : alloc.vec.Vec Std.U32) (classified : Classified) :
+  Result (Verdict × H)
+  := do
+  let prompt ← item_prompt classified.item
+  let s ←
+    lift (Array.to_slice
+      (Array.make 9#usize [
+        115#u32, 117#u32, 109#u32, 109#u32, 97#u32, 114#u32, 105#u32, 115#u32,
+        101#u32
+        ]))
+  let task ← push_word (alloc.vec.Vec.new Std.U32) s
+  let (reply, host1) ← InferenceInst.infer host system prompt task
+  let v ← one_line reply MAX_SUMMARY
+  ok
+    ({
+       id := classified.item.id,
+       feed := classified.item.feed,
+       title := classified.item.title,
+       link := classified.item.link,
+       category := classified.category,
+       importance := classified.importance,
+       summary := v,
+       kept := true
+     }, host1)
+
+/-- [cores::Reply]
+    Source: 'src/lib.rs', lines 349:0-352:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Reply where
+| Text : alloc.vec.Vec Std.U32 → Reply
+| Call : alloc.vec.Vec Std.U32 → alloc.vec.Vec Std.U32 → Reply
+
+/-- [cores::Outcome]
+    Source: 'src/lib.rs', lines 354:0-357:1
+    Visibility: public -/
+@[discriminant isize]
+inductive Outcome where
+| Ok : alloc.vec.Vec Std.U32 → Outcome
+| ToolRefused : alloc.vec.Vec Std.U32 → Outcome
+
+/-- Trait declaration: [cores::Assistant]
+    Source: 'src/lib.rs', lines 360:0-363:1
+    Visibility: public -/
+structure Assistant (Self : Type _) where
+  generate : Self → alloc.vec.Vec Std.U32 → alloc.vec.Vec Std.U32 →
+    Result (Reply × Self)
+  lookup : Self → alloc.vec.Vec Std.U32 → Result ((alloc.vec.Vec
+    (alloc.vec.Vec Std.U32)) × Self)
+
+/-- [cores::MAX_ROUNDS]
+    Source: 'src/lib.rs', lines 365:0-365:32
+    Visibility: public -/
+@[global_simps, irreducible] def MAX_ROUNDS : Std.Usize := 3#usize
+
+/-- [cores::granted_tool]:
+    Source: 'src/lib.rs', lines 368:0-372:1
+    Visibility: public -/
+def granted_tool : Result (alloc.vec.Vec Std.U32) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [
+        108#u32, 111#u32, 111#u32, 107#u32, 117#u32, 112#u32
+        ]))
+  push_word (alloc.vec.Vec.new Std.U32) s
+
+/-- [cores::with_result]: loop body 0:
+    Source: 'src/lib.rs', lines 395:8-401:9
+    Visibility: public -/
+@[rust_loop_body]
+def with_result_loop.body
+  (hits : alloc.vec.Vec (alloc.vec.Vec Std.U32)) (out : alloc.vec.Vec Std.U32)
+  (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  let i1 := alloc.vec.Vec.len hits
+  if i < i1
+  then
+    let out1 ←
+      if i > 0#usize
+      then
+        do
+        let s ← lift (Array.to_slice (Array.make 2#usize [ 59#u32, 32#u32 ]))
+        push_word out s
+      else ok out
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U32)) hits i
+    let out2 ← push_all out1 v
+    let i2 ← i + 1#usize
+    ok (cont (out2, i2))
+  else ok (done out)
+
+/-- [cores::with_result]: loop 0:
+    Source: 'src/lib.rs', lines 395:8-401:9
+    Visibility: public -/
+@[rust_loop]
+def with_result_loop
+  (hits : alloc.vec.Vec (alloc.vec.Vec Std.U32)) (out : alloc.vec.Vec Std.U32)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (out1, i1) => with_result_loop.body hits out1 i1)
+    (out, i)
+
+/-- [cores::with_result]:
+    Source: 'src/lib.rs', lines 375:0-404:1
+    Visibility: public -/
+def with_result
+  (question : alloc.vec.Vec Std.U32)
+  (hits : alloc.vec.Vec (alloc.vec.Vec Std.U32)) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let out ← push_all (alloc.vec.Vec.new Std.U32) question
+  let s ←
+    lift (Array.to_slice
+      (Array.make 23#usize [
+        10#u32, 10#u32, 91#u32, 84#u32, 79#u32, 79#u32, 76#u32, 32#u32, 82#u32,
+        69#u32, 83#u32, 85#u32, 76#u32, 84#u32, 32#u32, 108#u32, 111#u32,
+        111#u32, 107#u32, 117#u32, 112#u32, 93#u32, 32#u32
+        ]))
+  let out1 ← push_word out s
+  let i := alloc.vec.Vec.len hits
+  if i = 0#usize
+  then
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 23#usize [
+          110#u32, 111#u32, 32#u32, 107#u32, 110#u32, 111#u32, 119#u32,
+          108#u32, 101#u32, 100#u32, 103#u32, 101#u32, 45#u32, 98#u32, 97#u32,
+          115#u32, 101#u32, 32#u32, 109#u32, 97#u32, 116#u32, 99#u32, 104#u32
+          ]))
+    push_word out1 s1
+  else with_result_loop hits out1 0#usize
+
+/-- [cores::respond]: loop body 0:
+    Source: 'src/lib.rs', lines 1:0-430:5
+    Visibility: public -/
+@[rust_loop_body]
+def respond_loop.body
+  {H : Type _} (AssistantInst : Assistant H) (system : alloc.vec.Vec Std.U32)
+  (question : alloc.vec.Vec Std.U32) (granted : alloc.vec.Vec Std.U32)
+  (host : H) (convo : alloc.vec.Vec Std.U32) (outcome : Outcome) (done1 : Bool)
+  (round : Std.Usize) :
+  Result (ControlFlow (H × (alloc.vec.Vec Std.U32) × Outcome × Bool ×
+    Std.Usize) (Outcome × H))
+  := do
+  if round < MAX_ROUNDS
+  then
+    if done1
+    then ok (done (outcome, host))
+    else
+      let (r, host1) ← AssistantInst.generate host system convo
+      let (host2, convo1, outcome1, done2) ←
+        match r with
+        | Reply.Text text => ok (host1, convo, Outcome.Ok text, true)
+        | Reply.Call tool query =>
+          do
+          let b ← same tool granted
+          if b
+          then
+            let (hits, host3) ← AssistantInst.lookup host1 query
+            let convo2 ← with_result question hits
+            ok (host3, convo2, outcome, done1)
+          else ok (host1, convo, Outcome.ToolRefused tool, true)
+      let round1 ← round + 1#usize
+      ok (cont (host2, convo1, outcome1, done2, round1))
+  else ok (done (outcome, host))
+
+/-- [cores::respond]: loop 0:
+    Source: 'src/lib.rs', lines 1:0-430:5
+    Visibility: public -/
+@[rust_loop]
+def respond_loop
+  {H : Type _} (AssistantInst : Assistant H) (host : H)
+  (system : alloc.vec.Vec Std.U32) (question : alloc.vec.Vec Std.U32)
+  (granted : alloc.vec.Vec Std.U32) (convo : alloc.vec.Vec Std.U32)
+  (outcome : Outcome) (done1 : Bool) (round : Std.Usize) :
+  Result (Outcome × H)
+  := do
+  loop
+    (fun (host1, convo1, outcome1, done2, round1) => respond_loop.body
+      AssistantInst system question granted host1 convo1 outcome1 done2 round1)
+    (host, convo, outcome, done1, round)
+
+/-- [cores::respond]:
+    Source: 'src/lib.rs', lines 406:0-432:1
+    Visibility: public -/
+def respond
+  {H : Type _} (AssistantInst : Assistant H) (host : H)
+  (system : alloc.vec.Vec Std.U32) (question : alloc.vec.Vec Std.U32) :
+  Result (Outcome × H)
+  := do
+  let granted ← granted_tool
+  let convo ← push_all (alloc.vec.Vec.new Std.U32) question
+  respond_loop AssistantInst host system question granted convo (Outcome.Ok
+    (alloc.vec.Vec.new Std.U32)) false 0#usize
 
 end cores

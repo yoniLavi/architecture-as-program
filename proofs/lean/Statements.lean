@@ -68,4 +68,74 @@ def compose_digest_spec : Prop :=
       (selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧
         ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply) ⦄
 
+/-- **DropSeen.**
+- Assumed (stated at the gate): the store's calls return.
+- Allows (from the graph): for every StateHandle host offering only `read` (by its interface), whatever it answers; the instance, `'seen'`, is the shell's to route, and is not stated.
+- Ensures (added at the gate): every item it keeps came in, in the order it came.
+- Ensures (added at the gate): it keeps each id once.
+- Ensures (added at the gate): it keeps an item only if the store, asked about its id, said it does not hold it.
+- Ensures (added at the gate): every item that came in is kept, or has its id kept already, or the store said it holds its id. -/
+def drop_seen_spec : Prop :=
+  ∀ {H : Type} (inst : Seen H) (host : H) (items : alloc.vec.Vec FeedItem),
+    (∀ h id, ∃ res, inst.recorded h id = ok res) →
+    drop_seen (Statements.asking inst) (host, []) items ⦃ out =>
+      out.1.val.Sublist items.val ∧
+      (out.1.val.map (fun x => x.id.val)).Nodup ∧
+      (∀ x ∈ out.1.val, (x.id.val, false) ∈ out.2.2) ∧
+      (∀ x ∈ items.val, (∃ y ∈ out.1.val, y.id.val = x.id.val) ∨ (x.id.val, true) ∈ out.2.2) ⦄
+
+/-- **SummariseItem.**
+- Assumed (stated at the gate): the model's calls return.
+- Assumed (stated at the gate): the prompt fits in memory.
+- Allows (from the graph): for every LLMClient host (`inference`), whatever it answers.
+- Allows (from the graph, as overlaid): it calls its LLMClient at most once.
+- Ensures (from the graph): its output's `kept` is exactly true.
+- Ensures (from the graph): its output's `summary` is at most 400 code points long.
+- Ensures (from the graph, as overlaid): its output's `id` equals input 0's `item.id`.
+- Ensures (from the graph, as overlaid): its output's `feed` equals input 0's `item.feed`.
+- Ensures (from the graph, as overlaid): its output's `title` equals input 0's `item.title`.
+- Ensures (from the graph, as overlaid): its output's `link` equals input 0's `item.link`.
+- Ensures (from the graph, as overlaid): its output's `category` equals input 0's `category`.
+- Ensures (from the graph, as overlaid): its output's `importance` equals input 0's `importance`.
+- Ensures (added at the gate): the summary holds no line break (LF, VT, FF, CR, NEL, LS, PS).
+- Ensures (added at the gate): the model is called once, and every code point of the summary is a space or one of its reply's. -/
+def summarise_item_spec : Prop :=
+  ∀ {H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)
+    (classified : Classified),
+    (∀ h s p t, ∃ res, inst.infer h s p t = ok res) →
+    Statements.item_fits classified.item →
+    summarise_item (Statements.counting inst) (host, []) system classified ⦃ out =>
+      out.2.2.length ≤ 1 ∧
+      out.1.kept = true ∧
+      out.1.summary.val.length ≤ 400 ∧
+      out.1.id.val = classified.item.id.val ∧
+      out.1.feed.val = classified.item.feed.val ∧
+      out.1.title.val = classified.item.title.val ∧
+      out.1.link.val = classified.item.link.val ∧
+      out.1.category = classified.category ∧
+      out.1.importance = classified.importance ∧
+      (∀ c ∈ out.1.summary.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029]) ∧
+      (∃ reply, out.2.2 = [reply] ∧ ∀ c ∈ out.1.summary.val, c.val = 0x20 ∨ c ∈ reply) ⦄
+
+/-- **GenerateResponse.**
+- Assumed (stated at the gate): the model's calls return.
+- Assumed (stated at the gate): the knowledge base's calls return.
+- Assumed (stated at the gate): the knowledge base's answers, with the question, fit in memory.
+- Allows (from the graph): for every DBHandle host offering only `read` (by its interface), whatever it answers; the instance, `'knowledge-base'`, is the shell's to route, and is not stated.
+- Allows (from the graph): for every LLMClient host, whatever it answers, the body acts only on tool calls naming `lookup`, and refuses any other.
+- Allows (from the graph, as overlaid): it calls its LLMClient at most 3 times.
+- Ensures (added at the gate): a refused tool is one the model named.
+- Ensures (added at the gate): its answer is the model's own text, or empty when the rounds run out. -/
+def respond_spec : Prop :=
+  ∀ {H : Type} (inst : Assistant H) (host : H) (system question : alloc.vec.Vec Std.U32),
+    (∀ h s p, ∃ res, inst.generate h s p = ok res) →
+    (∀ h q, ∃ res, inst.lookup h q = ok res) →
+    Statements.answers_fit inst question →
+    respond (Statements.tracing inst) (host, []) system question ⦃ out =>
+      Statements.served [[0x6c#u32, 0x6f#u32, 0x6f#u32, 0x6b#u32, 0x75#u32, 0x70#u32]] out.2.2 ∧
+      (∀ t, out.1 = Outcome.ToolRefused t → t.val ∉ [[0x6c#u32, 0x6f#u32, 0x6f#u32, 0x6b#u32, 0x75#u32, 0x70#u32]]) ∧
+      Statements.gens out.2.2 ≤ 3 ∧
+      (∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2) ∧
+      (∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2) ⦄
+
 end Statements

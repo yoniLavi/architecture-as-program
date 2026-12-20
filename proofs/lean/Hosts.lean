@@ -42,4 +42,51 @@ line break). -/
 def prompt_fits (entries : List Verdict) : Prop :=
   (entries.map (fun e => e.title.val.length + e.summary.val.length + 18)).sum ≤ Std.Usize.max
 
+/-- The `seen` store, wrapped: each id the body asks about is logged with the store's
+answer, and then answered by `inst`. The store may answer differently each time. -/
+def asking {H : Type} (inst : Seen H) : Seen (H × List (List Std.U32 × Bool)) where
+  recorded := fun st id => do
+    let (b, h') ← inst.recorded st.1 id
+    ok (b, (h', st.2 ++ [(id.val, b)]))
+
+/-- One crossing of the tool loop, as the recorder saw it: a model call with the reply
+the model gave, or a knowledge-base lookup with its query. -/
+inductive Event where
+  | gen : Reply → Event
+  | look : List Std.U32 → Event
+
+/-- The model and the knowledge base, wrapped: each crossing is logged, and then
+answered by `inst`. -/
+def tracing {H : Type} (inst : Assistant H) : Assistant (H × List Event) where
+  generate := fun st system prompt => do
+    let (r, h') ← inst.generate st.1 system prompt
+    ok (r, (h', st.2 ++ [Event.gen r]))
+  lookup := fun st query => do
+    let (hits, h') ← inst.lookup st.1 query
+    ok (hits, (h', st.2 ++ [Event.look query.val]))
+
+/-- How many model calls a trace holds. -/
+def gens (log : List Event) : Nat := (log.filter (fun e => e matches .gen _)).length
+
+/-- Every lookup in the trace answers the model call just before it, which named one of
+`tools` and asked that query: the tool-scope clause, read off what the host saw. -/
+def served (tools : List (List Std.U32)) : List Event → Prop
+  | [] => True
+  | .look _ :: _ => False
+  | .gen (.Call t q) :: .look q' :: rest => t.val ∈ tools ∧ q' = q.val ∧ served tools rest
+  | .gen _ :: rest => served tools rest
+
+/-- The item fits in memory: its prompt is its title, feed and text, and 23 code
+points more. -/
+def item_fits (item : FeedItem) : Prop :=
+  item.title.val.length + item.feed.val.length + item.text.val.length + 23 ≤ Std.Usize.max
+
+/-- The knowledge base's answers fit in memory: with the question, each answer's
+hits and separators, the result's 23-code-point heading and, for an empty answer, the
+23-code-point "no knowledge-base match", fit. (The first version omitted the last 23,
+and the proof's author found the run that overflows: P2.2.) -/
+def answers_fit {H : Type} (inst : Assistant H) (question : alloc.vec.Vec Std.U32) : Prop :=
+  ∀ h q hits h', inst.lookup h q = ok (hits, h') →
+    question.val.length + 46 + (hits.val.map (fun x => x.val.length + 2)).sum ≤ Std.Usize.max
+
 end Statements

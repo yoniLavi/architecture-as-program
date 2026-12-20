@@ -23,14 +23,15 @@ strand 5; its early probe is task 1.8).
     (`uv run python -m poc.statements write`; `check` reports it stale);
   - `Reference.lean` and `Agree.lean`: the statements as expected, written by hand
     independently of the generator, and their `rfl` equality with the generated ones;
-  - `Proofs.lean`: the proofs.
+  - `Proofs.lean` and `Proofs/`: the proofs, one module per node (`Probe.lean` holds
+    the 1.8 probe's two and the text lemmas the others reuse).
 
   `statements.sha256` pins everything but the proofs. `make proofs` checks the
   statements are current, runs the differential tests, then the gate; by hand:
 
       proofs/gate/check.sh proofs/lean proofs/statements.sha256 Cores Proofs \
         Proofs.send_money_holds=Statements.send_money_spec \
-        Proofs.compose_digest_holds=Statements.compose_digest_spec
+        Proofs.compose_digest_holds=Statements.compose_digest_spec ...   # see PROVED in the Makefile
 
 - `statements.json` — generated beside `Statements.lean`: each statement's clauses, as a
   prover-neutral tree with where each came from, its prose, and its hash (for 5.1's

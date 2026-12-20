@@ -979,12 +979,71 @@ recorded here, before the next strand leans on it.
     - **Not yet:** set membership (`in [...]`) and string comparisons have no Lean
       rendering and are refused; a grant's scope beyond `inference` is refused for a
       graph node (P2.2's tool scope needs it).
-- [ ] P2.1 Split the three spiked nodes into a core and a shell, with differential tests.
+- [x] P2.1 Split the three spiked nodes into a core and a shell, with differential tests.
   Strengthen `respond`'s effects to carry the tool (D3). Verify:
   - the derivation rows are unchanged, or any byte change is reported to the author;
   - `tests/test_paper2_figures_pinned.py` stays green.
-- [ ] P2.2 Prove the generated statements for the three nodes, `respond`'s tool-scope
+  - **Done 20 December 2026**, as 1.8 did the probe: the cores are new code in
+    `proofs/cores/src/lib.rs` (`drop_seen`, `summarise_item`, `respond`), and the
+    shipped bodies are unchanged, so no component was rebuilt and the derivation rows
+    cannot move (`poc/sandbox/` untouched; the Paper 2 pin green). The shell is what
+    each shipped body does around its core: the WIT bindings, the conversion of
+    strings to code points, and, for GenerateResponse, formatting the refusal's
+    message from the tool the core names.
+    - Unlike the spike's cores, each reaches its host only through a trait the
+      statement quantifies over (`Seen`, `Inference`, `Assistant`), and is the whole
+      body's logic, not a fragment: DropSeen keeps whole `FeedItem`s (cloned), asks the
+      store only about ids not already kept, in the shipped order; SummariseItem builds
+      the prompt and the verdict; `respond` builds each round's conversation.
+    - **The effects carry the tool (D3)** by observation, not by report: the recorder
+      `Statements.tracing` logs each model call with the reply the model gave, the
+      tool named in it included, and each lookup with its query. A core cannot
+      misreport what its host saw, which a core-returned effect list could.
+    - `proofs/cores/tests/differential.rs` holds each core to a copy of its shipped
+      body on 5,000 generated inputs (repeated ids and a store whose answers change
+      between calls; long replies; scripted models naming the granted tool, other
+      tools and near-misses such as `lookup ` and `Lookup`), comparing outputs and
+      every host call in order. Five planted mutations (no batch dedup, a 401 limit,
+      another granted tool, the hits' separator, a fourth round) each fail it.
+    - Aeneas translates the three with no axiom and no opaque definition, and the
+      earlier definitions in `Cores.lean` are unchanged.
+- [x] P2.2 Prove the generated statements for the three nodes, `respond`'s tool-scope
   clause included. Verify: the gate accepts them.
+  - **Done 20 December 2026. The gate accepts all five proved nodes** (`make proofs`:
+    statements current, differential tests, then the gate from an empty build
+    directory; axioms only Lean's standard three; 565 constants re-checked).
+    - **Statements generated**, each from the graph as overlaid, with every clause
+      labelled (`proofs/statements.json`); each equals its reference by `rfl`:
+      - *DropSeen:* everything kept came in, in order, once per id, and the store,
+        asked, denied holding it; every item that came in is kept, has its id kept,
+        or was held. All four are added at the gate: the contract language states
+        none of them (a coverage datum for D6, pinned by a test).
+      - *SummariseItem:* the graph's `kept == true` and `len(summary) <= 400`; six
+        passthroughs and one model call, as overlaid; at the gate, no line break and
+        a summary drawn from the reply.
+      - *GenerateResponse:* the tool scope from the graph's `[lookup]`: every lookup
+        answers the model call just before it, which named a listed tool with that
+        query, and a refused tool is never a listed one; at most three model calls,
+        as overlaid; at the gate, a refused tool is the model's and the answer is the
+        model's text or empty. The store's `read` mode is stated by the host's
+        interface, and its instance name is not stated (MISLEADING).
+    - **A false statement, found by its proof.** The first `answers_fit` assumption
+      omitted the 23 code points of "no knowledge-base match", so a question 23 code
+      points short of the maximum, with an empty answer, overflows: the statement was
+      false, and its prover stopped with that counterexample rather than prove a weaker
+      one. The assumption now reserves 46. The refusal is what the gate is for; the
+      fault was the gate side's (mine), not the core's.
+    - **The proofs** (`proofs/lean/Proofs/{DropSeen,SummariseItem,Respond}.lean`, 266,
+      55 and 274 lines) were written by three subagents in session, in parallel. Never
+      evidence (D5): no effort or success figure is reported from them.
+    - **Shape:** the proofs are now one module per node under `Proofs/`; the gate's
+      text scan already covered the directory, and the library's globs name the root
+      and its modules (the first glob, submodules only, left the root unbuilt, and the
+      audit refused: the gate failed closed).
+    - **Limits:** each statement is about the core, and the differential test is the
+      only link to the shipped body (on its generated inputs); the prompt text sent to
+      the model is not stated for any node; `respond` is stated not to call the model
+      more than three times, but not for which conversation.
 - [ ] ~~P2.3~~ Call bounds: the proved bound narrows the node's `Calls` budget (needs
   `add-resource-budgets`, now strand 2). Verify: a test that a declared budget larger than the proved
   bound is narrowed, and a smaller one is kept. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*

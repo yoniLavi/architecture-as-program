@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def tree(tmp_path: Path) -> Path:
     """A scratch copy of what generation reads: the overlay, the binding, the graph."""
-    for rel in ("proofs/overlay.json", "proofs/lean/nodes.json", "graphs/feed-triage.json"):
+    for rel in ("proofs/overlay.json", "proofs/lean/nodes.json", "graphs/feed-triage.json",
+                "graphs/triage-item.json", "graphs/customer-support.json"):  # fmt: skip
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, tmp_path / rel)
     return tmp_path
@@ -125,6 +126,69 @@ def test_a_budget_on_an_ungranted_kind_is_refused(tmp_path):
         S.outputs(root)
 
 
+def _node(graph: dict, name: str) -> dict:
+    return next(n for n in graph["nodes"] if n["name"] == name)
+
+
+def test_a_tool_scope_comes_from_the_graph(tmp_path):
+    """Widening GenerateResponse's tool list changes its statement: both tools are
+    named in the served clause and in the refusal clause, and the prose says so."""
+    root = tree(tmp_path)
+
+    def widen(g):
+        node = _node(g, "GenerateResponse")
+        node["inputs"] = [i.replace("[lookup]", "[lookup, search]") for i in node["inputs"]]
+        g["capabilities"].append("LLMClient<[lookup, search]>")
+
+    edit(root / "graphs/customer-support.json", widen)
+    lean = lean_of(root)
+    search = "[0x73#u32, 0x65#u32, 0x61#u32, 0x72#u32, 0x63#u32, 0x68#u32]"
+    assert lean.count(search) == 2
+    st = json.loads(S.outputs(root)[root / "proofs/statements.json"])["statements"]
+    assert any("naming `lookup` or `search`" in p for p in st["GenerateResponse"]["prose"])
+
+
+def test_a_store_mode_is_checked_against_the_grant(tmp_path):
+    """The binding's host offers reads only. A read-write grant is wider than what the
+    core can do, so the statement stands; a binding whose host can write, against a
+    read grant, is refused."""
+    root = tree(tmp_path)
+
+    def widen(g):
+        node = _node(g, "DropSeen")
+        node["inputs"] = ["List<Untrusted<FeedItem>>", "StateHandle<'seen', read-write>"]
+
+    edit(root / "graphs/feed-triage.json", widen)
+    S.outputs(root)  # accepted
+    root2 = tree(tmp_path / "second")
+    edit(root2 / "proofs/lean/nodes.json",
+         lambda b: b["nodes"]["DropSeen"]["hosts"]["StateHandle"]["scope"].update(mode="read-write"))  # fmt: skip
+    with pytest.raises(S.StatementError, match="can write; the grant reads"):
+        S.outputs(root2)
+
+
+def test_a_scope_the_binding_cannot_state_is_refused(tmp_path):
+    root = tree(tmp_path)
+    edit(root / "proofs/lean/nodes.json",
+         lambda b: b["nodes"]["GenerateResponse"]["hosts"].update(LLMClient="inst"))  # fmt: skip
+    with pytest.raises(
+        S.StatementError, match=r"no rendering of the tool scope of LLMClient<\[lookup\]>"
+    ):
+        S.outputs(root)
+
+
+def test_what_the_contract_language_could_not_state():
+    """A datum for the coverage outcome (D6), pinned so it is not lost: of DropSeen's
+    clauses, none comes from the graph but its grant; the contract language states no
+    property of a list's elements against each other or against a host's answers."""
+    overlay, binding = S.load()
+    by_node = {st.node: st for st in S.generate_all(overlay, binding)}
+    drop = by_node["DropSeen"]
+    assert {c.origin for c in drop.part("post") + drop.part("supplement")} == {S.AT_GATE}
+    respond = by_node["GenerateResponse"]
+    assert {c.origin for c in respond.part("post")} == set()
+
+
 # ── One test per entry of MISLEADING ─────────────────────────────────
 
 
@@ -184,6 +248,22 @@ def misleading_library_scope(tmp_path):
     assert allows == ["for every Payments host, whatever it answers"]
 
 
+def misleading_instance_name(tmp_path):
+    overlay, binding = S.load()
+    drop = next(s for s in S.generate_all(overlay, binding) if s.node == "DropSeen")
+    (allows,) = [S._prose_atom(c) for c in drop.part("allows")]
+    assert "`'seen'`, is the shell's to route, and is not stated" in allows
+    assert "'seen'" not in S.render_lean_def(drop, binding["nodes"]["DropSeen"]).split("Prop :=")[1]
+
+
+def misleading_tool_scope_template(tmp_path):
+    root = tree(tmp_path)
+    edit(root / "proofs/lean/nodes.json",
+         lambda b: b["nodes"]["GenerateResponse"]["hosts"]["LLMClient"]["scope"].update(lean="True"))  # fmt: skip
+    with pytest.raises(S.StatementError, match="no rendering of the tool scope"):
+        S.outputs(root)
+
+
 def misleading_overlay_unchecked(tmp_path):
     overlay, binding = S.load()
     for st in S.generate_all(overlay, binding):
@@ -219,6 +299,8 @@ CASES = {
     "unmapped-path": misleading_unmapped_path,
     "unmodelled-grant": misleading_unmodelled_grant,
     "library-scope": misleading_library_scope,
+    "instance-name": misleading_instance_name,
+    "tool-scope-template": misleading_tool_scope_template,
     "overlay-unchecked": misleading_overlay_unchecked,
     "len-code-points": misleading_len_code_points,
     "amount-bits": misleading_amount_bits,
