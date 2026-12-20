@@ -555,6 +555,54 @@ not a general figure.
 path's constraints, then check containment per kind. S2 cites it as the precedent for
 going without a solver.
 
+### 26. Two verifiers watched, not used: Anneal and Rattle (`weave-specified-system`, task 5.4)
+
+Both prove Rust-like code in a kernel-checked prover, and both would replace part of the
+proof gate. Neither is used now. Each entry says what would change that.
+
+**google/anneal** (read 15 December 2026, version `0.2.0-alpha`; design D12).
+- *What it offers:* it captures MIR from a pinned `rustc` and transcribes it to Lean 4,
+  with no Charon or Aeneas on its path. Its trust model is close to the gate's:
+  - statements use only trusted and spec symbols;
+  - `sorry`, custom axioms and `native_decide` are refused at kernel replay;
+  - elaboration is sandboxed;
+  - it emits a receipt of what is proven, assumed and not.
+- *Why not here:*
+  - it models no call to a host interface (only panic and abort), and every proved core
+    here is host calls behind a trait the statement quantifies over;
+  - it proves a native x86-64 Linux build, and we ship wasm components;
+  - it is alpha.
+- *Taken:* the receipt (D3), which became the gate's receipts.
+- *What would change the answer:* a model of host-interface calls, or its planned bridge
+  to Aeneas, which would let the same cores go through either path.
+
+**anthropics/rattle** (read 20 December 2026, commit `3237c1496bb7`; design D21). A
+Rust-like language whose contracts and proofs are in its own prover, AnTT, verified down
+to an x86-64 Linux model.
+- *Why not here:*
+  - it targets native x86-64 Linux only;
+  - it takes a foreign call's contract as an axiom, where our statements quantify over
+    every host;
+  - it needs Bazel and an hours-long bootstrap;
+  - it is an unmaintained research preview.
+- *Taken:*
+  - one contract shape, `total allows pre run post`;
+  - each generated statement checked equal, by `rfl`, to one written independently;
+  - a list of statements that mislead, each with a test (`poc/statements.py`'s
+    `MISLEADING`);
+  - a clean build for every verdict, which found that the gate's sandbox let a proof
+    write where the next run would read (fixed at P1.2);
+  - receipts shaped as a threat model (task 5.1).
+- *Kept open*, because the author may adopt it once it matures:
+  - statements are a prover-neutral tree, rendered to Lean as a last step, so an AnTT
+    renderer would replace only that step;
+  - cores stay plain Rust with host calls behind a trait;
+  - no statement's meaning depends on Aeneas's encoding.
+- *What would change the answer:*
+  - a wasm target, or a component-model one;
+  - host calls quantified over rather than axiomatised;
+  - a maintained release.
+
 ## Open verification debts
 
 - ~~**Wassette's permission mechanism**~~ — **resolved, confirmed and sharpened**

@@ -40,7 +40,7 @@ from collections import deque
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from . import codec
+from . import codec, contracts
 from .graph import AssembledGraph
 from .handles import InferenceLLM, ToolLLM
 from .llm import LLMRequest, LLMResponse
@@ -99,6 +99,16 @@ def unencodable(document: dict) -> list[str]:
     return found
 
 
+def _trusted_base_fault(error: BaseException | None) -> contracts.TrustedBaseFault | None:
+    seen = set()
+    while error is not None and id(error) not in seen:
+        if isinstance(error, contracts.TrustedBaseFault):
+            return error
+        seen.add(id(error))
+        error = error.__cause__ or error.__context__
+    return None
+
+
 def run_logged(graph: AssembledGraph, boundary_value: object, *,
                impls: Mapping[str, Callable[..., object]] | None = None,
                graphs: Any = None) -> dict:  # fmt: skip
@@ -112,6 +122,10 @@ def run_logged(graph: AssembledGraph, boundary_value: object, *,
         execute(graph, boundary_value, impls=impls, graphs=graphs, _result=result)
     except Exception as error:
         failure = {"type": type(error).__name__, "message": str(error)}
+        if (fault := _trusted_base_fault(error)) is not None:
+            # Classed apart (weave 5.3): the proof says the body cannot fail so. A
+            # sub-graph's fault arrives wrapped by its parent, so the cause chain is read.
+            failure.update(fault="trusted-base", node=fault.node, proof=fault.proof)
         result.terminals = {}
     document = log_document(result, boundary_value)
     document["failure"] = failure

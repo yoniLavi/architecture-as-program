@@ -72,6 +72,28 @@ class ContractViolation(Exception):
         )
 
 
+BLAME_TRUSTED_BASE = "trusted base"  # a proved postcondition failed (weave 5.3)
+
+
+@dataclass(frozen=True)
+class TrustedBaseFault(ContractViolation):
+    """A proved `ensures` failed on the body the proof is about (weave 5.3, D9).
+
+    The proof says the body cannot do this, so the fault lies outside the body as
+    proved: in the proof's trusted base (Charon and Aeneas, `rustc`, `wit-bindgen`), the
+    shell around the core, or the reach of the differential test that links the core
+    to the shipped body. A subclass, so every handler of a violation still sees it."""
+
+    proof: str = ""
+
+    def __str__(self) -> str:
+        return (
+            f"trusted-base fault: node {self.node!r} violated its proved ensures "
+            f"{self.predicate!r}, proved by {self.proof}; the proof's trusted base, the "
+            f"shell or the core-to-body link is wrong, not the body as proved"
+        )
+
+
 _COMPARATORS = {
     "==": lambda a, b: a == b,
     "!=": lambda a, b: a != b,

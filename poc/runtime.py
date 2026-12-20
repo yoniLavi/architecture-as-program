@@ -38,7 +38,7 @@ from types import SimpleNamespace
 
 from type_parser import TApp, TList, TName, TString, parse_type
 
-from . import contracts
+from . import contracts, proved
 from .attenuate import AttenuationError, BindError, attenuate, bind_from
 from .graph import (
     TIER_GRAPH,
@@ -799,14 +799,31 @@ def execute(
         # Postconditions see the value the node actually emitted. A Variant is
         # checked on its payload, so a contract talks about the value that flows
         # rather than about the routing wrapper around it.
-        contracts.check(
-            node.ensures,
-            output.value if isinstance(output, Variant) else output,
-            node=node_name,
-            kind="ensures",
-            inputs=inputs,
-            sent=_payments_attempted(entry) if any(p.relational for p in node.ensures) else None,
-        )
+        try:
+            contracts.check(
+                node.ensures,
+                output.value if isinstance(output, Variant) else output,
+                node=node_name,
+                kind="ensures",
+                inputs=inputs,
+                sent=_payments_attempted(entry)
+                if any(p.relational for p in node.ensures)
+                else None,
+            )
+        except contracts.ContractViolation as violation:
+            # A proved ensures is still checked (D9). Failing on the shipped confined
+            # body, which is what the proof is about, it is a trusted-base fault.
+            shipped = node.tier == TIER_SANDBOX and not (impls or {}).get(node_name)
+            proof = proved.proof_of(graph.name, node_name, violation.predicate) if shipped else None
+            if proof is None:
+                raise
+            raise contracts.TrustedBaseFault(
+                node=node_name,
+                kind="ensures",
+                predicate=violation.predicate,
+                blame=contracts.BLAME_TRUSTED_BASE,
+                proof=proof,
+            ) from violation
 
         entry.output_trust = trust_label(output)
         if record_timing:

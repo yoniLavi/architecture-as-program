@@ -269,9 +269,13 @@ def misleading_overlay_unchecked(tmp_path):
     for st in S.generate_all(overlay, binding):
         lines = set(overlay["nodes"][st.node].get("ensures", []))
         assert all(c.origin == S.AS_OVERLAID for c in st.clauses if c.source in lines)
-    # The runtime never reads the overlay: only the generator names it.
+    # The runtime never reads the overlay: only the generator names it, and the gate's
+    # record (`proved.py`, which reads it for each node's source when `make proofs`
+    # records; at run time it reads only that record).
     readers = [p for p in (ROOT / "poc").rglob("*.py") if "overlay.json" in p.read_text()]
-    assert [p.name for p in readers] == ["statements.py"]
+    assert sorted(p.name for p in readers) == ["proved.py", "statements.py"]
+    runtime = (ROOT / "poc" / "runtime.py").read_text()
+    assert "overlay" not in runtime and "statements" not in runtime
 
 
 def misleading_len_code_points(tmp_path):

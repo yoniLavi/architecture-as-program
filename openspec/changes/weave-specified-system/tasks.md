@@ -1061,7 +1061,7 @@ recorded here, before the next strand leans on it.
 - [ ] 5.2 The banking library's writers (design D11), and any further nodes task 0.2
   names, split and proved as P2.1–P2.2, their statements generated with the relational
   atom; `Extract` gets a call bound and an output shape only. Verify: as P2.1–P2.2.
-- [ ] 5.3 Proofs are opt-in, staleness is not (design D10): `make proofs` runs the gate
+- [x] 5.3 Proofs are opt-in, staleness is not (design D10): `make proofs` runs the gate
   over every committed proof; `make build` fails if a committed proof's statement hash
   differs from the statement generated from the current graph. Every run-time check stays
   whether or not its property is proved (D9). Verify: editing a proved node's contract
@@ -1071,10 +1071,40 @@ recorded here, before the next strand leans on it.
   to a proved bound, is classed in the effect log as a trusted-base fault naming the node
   and its proof. *(D21: the gate builds the proof library from an empty build directory
   on every run; a test plants a stale build output and shows it is not reused.)*
-- [ ] 5.4 The Anneal watch entry in `docs/PRIOR-ART.md` (design D12): what it offers,
+  - **Done 20 December 2026** (`poc/proved.py`, `tests/test_proved.py`).
+    - **Staleness without Lean.** `make proofs` writes `proofs/accepted.json` once the
+      gate accepts: each node's theorem, its statement's hash, and the `ensures` lines
+      it proves. `make build` runs `make check-proofs`. It regenerates every statement
+      and fails if the committed `Statements.lean` or `statements.json` is not current,
+      if a statement's hash differs from the one accepted, or if the pins differ from
+      those it was accepted under. So regenerating and re-pinning without re-proving
+      still fails, and only the gate's record clears it (tested step by step). A test
+      runs the check with no site-packages (`python -S`) and finds no installed module
+      imported.
+    - **Checked anyway (D9).** The runtime evaluates every `requires` and `ensures` as
+      before. A proved `ensures` that fails on the shipped confined body raises
+      `TrustedBaseFault`, a subclass of `ContractViolation` blamed on the trusted base
+      and naming the proof. The effect log's `failure` records it with
+      `fault: trusted-base`, the node and the proof, reading the cause chain so a
+      fault inside a sub-graph is not lost. The test plants an overview one code point
+      past ComposeDigest's proved 600 on the confined tier. The same planted body on
+      the host tier, or passed in as `impls`, is an ordinary violation blamed on the
+      body: the code that ran is not the code proved.
+    - **The meter clause** has nothing to act on: run-time metering (B2.2, B2.3) and
+      narrowing a budget to a proved bound (P2.3) were deferred by task 0.2, so no
+      meter is narrowed to a proof. Recorded, not built.
+    - **The clean build** came with P1.2: the gate empties the project's build
+      directory, and `tests/test_proof_gate.py` plants a build output through a proof's
+      build and shows the next run starts without it.
+    - **Limit:** `accepted.json` is trusted as the gate's output. Hand-editing it forges
+      the record; the check cannot tell, and says so.
+- [x] 5.4 The Anneal watch entry in `docs/PRIOR-ART.md` (design D12): what it offers,
   why it is not used here (no host-call model, native target, alpha), and what would
   change that. Verify: the entry names the version read and the date. *(D21: and a
   Rattle watch entry beside it, the same way, with what was taken from it.)*
+  - **Done 20 December 2026:** `docs/PRIOR-ART.md` §26. Anneal at `0.2.0-alpha`, read
+    15 December 2026; Rattle at `3237c1496bb7`, read 20 December 2026. Each entry says
+    what it offers, why it is not used, what was taken, and what would change that.
 - [ ] 5.9 Verify the strand (two subagents).
 
 ## 6. Reflection for developer agents (deferred by task 0.2, except 6.3)
