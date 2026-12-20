@@ -25,8 +25,7 @@ strand 5; its early probe is task 1.8).
     from the generator (not before it, and with each supplement copied, so they check
     the graph's clauses, not the gate's), and their `rfl` equality with the generated
     ones;
-  - `Proofs.lean` and `Proofs/`: the proofs, one module per node (the three writers
-    after SendMoney share `Writers.lean`). `Text.lean` holds the lemmas on the shared
+  - `Proofs.lean` and `Proofs/`: the proofs, one module per node. `Text.lean` holds the lemmas on the shared
     text helpers, which sit in `lib.rs`'s shared sections; a developer (weave 7.1)
     replaces one node's module and never `Text.lean`.
   - `shells/`: the fixed shell of each node a developer can write (weave 7.1), a

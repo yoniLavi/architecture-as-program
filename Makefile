@@ -550,7 +550,7 @@ mutations:
 	python3 -I proofs/mutations.py
 
 # The developer step's five stand-ins through the whole gate, Lean included (weave 7.1).
-# Not a test: the proof gate runs Lake, which runs the system git. By hand, ~5 min.
+# Not a test: the proof gate runs Lake, which runs the system git. By hand, ~17 min.
 developer-standins:
 	PYTHONPATH=.:scripts uv run --group poc python -m poc.developer_standins
 

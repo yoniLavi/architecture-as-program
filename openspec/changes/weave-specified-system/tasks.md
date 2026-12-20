@@ -1412,7 +1412,7 @@ recorded here, before the next strand leans on it.
 
 ## 7. The pipeline end to end
 
-- [ ] 7.1 A developer-agent step: given the generated statements (and the reflection
+- [x] 7.1 A developer-agent step: given the generated statements (and the reflection
   module, if built), it returns a body and a proof; the gate checks body, proof and
   budget; a refusal returns as the gate's reason. Verify: model-free, with stand-in
   developers that return a good, a widening and an unproved body.
@@ -1501,8 +1501,44 @@ recorded here, before the next strand leans on it.
     wasm-tools but no Lean: the scratch tree demanded Lean's packages even for the Rust
     stages. They are now linked only where present, and the translate stage reports
     their absence as a harness fault.
-  - **Open in 7.1:** shells for the four writers and Extract. They have no contract
-    inputs in `poc.generation.check`, so their contract stage needs a source.
+  - **CI, again.** 086abe5's run failed: CI has cargo and wasm-tools but not the
+    shells' crates, and the gate builds `--offline` (as the generation harness does,
+    so a body cannot add a crate). The Rust tests now skip unless
+    `cargo fetch --offline` succeeds for the shells, as they would without cargo.
+  - **The banking writers and Extract** (20 December 2026). The author's decision on
+    their contract stage was "Run a fixed input set": their library entries state no
+    `requires` or `ensures`.
+    - **`poc/developer_inputs.py`** is a committed, deterministic set of cases per node:
+      - the shell tests' kinds of value;
+      - amounts from `5e-324` to `1e308`, with `0.1 + 0.2` and a negative;
+      - text with quotes, backslashes, a line separator and an astral character;
+      - optional fields present, `null` and absent;
+      - ids outside `u32` or not whole;
+      - for Extract, answers with no object, braces reversed, nesting, a wrong type
+        and a trailing second object;
+      - one out-of-scope payee or field per writer, which the stub refuses with
+        `CapabilityError`, as a scoped handle would.
+
+      The stage fails on a trap, a budget overrun, or a refusal that differs from the
+      case's expectation. It states no property of an output, so the proof stays the
+      only specification. Cases reaching the host: 9 of 11, 9 of 13, 7 of 11, 10 of
+      10 and 11 of 11; the rest fail parsing or the id check, as intended.
+    - **Five shells.** Each keeps the shipped body's parsing, id check and receipt
+      (`lib_common`, whose `float_roundtrip` the 5.9 shell test found load-bearing),
+      and the core makes the call, with the amount as its bit pattern. Each imports
+      exactly what its shipped component imports. With the shipped core, each equals
+      its component on every case (`--compare`), which a test holds.
+    - **`Proofs/Writers.lean` is split** into one module per writer, for the reason
+      `Probe.lean` was: a developer replaces one node's module.
+    - **Tests:**
+      - a SendMoney core that panics on a zero amount is refused at `contract` (case 1,
+        `rust_panic`);
+      - one that answers the out-of-scope payee itself, so the crossing never sees it,
+        is refused as "was not refused at the crossing".
+  - **Done, all nine proved nodes.** `make developer-standins` gives 13 of 13 as
+    expected in about 17 min: DropSeen's five, and the good stand-in of each other
+    target, accepted in 67 to 105 s. `make proofs` accepts the split proof modules,
+    and the mutations are 14 of 14. No model was called.
 - [ ] ~~7.2~~ Escalation as a graph change: a developer's request for authority becomes a
   graph edit that goes back through the formal review and the reviewer, shown as a graph
   diff with the receipts it changes. Verify: no path gives a body authority its node's

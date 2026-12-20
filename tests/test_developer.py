@@ -27,9 +27,23 @@ from poc.developer_standins import (
     WIDER_TRAIT,
 )
 
+
+def _offline_crates() -> bool:
+    """Whether the shells' dependencies are in cargo's cache: the gate builds offline,
+    as the generation harness does, so a body cannot pull in a crate. CI has cargo
+    without them (086abe5's run), and there these tests skip as without cargo."""
+    import subprocess
+
+    done = subprocess.run(
+        ["cargo", "fetch", "--offline", "--manifest-path", str(REPO / "proofs/shells/Cargo.toml")],
+        capture_output=True, check=False,
+    )  # fmt: skip
+    return done.returncode == 0
+
+
 RUST = pytest.mark.skipif(
-    not (shutil.which("cargo") and shutil.which("wasm-tools")),
-    reason="needs cargo and wasm-tools",
+    not (shutil.which("cargo") and shutil.which("wasm-tools") and _offline_crates()),
+    reason="needs cargo, wasm-tools and the shells' crates in cargo's cache",
 )
 TRANSLATE = pytest.mark.skipif(
     not (
@@ -81,7 +95,7 @@ def test_the_brief_gives_the_statement_the_trait_and_the_signature():
     )
     # the rest of the crate is whole: another node's core is there to read
     assert LIB[:_A] in b.cores_rs and LIB[_B:] in b.cores_rs
-    assert {"Proofs/Text.lean", "Proofs/Writers.lean"} <= set(b.proofs)
+    assert {"Proofs/Text.lean", "Proofs/UpdateUserInfo.lean"} <= set(b.proofs)
 
 
 def test_the_gate_reason_drops_traces_and_absolute_paths(tmp_path):
@@ -140,13 +154,58 @@ def test_each_shell_runs_its_shipped_core_as_the_shipped_component_does(node, tm
     v = dev.gate(target, _shipped(target), work, cache=cache, until="contract")
     assert v.stage == "unfinished", v.reason
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(REPO / "scripts"), str(REPO)]))
+    checker, flag = (
+        ("poc.generation.check", "--differential")
+        if target.graph is not None
+        else ("poc.developer_inputs", "--compare")
+    )
     done = subprocess.run(
-        [sys.executable, "-m", "poc.generation.check", node,
-         str(work / f"{target.artifact}.wasm"), "--differential"],
+        [sys.executable, "-m", checker, node, str(work / f"{target.artifact}.wasm"), flag],
         cwd=REPO, env=env, capture_output=True, text=True, timeout=300, check=True,
     )  # fmt: skip
     result = json.loads(done.stdout)
     assert result["equal"] and result["inputs"] > 0, result
+
+
+SEND_MONEY = dev.TARGETS["SendMoney"]
+
+
+def _send_money_core(body: str) -> dev.Submission:
+    a, b = dev.section_span(LIB, SEND_MONEY.section)
+    shipped = LIB[a:b]
+    old = "    host.send(&order.recipient, order.amount, &order.subject, &order.date)\n"
+    assert old in shipped
+    return dev.Submission(
+        shipped.replace(old, body), (REPO / "proofs/lean" / SEND_MONEY.proof).read_text()
+    )
+
+
+@RUST
+def test_the_fixed_input_set_refuses_a_core_that_traps(tmp_path, cache):
+    """The library states no contract; the fixed input set still refuses a body that
+    traps on an input, before Lean."""
+    _wasmtime()
+    sub = _send_money_core(
+        '    if order.amount == 0 {\n        panic!("zero");\n    }\n'
+        "    host.send(&order.recipient, order.amount, &order.subject, &order.date)\n"
+    )
+    v = dev.gate(SEND_MONEY, sub, tmp_path / "w", cache=cache, until="contract")
+    assert v.stage == "contract", v.reason
+    assert "case 1 of the fixed input set" in v.reason and "rust_panic" in v.reason
+
+
+@RUST
+def test_the_fixed_input_set_expects_the_scope_refusal_at_the_crossing(tmp_path, cache):
+    """A body that answers the out-of-scope payee itself, never reaching the crossing
+    where a scoped handle refuses it, fails the set."""
+    _wasmtime()
+    sub = _send_money_core(
+        "    if order.recipient.len() == 12 && order.recipient[0] == 0x4F {\n"
+        "        return Err(Vec::new());\n    }\n"
+        "    host.send(&order.recipient, order.amount, &order.subject, &order.date)\n"
+    )
+    v = dev.gate(SEND_MONEY, sub, tmp_path / "w", cache=cache, until="contract")
+    assert v.stage == "contract" and "was not refused at the crossing" in v.reason
 
 
 @RUST

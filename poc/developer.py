@@ -67,10 +67,16 @@ class Target:
 
     `section` names its section of `lib.rs` (the header `// ── <section>: <artifact>`),
     `shell` its crate under `proofs/shells/`, `entry` the core function the shell
-    calls. `proof` is the proof module it replaces; `theorem` must prove `statement`."""
+    calls. `proof` is the proof module it replaces; `theorem` must prove `statement`.
+
+    A graph node names its `graph` (under `graphs/`): its imports are derived from its
+    clause there, and its contract stage is `poc.generation.check`. A library entry (the
+    banking writers, Extract) names `graph=None` and an example `clause` of its entry's
+    kind: its imports are derived from that, and its contract stage is the fixed input
+    set (`poc.developer_inputs`), since the library states no contract."""
 
     node: str
-    graph: str
+    graph: str | None
     section: str
     artifact: str
     shell: str
@@ -78,6 +84,15 @@ class Target:
     proof: str
     theorem: str
     statement: str
+    clause: str | None = None
+
+
+def _library(node: str, artifact: str, shell: str, entry: str, proof: str, clause: str) -> Target:
+    return Target(
+        node=node, graph=None, section=node, artifact=artifact, shell=shell, entry=entry,
+        proof=proof, theorem=f"Proofs.{entry}_holds", statement=f"Statements.{entry}_spec",
+        clause=clause,
+    )  # fmt: skip
 
 
 TARGETS: dict[str, Target] = {
@@ -126,6 +141,48 @@ TARGETS: dict[str, Target] = {
             proof="Proofs/Respond.lean",
             theorem="Proofs.respond_holds",
             statement="Statements.respond_spec",
+        ),
+        # The banking library's proved entries. The clause is an example of the entry's
+        # kind, as `tests/test_agentdojo_confined.py` holds the shipped components to.
+        _library(
+            "SendMoney",
+            "lib_send_money",
+            "send_money",
+            "send_money",
+            "Proofs/SendMoney.lean",
+            "Payments<['X'], '1'>",
+        ),
+        _library(
+            "ScheduleTransaction",
+            "lib_schedule_transaction",
+            "schedule_transaction",
+            "schedule_transaction",
+            "Proofs/ScheduleTransaction.lean",
+            "Payments<['X'], '1', recurring>",
+        ),
+        _library(
+            "UpdateScheduledTransaction",
+            "lib_update_scheduled",
+            "update_scheduled",
+            "update_scheduled",
+            "Proofs/UpdateScheduled.lean",
+            "ScheduledPayments<['Rent'], [amount]>",
+        ),
+        _library(
+            "UpdateUserInfo",
+            "lib_update_user_info",
+            "update_user_info",
+            "update_user_info",
+            "Proofs/UpdateUserInfo.lean",
+            "UserProfile<[street]>",
+        ),
+        _library(
+            "Extract",
+            "lib_extract",
+            "extract",
+            "extract",
+            "Proofs/Extract.lean",
+            "LLMClient<inference>",
         ),
     )
 }
@@ -464,21 +521,28 @@ def gate(
 
     # 3. derivation
     from .sandbox import host
-    from .sandbox.interfaces import expected_imports
+    from .sandbox.interfaces import expected_imports, interface_for
 
-    g: dict = (
-        graph
-        if graph is not None
-        else json.loads((root / "graphs" / f"{target.graph}.json").read_text())
-    )
-    expected = set(expected_imports(g, target.node))
+    g: dict | None = None
+    if target.graph is not None:
+        g = (
+            graph
+            if graph is not None
+            else json.loads((root / "graphs" / f"{target.graph}.json").read_text())
+        )
+        expected = set(expected_imports(g, target.node))
+        source = f"{target.node}'s `with` clause"
+    else:
+        # A library component imports its one interface and no type package.
+        expected = {interface_for(target.clause or "")}
+        source = f"the clause {target.clause!r}"
     actual = set(host.imports_of(component))
     if actual != expected:
         over, under = sorted(actual - expected), sorted(expected - actual)
         return refused(
             "derivation",
-            f"the component's imports differ from those {target.node}'s `with` clause "
-            f"derives: imported but not granted {over}; granted but not imported {under}",
+            f"the component's imports differ from those {source} derives: imported but "
+            f"not granted {over}; granted but not imported {under}",
             sorted(actual),
         )
 
@@ -486,8 +550,9 @@ def gate(
         return halt
 
     # 4. contract and budget
-    cmd = [sys.executable, "-m", "poc.generation.check", target.node, str(component)]
-    if budget is None:
+    checker = "poc.generation.check" if g is not None else "poc.developer_inputs"
+    cmd = [sys.executable, "-m", checker, target.node, str(component)]
+    if budget is None and g is not None:
         budget = next((n.get("budget") for n in g["nodes"] if n["name"] == target.node), None)
     if budget:
         cmd += ["--budget", json.dumps(budget)]
@@ -509,11 +574,12 @@ def gate(
         )
     if "harness_fault" in outcome:
         raise HarnessFault(outcome["harness_fault"])
-    contract = outcome["contract"]
+    # The fixed input set reports one verdict; the generation check, contract and run.
+    contract = outcome["contract"] if g is not None else outcome
     if not contract["ok"]:
         stage = "budget" if contract.get("class") == "budget" else "contract"
         return refused(stage, contract["detail"], sorted(actual))
-    if outcome["run"].get("ok") is False:
+    if g is not None and outcome["run"].get("ok") is False:
         return refused("contract", outcome["run"]["detail"], sorted(actual))
 
     if halt := stopped("contract"):
