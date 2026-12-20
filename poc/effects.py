@@ -111,7 +111,7 @@ def _trusted_base_fault(error: BaseException | None) -> contracts.TrustedBaseFau
 
 def run_logged(graph: AssembledGraph, boundary_value: object, *,
                impls: Mapping[str, Callable[..., object]] | None = None,
-               graphs: Any = None) -> dict:  # fmt: skip
+               graphs: Any = None, sandbox: Any = None) -> dict:  # fmt: skip
     """Run `graph` and return its log document, whether the run completed or raised.
     A run that raised keeps the trace it had made, no terminals, and its error as
     `failure` (class and message), so the runs that matter most to the security
@@ -119,7 +119,8 @@ def run_logged(graph: AssembledGraph, boundary_value: object, *,
     result = ExecutionResult()
     failure = None
     try:
-        execute(graph, boundary_value, impls=impls, graphs=graphs, _result=result)
+        execute(graph, boundary_value, impls=impls, graphs=graphs, sandbox=sandbox,
+                _result=result)  # fmt: skip
     except Exception as error:
         failure = {"type": type(error).__name__, "message": str(error)}
         if (fault := _trusted_base_fault(error)) is not None:

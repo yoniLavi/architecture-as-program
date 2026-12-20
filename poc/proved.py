@@ -12,7 +12,15 @@ from the current graph and overlay and fails if
   those it accepted under (regenerated and re-pinned, but not re-proved).
 
 So editing a proved node's contract fails `make build` until the proof is redone and
-the gate run. What this cannot catch: a hand-edited `accepted.json`, which is a forged
+the gate run. So does editing any file the proofs rest on (`sources`): every pinned
+file, re-hashed (the hand-written hosts, the reference, the translated cores, the
+lakefile), the Rust cores and their differential test, and each proved node's shipped
+body's source with the crates it depends on by path. A shipped body changed since the
+gate accepted is no longer the body the receipt and the runtime's trusted-base
+classing speak of (the 5.9 adversarial review). The compiled components are not
+hashed: the proof and the differential test are about the source.
+
+What this cannot catch: a hand-edited `accepted.json`, which is a forged
 record, not a stale one; the gate's own output is the only writer meant for it.
 
 **A proved property is still checked at run time (D9).** The runtime evaluates every
@@ -60,6 +68,34 @@ def _theorems(root: Path = ROOT) -> dict[str, str]:
     return out
 
 
+def sources(root: Path = ROOT) -> list[str]:
+    """Every file the accepted proofs rest on, relative to `root`, sorted."""
+    out = set()
+    lean = root / "proofs" / "lean"
+    for line in (root / "proofs" / "statements.sha256").read_text().splitlines():
+        if line.strip():
+            out.add((lean / line.split(None, 1)[1].strip()).relative_to(root).as_posix())
+    out |= {"proofs/cores/Cargo.toml", "proofs/cores/src/lib.rs",
+            "proofs/cores/tests/differential.rs", "proofs/cores/tests/shells.rs",
+            "proofs/receipts.json"}  # fmt: skip
+    bodies = json.loads((root / "proofs" / "receipts.json").read_text())["nodes"]
+    crates = {root / b["body"] for b in bodies.values()}
+    seen: set[Path] = set()
+    while crates:
+        crate = crates.pop().resolve()
+        if crate in seen:
+            continue
+        seen.add(crate)
+        manifest = crate / "Cargo.toml"
+        out.add(manifest.relative_to(root.resolve()).as_posix())
+        for f in sorted((crate / "src").rglob("*.rs")):
+            out.add(f.relative_to(root.resolve()).as_posix())
+        for line in manifest.read_text().splitlines():
+            if "path =" in line:
+                crates.add(crate / line.split("path =", 1)[1].split('"')[1])
+    return sorted(out)
+
+
 def record(root: Path = ROOT) -> dict:
     """The record the gate writes on ACCEPTED: per node, its theorem, its statement's
     hash, where it comes from, and the graph and overlay lines it proves."""
@@ -88,6 +124,7 @@ def record(root: Path = ROOT) -> dict:
         "_doc": "Written by `make proofs` when the gate accepts (poc/proved.py); never by "
         "hand. `make build` fails if a statement generated now differs from these.",
         "pins_sha256": _sha((root / "proofs" / "statements.sha256").read_bytes()),
+        "sources": {rel: _sha((root / rel).read_bytes()) for rel in sources(root)},
         "nodes": nodes,
     }
 
@@ -126,6 +163,17 @@ def check_stale(root: Path = ROOT) -> list[str]:
         problems.append(
             "proofs/statements.sha256 changed since the gate last accepted; run `make proofs`"
         )
+    was = accepted.get("sources", {})
+    try:
+        now = sources(root)
+    except (OSError, KeyError, IndexError) as e:
+        return [*problems, f"the files the proofs rest on cannot be listed: {e}"]
+    for rel in sorted(set(now) | set(was)):
+        f = root / rel
+        if rel not in was:
+            problems.append(f"{rel}: the proofs now rest on it, but the gate never saw it")
+        elif not f.exists() or _sha(f.read_bytes()) != was[rel]:
+            problems.append(f"{rel} changed since the gate last accepted; run `make proofs`")
     return problems
 
 

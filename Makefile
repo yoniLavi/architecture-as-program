@@ -540,7 +540,7 @@ PROVED = Proofs.send_money_holds=Statements.send_money_spec \
 proofs:
 	uv run python -m poc.statements check
 	cd proofs/cores && cargo test -q
-	proofs/gate/check.sh proofs/lean proofs/statements.sha256 Cores Proofs $(PROVED)
+	proofs/gate/check.sh proofs/lean proofs/statements.sha256 Aeneas Proofs $(PROVED)
 	uv run python -m poc.proved record
 
 # ── WASM sandbox tier (unchanged) ───────────────────────────────────

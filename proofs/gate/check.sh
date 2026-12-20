@@ -9,11 +9,17 @@
 #   <pins>       `shasum -a 256` lines, relative to <project>: the statement and code
 #                files the gate owns (the prover may not change them)
 #   <base>       the module whose constants the gate trusts and does not replay
-#                (`Aeneas` for translated cores; `Init` for a project without it)
+#                (`Aeneas` for translated cores, so the cores themselves are replayed;
+#                `Init` for a project without it)
 #   <proof-lib>  the library holding the proofs (its root module is audited)
 #
 # Exit 0 only if:
-#   1. every pinned file matches its hash;
+#   1. every pinned file matches its hash, and the pins cover how the project builds:
+#      `lakefile.toml` (a `lakefile.lean` runs code, and is refused) and
+#      `lean-toolchain`, and, if the lakefile requires a package, `lake-manifest.json`
+#      and `deps.sha256`, which `deps.py` must reproduce from the packages' sources.
+#      (The 5.9 adversarial review got a false statement accepted by an unpinned
+#      lakefile whose `srcDir` built `Statements` from another file.);
 #   2. a text scan of the proof library finds no axiom, opaque, kernel escape, or
 #      build-time code execution command (defence in depth only: a macro can
 #      assemble any of them, which is why 3-6 exist);
@@ -28,7 +34,8 @@
 #      the gate refuses: a proof file runs code at build time;
 #   5. the compiled non-proof libraries are unchanged after that build;
 #   6. Audit.lean, a separate process that never elaborates the proof file, finds
-#      each theorem's type to be *exactly* its statement constant, its axioms within
+#      each theorem's type to be *exactly* its statement constant, declared in the
+#      statements module and identical to that module's own, its axioms within
 #      propext/Classical.choice/Quot.sound, and every constant outside <base>
 #      accepted again by the kernel.
 set -euo pipefail
@@ -41,6 +48,18 @@ cd "$PROJECT"
 
 shasum -a 256 -c "$PINS" >/dev/null 2>&1 || {
   echo "REFUSED: a pinned statement or code file changed"; exit 1; }
+pinned() { awk '{print $2}' "$PINS" | grep -qx "$1"; }
+[ ! -e lakefile.lean ] || { echo "REFUSED: a lakefile.lean runs code; use lakefile.toml"; exit 1; }
+for f in lakefile.toml lean-toolchain; do
+  pinned "$f" || { echo "REFUSED: $f is not pinned"; exit 1; }
+done
+if grep -q '^\[\[require\]\]' lakefile.toml; then
+  for f in lake-manifest.json deps.sha256; do
+    pinned "$f" || { echo "REFUSED: $f is not pinned"; exit 1; }
+  done
+  python3 -I "$GATE/deps.py" "$PROJECT" | cmp -s - deps.sha256 || {
+    echo "REFUSED: a dependency's sources differ from deps.sha256"; exit 1; }
+fi
 
 PROOF_FILES="$(find "$PROOFS.lean" "$PROOFS" -name '*.lean' 2>/dev/null || true)"
 [ -n "$PROOF_FILES" ] || { echo "REFUSED: no proof library $PROOFS"; exit 1; }
@@ -70,6 +89,11 @@ BUILD="$(cd .lake/build && pwd -P)"
 # tree (/private/var/folders on macOS) holds every other process's temp files, so it
 # is no more the build's to write than the home directory is (weave 1.7).
 export TMPDIR="$BUILD/tmp"
+# A limit, stated (the 5.9 adversarial review, untested): the macOS profile denies
+# network and writes but allows the rest, process-exec and mach-lookup included, so a
+# command run at build time could ask a service outside the sandbox to write for it.
+# Lake must run `lean`, so process-exec stays; the audit and the clean build bound what
+# such a write could do to a verdict, and the pins what it could do to a statement.
 case "$(uname -s)" in
   Darwin)
     PROFILE="(version 1)(allow default)(deny network*)(deny file-write*)

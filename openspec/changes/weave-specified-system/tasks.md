@@ -1178,6 +1178,119 @@ recorded here, before the next strand leans on it.
     15 December 2026; Rattle at `3237c1496bb7`, read 20 December 2026. Each entry says
     what it offers, why it is not used, what was taken, and what would change that.
 - [ ] 5.9 Verify the strand (two subagents).
+  - **Adversarial review, 20 December 2026** (one read-only subagent, briefed with the
+    change and the code). Two findings blocked; both are fixed. It found seven findings
+    to fix and eight notes, and every attack ran in scratch.
+    1. *Blocks, fixed.* A proof library that did not import `Statements` could declare
+       its own `Statements.spec : Prop := True`. The audit checked the theorem's type by
+       name only, so it was ACCEPTED (reproduced on a pinned false statement). Now the
+       audit imports each statements module beside the proofs, so two declarations of
+       one name fail the import. It also checks that the constant's module is
+       `Statements` and that the constant is identical to the one built from that module
+       alone. Tested (`test_a_redefined_statement_is_refused_by_the_audit`).
+    2. *Blocks, fixed.* The lakefile, manifest, toolchain and dependencies were not
+       pinned: a lakefile `srcDir` built `Statements` from a forged file, and it was
+       ACCEPTED. Now:
+       - the gate refuses unless `lakefile.toml` and `lean-toolchain` are pinned;
+       - a project that requires a package must also pin `lake-manifest.json` and
+         `deps.sha256`, which `gate/deps.py` must reproduce from every dependency's
+         sources (Aeneas's library and Mathlib included);
+       - a `lakefile.lean` is refused;
+       - the audit's base is now `Aeneas`, not `Cores`, so the translated cores are
+         replayed in the kernel too (1266 constants, against 666).
+       Both attacks are now refused. Tested: an unpinned lakefile, a `lakefile.lean`,
+       and a pinned path dependency (accepted) whose sources then change (refused).
+    3. *Fixed.* `make build`'s staleness check now covers every file the proofs rest on.
+       Before, it compared only the generated statements and the pins file's hash.
+       `accepted.json` now records the hash of each such file, and the check re-hashes
+       them:
+       - each pinned Lean file;
+       - the Rust cores and their two test files;
+       - `receipts.json`;
+       - each proved node's shipped crate, with the crates it depends on by path
+         (`lib_common`, for instance).
+
+       A changed shipped body, host file, core or lakefile now fails `make build`
+       (tested, one case each). The components themselves are not hashed: the proof
+       and its tests are about the source.
+    4. *Fixed, and it found a real fault.*
+       - **The gap.** For the four banking writers, the differential test began after
+         parsing, so no test covered their shell (where a swapped field would live).
+       - **The new test.** `proofs/cores/tests/shells.rs` runs each writer's shipped
+         `run` against the core, line for line (a Python test holds each copy to the
+         shipped file), with the shipped crate's own `lib_common` and the host call
+         recorded. It runs on 5,000 generated JSON inputs: present, null and absent
+         fields, and ids the shell must refuse.
+       - **What it found.** `serde_json` without `float_roundtrip` read about 30% of
+         arbitrary finite doubles one unit in the last place off. So the shipped
+         `SendMoney`, `ScheduleTransaction` and `UpdateScheduledTransaction` could send
+         an amount whose bits differ from the input's. That contradicts the proved
+         `sent.amount == in0.amount` as a claim about the shipped body. No whole-cent
+         amount up to 100,000.00 was affected (checked: none of 10,000,000). The
+         runtime's own check of that `ensures` would have caught such a send, as a
+         trusted-base fault.
+       - **The fix.** `lib_common` now enables `float_roundtrip`. The fourteen
+         components built on it were rebuilt and committed. No Paper 2 component moved.
+       - **The test fails without the fix.** With the feature removed, three of the four
+         shell tests fail; with a swapped `street`/`city` in the copy, the profile test
+         fails.
+    5. *Fixed by narrowing the prose.* GenerateResponse's prose said it "refuses any
+       other" tool. The statement says less: a lookup follows only a call naming a
+       listed tool, with that call's query, and any tool refused is unlisted. A body
+       that ignored an unlisted call would meet it too. The prose now says what is
+       stated. Proving "refuses every unlisted call" would need a new conjunct and a
+       redone proof; it is left as a possible strengthening.
+    6. *Fixed.* Receipts said "proved for every input", with no tier and no hypotheses.
+       The label now reads "proved of the core, for every input meeting its
+       assumptions". The summary adds that it applies to the confined component only:
+       on the host tier the Python body runs, and nothing about that body is proved.
+       Tested.
+    7. *Fixed.* The contradiction check ignored `!=`. It now handles `==`, `!=`, `<`,
+       `<=`, `>` and `>=` on lengths and integers (including a finite range whose every
+       value is excluded), `==` and `!=` on bools, and `==`, `!=` and `in` on any
+       literal. Tested with the review's case and five others, and with consistent sets
+       let through.
+    8. *Fixed.* `pairs_agree` used a substring search. Swapping two clauses' prose in
+       both lists passed, and so did `≤ 40` for `≤ 400`. It now rebuilds the whole
+       definition from the recorded clauses, in order, and compares it exactly. The
+       test now covers a prose swap in both lists, a Lean swap, the `≤ 40` weakening
+       and a changed line.
+    9. *Fixed.* The trusted base now also names:
+       - wasmtime and the host adapters;
+       - the runtime's contract checker;
+       - Aeneas's library and Mathlib, as compiled (their sources pinned, not replayed);
+       - the pinned build files.
+       The gate's documentation states the audit's base correctly (`Aeneas`).
+    10. *Note, done.* An overlay line or budget was labelled "from the graph, as
+        overlaid", but a budget such as `Calls<'1'>` is not in the graph at all. It is
+        now "from the overlay, not the graph".
+    11. *Note, done.* "Independently written reference" overstated: the reference was
+        not written before the generator, and its supplements are copied. The receipt,
+        `Reference.lean`, `proofs/README.md` and PRIOR-ART §26 now say so.
+    12. *Note, done.* "Fits in memory" meant only that a length fits a machine word.
+        The prose now says that, and that running out of memory is not modelled.
+    13. *Note, done.* An overlay `requires` would be assumed by the proof but never
+        checked at run time. An input outside it could then fail a proved `ensures` and
+        be classed a trusted-base fault. The generator now refuses an overlay
+        `requires` (none existed); a precondition belongs in the graph. Tested.
+    14. *Note, done.* Classing a fault inside a sub-graph had been checked in scratch
+        only. It is now a test: a planted 401-code-point summary in the per-item child
+        reaches the effect log as a trusted-base fault naming the proof.
+        `run_logged` now passes `sandbox` through, to run the child confined.
+    15. *Note, done.* PRIOR-ART §26 said no statement's meaning depends on Aeneas's
+        encoding. Their Lean rendering does depend on it (the triple, `ok`, the scalar
+        types, the threaded host, an amount's bits). §26 now says so.
+    16. *Note, stated, not fixed.* The macOS sandbox profile allows process-exec and
+        mach-lookup, so a build-time command could ask an unsandboxed service to write
+        for it (untested). Lake must run `lean`. The limit is stated in `check.sh`.
+    *Attacks that failed, as the reviewer reported:*
+    - both staleness and statement checks exited 0;
+    - `cargo test` passed (9 tests on 5,000 inputs each);
+    - re-translating gave a byte-identical `Cores.lean`;
+    - the differential copies matched today's shipped bodies;
+    - two `requires` contradiction probes were refused;
+    - `Cores.lean` has no axiom or opaque;
+    - a fault in a sub-graph was classed correctly.
 
 ## 6. Reflection for developer agents (deferred by task 0.2, except 6.3)
 

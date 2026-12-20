@@ -18,10 +18,10 @@ namespace Statements
 /-- **SendMoney.**
 - Assumed (stated at the gate): the bank's own calls return (a refusal is a value, so a refusing bank returns).
 - Allows (from the graph): for every Payments host, whatever it answers.
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
 - Ensures (added at the gate): exactly one payment is attempted.
 - Ensures (added at the gate): the body returns the bank's own answer to that payment, a refusal included. -/
 def send_money_spec : Prop :=
@@ -38,15 +38,15 @@ def send_money_spec : Prop :=
 
 /-- **ComposeDigest.**
 - Assumed (stated at the gate): the model's calls return.
-- Assumed (stated at the gate): the prompt fits in memory.
+- Assumed (stated at the gate): the prompt's length fits in a machine word (running out of memory is not modelled).
 - Given (from the graph): input 1's `date` is exactly 10 code points long.
 - Allows (from the graph): for every LLMClient host (`inference`), whatever it answers.
-- Allows (from the graph, as overlaid): it calls its LLMClient at most once.
+- Allows (from the overlay, not the graph): it calls its LLMClient at most once.
 - Ensures (from the graph): its output's `date` is exactly 10 code points long.
 - Ensures (from the graph): its output's `overview` is at most 600 code points long.
-- Ensures (from the graph, as overlaid): its output's `date` equals input 1's `date`.
-- Ensures (from the graph, as overlaid): its output's `entries` equals input 0's `entries`.
-- Ensures (from the graph, as overlaid): its output's `considered` equals input 0's `considered`.
+- Ensures (from the overlay, not the graph): its output's `date` equals input 1's `date`.
+- Ensures (from the overlay, not the graph): its output's `entries` equals input 0's `entries`.
+- Ensures (from the overlay, not the graph): its output's `considered` equals input 0's `considered`.
 - Ensures (added at the gate): the overview holds no line break (LF, VT, FF, CR, NEL, LS, PS).
 - Ensures (added at the gate): with nothing selected, the model is not called and the overview is empty.
 - Ensures (added at the gate): with anything selected, the model is called once, and every code point of the overview is a space or one of its reply's. -/
@@ -86,17 +86,17 @@ def drop_seen_spec : Prop :=
 
 /-- **SummariseItem.**
 - Assumed (stated at the gate): the model's calls return.
-- Assumed (stated at the gate): the prompt fits in memory.
+- Assumed (stated at the gate): the prompt's length fits in a machine word (running out of memory is not modelled).
 - Allows (from the graph): for every LLMClient host (`inference`), whatever it answers.
-- Allows (from the graph, as overlaid): it calls its LLMClient at most once.
+- Allows (from the overlay, not the graph): it calls its LLMClient at most once.
 - Ensures (from the graph): its output's `kept` is exactly true.
 - Ensures (from the graph): its output's `summary` is at most 400 code points long.
-- Ensures (from the graph, as overlaid): its output's `id` equals input 0's `item.id`.
-- Ensures (from the graph, as overlaid): its output's `feed` equals input 0's `item.feed`.
-- Ensures (from the graph, as overlaid): its output's `title` equals input 0's `item.title`.
-- Ensures (from the graph, as overlaid): its output's `link` equals input 0's `item.link`.
-- Ensures (from the graph, as overlaid): its output's `category` equals input 0's `category`.
-- Ensures (from the graph, as overlaid): its output's `importance` equals input 0's `importance`.
+- Ensures (from the overlay, not the graph): its output's `id` equals input 0's `item.id`.
+- Ensures (from the overlay, not the graph): its output's `feed` equals input 0's `item.feed`.
+- Ensures (from the overlay, not the graph): its output's `title` equals input 0's `item.title`.
+- Ensures (from the overlay, not the graph): its output's `link` equals input 0's `item.link`.
+- Ensures (from the overlay, not the graph): its output's `category` equals input 0's `category`.
+- Ensures (from the overlay, not the graph): its output's `importance` equals input 0's `importance`.
 - Ensures (added at the gate): the summary holds no line break (LF, VT, FF, CR, NEL, LS, PS).
 - Ensures (added at the gate): the model is called once, and every code point of the summary is a space or one of its reply's. -/
 def summarise_item_spec : Prop :=
@@ -120,10 +120,10 @@ def summarise_item_spec : Prop :=
 /-- **GenerateResponse.**
 - Assumed (stated at the gate): the model's calls return.
 - Assumed (stated at the gate): the knowledge base's calls return.
-- Assumed (stated at the gate): the knowledge base's answers, with the question, fit in memory.
+- Assumed (stated at the gate): the knowledge base's answers, with the question, have a length that fits in a machine word (running out of memory is not modelled).
 - Allows (from the graph): for every DBHandle host offering only `read` (by its interface), whatever it answers; the instance, `'knowledge-base'`, is the shell's to route, and is not stated.
-- Allows (from the graph): for every LLMClient host, whatever it answers, the body acts only on tool calls naming `lookup`, and refuses any other.
-- Allows (from the graph, as overlaid): it calls its LLMClient at most 3 times.
+- Allows (from the graph): for every LLMClient host, whatever it answers, it looks up only for a call naming `lookup`, with that call's query, and any tool it refuses is unlisted.
+- Allows (from the overlay, not the graph): it calls its LLMClient at most 3 times.
 - Ensures (added at the gate): a refused tool is one the model named.
 - Ensures (added at the gate): its answer is the model's own text, or empty when the rounds run out. -/
 def respond_spec : Prop :=
@@ -141,11 +141,11 @@ def respond_spec : Prop :=
 /-- **ScheduleTransaction.**
 - Assumed (stated at the gate): the bank's own calls return (a refusal is a value).
 - Allows (from the graph): for every Payments host, whatever it answers.
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
 - Ensures (added at the gate): exactly one standing order is asked for.
 - Ensures (added at the gate): the body returns the bank's own answer to it, a refusal included. -/
 def schedule_transaction_spec : Prop :=
@@ -164,12 +164,12 @@ def schedule_transaction_spec : Prop :=
 /-- **UpdateScheduledTransaction.**
 - Assumed (stated at the gate): the bank's own calls return (a refusal is a value).
 - Allows (from the graph): for every ScheduledPayments host, whatever it answers.
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `id` as its `id` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
-- Ensures (from the graph, as overlaid): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `id` as its `id` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
 - Ensures (added at the gate): exactly one update is asked for.
 - Ensures (added at the gate): the body returns the bank's own answer to it, a refusal included. -/
 def update_scheduled_spec : Prop :=
@@ -203,7 +203,7 @@ def update_user_info_spec : Prop :=
 /-- **Extract.**
 - Assumed (stated at the gate): the model's calls return.
 - Allows (from the graph): for every LLMClient host, whatever it answers.
-- Allows (from the graph, as overlaid): it calls its LLMClient at most once.
+- Allows (from the overlay, not the graph): it calls its LLMClient at most once.
 - Ensures (added at the gate): the model is called once, and what it returns, if anything, is a span of the reply that opens with `{` and closes with `}`; whether that span is the right record is outside the statement (D11). -/
 def extract_spec : Prop :=
   ∀ {H : Type} (inst : Inference H) (host : H) (system prompt task : alloc.vec.Vec Std.U32),

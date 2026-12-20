@@ -7,14 +7,21 @@ Moved out of S3's spike (weave task 1.8, P1.1). `<Base>` is the module whose
 constants the gate trusts and does not replay: `Aeneas` for translated cores, `Init`
 for a project without it. In the spike it was always `Aeneas`.
 
+A statement constant `M.x` must be declared in module `M` (the pinned statements
+module). The 5.9 adversarial review (20 December 2026) got a proof of a false pinned
+statement accepted by a proof library that did not import `Statements` and declared
+its own `Statements.spec : Prop := True`: the first audit checked the theorem's type
+by name only. Now the audit imports each statements module beside the proofs (two
+declarations of one name fail that import), checks the constant's module, and checks
+it is identical to the one in an environment built from the statements module alone.
+
 It never elaborates the proof file, so nothing the proof declares (a `macro_rules`
 rewriting `#print axioms`, notation, options) can reach it. The adversarial review
 of 18 November 2026 got `sorry` proofs past the first gate exactly that way.
 
 For each pair it checks:
 - the theorem exists, is a `theorem`, and its type is *literally* the statement
-  constant (no re-definition can satisfy this, since the statement is a different
-  module's constant, pinned by the olean hashes `check.sh` takes);
+  constant, declared in its statements module and equal to that module's own;
 - the axioms its value reaches, by walking the terms: only propext,
   Classical.choice and Quot.sound.
 Then it replays every constant outside the base (Cores, Statements, the proof)
@@ -49,7 +56,21 @@ def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
   -- No extensions: loading them would run the imported modules' initializers,
   -- including any the proof file declares. Constants are all the audit needs.
-  let env ← importModules #[{ module := modStr.toName }] {} (trustLevel := 0)
+  -- The statements modules: each statement's root namespace (`Statements.x` → module
+  -- `Statements`). Imported beside the proofs, so a proof library that declares one of
+  -- their constants itself fails here, and alone, as the reference.
+  let mut stmtMods : Array Name := #[]
+  for pair in pairs do
+    if let [_, stmtS] := pair.splitOn "=" then
+      let m := stmtS.toName.getRoot
+      if !stmtMods.contains m then stmtMods := stmtMods.push m
+  let env ← try
+      importModules ((stmtMods ++ #[modStr.toName]).map ({ module := · })) {} (trustLevel := 0)
+    catch e =>
+      IO.println s!"FAIL import: {e}"
+      IO.println "AUDIT FAILED"
+      return 1
+  let ref ← importModules (stmtMods.map ({ module := · })) {} (trustLevel := 0)
   let mut ok := true
   for pair in pairs do
     let [thmS, stmtS] := pair.splitOn "=" | IO.eprintln s!"bad pair {pair}"; return 2
@@ -59,6 +80,18 @@ def main (args : List String) : IO UInt32 := do
     | some (.thmInfo info) =>
       if info.type != .const stmt [] then
         IO.println s!"FAIL {thm}: its type is not the constant {stmt}"
+        ok := false
+      let home := (env.getModuleIdxFor? stmt).map (env.header.moduleNames[·.toNat]!)
+      if home != some stmt.getRoot then
+        IO.println s!"FAIL {stmt}: declared in {home}, not in the module {stmt.getRoot}"
+        ok := false
+      match env.find? stmt, ref.find? stmt with
+      | some (.defnInfo a), some (.defnInfo b) =>
+        if a.type != b.type || a.value != b.value then
+          IO.println s!"FAIL {stmt}: not the statements module's own definition"
+          ok := false
+      | _, _ =>
+        IO.println s!"FAIL {stmt}: not a definition of the statements module"
         ok := false
       let ((), (_, axs)) := (reach env thm).run ({}, {})
       let bad := axs.toList.filter (fun a => !allowed.contains a)

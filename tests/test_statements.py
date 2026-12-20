@@ -112,8 +112,7 @@ def test_every_clause_is_labelled_by_where_it_comes_from():
 
 def test_a_relational_atom_in_requires_is_refused(tmp_path):
     root = tree(tmp_path)
-    edit(root / "proofs/overlay.json",
-         lambda o: o["nodes"]["ComposeDigest"].update(requires=["out.date == in1.date"]))  # fmt: skip
+    _with_requires(root, "out.date == in1.date")
     with pytest.raises(S.StatementError, match="relational atom in `requires`"):
         S.outputs(root)
 
@@ -223,11 +222,42 @@ def misleading_sent_vacuous(tmp_path):
     assert any("exactly one payment" in line for line in S.render_prose(st))
 
 
+def _with_requires(root: Path, *lines: str) -> None:
+    def change(g):
+        node = next(n for n in g["nodes"] if n["name"] == "ComposeDigest")
+        node["requires"] = [*node["requires"], *lines]
+
+    edit(root / "graphs/feed-triage.json", change)
+
+
 def misleading_vacuous_requires(tmp_path):
+    # The graph already requires `len(in1.date) == 10`. Each of these leaves no input.
+    for i, extra in enumerate((
+        ["len(in1.date) == 11"],
+        ["len(in1.date) != 10"],  # the 5.9 adversarial review's case
+        ["len(in1.date) < 0"],
+    )):  # fmt: skip
+        root = tree(tmp_path / str(i))
+        _with_requires(root, *extra)
+        with pytest.raises(S.StatementError, match=r"contradict each other on len\(in1\.date\)"):
+            S.outputs(root)
+    for lines in (
+        ["in0.kept == true", "in0.kept != true"],
+        ["in0.category in ['a', 'b']", "in0.category == 'c'"],
+        ["in0.category in ['a']", "in0.category != 'a'"],
+    ):  # fmt: skip
+        assert S._contradiction([S._atom(x, side="in", join=True) for x in lines]), lines
+    # And what leaves an input is let through.
+    assert not S._contradiction([S._atom(x, side="in", join=True) for x in (
+        "len(in1.date) == 10", "len(in1.date) != 11", "in0.category in ['a', 'b']",
+        "in0.category != 'a'", "in0.kept != false")])  # fmt: skip
+
+
+def test_an_overlay_requires_is_refused(tmp_path):
     root = tree(tmp_path)
     edit(root / "proofs/overlay.json",
-         lambda o: o["nodes"]["ComposeDigest"].update(requires=["len(in1.date) == 11"]))  # fmt: skip
-    with pytest.raises(S.StatementError, match=r"contradict each other on len\(in1\.date\)"):
+         lambda o: o["nodes"]["ComposeDigest"].update(requires=["len(in1.date) == 10"]))  # fmt: skip
+    with pytest.raises(S.StatementError, match="the overlay may not add a `requires`"):
         S.outputs(root)
 
 

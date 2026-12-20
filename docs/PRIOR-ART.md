@@ -587,7 +587,9 @@ to an x86-64 Linux model.
   - it is an unmaintained research preview.
 - *Taken:*
   - one contract shape, `total allows pre run post`;
-  - each generated statement checked equal, by `rfl`, to one written independently;
+  - each generated statement checked equal, by `rfl`, to one written by hand apart
+    from the generator (not before it, and copying the supplements, so it checks the
+    graph's clauses only);
   - a list of statements that mislead, each with a test (`poc/statements.py`'s
     `MISLEADING`);
   - a clean build for every verdict, which found that the gate's sandbox let a proof
@@ -597,7 +599,10 @@ to an x86-64 Linux model.
   - statements are a prover-neutral tree, rendered to Lean as a last step, so an AnTT
     renderer would replace only that step;
   - cores stay plain Rust with host calls behind a trait;
-  - no statement's meaning depends on Aeneas's encoding.
+  - the statements' clauses are a prover-neutral tree; their Lean rendering does
+    depend on Aeneas's encoding (its triple, `ok`, the scalar and `Vec` types, the host
+    as threaded state, an amount as its bit pattern), and a second prover would need
+    its own renderer of those.
 - *What would change the answer:*
   - a wasm target, or a component-model one;
   - host calls quantified over rather than axiomatised;

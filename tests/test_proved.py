@@ -8,6 +8,7 @@ as a trusted-base fault, and the effect log records it so.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import os
 import shutil
@@ -37,7 +38,7 @@ COPIED = (
 
 
 def tree(tmp_path: Path) -> Path:
-    for rel in COPIED:
+    for rel in (*COPIED, *proved.sources(ROOT)):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / rel, tmp_path / rel)
     return tmp_path
@@ -76,7 +77,11 @@ def test_editing_a_proved_contract_fails_until_the_gate_accepts_again(tmp_path):
     assert not any("is not what" in p for p in second)
     assert any("SummariseItem: its statement changed" in p for p in second)
 
-    (root / "proofs/statements.sha256").write_text("re-pinned by hand\n")  # re-pinned
+    pins = root / "proofs/statements.sha256"  # re-pinned: the same files, hashed again
+    pins.write_text("".join(
+        f"{hashlib.sha256((root / 'proofs/lean' / name).read_bytes()).hexdigest()}  {name}\n"
+        for name in (ln.split(None, 1)[1] for ln in pins.read_text().splitlines())
+    ))  # fmt: skip
     third = proved.check_stale(root)
     assert any("SummariseItem: its statement changed" in p for p in third)
     assert any("statements.sha256 changed" in p for p in third)
@@ -208,3 +213,41 @@ def test_the_same_failure_from_a_body_not_proved_is_the_bodys(monkeypatch):
         assert caught.value.blame == contracts.BLAME_IMPLEMENTATION
         failure = run_logged(graph, Tick(), impls=impls)["failure"]
         assert "fault" not in failure
+
+
+def test_a_changed_shipped_body_or_pinned_file_is_stale(tmp_path):
+    """The 5.9 adversarial review: a shipped body, a hand-written host file or the Rust
+    core edited after the gate accepted leaves the receipt saying "proved" of code
+    nobody proved. Each is stale now."""
+    for rel in ("poc/sandbox/rust/lib_update_user_info/src/lib.rs",
+                "poc/sandbox/rust/lib_common/src/lib.rs",
+                "proofs/lean/Hosts.lean", "proofs/cores/src/lib.rs",
+                "proofs/lean/lakefile.toml"):  # fmt: skip
+        root = tree(tmp_path / rel.replace("/", "_"))
+        assert proved.check_stale(root) == []
+        (root / rel).write_text((root / rel).read_text() + "\n// edited\n")
+        assert any(rel in p and "changed since the gate" in p for p in proved.check_stale(root))
+
+
+@pytest.mark.skipif(not sandbox.available(), reason="needs wasmtime (the `poc` group)")
+def test_a_trusted_base_fault_inside_a_sub_graph_is_classed(monkeypatch):
+    """The 5.9 adversarial review checked this in scratch only: SummariseItem runs in
+    the per-item TriageItem child, one level down. A summary past its proved bound
+    there still reaches the effect log as a trusted-base fault, naming the proof."""
+    from poc import runtime
+    from poc.effects import run_logged
+    from poc.feed_values import Tick
+
+    real = runtime._CONFINED["SummariseItem"]
+
+    def planted(*args):
+        return dataclasses.replace(real(*args), summary="x" * 401)
+
+    monkeypatch.setitem(runtime._CONFINED, "SummariseItem", planted)
+    graph = _tick_graph(confined=True)
+    from poc.serve import CONFINED_NODES
+
+    failure = run_logged(graph, Tick(), sandbox=CONFINED_NODES)["failure"]
+    assert failure["fault"] == "trusted-base", failure
+    assert failure["node"] == "SummariseItem"
+    assert failure["proof"] == "Proofs.summarise_item_holds"

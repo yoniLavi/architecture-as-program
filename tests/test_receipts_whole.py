@@ -33,8 +33,11 @@ def test_every_proved_node_names_its_shell_and_an_existing_differential_test():
     extra = json.loads((ROOT / "proofs/receipts.json").read_text())["nodes"]
     assert set(extra) == set(accepted)
     rust = (ROOT / "proofs/cores/tests/differential.rs").read_text()
+    shells = (ROOT / "proofs/cores/tests/shells.rs").read_text()
     for node, e in extra.items():
         assert re.search(rf"^fn {e['differential']}\(\)", rust, re.M), node
+        if "shell_test" in e:
+            assert re.search(rf"^fn {e['shell_test']}\(\)", shells, re.M), node
         assert (ROOT / e["body"] / "src/lib.rs").exists(), node
         assert e["shell"]
 
@@ -46,14 +49,18 @@ def test_a_proved_node_has_every_section():
     proved = [h for h in r["guaranteed"] if h["how"] == receipts.PROVED]
     assert {h["subject"] for h in proved} >= {"kept == true", "len(summary) <= 400"}
     # Each proved clause says where it comes from.
-    assert all(re.search(r"\[(from the graph|from the graph, as overlaid|added at the gate)\]",
+    assert all(re.search(r"\[(from the graph|from the overlay, not the graph|added at the gate)\]",
                          h["detail"]) for h in proved)  # fmt: skip
     # A proved ensures of the graph is still evaluated at run time (D9).
     assert all("still evaluated at run time" in h["detail"]
                for h in proved if h["subject"] == "len(summary) <= 400")  # fmt: skip
     trusted = " ".join(r["trusted"])
-    for named in ("rustc", "wit-bindgen", "Aeneas", "summarise_item_agrees", "shell"):
+    for named in ("rustc", "wit-bindgen", "Aeneas", "summarise_item_agrees", "shell",
+                  "wasmtime", "poc/contracts.py", "Mathlib"):  # fmt: skip
         assert named in trusted
+    # Of the confined component only, and only under its assumptions.
+    assert "confined component only" in r["summary"]
+    assert all(h["label"].endswith("meeting its assumptions") for h in proved)
     assert r["assumed"] and r["holes"] and r["tested"]["differential"]
     text = receipts.render(r)
     for section in ("Guaranteed:", "Trusted:", "Assumed:", "Known holes:", "How it was tested:"):
@@ -107,16 +114,31 @@ def test_each_clause_pairs_prose_and_lean_from_one_tree():
 def test_a_mismatched_pair_is_caught():
     sts = json.loads((ROOT / "proofs/statements.json").read_text())["statements"]
     lean = (ROOT / "proofs/lean/Statements.lean").read_text()
-    entry = json.loads(json.dumps(sts["SummariseItem"]))
-    a, b = entry["clauses"][3], entry["clauses"][4]
-    a["prose"], b["prose"] = b["prose"], a["prose"]  # each clause's Lean, the other's prose
-    assert any("not the statement's prose" in p for p in S.pairs_agree(entry, lean))
-    entry = json.loads(json.dumps(sts["SummariseItem"]))
-    entry["clauses"][3]["lean"] = "out.1.summary.val.length ≤ 401"
-    assert any("Lean not in the definition" in p for p in S.pairs_agree(entry, lean))
-    entry = json.loads(json.dumps(sts["SummariseItem"]))
-    entry["clauses"][3]["prose"] = entry["prose"][3] = "Ensures (from the graph): anything."
-    assert any("prose not in the definition's comment" in p for p in S.pairs_agree(entry, lean))
+
+    def caught(change) -> bool:
+        entry = json.loads(json.dumps(sts["SummariseItem"]))
+        change(entry)
+        return S.pairs_agree(entry, lean) != []
+
+    def swap_prose(e):  # both lists, so the list comparison alone cannot see it
+        a, b = e["clauses"][3], e["clauses"][4]
+        a["prose"], b["prose"] = b["prose"], a["prose"]
+        e["prose"] = [c["prose"] for c in e["clauses"]]
+
+    def swap_lean(e):
+        a, b = e["clauses"][3], e["clauses"][4]
+        a["lean"], b["lean"] = b["lean"], a["lean"]
+
+    def weaken(e):  # `≤ 40` is a substring of `≤ 400`: the first check missed it
+        c = next(c for c in e["clauses"] if "≤ 400" in c["lean"])
+        c["lean"] = c["lean"].replace("≤ 400", "≤ 40")
+
+    def reprose(e):
+        e["clauses"][3]["prose"] = e["prose"][3] = "Ensures (from the graph): anything."
+
+    for change in (swap_prose, swap_lean, weaken, reprose):
+        assert caught(change), change.__name__
+    assert not caught(lambda e: None)
 
 
 def test_a_partial_statement_says_partial(tmp_path, monkeypatch):
@@ -147,7 +169,7 @@ def test_the_build_prints_every_proved_nodes_assumptions():
     sts = json.loads((ROOT / "proofs/statements.json").read_text())["statements"]
     for node in sts:
         assert f"{node} (total," in text
-    assert "the prompt fits in memory" in text
+    assert "running out of memory is not modelled" in text
     assert "check-proofs:\n\t@$(PY) -m poc.proved check" in (ROOT / "Makefile").read_text()
 
 
@@ -164,6 +186,8 @@ def test_a_money_writers_provenance_reads_as_given_not_held_included():
     r = receipts.receipt(g, "Pay", held)
     # Pay uses the library's SendMoney: its statement is proved.
     assert r["proof"]["theorem"] == "Proofs.send_money_holds"
+    # A writer's shell is tested on JSON as well as the core on values.
+    assert "send_money_shell_agrees" in " ".join(r["trusted"])
     prov = [h for h in r["guaranteed"] if h["kind"] == receipts.PROVENANCE]
     assert prov == [h.as_dict() for h in held if h.node == "Pay"]
     amount = next(h for h in prov if h["subject"] == "amount")

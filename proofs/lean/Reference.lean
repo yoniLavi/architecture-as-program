@@ -1,12 +1,15 @@
 /-
 The statements as expected, written by hand from the graph, the overlay and the
-supplement (weave P1.2, design D21), **independently of the generator**
-(`poc/statements.py`), before it was written. `Agree.lean` proves each generated
-statement equal to its reference by `rfl`, so a generator that drops, weakens or
-reorders a clause fails the build of `make proofs`.
+supplement (weave P1.2, design D21), apart from the generator (`poc/statements.py`).
+`Agree.lean` proves each generated statement equal to its reference by `rfl`, so a
+generator that drops, weakens or reorders a clause fails the build of `make proofs`.
 
-Their independence is limited: the same author wrote the generator, and could make one
-mistake twice. A reader checking what a statement says can write their own copy here.
+Their independence is limited (the 5.9 adversarial review): the same author wrote the
+generator and could make one mistake twice; the first two were committed with it, the
+other seven written after it existed; and each supplement is copied from
+`nodes.json`, so for a node stated mostly at the gate (DropSeen, UpdateUserInfo,
+Extract) the check adds little. A reader checking what a statement says can write
+their own copy here.
 -/
 import Hosts
 

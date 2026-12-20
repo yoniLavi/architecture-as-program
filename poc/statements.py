@@ -13,8 +13,8 @@ the core *returns* (no panic, overflow or divergence) and the `allows` and `ensu
 clauses hold of what it returned and what it asked of its host. Its parts:
 
 - **assumed**: what is assumed of the host and the machine (its calls return; the
-  prompt fits in memory). Written with the renderer's binding; never from the graph.
-- **pre**: the node's `requires`, from the graph and the overlay.
+  prompt's length fits a machine word). Written with the renderer's binding; never from the graph.
+- **pre**: the node's `requires`, from the graph only (the overlay may not add one).
 - **allows**: the capability clause, as the hosts the statement quantifies over (one
   per granted kind, checked against the binding), and each `Calls` budget.
 - **post**: the node's `ensures`, from the graph and then the overlay, relational atoms
@@ -57,7 +57,11 @@ JSON_OUT = ROOT / "proofs" / "statements.json"
 
 # Where a clause comes from: what the receipt says of it (5.1).
 FROM_GRAPH = "from the graph"
-AS_OVERLAID = "from the graph, as overlaid"
+# A line or budget the overlay adds: not in the graph, and never checked at run time
+# (the runtime does not read the overlay). Labelled apart so a reader cannot take it for
+# the graph's own (the 5.9 adversarial review: a budget such as `Calls<'1'>` is not in
+# the graph at all).
+AS_OVERLAID = "from the overlay, not the graph"
 AT_GATE = "added at the gate"
 ASSUMED = "stated at the gate"
 # The parts of `total allows pre run post`, in the order they are rendered.
@@ -171,18 +175,40 @@ def _atom(text: str, *, side: str, join: bool) -> tuple:
 
 
 def _contradiction(atoms: list[tuple]) -> str | None:
-    """Two `requires` on one length or number that no input meets: the statement would
-    then hold of every body (MISLEADING's `vacuous-requires`)."""
+    """`requires` on one length, integer or bool that no input meets: the statement
+    would then hold of every body (MISLEADING's `vacuous-requires`). Integers and
+    lengths take ==, !=, <, <=, >, >=; bools take == and !=; any literal, == and != and
+    `in` (the 5.9 adversarial review: `len(x) == 10` beside `len(x) != 10` was let
+    through)."""
     bounds: dict[str, list[float]] = {}
+    excluded: dict[str, set] = {}
+    bools: dict[str, set] = {}
+    # Any literal: the values a path may take (None: unrestricted), and those it may not.
+    allowed: dict[str, set | None] = {}
     for a in atoms:
+        if a[0] == "in" or (a[0] == "cmp" and a[2] in ("==", "!=")):
+            vals = {repr(v) for v in a[2]} if a[0] == "in" else {repr(a[3])}
+            if a[0] == "cmp" and a[2] == "!=":
+                excluded.setdefault(f"={a[1]}", set()).update(vals)
+            else:
+                was = allowed.get(a[1])
+                allowed[a[1]] = vals if was is None else was & vals
+        if a[0] == "cmp" and isinstance(a[3], bool) and a[2] in ("==", "!="):
+            can = bools.setdefault(a[1], {True, False})
+            can &= {a[3]} if a[2] == "==" else {not a[3]}
+            continue
         if a[0] == "len" or (
             a[0] == "cmp" and isinstance(a[3], int) and not isinstance(a[3], bool)
         ):
             key = f"len({a[1]})" if a[0] == "len" else a[1]
             lo, hi = bounds.setdefault(key, [float("-inf"), float("inf")])
+            if a[0] == "len":
+                lo = max(lo, 0)
             op, n = a[2], a[3]
             if op == "==":
                 lo, hi = max(lo, n), min(hi, n)
+            elif op == "!=":
+                excluded.setdefault(key, set()).add(n)
             elif op == ">=":
                 lo = max(lo, n)
             elif op == ">":
@@ -192,8 +218,19 @@ def _contradiction(atoms: list[tuple]) -> str | None:
             elif op == "<":
                 hi = min(hi, n - 1)
             bounds[key] = [lo, hi]
-            if lo > hi:
+    for key, (lo, hi) in bounds.items():
+        if lo > hi:
+            return key
+        if hi - lo < 1_000_000:  # a finite range: is every value in it excluded?
+            gone = {n for n in excluded.get(key, ()) if lo <= n <= hi}
+            if len(gone) == hi - lo + 1:
                 return key
+    for key, ok in bools.items():
+        if not ok:
+            return key
+    for key, vals in allowed.items():
+        if vals is not None and not (vals - excluded.get(f"={key}", set())):
+            return key
     return None
 
 
@@ -245,7 +282,13 @@ def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Stateme
         st.clauses.append(Clause("assumed", ASSUMED, a["prose"], ("lean", a["lean"])))
 
     pre: list[tuple] = []
-    for origin, lines in ((FROM_GRAPH, src["requires"]), (AS_OVERLAID, spec.get("requires", []))):
+    if spec.get("requires"):
+        # The runtime never reads the overlay, so an overlay `requires` would be assumed
+        # by the proof and checked by nothing: an input outside it would then fail a
+        # proved `ensures` and be classed a trusted-base fault (the 5.9 adversarial
+        # review). A precondition belongs in the graph, where the runtime checks it.
+        raise StatementError(f"{name}: the overlay may not add a `requires`; put it in the graph")
+    for origin, lines in ((FROM_GRAPH, src["requires"]),):
         for line in lines:
             atom = _atom(line, side="in", join=join)
             if atom[0] == "eq":
@@ -435,8 +478,14 @@ def _prose_atom(c: Clause) -> str:
         return f"for every {a[1]} host{scope}, whatever it answers"
     if form == "tools":
         named = " or ".join(f"`{t}`" for t in a[2])
-        return (f"for every {a[1]} host, whatever it answers, the body acts only on tool "
-                f"calls naming {named}, and refuses any other")  # fmt: skip
+        # What the binding's template states, and no more: a lookup follows only a model
+        # call naming a listed tool, with that call's query, and a refusal names an
+        # unlisted tool. Not that every unlisted call is refused: a body that ignored
+        # one would meet it too (the 5.9 adversarial review; "refuses any other" was
+        # the prose's, not the statement's).
+        return (f"for every {a[1]} host, whatever it answers, it looks up only for a call "
+                f"naming {named}, with that call's query, and any tool it refuses is "
+                f"unlisted")  # fmt: skip
     if form == "mode":
         return (f"for every {a[1]} host offering only `{a[3]}` (by its interface), whatever "
                 f"it answers; the instance, `'{a[2]}'`, is the shell's to route, and is not "
@@ -507,7 +556,7 @@ MISLEADING: tuple[tuple[str, str, str], ...] = (
         "overlay-unchecked",
         "an overlay line is stated and proved, but not checked at run "
         "time, since the runtime never reads the overlay",
-        "labelled 'as overlaid', apart from the graph's own lines",
+        "labelled 'from the overlay, not the graph', apart from the graph's own lines",
     ),
     (
         "len-code-points",
@@ -566,23 +615,42 @@ def as_json(statements: list[Statement], binding: dict) -> dict:
 
 
 def pairs_agree(entry: dict, lean_text: str) -> list[str]:
-    """Where a statement's recorded prose and Lean disagree with each other or with the
-    rendered definition: one prose line per clause, in the definition's own doc comment,
-    and each clause's Lean inside the definition."""
-    problems = []
-    start = lean_text.find(f"def {entry['definition'].removeprefix('Statements.')} : Prop")
+    """Whether a statement's recorded clauses rebuild its Lean definition exactly: each
+    clause's prose, in order, is the definition's comment, and each clause's Lean, in
+    its place, is the definition's hypotheses and conclusion. Positional, not a
+    substring search (the 5.9 adversarial review: swapping two clauses' prose, or
+    writing `≤ 40` for `≤ 400`, passed the first version)."""
+    name = entry["definition"].removeprefix("Statements.")
+    start = lean_text.find(f"def {name} : Prop :=")
     if start < 0:
         return [f"{entry['definition']} is not in the Lean"]
     doc_start = lean_text.rfind("/--", 0, start)
-    body = lean_text[start : lean_text.find("\n\n", start) % (len(lean_text) + 1)]
-    doc = lean_text[doc_start:start]
+    end = lean_text.find("\n\n", start)
+    actual = lean_text[doc_start : end if end >= 0 else len(lean_text)].rstrip()
+    problems = []
     if [c["prose"] for c in entry["clauses"]] != entry["prose"]:
         problems.append("the clauses' prose is not the statement's prose")
-    for c in entry["clauses"]:
-        if c["prose"] not in doc:
-            problems.append(f"prose not in the definition's comment: {c['prose']!r}")
-        if c["lean"] and c["lean"] not in body:
-            problems.append(f"Lean not in the definition: {c['lean']!r}")
+    head = re.match(r"/-- \*\*(.+?)\.\*\*\n", actual)
+    binders = re.search(r"\n  ∀ (.*?),\n    ", actual, re.S)
+    total = re.search(r"\n    (.*) ⦃ out =>\n", actual)
+    partial = re.search(r"\n    ∀ out, (.*) = ok out →\n", actual)
+    run = total or partial
+    if not (head and binders and run):
+        return [*problems, f"{entry['definition']} is not in the generated form"]
+    by_part = {p: [c for c in entry["clauses"] if c["part"] == p] for p in PARTS}
+    hyps = [c["lean"] for p in ("assumed", "pre") for c in by_part[p]]
+    post = [c["lean"] for p in ("allows", "post", "supplement") for c in by_part[p]]
+    post = [x for x in post if x] or ["True"]
+    doc = "\n".join(f"- {c['prose']}" for p in PARTS for c in by_part[p])
+    lines = [f"/-- **{head.group(1)}.**\n{doc} -/", f"def {name} : Prop :=",
+             f"  ∀ {binders.group(1)},"]  # fmt: skip
+    lines += [f"    {h} →" for h in hyps]
+    if total:
+        lines += [f"    {run.group(1)} ⦃ out =>", "      " + " ∧\n      ".join(post) + " ⦄"]
+    else:
+        lines += [f"    ∀ out, {run.group(1)} = ok out →", "      " + " ∧\n      ".join(post)]
+    if "\n".join(lines) != actual:
+        problems.append(f"{entry['definition']}: its clauses do not rebuild its definition")
     return problems
 
 

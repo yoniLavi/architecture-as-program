@@ -43,7 +43,10 @@ UNHELD = "unheld"
 HOW = (PROVED, CHECKED, ENFORCED, UNHELD)
 
 LABELS = {
-    PROVED: "proved for every input",
+    # Of the core, on the confined tier, for every input that meets the statement's
+    # `requires` and assumptions (the 5.9 adversarial review: "for every input" read as
+    # unconditional, and as true of the host tier's Python body too).
+    PROVED: "proved of the core, for every input meeting its assumptions",
     CHECKED: "checked over generated inputs",
     ENFORCED: "enforced at run time only",
     UNHELD: "not held",
@@ -167,19 +170,28 @@ NO_PROOF = (
     "run time only, and its authority at the crossing"
 )
 
-# The trusted base of every proof (D3), in the order a reader should doubt it.
+# The trusted base of every proof (D3), in the order a reader should doubt it. Extended
+# by the 5.9 adversarial review (wasmtime, the host adapters, the contract checker,
+# Aeneas's library and Mathlib were missing).
 TRUSTED_BASE = (
     "the shell around the core, unproved: {shell}",
-    "the differential test `{differential}` (proofs/cores/tests/differential.rs), the "
-    "only link from the proved core to the shipped body ({body}), over the inputs it "
-    "generates and no others",
+    "the link from the proved core to the shipped body ({body}): {link}, over the "
+    "inputs it generates and no others",
     "Charon and Aeneas, which translate the Rust core to Lean (proofs/translate.sh)",
     "rustc and wit-bindgen, which compile the shipped body: the proof is about the Rust "
     "source, not the wasm that runs",
+    "wasmtime, which runs the component, and the runtime's host adapters, which lift "
+    "and lower its WIT values (poc/sandbox/host.py)",
+    "the runtime's contract checker (poc/contracts.py): a proved `ensures` it reports "
+    "failed is classed a trusted-base fault, so its own error lands here too",
     "the Lean kernel, and Lean's three standard axioms (propext, Classical.choice, "
     "Quot.sound), the only ones the gate's audit accepts",
+    "Aeneas's Lean library and Mathlib, compiled: the gate pins their sources' hashes "
+    "(proofs/lean/deps.sha256) but does not replay them in the kernel; it replays the "
+    "translated cores, the statements and the proofs",
     "the proof gate (proofs/gate/check.sh): its sandbox, its scan for forbidden "
-    "constructs, its hash pins, and its kernel replay",
+    "constructs, its hash pins (the statements, the hosts, the translated cores, the "
+    "lakefile, manifest and toolchain), and its kernel replay",
 )
 
 
@@ -273,6 +285,8 @@ def receipt(graph: dict, node_name: str, provenance_held: list[Held] = ()) -> di
                 else "the core returns, and the clauses below hold"
             )
             + f", for every host it is given{' (as ' + key + ')' if key != node_name else ''}"
+            + "; of the confined component only: on the host tier its Python body runs, "
+            "and nothing about that body is proved"
         )
         for c in st["clauses"]:
             if c["part"] in ("assumed", "pre"):
@@ -285,13 +299,20 @@ def receipt(graph: dict, node_name: str, provenance_held: list[Held] = ()) -> di
                 detail += "; still evaluated at run time (D9)"
             held.append(Held(node_name, _kind_of_clause(c), c["source"], PROVED, theorem, detail))
         out["assumed"] = [c["prose"] for c in st["clauses"] if c["part"] in ("assumed", "pre")]
-        out["trusted"] = [t.format(**extra) for t in TRUSTED_BASE]
+        link = f"the differential test `{extra['differential']}` (differential.rs)"
+        if extra.get("shell_test"):
+            link += f", and `{extra['shell_test']}` (shells.rs) for the shell's parsing"
+        out["trusted"] = [t.format(link=link, **extra) for t in TRUSTED_BASE]
         out["holes"] = _holes(st["clauses"], "library" in accepted["source"])
         out["tested"] = {
             "gate": f"accepted (proofs/accepted.json), {theorem} checked in the kernel",
-            "differential": f"{extra['differential']}, on 5,000 generated inputs",
-            "statement": "equal by rfl to an independently written reference "
-                         "(proofs/lean/Agree.lean)",
+            "differential": f"{extra['differential']}, on 5,000 generated inputs"
+            + (f"; {extra['shell_test']}, the shipped shell on 5,000 generated JSON inputs"
+               if extra.get("shell_test") else ""),
+            "statement": "equal by rfl to a hand-written reference (proofs/lean/Agree.lean), "
+                         "written apart from the generator but not before it, and with each "
+                         "supplement copied, so it checks the graph's clauses, not the "
+                         "gate's",
         }  # fmt: skip
     for kind in ("requires", "ensures"):
         for line in node.get(kind, []):
