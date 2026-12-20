@@ -597,16 +597,31 @@ to an x86-64 Linux model.
   - receipts shaped as a threat model (task 5.1).
 - *Kept open*, because the author may adopt it once it matures:
   - statements are a prover-neutral tree, rendered to Lean as a last step, so an AnTT
-    renderer would replace only that step;
-  - cores stay plain Rust with host calls behind a trait;
-  - the statements' clauses are a prover-neutral tree; their Lean rendering does
-    depend on Aeneas's encoding (its triple, `ok`, the scalar and `Vec` types, the host
-    as threaded state, an amount as its bit pattern), and a second prover would need
-    its own renderer of those.
+    renderer would replace only that step. The Lean rendering does depend on Aeneas's
+    encoding (its triple, `ok`, the scalar and `Vec` types, the host as threaded
+    state, an amount as its bit pattern), and a second prover would need its own
+    renderer of those;
+  - cores stay plain Rust with host calls behind a trait.
 - *What would change the answer:*
   - a wasm target, or a component-model one;
   - host calls quantified over rather than axiomatised;
   - a maintained release.
+
+**Blood** (blood-lang.org, by Anomaly; last seen 15 December 2026, pre-release, compiler
+not public; task 6.3, from `try-agent-language-experiments` 1.1–1.2). Typed effects
+declare which services a function uses (`save_note needs { Fs, Clock }`), and an
+undeclared effect is a compile error. That is our `with` clause at function scope,
+enforced by its own compiler rather than checked against the built component.
+- *Not pursued; superseded by Rattle for this programme* (the author, 20 December
+  2026). Blood was watched for two things:
+  - as convergence evidence: Rattle's `allows` clause states what a function may touch,
+    as `needs` does, and adds contracts proved in its own prover;
+  - as a second source language for the gate: it would have needed wasm components,
+    and Rattle's entry above already names a wasm or component target as what would
+    change the answer.
+- *Not re-checked since 15 December 2026.* Nothing here says whether its compiler has
+  shipped. If it ships with a component target before Rattle has one, it becomes the
+  second-language candidate again.
 
 ## Open verification debts
 

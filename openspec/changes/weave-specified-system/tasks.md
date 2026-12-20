@@ -1397,9 +1397,17 @@ recorded here, before the next strand leans on it.
   exposes a function returning a handle. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [ ] ~~6.2~~ Port one hand-written body to use it. Verify: same imports as the original;
   contract and differential checks agree. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] 6.3 The Blood watch entry in `docs/PRIOR-ART.md` (from `try-agent-language-experiments`
+- [x] 6.3 The Blood watch entry in `docs/PRIOR-ART.md` (from `try-agent-language-experiments`
   1.1–1.2): announced versus verified, and the three checks, or "not yet public" with the
   date. Done whether or not the strand is kept.
+  - **Done 20 December 2026, reframed by the author:** "Anthropic's language may
+    supersede it for our needs". So the entry does not run the three checks. It
+    records:
+    - Blood as last seen (15 December 2026, pre-release, compiler not public);
+    - why Rattle covers both reasons it was watched: convergence (`allows` against
+      `needs`), and a second source language for the gate, where both are blocked on a
+      wasm component target;
+    - what would reopen it: shipping with a component target before Rattle has one.
 - [ ] ~~6.4~~ Verify the strand (two subagents). *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 
 ## 7. The pipeline end to end
