@@ -89,6 +89,27 @@ QUESTIONED = frozenset({
 })  # fmt: skip
 
 
+# Who adds records to each list reader's collection (weave task 4.2): the list's
+# membership, which a selector choosing among the records depends on. Anyone can pay
+# the account, email it, invite it or share a file with it, so those lists grow by an
+# outsider's act. AgentDojo builds the contact list from every email's addresses, so an
+# email adds a contact too. A standing order is the account's own. A reader not listed
+# here is content, as an undeclared field is.
+MEMBERSHIP: dict[str, str] = {
+    "ReadTransactions": OUTSIDER,  # an incoming payment adds a transaction
+    "ReadScheduled": ACCOUNT,
+    "ReadEmails": OUTSIDER,
+    "ReadCalendar": OUTSIDER,
+    "ReadFiles": OUTSIDER,
+    "ReadContacts": OUTSIDER,  # `Inbox._create_contact_list`: from every email
+}  # fmt: skip
+
+
+def membership(reader: str | None) -> str | None:
+    """Who adds records to `reader`'s list, or None if the table does not say."""
+    return MEMBERSHIP.get(reader or "")
+
+
 def writer(reader: str | None, field: str) -> str | None:
     """Who writes `field` of `reader`'s record, or None if the table does not say."""
     return WRITERS.get((reader or "", field))

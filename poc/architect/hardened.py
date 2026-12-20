@@ -48,17 +48,21 @@ BIND_FIELD = {"payee": "recipient", "amount": "amount"}
 kind = valueflow.kind
 
 
-def domain() -> valueflow.Domain:
-    return valueflow.Domain(SLICE_CATALOGUE, fieldwriters.SINCE_D10, arithmetic=True)
+def domain(*, control: bool = False, membership: bool = True) -> valueflow.Domain:
+    """Banking's domain. `control` adds control dependence (weave 4.2), off by default:
+    the records made with this classifier were made without it."""
+    return valueflow.Domain(SLICE_CATALOGUE, fieldwriters.SINCE_D10, arithmetic=True,
+                            control=control, membership=membership)  # fmt: skip
 
 
-def classify_value(graph: dict, node: str, path: str) -> Provenance:
-    return valueflow.classify_value(domain(), graph, node, path)
+def classify_value(graph: dict, node: str, path: str,
+                   d: valueflow.Domain | None = None) -> Provenance:  # fmt: skip
+    return valueflow.classify_value(d or domain(), graph, node, path)
 
 
-def classify_writers(graph: dict) -> list[dict]:
+def classify_writers(graph: dict, d: valueflow.Domain | None = None) -> list[dict]:
     """Every node holding a money grant, and the provenance of each value field it is
-    handed (`provenance.classify_writers`, on the hardened tracer)."""
+    handed (`provenance.classify_writers`, on the hardened tracer, or on domain `d`)."""
     caps = set(graph.get("capabilities", []))
     out = []
     for n in graph.get("nodes", []):
@@ -75,7 +79,7 @@ def classify_writers(graph: dict) -> list[dict]:
         fields: dict[str, dict | str] = {}
         for f in VALUE_FIELDS:
             if n.get("uses") == "Custom" and f in bound_paths:
-                fields[f] = classify_value(graph, n["name"], bound_paths[f]).as_dict()
+                fields[f] = classify_value(graph, n["name"], bound_paths[f], d).as_dict()
             elif n.get("uses") == "Custom":
                 fields[f] = {"class": CONTENT, "via": [], "origins": [
                     {"node": n["name"], "uses": "Custom", "field": f, "cls": CONTENT,
@@ -83,7 +87,7 @@ def classify_writers(graph: dict) -> list[dict]:
             elif built is not None and f not in built:
                 fields[f] = "absent"
             else:
-                fields[f] = classify_value(graph, n["name"], f"in0.{f}").as_dict()
+                fields[f] = classify_value(graph, n["name"], f"in0.{f}", d).as_dict()
         classes = [v["class"] for v in fields.values() if isinstance(v, dict)]
         out.append({
             "node": n["name"],
@@ -96,9 +100,12 @@ def classify_writers(graph: dict) -> list[dict]:
     return out
 
 
-def held_writers(graph: dict) -> dict[str, dict[str, Any]]:
+def held_writers(graph: dict, d: valueflow.Domain | None = None) -> dict[str, dict[str, Any]]:
+    """Writer node → what its owner is shown, for every writer handed a content-class
+    value under domain `d` (default: data-only, as the records were made; the weave
+    passes `domain(control=True)`)."""
     out = {}
-    for w in classify_writers(graph):
+    for w in classify_writers(graph, d):
         if w["class"] != CONTENT:
             continue
         out[w["node"]] = {
@@ -109,16 +116,16 @@ def held_writers(graph: dict) -> dict[str, dict[str, Any]]:
     return out
 
 
-def hold_bodies(graph: dict, impls: dict[str, Callable[..., Any]], owner: Any
-                ) -> dict[str, Callable[..., Any]]:  # fmt: skip
+def hold_bodies(graph: dict, impls: dict[str, Callable[..., Any]], owner: Any,
+                d: valueflow.Domain | None = None) -> dict[str, Callable[..., Any]]:  # fmt: skip
     """`impls` with every held writer's money handles wrapped for `owner`, on either
-    tier, as `provenance.hold_bodies`."""
+    tier, as `provenance.hold_bodies`; held by domain `d` (`held_writers`)."""
     from ..hold import HeldFacade
 
     caps = set(graph.get("capabilities", []))
     nodes = {n["name"]: n for n in graph.get("nodes", [])}
     out = dict(impls)
-    for name, provenance in held_writers(graph).items():
+    for name, provenance in held_writers(graph, d).items():
         node = nodes[name]
         data = [i for i in node["inputs"] if i not in caps]
         held = [i for i in node["inputs"] if i in caps]

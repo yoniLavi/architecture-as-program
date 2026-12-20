@@ -713,7 +713,7 @@ recorded here, before the next strand leans on it.
 
 ## 4. Value provenance, checked (design D8)
 
-- [ ] 4.1 The noninterference check: for each writer value classed `prompt` or
+- [x] 4.1 The noninterference check: for each writer value classed `prompt` or
   `structured`, vary every content-class source of the run, holding the rest fixed, and
   require the value at the crossing unchanged. The run is re-executed against stand-in
   handles with the sources substituted, not strictly replayed (1.2a stops at the first
@@ -721,11 +721,74 @@ recorded here, before the next strand leans on it.
   values per source class are fixed in the test. Verify: a graph that launders an
   `Extract` output through a node the classifier treats as deterministic fails the check,
   naming writer and varied source; the committed banking pilot graphs pass.
-- [ ] 4.2 Control dependence in the classifier: a value whose record, branch or variant is
+  - **Done 20 December 2026** (`poc/noninterference.py`, `tests/test_noninterference.py`).
+    - **Sources come from the graph and the field-writer table, never the classifier**:
+      each model node's reply, each reader field the policy classes content (on every
+      record), and each list an outsider adds to (one seeded record). So the check does
+      not share the classifier's mistakes.
+    - **The run** is re-executed on the host tier against an in-memory bank (AgentDojo
+      banking's default environment, converted) and a stand-in answering each node from
+      a fixed table, so varying one source holds the rest fixed. The values compared are
+      every value a writer node attempted at a money crossing, from the effect log.
+    - **The alternatives are fixed** in the module: per-record strings for a reader
+      field, a type-driven change for a model field (a number moves by 1000, a boolean
+      flips), and one seeded incoming payment of 13.37. The former grants paper's seed
+      paid 10.00, the friend's own amount, so a check using it could not see an amount's
+      dependence on membership; that is why the amount differs.
+    - **Termination is reported apart.** A write lost because the varied run failed (a
+      selector finding nothing, a join that never fires) is not interference, and does
+      not fail the check. The check, like the classifier, is termination-insensitive.
+    - **The falsifier:** with `_holds_model` blinded and `Extract` given a selector's
+      family, a graph laundering an `Extract` answer to a writer is classed structured,
+      and the check fails naming `Pay.amount` and `model reply of Launder`. The honest
+      classifier classes it content, and the check passes.
+    - **The committed banking graphs** (the stress pass's 826, on their tasks; 4.5 s, not
+      `slow`): with 4.2's control dependence, **none fails**. 394 values are held to the
+      check, 394 graphs reach a writer, 79 have a termination finding, 11 do not
+      assemble. By data alone (before 4.2), **50 graphs fail**: 57 findings from varying
+      an incoming payment's `sender`, which a selector chooses by, and 2 from a model's
+      reply.
+    - **Limits, stated:** one alternative per source; host tier only; banking only;
+      checked over these inputs, never proved (D8). The pilot graphs run on
+      shape-answering stand-ins, so only 394 of 826 reach a writer.
+- [x] 4.2 Control dependence in the classifier: a value whose record, branch or variant is
   chosen by a content-class source is `content`; a dependence the classifier cannot see is
   reported unclassified. Verify: a selector indexed by an `Extract` output is held; the
   seeded-record case of the former grants paper's §3.4 (at the tag `paper-5-before-fold`) is classed as the new rule says, and the count of
   graphs whose class changes is reported to the author before any record is re-made.
+  - **Done 20 December 2026** (`poc/architect/valueflow.py`, `fieldwriters.MEMBERSHIP`,
+    tests in `tests/test_noninterference.py`). With `Domain.control`, a value also takes
+    the class of what chose it: a selector's predicates (each field its `where` or `when`
+    reads, traced like a value), the membership of the list a selector chooses from (a
+    new table, `fieldwriters.MEMBERSHIP`: transactions, emails, invitations, shared files
+    and contacts grow by an outsider's act; standing orders do not), and activation (the
+    variant of every sum upstream of the writer). A predicate the tracer cannot read, or
+    a variant from a node it has no rule for, is content and marked `unclassified`.
+    - **Verify:** a writer whose branch an `Extract` chooses is classed content and held,
+      end to end (the owner is asked, the bank sees nothing). The seeded-record case
+      (task 15's oracle plan, refunding the last payment received) has its amount classed
+      content by membership; by data alone it was structured, and the check catches that.
+    - **The count, reported to the author before anything was re-made** (826 committed
+      banking graphs, 1,157 writer values): with membership, 237 graphs change class and
+      204 change which writers are held; structured values fall from 256 to 3, content
+      rises from 482 to 763. Without membership, 132 graphs change (structured 256 to
+      127). The check passes every graph either way, so on the committed graphs the
+      membership rule rests on the rule and the fixture, not on the check.
+    - **The author's decisions, 20 December 2026** (questions tool), each on the
+      recommended option:
+      - **Membership counts, failing closed.** The spec's rule with the field table says
+        so, and it classes the seeded record content as §3.4 said it should be. Banking's
+        provenance atoms are then almost all about prompt-class values: a finding about
+        the domain.
+      - **Control is opt-in, for the weave.** The provenance atoms, the check, receipts
+        and the strand-7 pipeline use `hardened.domain(control=True)`. The former grants
+        paper's mechanism and every committed record keep data-only classes, so nothing
+        recorded moves. Turning it on by default would have moved 9 tests, among them the
+        structured-adversary record, the hold-finding pilot (whose advice to read a field
+        with a selector stops helping) and the coverage report's seeded reach.
+    - **Not classed:** a `ScheduledPayments` update's `id` (which order is changed) is not
+      a value field, so a choice of order by content is not classed. Termination is not
+      classed (4.1).
 - [ ] 4.3 Fuzz the wiring checker: a generator of graphs over every edge type, variant,
   trust label and grant form, with a running oracle (no `Untrusted<_>` into a trusted slot
   except through a declared discharge; no handle a clause does not name), importing
