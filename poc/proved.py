@@ -163,7 +163,16 @@ def main(argv: list[str]) -> int:
         problems = check_stale()
         for p in problems:
             print(f"STALE PROOF: {p}")
-        return 1 if problems else 0
+        if problems:
+            return 1
+        # Each proved node's assumptions, in a file the build prints (D21).
+        from . import receipts
+
+        out = ROOT / "dist" / "proofs" / "assumptions.txt"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(receipts.assumptions())
+        print(f"{out.relative_to(ROOT)}:\n{out.read_text()}", end="")
+        return 0
     print("usage: python -m poc.proved record|check", file=sys.stderr)
     return 2
 

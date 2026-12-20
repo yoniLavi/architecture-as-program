@@ -1047,7 +1047,7 @@ recorded here, before the next strand leans on it.
 - [ ] ~~P2.3~~ Call bounds: the proved bound narrows the node's `Calls` budget (needs
   `add-resource-budgets`, now strand 2). Verify: a test that a declared budget larger than the proved
   bound is narrowed, and a smaller one is kept. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] 5.1 Receipts: per node, its generated statements, what is proven, what is checked,
+- [x] 5.1 Receipts: per node, its generated statements, what is proven, what is checked,
   and what is assumed (the trusted base named in the claim, `rustc` and `wit-bindgen`
   included, and any unproved shell), rendered from the gate's audit. Verify: a node with
   no proof has a receipt that says so, and the inspector can show it; each statement's
@@ -1058,6 +1058,43 @@ recorded here, before the next strand leans on it.
   holes and how it was tested, and each clause says whether it is from the graph or
   added at the gate; each proved node's assumptions are written to a file the build
   prints.)*
+  - **Done 20 December 2026** (`poc/receipts.py`'s `receipt` and `render`,
+    `proofs/receipts.json`, `tests/test_receipts_whole.py`).
+    - **What a receipt holds.** Per graph node, in the threat model's sections:
+      guaranteed, trusted, assumed, known holes, how it was tested.
+      - *Guaranteed:* each property says proved, checked, enforced or not held, with
+        where its clause comes from.
+      - *Trusted:* the node's shell, its differential test, Charon and Aeneas,
+        `rustc` and `wit-bindgen`, the Lean kernel and its three axioms, and the gate.
+      - *Assumed:* the statement's assumptions and `requires`.
+      - *Known holes:* the entries of `MISLEADING` that bear on the statement.
+      - *How it was tested:* the gate's acceptance, the differential test, and the
+        `rfl` check.
+    - **Which statement applies.** A graph node is matched to its proof by graph and
+      name. A library node is matched by the entry it uses, so an architect graph's
+      `Pay` (SendMoney) gets SendMoney's proof.
+    - **What is enforced as well as proved.** A proved `ensures` of the graph is
+      labelled proved and "still evaluated at run time" (D9). An unproved contract is
+      "enforced at run time only". A node with no proof says so, and its authority is
+      enforced at the crossing.
+    - **Prose and Lean from one tree.** `statements.json` now records each clause's
+      prose and Lean together. `statements.pairs_agree` holds them to each other and to
+      the definition. A test swaps two clauses' prose, alters a Lean fragment and
+      alters a prose line, and each is caught.
+    - **Partial correctness.** The generator renders a binding marked `partial` as
+      `∀ out, run = ok out → …`, with no triple. The receipt's summary and every proved
+      entry then say "partial: if the core returns" (tested in a scratch tree). Every
+      committed statement is total.
+    - **Provenance.** A money writer's provenance entries are shown exactly as
+      `receipts.provenance` gives them, "not held" included (tested on the 4.4 graph
+      whose writer is never reached).
+    - **The build prints the assumptions.** `make check-proofs`, part of `make build`,
+      writes every proved node's assumptions to `dist/proofs/assumptions.txt` and
+      prints the file.
+    - **The inspector:** its execution API serves a node's receipt as JSON with the
+      rendered text (`GET /api/graphs/<graph>/receipts/<node>`, tested over HTTP for a
+      proved node, an unproved one and an unknown one). **No UI panel renders it yet**:
+      the inspector can serve it, not yet show it on screen.
 - [x] 5.2 The banking library's writers (design D11), and any further nodes task 0.2
   names, split and proved as P2.1–P2.2, their statements generated with the relational
   atom; `Extract` gets a call bound and an output shape only. Verify: as P2.1–P2.2.

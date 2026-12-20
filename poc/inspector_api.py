@@ -114,6 +114,20 @@ def graph_file(stem: str) -> bytes:
     return path.read_bytes()
 
 
+def node_receipt(stem: str, node: str) -> tuple[int, dict]:
+    """A node's receipt (weave 5.1): what is proved, checked and enforced of it, what
+    is trusted and assumed, its known holes and how it was tested. A node with no proof
+    gets a receipt that says so."""
+    from . import receipts
+
+    graph = json.loads(graph_file(stem))
+    try:
+        r = receipts.receipt(graph, node)
+    except receipts.ReceiptError as e:
+        raise ApiError(404, str(e)) from e
+    return 200, {**r, "text": receipts.render(r)}
+
+
 def corpus_index() -> tuple[int, dict]:
     """The evaluation corpus, as runnable cases. The same `Case` records the
     harness pins, so what the UI offers and what the build guards cannot diverge."""
@@ -446,6 +460,8 @@ class InspectorHandler(BaseHTTPRequestHandler):
                 self._send(200, graph_file(parts[2]))
             except ApiError as e:
                 self._send_json(e.status, {"error": e.message})
+        elif len(parts) == 5 and parts[:2] == ["api", "graphs"] and parts[3] == "receipts":
+            self._dispatch(lambda: node_receipt(parts[2], parts[4]))
         elif parts == ["api", "corpus"]:
             self._dispatch(corpus_index)
         elif len(parts) == 4 and parts[:2] == ["api", "corpus"] and parts[3] == "graph":

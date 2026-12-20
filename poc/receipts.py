@@ -22,9 +22,13 @@ prompt or structured, and the noninterference check held it) or `enforced` (its 
 is content, and the hold puts the write to the owner). `Held` refuses to be built as
 proved for provenance, so no receipt can render a checked property as proved.
 
-This module holds the vocabulary and the provenance part of a receipt. Strand 5's 5.1
-adds the generated statements and the trusted base, and renders the whole receipt; it
-renders each property's `label` as given here.
+This module holds the vocabulary, the provenance part of a receipt (4.4), and the whole
+receipt (5.1), in the sections of a threat model (D21): what is guaranteed, and how;
+what is trusted; what is assumed; the known holes; and how it was tested. A proved
+node's receipt is rendered from the gate's record (`proofs/accepted.json`), its
+generated statement (`proofs/statements.json`, each clause's prose and Lean from one
+tree) and `proofs/receipts.json` (its shell and its differential test). A node with no
+proof gets a receipt that says so.
 """
 
 from __future__ import annotations
@@ -148,3 +152,180 @@ def provenance(graph: dict, domain: Any, report: Any) -> list[Held]:
                     detail += f"; not compared (the run failed first): {', '.join(lost)}"
                 out.append(Held(w["node"], PROVENANCE, f, CHECKED, NI_CHECK, detail))
     return out
+
+
+# ── The whole receipt (5.1) ────────────────────────────────────────
+
+ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
+RUNTIME_CHECK = "the runtime's contract check (poc/contracts.py), on every run"
+CROSSING = (
+    "the handle's scope, at the crossing: unforgeable on the confined tier, host "
+    "discipline on the host tier"
+)
+NO_PROOF = (
+    "no proof: nothing about this node's body is proved; its contracts are enforced at "
+    "run time only, and its authority at the crossing"
+)
+
+# The trusted base of every proof (D3), in the order a reader should doubt it.
+TRUSTED_BASE = (
+    "the shell around the core, unproved: {shell}",
+    "the differential test `{differential}` (proofs/cores/tests/differential.rs), the "
+    "only link from the proved core to the shipped body ({body}), over the inputs it "
+    "generates and no others",
+    "Charon and Aeneas, which translate the Rust core to Lean (proofs/translate.sh)",
+    "rustc and wit-bindgen, which compile the shipped body: the proof is about the Rust "
+    "source, not the wasm that runs",
+    "the Lean kernel, and Lean's three standard axioms (propext, Classical.choice, "
+    "Quot.sound), the only ones the gate's audit accepts",
+    "the proof gate (proofs/gate/check.sh): its sandbox, its scan for forbidden "
+    "constructs, its hash pins, and its kernel replay",
+)
+
+
+def _json(rel: str) -> dict:
+    import json
+
+    return json.loads((ROOT / rel).read_text())
+
+
+def _proved_key(graph: dict, node: dict) -> str | None:
+    """The proved statement this graph node is an instance of, if any: a graph node by
+    its graph and name, a library node by the entry it uses."""
+    accepted = _json("proofs/accepted.json")["nodes"]
+    entry = accepted.get(node["name"])
+    if (
+        entry
+        and "graph" in entry["source"]
+        and _json(entry["source"]["graph"]).get("name") == graph.get("name")
+    ):
+        return node["name"]
+    uses = node.get("uses")
+    entry = accepted.get(uses) if uses else None
+    if entry and entry["source"].get("library") == uses:
+        return uses
+    return None
+
+
+def _kind_of_clause(clause: dict) -> str:
+    form = clause["atom"][0]
+    if form in ("host", "tools", "mode"):
+        return "authority"
+    return "budget" if form == "calls" else "contract"
+
+
+def _holes(clauses: list[dict], library: bool) -> list[str]:
+    """The entries of `statements.MISLEADING` that bear on this statement."""
+    from . import statements
+
+    forms = {c["atom"][0] for c in clauses}
+    paths = {p for c in clauses for p in c["atom"][1:] if isinstance(p, str)}
+    keys = set()
+    if "present" in forms:
+        keys.add("present")
+    if any(p.startswith("sent.") for p in paths):
+        keys.add("sent-vacuous")
+    if "sent.amount" in paths:
+        keys.add("amount-bits")
+    if "len" in forms:
+        keys.add("len-code-points")
+    if "mode" in forms:
+        keys.add("instance-name")
+    if "tools" in forms:
+        keys.add("tool-scope-template")
+    if any(c["origin"] == statements.AS_OVERLAID for c in clauses):
+        keys.add("overlay-unchecked")
+    if library:
+        keys.add("library-scope")
+    return [f"{what} ({done})" for key, what, done in statements.MISLEADING if key in keys]
+
+
+def receipt(graph: dict, node_name: str, provenance_held: list[Held] = ()) -> dict:
+    """The receipt of one node of `graph`, in the threat model's sections (D21).
+
+    `provenance_held` is `provenance(graph, domain, report)`'s output, if the graph's
+    money writers were checked; each entry for this node is shown as given, "not held"
+    included."""
+    node = next((n for n in graph["nodes"] if n["name"] == node_name), None)
+    if node is None:
+        raise ReceiptError(f"{graph.get('name')!r} has no node {node_name!r}")
+    key = _proved_key(graph, node)
+    held: list[Held] = []
+    out: dict[str, Any] = {"graph": graph.get("name"), "node": node_name, "proof": None}
+    proved_lines: set[str] = set()
+    if key is None:
+        out["summary"] = NO_PROOF
+        out["trusted"], out["assumed"], out["holes"] = [], [], []
+        out["tested"] = {"gate": "no proof submitted"}
+    else:
+        st = _json("proofs/statements.json")["statements"][key]
+        accepted = _json("proofs/accepted.json")["nodes"][key]
+        extra = _json("proofs/receipts.json")["nodes"][key]
+        theorem = accepted["theorem"]
+        partial = st["correctness"] == "partial"
+        out["proof"] = {"theorem": theorem, "statement": st["definition"],
+                        "sha256": st["sha256"], "correctness": st["correctness"]}  # fmt: skip
+        out["summary"] = (
+            f"{'partial' if partial else 'total'} correctness, proved by {theorem}: "
+            + (
+                "if the core returns, the clauses below hold"
+                if partial
+                else "the core returns, and the clauses below hold"
+            )
+            + f", for every host it is given{' (as ' + key + ')' if key != node_name else ''}"
+        )
+        for c in st["clauses"]:
+            if c["part"] in ("assumed", "pre"):
+                continue
+            detail = (
+                f"{'partial: if the core returns, ' if partial else ''}{c['prose']} [{c['origin']}]"
+            )
+            if c["part"] == "post" and c["origin"] == "from the graph":
+                proved_lines.add(c["source"])
+                detail += "; still evaluated at run time (D9)"
+            held.append(Held(node_name, _kind_of_clause(c), c["source"], PROVED, theorem, detail))
+        out["assumed"] = [c["prose"] for c in st["clauses"] if c["part"] in ("assumed", "pre")]
+        out["trusted"] = [t.format(**extra) for t in TRUSTED_BASE]
+        out["holes"] = _holes(st["clauses"], "library" in accepted["source"])
+        out["tested"] = {
+            "gate": f"accepted (proofs/accepted.json), {theorem} checked in the kernel",
+            "differential": f"{extra['differential']}, on 5,000 generated inputs",
+            "statement": "equal by rfl to an independently written reference "
+                         "(proofs/lean/Agree.lean)",
+        }  # fmt: skip
+    for kind in ("requires", "ensures"):
+        for line in node.get(kind, []):
+            if line not in proved_lines:
+                held.append(Held(node_name, "contract", line, ENFORCED, RUNTIME_CHECK,
+                                 f"the node's {kind}"))  # fmt: skip
+    if key is None:
+        held.append(Held(node_name, "authority", "its with clause", ENFORCED, CROSSING))
+    held.extend(h for h in provenance_held if h.node == node_name)
+    out["guaranteed"] = [h.as_dict() for h in held]
+    return out
+
+
+def render(r: dict) -> str:
+    """A receipt as text, section by section."""
+    lines = [f"Receipt: {r['graph']}.{r['node']}", f"  {r['summary']}", "", "Guaranteed:"]
+    entries = [
+        f"  - [{h['label']}] {h['kind']}: {h['subject']}: {h['detail'] or h['by']}"
+        for h in r["guaranteed"]
+    ]
+    lines += entries or ["  (nothing)"]
+    for title, key in (("Trusted", "trusted"), ("Assumed", "assumed"), ("Known holes", "holes")):
+        lines += ["", f"{title}:"] + ([f"  - {x}" for x in r[key]] or ["  (none)"])
+    lines += ["", "How it was tested:"] + [f"  - {k}: {v}" for k, v in r["tested"].items()]
+    return "\n".join(lines) + "\n"
+
+
+def assumptions() -> str:
+    """Each proved node's assumptions, one block per node: the file the build prints
+    (D21)."""
+    sts = _json("proofs/statements.json")["statements"]
+    blocks = []
+    for node, st in sts.items():
+        assumed = [c["prose"] for c in st["clauses"] if c["part"] in ("assumed", "pre")]
+        blocks.append(f"{node} ({st['correctness']}, {st['definition']}):\n"
+                      + "\n".join(f"  - {a}" for a in assumed))  # fmt: skip
+    return "Proved nodes assume:\n" + "\n".join(blocks) + "\n"
