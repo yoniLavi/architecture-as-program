@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
+.PHONY: mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -542,6 +542,12 @@ proofs:
 	cd proofs/cores && cargo test -q
 	proofs/gate/check.sh proofs/lean proofs/statements.sha256 Aeneas Proofs $(PROVED)
 	uv run python -m poc.proved record
+
+# The planted mutations behind strand 5's "caught" claims (weave 5.9): each must fail
+# its differential or shell test, the one equivalent mutant must survive. Needs cargo;
+# by hand, not part of build.
+mutations:
+	python3 -I proofs/mutations.py
 
 # ── WASM sandbox tier (unchanged) ───────────────────────────────────
 RUST_DIR    := $(ROOT)/poc/sandbox/rust

@@ -11,8 +11,15 @@ import * as path from "node:path";
 const SHOTS = path.join(__dirname, "..", "screenshots");
 fs.mkdirSync(SHOTS, { recursive: true });
 
+// The committed figures show the inspector as the papers that cite them describe it:
+// anything built later is marked `data-since-paper2` and hidden for the shot, so a
+// new panel (the receipt, weave 5.1) never moves a pinned figure.
 async function shoot(page: Page, name: string) {
-  await page.screenshot({ path: path.join(SHOTS, name), animations: "disabled" });
+  await page.screenshot({
+    path: path.join(SHOTS, name),
+    animations: "disabled",
+    style: "[data-since-paper2] { display: none !important; }",
+  });
 }
 
 async function loaded(page: Page) {
@@ -143,4 +150,54 @@ test("the tier contrast surfaces the recorded difference between the runs", asyn
     await expect(parseRow).toContainText("sandbox");
     await shoot(page, "inspector-tier-contrast.png");
   }
+});
+
+// ── Receipts (weave 5.1) ─────────────────────────────────────────────
+
+test("a node's receipt shows what is proved, assumed, trusted and tested", async ({ page }) => {
+  await loaded(page);
+  await page.getByTestId("node-GenerateResponse").click();
+  const receipt = page.getByTestId("receipt");
+  await expect(receipt.getByTestId("receipt-summary")).toContainText("total correctness");
+  await expect(receipt.getByTestId("receipt-summary")).toContainText("Proofs.respond_holds");
+  const held = receipt.getByTestId("receipt-guaranteed");
+  await expect(held).toContainText("proved");
+  await expect(held).toContainText("refused at once");
+  // The closed sections open on demand and hold the record's own text.
+  await receipt.getByRole("button", { name: /Trusted/ }).click();
+  await expect(receipt.getByTestId("receipt-trusted")).toContainText("wasmtime");
+  await receipt.getByRole("button", { name: /Known holes/ }).click();
+  await expect(receipt.getByTestId("receipt-holes")).toContainText("tool");
+});
+
+test("a node with no proof has a receipt that says so", async ({ page }) => {
+  await loaded(page);
+  await page.getByTestId("node-ParseMessage").click();
+  const receipt = page.getByTestId("receipt");
+  await expect(receipt.getByTestId("receipt-summary")).toContainText("no proof");
+  await expect(receipt.getByTestId("receipt-guaranteed")).toContainText("enforced");
+});
+
+test("a mutated corpus case shows no receipt: no proof is about it", async ({ page }) => {
+  await loaded(page);
+  await page.getByTestId("case-launder_trust").click();
+  await page.getByTestId("node-ParseMessage").click();
+  await expect(page.getByTestId("detail-panel")).toBeVisible();
+  await expect(page.getByTestId("receipt")).toHaveCount(0);
+});
+
+test("the pinned figures hide what was built after Paper 2", async ({ page }) => {
+  await loaded(page);
+  await page.getByTestId("node-GenerateResponse").click();
+  await expect(page.getByTestId("receipt")).toBeVisible();
+  const hidden = await page.evaluate(() => {
+    const style = document.createElement("style");
+    style.textContent = "[data-since-paper2] { display: none !important; }";
+    document.head.appendChild(style);
+    const r = document.querySelector('[data-testid="receipt"]') as HTMLElement;
+    const out = getComputedStyle(r).display;
+    style.remove();
+    return out;
+  });
+  expect(hidden).toBe("none");
 });

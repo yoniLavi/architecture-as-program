@@ -741,6 +741,11 @@ export default function Inspector() {
                     : null
               }
               onOpenElement={openElement}
+              graphFile={
+                (currentCase?.kind === "mutation" || feedRewired
+                  ? null
+                  : nameToFile[canvasDoc.name]) ?? null
+              }
             >
               {currentFeedCase && drillPath.length === 0 && (
                 <FeedCaseInfo

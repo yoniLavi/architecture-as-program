@@ -1093,8 +1093,8 @@ recorded here, before the next strand leans on it.
       prints the file.
     - **The inspector:** its execution API serves a node's receipt as JSON with the
       rendered text (`GET /api/graphs/<graph>/receipts/<node>`, tested over HTTP for a
-      proved node, an unproved one and an unknown one). **No UI panel renders it yet**:
-      the inspector can serve it, not yet show it on screen.
+      proved node, an unproved one and an unknown one). Since the 5.9 author decision
+      below, a panel shows it on screen too.
 - [x] 5.2 The banking library's writers (design D11), and any further nodes task 0.2
   names, split and proved as P2.1–P2.2, their statements generated with the relational
   atom; `Extract` gets a call bound and an output shape only. Verify: as P2.1–P2.2.
@@ -1177,7 +1177,7 @@ recorded here, before the next strand leans on it.
   - **Done 20 December 2026:** `docs/PRIOR-ART.md` §26. Anneal at `0.2.0-alpha`, read
     15 December 2026; Rattle at `3237c1496bb7`, read 20 December 2026. Each entry says
     what it offers, why it is not used, what was taken, and what would change that.
-- [ ] 5.9 Verify the strand (two subagents).
+- [x] 5.9 Verify the strand (two subagents).
   - **Adversarial review, 20 December 2026** (one read-only subagent, briefed with the
     change and the code). Two findings blocked; both are fixed. It found seven findings
     to fix and eight notes, and every attack ran in scratch.
@@ -1347,6 +1347,46 @@ recorded here, before the next strand leans on it.
     13. *Minor, partly done.* The audit's base is now `Aeneas`, so its header is true.
         The receipt test still accepts any of the three origin labels. The tree test
         (`test_statements.py`) holds each clause's origin.
+  - **The author's decisions on the review's findings, 20 December 2026**, put with
+    the questions tool:
+    1. *GenerateResponse's refusal: proved.* The statement now also states
+       `Statements.refuses`: every model call naming an unlisted tool is refused at
+       once, the run ends on it, and the outcome refuses that tool. Changes made:
+       - `refuses` added to `Hosts.lean`;
+       - the binding's tool-scope template extended, so a graph's tool list fills
+         both refusal clauses (the widening test now counts three);
+       - the reference updated (`Agree` builds);
+       - the prose says "refused at once" only when the template states it.
+
+       A proof subagent redid `Proofs/Respond.lean` (307 lines) by adding a
+       loop-invariant conjunct; by D5, its work is not evidence. `make proofs`
+       accepted it, with only the standard axioms.
+    2. *Receipts on screen: built, from reusable pieces.* The author asked for it to be
+       flexible and reusable, so UI can be added throughout.
+       - **The pieces:** `ui/components/kit/` (`Section`, `Badge` with CSS tones,
+         `EntryList`, `Pending`) and `ui/lib/useJson.ts`. The receipt-specific part,
+         `ReceiptView.tsx`, maps the API's record onto them.
+       - **Where it shows:** selecting a node of a canonical graph shows its receipt. A
+         mutated corpus case or a rewired feed case shows none.
+       - **Paper 2's figures:** the panel is marked `data-since-paper2`, and both e2e
+         `shoot` helpers hide such elements, so its five pinned screenshots cannot
+         move.
+       - **Tests:** four e2e tests: a proved node's sections; a node with no proof; no
+         receipt on a mutated case; the hiding rule. No screenshot was rewritten.
+       - **Still not shown:** banking writers (no canonical graph holds one), and the
+         provenance entries the API does not pass.
+    3. *The mutations, committed.* `proofs/mutations.py` (stdlib; `make mutations`;
+       `tests/test_mutations.py`, `slow`, skipped without cargo) re-runs the planted
+       mutations:
+       - 1.8's two (subject for date, overview 601), named here, since 1.8 did not
+         name them;
+       - P2.1's five;
+       - 5.2's four, plus its equivalent `end >= start`, which must survive;
+       - the two shell mutations.
+
+       Each runs on a scratch copy and never touches the repository. All 14 came out
+       as recorded, in 14 s. The slow hook reruns it when `proofs/cores/` changes.
+
 
 
 ## 6. Reflection for developer agents (deferred by task 0.2, except 6.3)

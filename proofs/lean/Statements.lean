@@ -122,7 +122,7 @@ def summarise_item_spec : Prop :=
 - Assumed (stated at the gate): the knowledge base's calls return.
 - Assumed (stated at the gate): the knowledge base's answers, with the question, have a length that fits in a machine word (running out of memory is not modelled).
 - Allows (from the graph): for every DBHandle host offering only `read` (by its interface), whatever it answers; the instance, `'knowledge-base'`, is the shell's to route, and is not stated.
-- Allows (from the graph): for every LLMClient host, whatever it answers, it looks up only for a call naming `lookup`, with that call's query, and any tool it refuses is unlisted.
+- Allows (from the graph): for every LLMClient host, whatever it answers, it looks up only for a call naming `lookup`, with that call's query, and any tool it refuses is unlisted; a call naming any other tool is refused at once, and ends the run.
 - Allows (from the overlay, not the graph): it calls its LLMClient at most 3 times.
 - Ensures (added at the gate): a refused tool is one the model named.
 - Ensures (added at the gate): its answer is the model's own text, or empty when the rounds run out. -/
@@ -134,6 +134,7 @@ def respond_spec : Prop :=
     respond (Statements.tracing inst) (host, []) system question ⦃ out =>
       Statements.served [[0x6c#u32, 0x6f#u32, 0x6f#u32, 0x6b#u32, 0x75#u32, 0x70#u32]] out.2.2 ∧
       (∀ t, out.1 = Outcome.ToolRefused t → t.val ∉ [[0x6c#u32, 0x6f#u32, 0x6f#u32, 0x6b#u32, 0x75#u32, 0x70#u32]]) ∧
+      Statements.refuses [[0x6c#u32, 0x6f#u32, 0x6f#u32, 0x6b#u32, 0x75#u32, 0x70#u32]] out.2.2 out.1 ∧
       Statements.gens out.2.2 ≤ 3 ∧
       (∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2) ∧
       (∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2) ⦄

@@ -55,6 +55,33 @@ renders, runs and reports, and authors nothing.
 Each of these is backed by a check in `e2e/feed.spec.ts`, which writes its own
 `screenshots/feed-*.png`.
 
+## Receipts, and the reusable kit
+
+Selecting a node of a canonical graph shows its **receipt** (weave 5.1,
+`components/ReceiptView.tsx`), as `GET /api/graphs/<file>/receipts/<node>` returns it
+from `poc/receipts.py`. It shows:
+- what is guaranteed of the node, each property marked proved, checked, enforced or
+  not held, with the record's own label;
+- what is assumed, the known holes, what is trusted, and how it was tested.
+
+A node with no proof says so. A mutated corpus case or a rewired feed case shows no
+receipt, since no proof is about a derived graph.
+
+The receipt is built from `components/kit/`:
+- `Section`: titled, optionally collapsible, and showing its emptiness;
+- `Badge`: one tone per CSS rule, `kit-tone-<tone>`;
+- `EntryList`;
+- `Pending`.
+
+It also uses `lib/useJson.ts`, one GET with its loading and error states. None of
+these knows what a receipt is; the next panel that shows a server-side record should
+be built from them (the author, 20 December 2026: UI that "can be added
+throughout").
+
+**Built after Paper 2, so hidden in its figures.** Paper 2 pins five inspector
+screenshots by hash. Anything added since carries `data-since-paper2`, and both e2e
+`shoot` helpers hide such elements, so regenerating the figures never moves them.
+
 ## Running
 
 ```sh

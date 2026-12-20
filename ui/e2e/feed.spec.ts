@@ -16,8 +16,15 @@ const words = (s: string) => s.replace(/\*\*|\*|`/g, "");
 const SHOTS = path.join(__dirname, "..", "screenshots");
 fs.mkdirSync(SHOTS, { recursive: true });
 
+// The committed figures show the inspector as the papers that cite them describe it:
+// anything built later is marked `data-since-paper2` and hidden for the shot, so a
+// new panel (the receipt, weave 5.1) never moves a pinned figure.
 async function shoot(page: Page, name: string) {
-  await page.screenshot({ path: path.join(SHOTS, name), animations: "disabled" });
+  await page.screenshot({
+    path: path.join(SHOTS, name),
+    animations: "disabled",
+    style: "[data-since-paper2] { display: none !important; }",
+  });
 }
 
 async function feedLoaded(page: Page, feedCase = "feed-triage") {

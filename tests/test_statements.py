@@ -131,7 +131,7 @@ def _node(graph: dict, name: str) -> dict:
 
 def test_a_tool_scope_comes_from_the_graph(tmp_path):
     """Widening GenerateResponse's tool list changes its statement: both tools are
-    named in the served clause and in the refusal clause, and the prose says so."""
+    named in the served clause and in both refusal clauses, and the prose says so."""
     root = tree(tmp_path)
 
     def widen(g):
@@ -142,9 +142,10 @@ def test_a_tool_scope_comes_from_the_graph(tmp_path):
     edit(root / "graphs/customer-support.json", widen)
     lean = lean_of(root)
     search = "[0x73#u32, 0x65#u32, 0x61#u32, 0x72#u32, 0x63#u32, 0x68#u32]"
-    assert lean.count(search) == 2
+    assert lean.count(search) == 3
     st = json.loads(S.outputs(root)[root / "proofs/statements.json"])["statements"]
     assert any("naming `lookup` or `search`" in p for p in st["GenerateResponse"]["prose"])
+    assert any("refused at once" in p for p in st["GenerateResponse"]["prose"])
 
 
 def test_a_store_mode_is_checked_against_the_grant(tmp_path):

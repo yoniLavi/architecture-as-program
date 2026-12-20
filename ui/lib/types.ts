@@ -221,3 +221,31 @@ export function isFeedAcceptedOnly(r: FeedRunResponse): r is FeedRunAccepted {
 export function isFeedRunOk(r: FeedRunResponse): r is FeedRunOk {
   return !isFeedRejected(r) && !isFeedAcceptedOnly(r);
 }
+
+// A node's receipt (weave 5.1), as `GET /api/graphs/<file>/receipts/<node>` returns
+// it from `poc/receipts.py`: what is held of the node and how, in a threat model's
+// sections. The UI renders it as given and adds nothing.
+export type HeldHow = "proved" | "checked" | "enforced" | "unheld";
+
+export interface Held {
+  node: string;
+  kind: "authority" | "contract" | "budget" | "provenance";
+  subject: string;
+  how: HeldHow;
+  label: string;
+  by: string;
+  detail: string;
+}
+
+export interface Receipt {
+  graph: string;
+  node: string;
+  proof: { theorem: string; statement: string; sha256: string; correctness: string } | null;
+  summary: string;
+  guaranteed: Held[];
+  trusted: string[];
+  assumed: string[];
+  holes: string[];
+  tested: Record<string, string>;
+  text: string;
+}

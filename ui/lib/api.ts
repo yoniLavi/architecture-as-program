@@ -97,3 +97,8 @@ export async function runInjectionScenario(): Promise<InjectionScenario> {
   }
   return resp.json();
 }
+
+// A node's receipt (weave 5.1). Served for canonical graphs only: a mutated corpus
+// case is not the graph any proof is about.
+export const receiptUrl = (file: string, node: string) =>
+  `/api/graphs/${encodeURIComponent(file)}/receipts/${encodeURIComponent(node)}`;

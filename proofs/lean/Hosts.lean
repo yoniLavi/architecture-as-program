@@ -76,6 +76,14 @@ def served (tools : List (List Std.U32)) : List Event → Prop
   | .gen (.Call t q) :: .look q' :: rest => t.val ∈ tools ∧ q' = q.val ∧ served tools rest
   | .gen _ :: rest => served tools rest
 
+/-- Every model call naming a tool outside `tools` is refused at once: the run ends on
+that call, and its outcome refuses that tool (author's decision at 5.9, 20 December
+2026: the statement had said only that a refused tool is unlisted, so a body that
+ignored an unlisted call and went on would have met it). -/
+def refuses (tools : List (List Std.U32)) (log : List Event) (outcome : Outcome) : Prop :=
+  ∀ t q, Event.gen (Reply.Call t q) ∈ log → t.val ∉ tools →
+    outcome = Outcome.ToolRefused t ∧ log.getLast? = some (Event.gen (Reply.Call t q))
+
 /-- The item fits in memory: its prompt is its title, feed and text, and 23 code
 points more. -/
 def item_fits (item : FeedItem) : Prop :=

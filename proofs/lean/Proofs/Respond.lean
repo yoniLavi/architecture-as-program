@@ -198,10 +198,27 @@ theorem OutOK.mono {o : Outcome} {L : List Event} (M : List Event) (h : OutOK o 
     · exact Or.inl h2
     · exact Or.inr (List.mem_append_left _ h2)
 
-/-- The loop's invariant over `((host, log), convo, outcome, done, round)`. -/
+/-- Every model call in the log names a granted tool. -/
+def AllGood (log : List Event) : Prop :=
+  ∀ t q, Event.gen (Reply.Call t q) ∈ log → t.val ∈ RT
+
+theorem AllGood.refuses {L : List Event} (o : Outcome) (h : AllGood L) : refuses RT L o :=
+  fun t q hm hn => absurd (h t q hm) hn
+
+theorem AllGood.append {L M : List Event} (hL : AllGood L) (hM : AllGood M) :
+    AllGood (L ++ M) := by
+  intro t q hm
+  rcases List.mem_append.mp hm with h | h
+  · exact hL t q h
+  · exact hM t q h
+
+/-- The loop's invariant over `((host, log), convo, outcome, done, round)`: while
+the loop runs, every call in the log was granted; and the refusal clause holds of
+the log and outcome so far. -/
 def RInv {H : Type} (s : (H × List Event) × alloc.vec.Vec Std.U32 × Outcome × Bool × Std.Usize) :
     Prop :=
-  s.2.2.2.2.val ≤ 3 ∧ gens s.1.2 = s.2.2.2.2.val ∧ served RT s.1.2 ∧ OutOK s.2.2.1 s.1.2
+  s.2.2.2.2.val ≤ 3 ∧ gens s.1.2 = s.2.2.2.2.val ∧ served RT s.1.2 ∧ OutOK s.2.2.1 s.1.2 ∧
+    refuses RT s.1.2 s.2.2.1 ∧ (s.2.2.2.1 = false → AllGood s.1.2)
 
 theorem respond_holds : Statements.respond_spec := by
   intro H inst host system question hgen hlook hfit
@@ -214,8 +231,8 @@ theorem respond_holds : Statements.respond_spec := by
     (measure := fun (s : (H × List Event) × alloc.vec.Vec Std.U32 × Outcome × Bool × Std.Usize) =>
       3 - s.2.2.2.2.val)
     (inv := RInv)
-  · rintro ⟨⟨h, log⟩, cv, o, d, rd⟩ ⟨hr3, hgens, hserved, hout⟩
-    simp only at hr3 hgens hserved hout
+  · rintro ⟨⟨h, log⟩, cv, o, d, rd⟩ ⟨hr3, hgens, hserved, hout, href, hgood⟩
+    simp only at hr3 hgens hserved hout href hgood
     unfold respond_loop.body
     dsimp only
     split
@@ -223,19 +240,22 @@ theorem respond_holds : Statements.respond_spec := by
       have hlt3 : rd.val < 3 := by scalar_tac
       split
       · simp only [WP.spec_ok]
-        exact ⟨hserved, fun t ht => (hout.1 t ht).1, by omega, fun t ht => (hout.1 t ht).2,
-          hout.2⟩
-      · obtain ⟨⟨r, h1⟩, hr⟩ := hgen h system cv
+        exact ⟨hserved, fun t ht => (hout.1 t ht).1, href, by omega,
+          fun t ht => (hout.1 t ht).2, hout.2⟩
+      · rename_i hd
+        have hgood' : AllGood log := hgood (by simpa using hd)
+        obtain ⟨⟨r, h1⟩, hr⟩ := hgen h system cv
         simp only [Statements.tracing, hr]
         cases r with
         | Text text =>
           step*
           dsimp only [RInv, OutOK]
-          refine ⟨⟨by omega, ?_, served_gen _ _ _ hserved, ?_⟩, by omega⟩
+          refine ⟨⟨by omega, ?_, served_gen _ _ _ hserved, ?_, ?_, by simp⟩, by omega⟩
           · rw [gens_append, hgens, round1_post]; simp [gens]
           · refine ⟨fun t ht => (by cases ht), fun x hx => ?_⟩
             cases hx
             right; simp
+          · exact AllGood.refuses _ (hgood'.append (by intro t q hm; simp at hm))
         | Call tool query =>
           step with same_iff_spec as ⟨b, hb⟩
           have hRT : ∀ l : List Std.U32, l ∈ RT ↔ l = granted.val := by
@@ -249,26 +269,39 @@ theorem respond_holds : Statements.respond_spec := by
             simp only [hl]
             step with with_result_spec question hits (hfit h1 query hits h2 hl) as ⟨convo2⟩
             step*
+            have hgood2 : AllGood (log ++ [Event.gen (Reply.Call tool query)] ++
+                [Event.look query.val]) := by
+              refine (hgood'.append ?_).append ?_
+              · intro t q hm; simp at hm; obtain ⟨rfl, rfl⟩ := hm; exact htool
+              · intro t q hm; simp at hm
             dsimp only [RInv]
-            refine ⟨⟨by omega, ?_, ?_, ?_⟩, by omega⟩
+            refine ⟨⟨by omega, ?_, ?_, ?_, hgood2.refuses _, fun _ => hgood2⟩, by omega⟩
             · rw [gens_append, gens_append, hgens, round1_post]; simp [gens]
             · rw [List.append_assoc]; exact served_call_look _ _ _ _ hserved htool
             · exact hout.mono _ |>.mono _
           · rename_i hbf
             step*
             dsimp only [RInv, OutOK]
-            refine ⟨⟨by omega, ?_, served_gen _ _ _ hserved, ?_⟩, by omega⟩
+            refine ⟨⟨by omega, ?_, served_gen _ _ _ hserved, ?_, ?_, by simp⟩, by omega⟩
             · rw [gens_append, hgens, round1_post]; simp [gens]
             · refine ⟨fun t ht => ?_, fun x hx => (by cases hx)⟩
               cases ht
               refine ⟨fun hin => hbf (hb.mpr ((hRT _).mp hin)), query, by simp⟩
+            · intro t q hm hn
+              rcases List.mem_append.mp hm with hm | hm
+              · exact absurd (hgood' t q hm) hn
+              · simp at hm
+                obtain ⟨rfl, rfl⟩ := hm
+                exact ⟨rfl, by simp⟩
     · rename_i hge
       have : rd.val = 3 := by scalar_tac
       simp only [WP.spec_ok]
-      exact ⟨hserved, fun t ht => (hout.1 t ht).1, by omega, fun t ht => (hout.1 t ht).2,
-        hout.2⟩
-  · refine ⟨by simp, by simp [gens], by simp [served], ?_, ?_⟩
+      exact ⟨hserved, fun t ht => (hout.1 t ht).1, href, by omega,
+        fun t ht => (hout.1 t ht).2, hout.2⟩
+  · refine ⟨by simp, by simp [gens], by simp [served], ⟨?_, ?_⟩, ?_, ?_⟩
     · intro t ht; cases ht
     · intro x hx; cases hx; left; rfl
+    · intro t q hm; simp at hm
+    · intro _ t q hm; simp at hm
 
 end Proofs

@@ -255,7 +255,8 @@ def _scope_atom(name: str, kind: str, scope: str | None, host: str | dict) -> tu
         if not form or form.get("form") != "tools" or "{tools}" not in form.get("lean", ""):
             raise StatementError(f"{name}: no rendering of the tool scope of {kind}<{scope}>")
         tools = [t.strip().strip("'\"") for t in m.group(1).split(",") if t.strip()]
-        return ("tools", kind, tools)
+        # Whether the template also states that every unlisted call is refused.
+        return ("tools", kind, tools, "Statements.refuses" in form["lean"])
     if (m := _MODE.match(scope)) is not None:
         if not form or form.get("form") != "mode":
             raise StatementError(f"{name}: no rendering of the mode of {kind}<{scope}>")
@@ -478,14 +479,16 @@ def _prose_atom(c: Clause) -> str:
         return f"for every {a[1]} host{scope}, whatever it answers"
     if form == "tools":
         named = " or ".join(f"`{t}`" for t in a[2])
-        # What the binding's template states, and no more: a lookup follows only a model
-        # call naming a listed tool, with that call's query, and a refusal names an
-        # unlisted tool. Not that every unlisted call is refused: a body that ignored
-        # one would meet it too (the 5.9 adversarial review; "refuses any other" was
-        # the prose's, not the statement's).
-        return (f"for every {a[1]} host, whatever it answers, it looks up only for a call "
-                f"naming {named}, with that call's query, and any tool it refuses is "
-                f"unlisted")  # fmt: skip
+        # What the binding's template states, and no more (the 5.9 adversarial review:
+        # "refuses any other" was once the prose's, not the statement's). A template
+        # with `Statements.refuses` also states that every unlisted call is refused at
+        # once (the author's decision at 5.9); one without it does not.
+        prose = (f"for every {a[1]} host, whatever it answers, it looks up only for a call "
+                 f"naming {named}, with that call's query, and any tool it refuses is "
+                 f"unlisted")  # fmt: skip
+        if len(a) > 3 and a[3]:
+            prose += "; a call naming any other tool is refused at once, and ends the run"
+        return prose
     if form == "mode":
         return (f"for every {a[1]} host offering only `{a[3]}` (by its interface), whatever "
                 f"it answers; the instance, `'{a[2]}'`, is the shell's to route, and is not "

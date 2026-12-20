@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { CorpusCase, GraphDoc, NodeTrace, ValueSummary } from "@/lib/types";
 import { splitInputs } from "@/lib/graph";
+import ReceiptView from "@/components/ReceiptView";
 
 // The right-hand panel: everything shown here is parsed from the canonical
 // JSON (signature, `with` clause, identities) or read from the returned trace
@@ -18,6 +19,9 @@ interface Props {
   onOpenElement?: (node: string, index: number) => void;
   // Shown under the graph's name when no node is selected (the feed panel).
   children?: ReactNode;
+  // The canonical file this doc was served from, for the node's receipt; null for a
+  // derived graph (a mutated corpus case, a rewired feed case), which no proof is about.
+  graphFile?: string | null;
 }
 
 export default function DetailPanel({
@@ -28,6 +32,7 @@ export default function DetailPanel({
   run,
   onOpenElement,
   children,
+  graphFile = null,
 }: Props) {
   const gn = doc.nodes.find((n) => n.name === selectedNode) ?? null;
 
@@ -194,6 +199,7 @@ export default function DetailPanel({
           )}
         </>
       )}
+      {graphFile && <ReceiptView key={`${graphFile}:${gn.name}`} file={graphFile} node={gn.name} />}
     </div>
   );
 }

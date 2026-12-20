@@ -100,6 +100,7 @@ def respond_spec : Prop :=
     respond (Statements.tracing inst) (host, []) system question ⦃ out =>
       Statements.served [lookup_tool] out.2.2 ∧
       (∀ t, out.1 = Outcome.ToolRefused t → t.val ∉ [lookup_tool]) ∧
+      Statements.refuses [lookup_tool] out.2.2 out.1 ∧
       Statements.gens out.2.2 ≤ 3 ∧
       (∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2) ∧
       (∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2) ⦄
