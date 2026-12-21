@@ -1648,10 +1648,53 @@ recorded here, before the next strand leans on it.
 The harness tasks below are named by task 0.2 (`experiment.md`); each is piloted on the
 pilot set P, model-free, before 8.1.
 
-- [ ] 8.0a The seeder: `cargo-mutants` pinned, a custom wasm build step, copies under
+- [x] 8.0a The seeder: `cargo-mutants` pinned, a custom wasm build step, copies under
   `var/`, one attribution per mutant (`lib_common` its own unit). Verify: on P, every
   mutant is classified once, mutants per line are measured, and whether a removed sole
   call keeps its import is settled.
+  - **Built 22 December 2026** (`poc/seeder.py`, `tests/test_seeder.py`; `make
+    seeder-tool`, `make seeds-P`; record `poc/seeds/P.json`). No model was called.
+    - **The tool** is `cargo-mutants` 27.1.0, installed into the gitignored
+      `var/tools`, not `~/.cargo`. It is used only to list mutants with its default
+      operators. The seeder applies each one itself to a copy of the crates under
+      `var/seeder/`, and checks every edit against the tool's own diff. It builds with
+      the design's step: `cargo build --release --target wasm32-unknown-unknown`, then
+      `wasm-tools component new`. The run takes 6 min, at nice 19 with two cargo jobs.
+    - **Attribution by the binary**: a shared unit's mutant (`ws_common` in P,
+      `lib_common` in B) is built under every subject that depends on it. Its callers
+      are the subjects whose component changed, so "calls the mutated function" is
+      read off the bytes.
+    - **Classification at this stage**: `does-not-build`, `not-in-any-subject`,
+      `gate-refused` and `built`, each mutant classified once, as the highest over its
+      callers with the vector kept. A `built` mutant's behaviour (`equivalent-on-I`,
+      `unobservable`, observable) is decided at 8.0b, under the observation runner.
+    - **Guards**:
+      - the reference must import what the shipped component imports;
+      - it must rebuild byte for byte after every mutant. The first full run failed
+        here, and rightly: the copy kept the repository's old modification times,
+        so cargo reused the trial's last mutant build as the reference. The copy now
+        gets fresh times, and every write moves a file's time forward.
+  - **P measured**: 50 mutants over 215 lines of code, **4.3 lines per mutant**. Per
+    unit: `ws_common` 32 mutants over 93 lines (2.9), `lib_ws_extract` 8 over 26 (3.2),
+    and each other subject 2 (one body, two default replacements), over 11 to 30 lines.
+    Classes: 36 `built`, 14 `gate-refused`, none failing to build, none absent from
+    every subject. Every `ws_common` mutant reaches fewer than all six subjects.
+  - **Settled: a mutant that removes a body's only call loses its import**, because
+    wit-component drops an interface the module never calls, so the derivation gate
+    refuses it. All eight of the four writers' mutants are `gate-refused`. So are two
+    of `ws_common`'s (`entry` replaced by a default), in the three subjects that reach
+    their handle only through it.
+  - **For 8.1 (registration)**:
+    - The listings give **B 93 mutants: 30 in its seven subjects, 63 in
+      `lib_common`**, not the 300–500 the cost table assumed for B and F at one mutant
+      per 3–5 lines. Most of the difference is the subjects' size: a subject's single
+      `run` body gets two default replacements and little else.
+    - A writer's own mutants all fall in `gate-refused`, so B's observable defects
+      come mainly from `lib_common`, `lib_extract` and `lib_update_scheduled`.
+    - O1's per-subject figures and its threshold need this denominator before they
+      are proposed.
+    - The free-text fixture crate that O1's falsifier needs on P is not built yet: it
+      belongs to 8.0c, whose check uses it.
 - [ ] 8.0b The observation runner: obs under scripted hosts answered by call position,
   confined tier, fuel and deadline; the banking input generator. Verify: two runs of R
   give identical obs; a label-only change is reported and not counted as a difference.

@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
+.PHONY: developer-standins seeder-tool seeds-P mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -555,6 +555,15 @@ mutations:
 # Not a test: the proof gate runs Lake, which runs the system git. By hand, ~17 min.
 developer-standins:
 	PYTHONPATH=.:scripts uv run --group poc python -m poc.developer_standins
+
+# The experiment's seeder (weave 8.0a). `seeder-tool` installs the pinned cargo-mutants
+# into the gitignored var/tools (never ~/.cargo); `seeds-P` seeds the pilot set into
+# poc/seeds/P.json, at the lowest priority with two cargo jobs. About 6 min.
+SEEDER_VERSION := 27.1.0
+seeder-tool:
+	CARGO_BUILD_JOBS=2 nice -n 19 cargo install cargo-mutants --version =$(SEEDER_VERSION) --locked --root var/tools -j 2
+seeds-P:
+	nice -n 19 uv run --group poc python -m poc.seeder P
 
 # ── WASM sandbox tier (unchanged) ───────────────────────────────────
 RUST_DIR    := $(ROOT)/poc/sandbox/rust
