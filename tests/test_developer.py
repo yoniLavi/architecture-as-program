@@ -437,7 +437,7 @@ def test_the_repository_is_untouched_by_a_trial(tmp_path, cache):
     # and the gate ran at the lowest priority, which its builds inherit
     import os
 
-    assert os.nice(0) == 19
+    assert os.getpriority(os.PRIO_PROCESS, 0) >= 19
     after = {p: p.read_bytes() for p in before}
     assert before == after
 

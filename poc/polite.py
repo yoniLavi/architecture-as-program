@@ -30,6 +30,13 @@ import sys
 LOWEST_NICE = 19
 
 
+def _nice() -> int:
+    """This process's niceness, read without `os.nice(0)`: a process niced twice (a
+    niced `make` running a niced command) sits at 20 on macOS, and `os.nice(0)` there
+    is refused with EPERM."""
+    return os.getpriority(os.PRIO_PROCESS, 0)
+
+
 def lower_priority(enabled: bool = True) -> dict[str, object]:
     """Lower this process's priority, and so its future children's.
 
@@ -37,8 +44,8 @@ def lower_priority(enabled: bool = True) -> dict[str, object]:
     priority must say so. `enabled=False` (a `--no-nice` flag, for an idle
     machine) changes nothing and reports the priority as it is."""
     if not enabled:
-        return {"nice": os.nice(0), "background": False, "lowered": False}
-    current = os.nice(0)
+        return {"nice": _nice(), "background": False, "lowered": False}
+    current = _nice()
     if current < LOWEST_NICE:
         os.nice(LOWEST_NICE - current)
     background = False
@@ -49,4 +56,4 @@ def lower_priority(enabled: bool = True) -> dict[str, object]:
             check=False,
         )
         background = done.returncode == 0
-    return {"nice": os.nice(0), "background": background, "lowered": True}
+    return {"nice": _nice(), "background": background, "lowered": True}

@@ -201,7 +201,9 @@ def lower_priority() -> None:
     """Nice 19 and, on macOS, background QoS, inherited by every cargo build: the same
     as `poc/polite.py`, which this stdlib script cannot import (the author, 20 December
     2026, after builds like these helped make the machine unresponsive)."""
-    os.nice(max(0, 19 - os.nice(0)))
+    # `getpriority`, not `nice(0)`, which macOS refuses in a process niced twice.
+    if (current := os.getpriority(os.PRIO_PROCESS, 0)) < 19:
+        os.nice(19 - current)
     if sys.platform == "darwin" and shutil.which("taskpolicy"):
         subprocess.run(
             ["taskpolicy", "-b", "-p", str(os.getpid())], capture_output=True, check=False

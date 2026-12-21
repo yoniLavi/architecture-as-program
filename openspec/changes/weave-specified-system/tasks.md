@@ -1689,6 +1689,8 @@ pilot set P, model-free, before 8.1.
       `lib_common`**, not the 300–500 the cost table assumed for B and F at one mutant
       per 3–5 lines. Most of the difference is the subjects' size: a subject's single
       `run` body gets two default replacements and little else.
+    - **F lists 131** (22 December 2026; listed only, nothing built or run), 63 of them
+      in `node_start_run`. B and F together: 224.
     - A writer's own mutants all fall in `gate-refused`, so B's observable defects
       come mainly from `lib_common`, `lib_extract` and `lib_update_scheduled`.
     - O1's per-subject figures and its threshold need this denominator before they
@@ -1698,6 +1700,44 @@ pilot set P, model-free, before 8.1.
 - [ ] 8.0b The observation runner: obs under scripted hosts answered by call position,
   confined tier, fuel and deadline; the banking input generator. Verify: two runs of R
   give identical obs; a label-only change is reported and not counted as a difference.
+  - **The library half is built (22 December 2026): P and B's cases, P observed**
+    (`poc/observe.py`, `tests/test_observe.py`, `make observe-P`; record
+    `poc/seeds/P-observed.json`). No model was called. **Open: F's typed components**,
+    which need their own adapters, scripted hosts and generators.
+    - **Sites, not hand-set scopes.** Each case runs a library node as a committed graph
+      states it, with the real scoped handle provisioned from that node's clause over a
+      scripted office, bank or model. Everything is recorded at the WIT boundary.
+    - **Inputs**: 64 per site: every boundary value and absence of every field, one at a
+      time, then seeded combinations. A test holds the generator's `typed` flag to the
+      library's own record check.
+    - **A model call is answered by its position**, never its label or prompt. Five
+      reply kinds; the fifth, braces the wrong way round, was added on P, since no other
+      reply reached `Extract`'s order guard.
+    - **Verified**: two runs of every reference are identical, and so are two whole
+      records. Planted edits come out as planted: a label change is reported and not
+      counted; a reworded prompt is `unobservable`; a wrong `cc` and an endless loop are
+      observable.
+    - **P's 36 `built` mutants**, over 2,000 or so cases, in under a minute: 34
+      observable, 1 `unobservable`, 1 `equivalent-on-I` (`>` for `>=` between the
+      positions of two different characters, which no input can tell apart).
+    - **B's cases are generated and hashed, and B is not observed**: the runner refuses
+      any set but P until the registration's guards exist (8.0g).
+  - **Departure from the design, for 8.1**: a body out of fuel is an observation, as
+    designed, but one past the wall-clock deadline is a harness fault, not an
+    observation. Fuel is deterministic; the deadline would depend on the machine's load.
+  - **Two choices the design leaves open, measured on P under each reading:**
+    - *Which crossing values obs compares.* "The values its grant's scope constrains"
+      leaves out an email's subject and body, an event's location and a payment's date.
+      Read so, 31 of P's 36 are observable instead of 34: the three `opt_text` mutants,
+      which drop or replace an event's location, count as equivalent. The field
+      families ("a date passed through", "free text") assume every value is compared.
+    - *Malformed inputs.* Adding inputs outside the node's declared type changes no
+      class on P: malformed model replies already reach the shared record check.
+  - **For 8.1: `ScheduleTransaction` is in no committed graph**, so nothing states a
+    clause for it and B has cases for six of its seven subjects.
+  - **Found on the way**: `poc/polite.py` failed in a process niced twice (macOS puts it
+    at 20 and refuses `os.nice(0)`), so a niced `make` of a niced target crashed. It and
+    `proofs/mutations.py` now read the priority with `getpriority`.
 - [ ] 8.0c The vocabulary enumerator and classifier: C(N), SVS(R), the partition with
   precedence, field families. Verify: a hand-made atom outside the vocabulary is refused;
   P's free-text fixture comes out near 0 and a P writer near 1.
