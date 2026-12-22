@@ -1792,11 +1792,36 @@ pilot set P, model-free, before 8.1.
       of `lib_drive_write`'s 14 and move P's O1 not at all, so no change is proposed.
     - A sum output has no atom for its variant, so `ModerateContent` keeps none but a
       call bound: F's low scores there would be the vocabulary's, not the body's.
-- [ ] 8.0d The reader harness: prompt, witness schema, resume after the usage ceiling.
+- [x] 8.0d The reader harness: prompt, witness schema, resume after the usage ceiling.
   Verify: with a stand-in reader, a malformed witness is refused with a classified
   reason.
-- [ ] 8.0e The adjudicator: confirms the named part of obs, no hand labels. Verify: a
+  - **Built 22 December 2026** (`poc/reader.py`, `tests/test_reader.py`). No model was
+    called, and no command in it can call one: `run` is given its backends, and the
+    command that makes real ones waits for the run guards (8.0g).
+    - **A reader sees what the body's developer saw, and the body.** For F, all 210 P0
+      task texts match the hash in their record. For B, the brief itself, as one text
+      (`developer.brief_text`), which the developer agent must be sent too. That settles
+      7.3's note that the design described B's reader view differently.
+    - **A witness** is a node, an input of its type, and a script for its host. Six
+      classes of refusal; a malformed report is refused alone. One call, no repair.
+    - **The run** writes whole records only, skips what exists, stops at the usage
+      ceiling with exit 75, records nothing for a failed call, and stops if another
+      model answers.
+  - **A hole in the leak check, found here and closed**: developer briefs were compared
+    as JSON, in which every line break is a token, so a passage copied across lines could
+    not match. They are now compared as sent. Nothing had been hidden by it. The readers
+    are registered: 104 views, all clean.
+- [x] 8.0e The adjudicator: confirms the named part of obs, no hand labels. Verify: a
   witness that differs only elsewhere is unconfirmed.
+  - **Built 22 December 2026** (`poc/adjudicate.py`; the pilot is `poc/reader_pilot.py`,
+    `make readers-pilot`, record `poc/seeds/readers-pilot.json`). Six planted edits, eight
+    stand-in reports, each with a known answer: a true witness blaming the wrong part is
+    unconfirmed, and counted as differing elsewhere; O2's falsifier (free text changed
+    inside its bound) is `not-statable`; the same note past its bound is `stated-caught`.
+  - A confirmed defect is classed at its witness alone, against the reference elsewhere,
+    so a second defect in the same body does not lend it a class.
+  - **For 8.1**: O2 counts confirmed *reports*. Two readers may report one defect, so the
+    registration must fix the unit (a report, or a distinct body and part).
 - [ ] 8.0f The differential runner over pairs of run-produced proved bodies. Verify: the
   `one_line_spec` pair differs and the `DropSeen` pair does not.
 - [ ] 8.0g Run guards: committed, unedited registration; tree equal to `HEAD` before

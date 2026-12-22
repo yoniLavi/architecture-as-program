@@ -23,6 +23,7 @@ once where the view is registered. Stdlib only.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from collections.abc import Callable, Iterable, Iterator
@@ -101,7 +102,9 @@ def _developer_views() -> list[View]:
 
     def view(target: dev.Target) -> View:
         def shown() -> str:
-            return json.dumps(dev.brief(target).to_dict(), indent=1)
+            # As it is sent. As JSON every line break was a token of its own, so a
+            # passage copied across one could not match (found by 8.0d's reader views).
+            return dev.brief_text(dev.brief(target))
 
         def answers() -> dict[str, str]:
             a, b = dev.section_span(lib, target.section)
@@ -118,9 +121,11 @@ def _developer_views() -> list[View]:
         def allowed() -> list[str]:
             # what a core and a brief share by design: the stubs (types, traits, the
             # entry's signature), the statement, and the shared lemmas a proof imports
+            # (each with the `//` of the section header that follows it in the crate)
             stubs = [
-                dev.stub(lib[slice(*dev.section_span(lib, t.section))], t.entry)
+                dev.stub(lib[slice(*dev.section_span(lib, t.section))], entry) + "// //"
                 for t in dev.TARGETS.values()
+                for entry in (t.entry, None)  # its own brief keeps the signature
             ]
             b = dev.brief(target)
             # and the crate's shared sections, shown whole: their idioms are any core's
@@ -242,10 +247,44 @@ def _generation_views() -> list[View]:
     return [view(s, arm) for s in subjects() for arm in task.ARMS]
 
 
+def _reader_views() -> list[View]:
+    """The experiment's readers (weave 8.0d): shown what a body's developer was shown,
+    how to write a witness, and the body. Their answer is the reference the body is
+    judged by. A placeholder stands for the body, which is a model's own text."""
+    from . import developer as dev
+    from . import observe as o
+    from . import reader
+    from .observe_typed import F
+
+    held = {v.name: v for v in (*_developer_views(), *_generation_views())}
+
+    def view(name: str, source: View, body: Callable[[], reader.Body]) -> View:
+        return View(
+            f"reader:{name}",
+            lambda: reader.SYSTEM + "\n" + reader.prompt(body()),
+            source.answers,
+            source.allowed,
+        )
+
+    def typed(node: str) -> reader.Body:
+        return dataclasses.replace(reader.p0_bodies(node)[0][0], source="(the body)")
+
+    out = [
+        view(n, held[f"generation:{n}:honest"], lambda n=n: typed(n)) for g in F.values() for n in g
+    ]
+    entries = {s.entry for s in o.sites("B")}
+    out += [
+        view(n, held[f"developer:{n}"], lambda n=n: reader.b_body(n, "(the body)", n))
+        for n in dev.TARGETS
+        if n in entries
+    ]
+    return out
+
+
 def views() -> list[View]:
     """Every registered agent view. A new agent's prompt builder is added here, and
     `BUILDERS` below names it."""
-    return [*_developer_views(), *_architect_views(), *_generation_views()]
+    return [*_developer_views(), *_architect_views(), *_generation_views(), *_reader_views()]
 
 
 # Every function in `poc/` that builds text an agent is shown, and the view that holds
@@ -280,6 +319,7 @@ BUILDERS: dict[str, str] = {
     "poc/generation/task.py:with_feedback": (
         "exempt: a built task (held by its view) plus the model's attempt and its failure"
     ),
+    "poc/reader.py:prompt": "view reader:",
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
     ),

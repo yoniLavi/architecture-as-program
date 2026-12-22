@@ -356,6 +356,32 @@ def brief(target: Target, root: Path = REPO) -> Brief:
     )
 
 
+def brief_text(b: Brief) -> str:
+    """A brief as one text: what a developer agent is sent, and what a reader of its
+    body is shown (weave 8.0d), so the two cannot differ."""
+    lines = [
+        f"Write the core of the node {b.node} in Rust, and prove its statement in Lean.",
+        "",
+        "What it must do:",
+        "",
+        b.statement_prose,
+        "",
+        f"The statement to prove, as `{b.theorem}`, in `{b.proof_module}`:",
+        "",
+        "```lean",
+        b.statement_lean.strip(),
+        "```",
+    ]
+    for title, language, text in (
+        ("The definitions it uses (`Hosts.lean`):", "lean", b.hosts_lean),
+        ("Your section of the core crate, to complete:", "rust", b.section_stub),
+        ("The core crate around it:", "rust", b.cores_rs),
+        *((f"`{name}`, which your proof may import:", "lean", p) for name, p in b.proofs.items()),
+    ):
+        lines += ["", title, "", f"```{language}", text.strip(), "```"]
+    return "\n".join(lines) + "\n"
+
+
 # ── what a developer returns, and the gate's answer ──────────────────
 
 

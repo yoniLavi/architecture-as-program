@@ -430,7 +430,7 @@ def typed_node(name: str) -> Node:
         cases = re.findall(r"\w+\s*:\s*(\w+)", spec["output"])
         shapes = [getattr(support_values, c, None) or getattr(feed_values, c) for c in cases]
     else:
-        shapes = [result]
+        shapes = [] if result is None else [result]  # an adapter that states no type
     outputs: dict[Path, None] = {}
     for shape in shapes:
         outputs |= dict.fromkeys(_type_paths(shape, members))

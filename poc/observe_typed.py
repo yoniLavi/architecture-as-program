@@ -172,6 +172,15 @@ def _drawn(shape: Any, rng: random.Random, name: str = "") -> Any:
     return rng.choice(values(shape))
 
 
+def admitted(args: tuple, requires: Any) -> bool:
+    """Whether a node's `requires` holds of its inputs, read as the runtime reads them:
+    a join's by position (`in0.field`, `in1.field`)."""
+    value = (
+        SimpleNamespace(**{f"in{i}": v for i, v in enumerate(args)}) if len(args) > 1 else args[0]
+    )
+    return all(p.holds(value) for p in requires)
+
+
 def inputs(shapes: tuple[Any, ...], requires: Any, n: int, seed: int) -> list[tuple]:
     """At least `n` argument tuples of the node's types on which `requires` holds: every
     boundary value of each position over the others' bases, then seeded draws."""
@@ -182,20 +191,12 @@ def inputs(shapes: tuple[Any, ...], requires: Any, n: int, seed: int) -> list[tu
         made += [(*base[:i], v, *base[i + 1 :]) for v in vs[1:]]
     rng = random.Random(f"{seed}:{shapes}")
 
-    def holds(args: tuple) -> bool:
-        # As the runtime reads a join's precondition: `in0.field`, `in1.field`.
-        value = (
-            SimpleNamespace(**{f"in{i}": v for i, v in enumerate(args)})
-            if len(args) > 1
-            else args[0]
-        )
-        return all(p.holds(value) for p in requires)
-
-    out = [m for m in made if holds(m)]
+    out = [m for m in made if admitted(m, requires)]
     for _ in range(50 * n):
         if len(out) >= n:
             break
-        if holds(args := tuple(_drawn(s, rng) for s in shapes)) and args not in out:
+        args = tuple(_drawn(s, rng) for s in shapes)
+        if admitted(args, requires) and args not in out:
             out.append(args)
     if len(out) < n:
         raise o.HarnessFault(f"only {len(out)} of {n} inputs of {shapes} satisfy `requires`")
@@ -213,6 +214,9 @@ class Host:
     replies: tuple[Any, ...] = ("",)
     clock: int = 1_791_547_200
     store: tuple[tuple[str, str], ...] = ()
+    # A witness may bring its own web and knowledge base; None is this module's.
+    pages: tuple[tuple[str, str], ...] | None = None
+    knowledge: tuple[tuple[str, tuple[str, ...]], ...] | None = None
 
 
 @dataclass
@@ -377,14 +381,16 @@ def _handles(case: TypedCase, subject: Subject) -> tuple:
     graph = graph_for(subject.graph)
     node = next(n for n in graph["nodes"] if n["name"] == case.node)
     clauses = [i for i in node["inputs"] if i in graph["capabilities"]]
-    world = World(web=WEB, clock=lambda: WallTime(case.host.clock, 0))
+    web = WEB if case.host.pages is None else dict(case.host.pages)
+    known = KNOWLEDGE if case.host.knowledge is None else dict(case.host.knowledge)
+    world = World(web=web, clock=lambda: WallTime(case.host.clock, 0))
     for name in ("subscriptions", "seen"):
         store = StateStore(name)
         for k, v in case.host.store:
             store.put(k, v)
         world._stores[name] = store
     model = ScriptedModel(case.host.replies)
-    stores = {"knowledge-base": KNOWLEDGE}
+    stores = {"knowledge-base": {k: list(v) for k, v in known.items()}}
     return tuple(provision(c, backend=model, stores=stores, world=world) for c in clauses)
 
 

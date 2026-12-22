@@ -126,3 +126,13 @@ def test_each_held_builder_has_views_and_each_exemption_a_reason():
             assert any(name.startswith(rest) for name in VIEWS), key
         else:
             assert len(rest) > 20, key
+
+
+def test_a_passage_copied_across_a_line_break_is_caught():
+    """Developer briefs were compared as JSON, where each line break is a token of its
+    own, so a copy of several lines could not match (found by weave 8.0d)."""
+    view = VIEWS["developer:SendMoney"]
+    proof = (LEAN / dev.TARGETS["SendMoney"].proof).read_text()
+    short = "\n".join(" ".join(w.tokens(proof)[i : i + 4]) for i in range(200, 260, 4))
+    assert w.leaks(view.shown() + short, {"proof": proof}, view.allowed())
+    assert "\\n" not in view.shown()[:2000]
