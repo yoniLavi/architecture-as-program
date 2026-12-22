@@ -102,6 +102,15 @@ def test_every_reference_is_answered_on_enough_of_its_cases():
         assert r["answered"] >= 0.15 * r["cases"], name
 
 
+@pytest.mark.parametrize("node", ["DropSeen", "GenerateResponse", "StartRun"])
+def test_a_fresh_run_reproduces_the_record_on_any_platform(node):
+    """The digest covers every observation, fuel included. CI runs this on Linux, and
+    the record is made on macOS: instantiation fuel differed between the two."""
+    path = t.shipped(BY_NODE[node].component)
+    got = o._canonical([t.observe(c, path) for c in CASES[node]])
+    assert got == _references()[node]["observations_sha256"]
+
+
 def test_the_record_holds_no_comparison_of_f_or_b():
     assert "readings" not in json.dumps({k: RECORD[k] for k in ("F", "B")})
 

@@ -201,7 +201,8 @@ def test_an_address_outside_the_clause_is_refused_at_the_crossing():
 @live
 def test_spent_fuel_is_an_observation_and_a_passed_deadline_is_a_fault(monkeypatch):
     case = CASES["P"][0]
-    monkeypatch.setattr(o, "FUEL", 20_000)
+    # Under both what the body spends (6,575) and what macOS spends instantiating it.
+    monkeypatch.setattr(o, "FUEL", 1_000)
     assert o.observe(case, _path(case.site.component)).refusal == "fuel"
 
     from poc.sandbox import host

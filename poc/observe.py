@@ -28,7 +28,9 @@ reported in its own column.
 - *inputs*: `typed` uses only inputs of the node's declared type; `any` adds malformed
   ones, the only inputs on which a mutant of a record check can show.
 
-**Bounds.** Fuel is the bound that classifies: it is deterministic. The wall-clock
+**Bounds.** Fuel is the bound that classifies: what a body spends is the same on every
+run and platform. Instantiating it is not (32,770 on macOS and about 1 on Linux for one
+component), so `Observation.fuel` leaves that out; it is far below the bound. The wall-clock
 deadline is a backstop only, and passing it is a harness fault, because on a loaded
 machine it would depend on the machine and not on the body.
 
@@ -585,9 +587,10 @@ def observe(case: Case, path: Path) -> Observation:
         # Instantiation spends the body's fuel too. Its other failures (an import not
         # granted, a missing binding) are faults: the gate refused such a body.
         box = host.Sandbox(name, _recorded(_caps(entry, handle), obs))
+        started = box.fuel_spent()
         out = box.call("run", case.site.params, list(case.inputs))
         obs.returned = {"tag": out.tag, "value": _json(out.payload)}
-        obs.fuel = box.fuel_spent()
+        obs.fuel = box.fuel_spent() - started
     return obs
 
 

@@ -1723,7 +1723,10 @@ pilot set P, model-free, before 8.1.
       any set but P until the registration's guards exist (8.0g).
   - **Departure from the design, for 8.1**: a body out of fuel is an observation, as
     designed, but one past the wall-clock deadline is a harness fault, not an
-    observation. Fuel is deterministic; the deadline would depend on the machine's load.
+    observation. What a body spends in fuel is the same on every run and platform; the
+    deadline would depend on the machine's load. CI showed that *instantiation* fuel is
+    not portable (32,770 on macOS, about 1 on Linux, for one component), so the record
+    keeps the body's own, and a test reproduces the recorded digests on both.
   - **Two choices the design left open, measured on P under each reading:**
     - *Which crossing values obs compares.* **Decided by the author, 22 December 2026:
       every argument**, with the scoped-only figure beside it (`experiment.md` updated). "The values its grant's scope constrains"

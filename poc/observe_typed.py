@@ -355,11 +355,12 @@ def _recording(obs: o.Observation) -> Iterator[None]:
     class Recording(host.Sandbox):
         def __init__(self, name: str, caps: Any = None):
             super().__init__(name, o._recorded(dict(caps or {}), obs))
+            self.started = self.fuel_spent()  # instantiation's, which is the platform's
 
         def call(self, export: str, *args: Any) -> Any:
             out = super().call(export, *args)
             obs.returned = {"tag": "returned", "value": _lowered(out)}
-            obs.fuel = self.fuel_spent()
+            obs.fuel = self.fuel_spent() - self.started
             return out
 
     before = nodes.Sandbox, feed_nodes.Sandbox
