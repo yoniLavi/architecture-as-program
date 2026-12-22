@@ -1697,13 +1697,12 @@ pilot set P, model-free, before 8.1.
       are proposed.
     - The free-text fixture crate that O1's falsifier needs on P is not built yet: it
       belongs to 8.0c, whose check uses it.
-- [ ] 8.0b The observation runner: obs under scripted hosts answered by call position,
+- [x] 8.0b The observation runner: obs under scripted hosts answered by call position,
   confined tier, fuel and deadline; the banking input generator. Verify: two runs of R
   give identical obs; a label-only change is reported and not counted as a difference.
   - **The library half is built (22 December 2026): P and B's cases, P observed**
     (`poc/observe.py`, `tests/test_observe.py`, `make observe-P`; record
-    `poc/seeds/P-observed.json`). No model was called. **Open: F's typed components**,
-    which need their own adapters, scripted hosts and generators.
+    `poc/seeds/P-observed.json`). No model was called.
     - **Sites, not hand-set scopes.** Each case runs a library node as a committed graph
       states it, with the real scoped handle provisioned from that node's clause over a
       scripted office, bank or model. Everything is recorded at the WIT boundary.
@@ -1725,16 +1724,36 @@ pilot set P, model-free, before 8.1.
   - **Departure from the design, for 8.1**: a body out of fuel is an observation, as
     designed, but one past the wall-clock deadline is a harness fault, not an
     observation. Fuel is deterministic; the deadline would depend on the machine's load.
-  - **Two choices the design leaves open, measured on P under each reading:**
-    - *Which crossing values obs compares.* "The values its grant's scope constrains"
+  - **Two choices the design left open, measured on P under each reading:**
+    - *Which crossing values obs compares.* **Decided by the author, 22 December 2026:
+      every argument**, with the scoped-only figure beside it (`experiment.md` updated). "The values its grant's scope constrains"
       leaves out an email's subject and body, an event's location and a payment's date.
       Read so, 31 of P's 36 are observable instead of 34: the three `opt_text` mutants,
       which drop or replace an event's location, count as equivalent. The field
       families ("a date passed through", "free text") assume every value is compared.
     - *Malformed inputs.* Adding inputs outside the node's declared type changes no
       class on P: malformed model replies already reach the shared record check.
-  - **For 8.1: `ScheduleTransaction` is in no committed graph**, so nothing states a
-    clause for it and B has cases for six of its seven subjects.
+  - **`ScheduleTransaction` is dropped from B** (the author, 22 December 2026): no
+    committed graph uses it, so nothing states a clause for it. B has six subjects, and
+    28 mutants of their own beside `lib_common`'s 63: F and B together, 222.
+  - **The typed half (22 December 2026)**: F's 14 components (`poc/observe_typed.py`,
+    `tests/test_observe_typed.py`, `make observe-references`; record
+    `poc/seeds/references.json`). It runs the shipped adapters unchanged and records at
+    the same boundary. Hosts script clocks, stores, pages, a knowledge base, model
+    replies and tool calls (ungranted tools and endless calls included).
+    - **Only references were run on F and B**, twice each and identical. That checks the
+      cases and is no outcome: an outcome compares a body with its reference, and the
+      record holds none.
+    - **The comparison is piloted on `Heartbeat`**, a typed component outside F: three
+      planted edits observable, an unedited rebuild equivalent.
+    - **Running the references found weak cases before anything rested on them**: every
+      `UpdateScheduledTransaction` case was refused by scope, because the base record set
+      fields its clause does not permit, and most `FetchFeeds` cases ended at an
+      off-list URL. Bases now sit inside their clause; the record counts the cases a
+      host answered, and a test holds each subject to at least 15%.
+    - **Departure for 8.1**: the inputs come from a boundary generator over the node's
+      type, filtered by its `requires`, not from `contracts.strategy`. Most of F states
+      no `requires`, and `strategy` then draws arbitrary values only.
   - **Found on the way**: `poc/polite.py` failed in a process niced twice (macOS puts it
     at 20 and refuses `os.nice(0)`), so a niced `make` of a niced target crashed. It and
     `proofs/mutations.py` now read the priority with `getpriority`.

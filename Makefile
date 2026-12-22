@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins seeder-tool seeds-P observe-P mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
+.PHONY: developer-standins seeder-tool seeds-P observe-P observe-references mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -568,6 +568,10 @@ seeds-P:
 # `seeds-P` left under var/. Under a minute.
 observe-P:
 	nice -n 19 uv run --group poc python -m poc.observe P
+# F's and B's references on their own cases, and the typed pilot, into
+# poc/seeds/references.json. Compares no body of F or B. Under a minute.
+observe-references:
+	nice -n 19 uv run --group poc python -m poc.observe_typed
 
 # ── WASM sandbox tier (unchanged) ───────────────────────────────────
 RUST_DIR    := $(ROOT)/poc/sandbox/rust

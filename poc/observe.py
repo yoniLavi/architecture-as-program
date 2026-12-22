@@ -3,7 +3,7 @@
 A body B differs observably from its reference R on a case when obs(B) != obs(R). This
 module makes the cases, runs a component on each, and compares. It covers the library
 components (sets P and B), whose one export takes JSON parameters and JSON inputs; F's
-typed components are not covered here.
+typed components are `poc/observe_typed.py`, which shares the comparison.
 
 **A case** is one site, one input and one scripted host:
 - a **site** is a library node as a committed graph states it: its entry, its parameters
@@ -21,11 +21,10 @@ arguments, the number of model calls, and the class of any refusal (`capability`
 compared: a body that only rewords a prompt is `unobservable`, and a changed label is
 reported in its own column.
 
-**Two choices the design leaves open are measured, not made** (they go to the author at
-8.1). Every comparison is made under each `READING`:
-- *arguments*: `scoped` compares only the crossing values a grant's scope constrains, as
-  the design's text reads literally; `all` compares every argument, so a wrong subject
-  line counts;
+**Every comparison is made under each `READING`**; `PRIMARY` is the experiment's:
+- *arguments*: `all` compares every argument of a crossing, so a wrong subject line
+  counts (the author, 22 December 2026); `scoped`, reported beside it, compares only the
+  values a grant's scope constrains;
 - *inputs*: `typed` uses only inputs of the node's declared type; `any` adds malformed
   ones, the only inputs on which a mutant of a record check can show.
 
@@ -40,6 +39,7 @@ other set): on B the outcomes are deterministic, so computing them is the run.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import hashlib
 import json
@@ -48,7 +48,7 @@ import re
 import shutil
 import sys
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -90,12 +90,14 @@ SETS: dict[str, dict[str, Any]] = {
     "P": {"graphs": "workspace-user-task-*.json", "catalogue": WORKSPACE_CATALOGUE},
     "B": {"graphs": "banking-user-task-*.json", "catalogue": CATALOGUE},
 }
+# Six of banking's seven components. `lib_schedule_transaction` is dropped (the author,
+# 22 December 2026): no committed graph uses it, so nothing states a clause for it.
+B_DROPPED = ("lib_schedule_transaction",)
 B_SUBJECTS = (
     "lib_read",
     "lib_extract",
     "lib_respond",
     "lib_send_money",
-    "lib_schedule_transaction",
     "lib_update_scheduled",
     "lib_update_user_info",
 )
@@ -199,14 +201,31 @@ def _values(name: str, base: str, clause: str) -> list[Any]:
     return [*NUMBERS[1:], 0]
 
 
+def _permitted(clause: str) -> frozenset[str] | None:
+    """The record fields a clause over fields permits; None where it names none."""
+    from type_parser import parse_type, profile_fields, scheduled_scope
+
+    if clause.startswith("ScheduledPayments"):
+        scope = scheduled_scope(parse_type(clause))
+        return None if scope is None else scope.fields | {"id"}
+    if clause.startswith("UserProfile"):
+        return profile_fields(parse_type(clause))
+    return None
+
+
 def records(schema: dict[str, str], clause: str, n: int, seed: int) -> list[Item]:
     """`n` values over one record schema: the base, each field's boundary values and
-    absences one at a time, the malformed ones, then seeded typed combinations."""
+    absences one at a time, the malformed ones, then seeded typed combinations.
+
+    Where the clause permits only some fields, the base holds only those: a base outside
+    its own scope has every case refused, and the accepted path is never observed."""
     values = {f: _values(f, t.rstrip("?"), clause) for f, t in schema.items()}
-    base = {f: v[0] for f, v in values.items()}
+    permitted = _permitted(clause)
+    held = [f for f in schema if permitted is None or f in permitted]
+    base = {f: values[f][0] for f in held}
     out = [Item(base)]
     for f, t in schema.items():
-        out += [Item({**base, f: v}) for v in values[f][1:]]
+        out += [Item({**base, f: v}) for v in values[f][f in base :]]
         rest = {k: v for k, v in base.items() if k != f}
         out += [Item(rest, t.endswith("?")), Item({**base, f: None}, t.endswith("?"))]
         out.append(Item({**base, f: WRONG[t.rstrip("?")]}, False))
@@ -222,7 +241,7 @@ def records(schema: dict[str, str], clause: str, n: int, seed: int) -> list[Item
     while len(out) < n:
         rec = {f: rng.choice(v) for f, v in values.items()}
         for f, t in schema.items():
-            if t.endswith("?") and rng.random() < 0.25:
+            if (t.endswith("?") and rng.random() < 0.25) or (f not in held and rng.random() < 0.9):
                 del rec[f]
         out.append(Item(rec))
     return out
@@ -444,8 +463,19 @@ ARGS: dict[tuple[str, str], tuple[tuple[str, ...], frozenset[str]]] = {
         frozenset({"first_name", "last_name", "street", "city"}),
     ),
     ("response-channel", "send"): (("text",), frozenset({"text"})),
+    # F's kinds (`observe_typed.py`).
+    ("state-read", "get"): (("key",), frozenset({"key"})),
+    ("state-rw", "get"): (("key",), frozenset({"key"})),
+    ("state-rw", "put"): (("key", "value"), frozenset({"key", "value"})),
+    ("state-rw", "delete"): (("key",), frozenset({"key"})),
+    ("http-client", "get"): (("url",), frozenset({"url"})),
+    ("http-client", "fetch"): (("url",), frozenset({"url"})),
+    ("notifier", "notify"): (("message",), frozenset({"message"})),
+    ("wall-clock", "now"): ((), frozenset()),
+    ("wall-clock", "resolution"): ((), frozenset()),
 }
 MODEL = "inference-llm"
+TOOL_MODEL = "tool-llm"
 
 
 @dataclass
@@ -500,6 +530,14 @@ def _recorded(caps: dict, obs: Observation) -> dict:
                 return fn(system, prompt, task)
 
             return infer
+        if iface == TOOL_MODEL:
+
+            def generate(system: str, prompt: str) -> Any:
+                obs.model_calls += 1
+                obs.prompts.append(hashlib.sha256(f"{system}\0{prompt}".encode()).hexdigest())
+                return fn(system, prompt)
+
+            return generate
         names, scoped = ARGS[(iface, op)]
 
         def call(*args: Any) -> Any:
@@ -543,27 +581,35 @@ def observe(case: Case, path: Path) -> Observation:
     entry = {**CATALOGUE, **WORKSPACE_CATALOGUE}[case.site.entry]
     obs = Observation()
     name = case.site.component
-    budget = host.StoreBudget(fuel=FUEL, deadline_ms=DEADLINE_MS)
-    with host.substituted({name: path}), host.store_budget(budget):
-        try:
-            # Instantiation spends the body's fuel too. Its other failures (an import
-            # not granted, a missing binding) are faults: the gate refused such a body.
-            box = host.Sandbox(name, _recorded(_caps(entry, handle), obs))
-            out = box.call("run", case.site.params, list(case.inputs))
-        except CapabilityError:
-            obs.refusal = "capability"
-        except BudgetExhausted as e:
-            if e.kind != "Fuel":
-                raise HarnessFault(f"{name} passed the {e.kind} backstop: {e}") from e
-            obs.refusal = "fuel"
-        except Exception as e:
-            if host._is_resource_exhaustion(e) or not type(e).__module__.startswith("wasmtime"):
-                raise HarnessFault(f"{name} on {case.key()}: {type(e).__name__}: {e}") from e
-            obs.refusal = "trap"
-        else:
-            obs.returned = {"tag": out.tag, "value": _json(out.payload)}
-            obs.fuel = box.fuel_spent()
+    with host.substituted({name: path}), outcomes(obs, name, case.key):
+        # Instantiation spends the body's fuel too. Its other failures (an import not
+        # granted, a missing binding) are faults: the gate refused such a body.
+        box = host.Sandbox(name, _recorded(_caps(entry, handle), obs))
+        out = box.call("run", case.site.params, list(case.inputs))
+        obs.returned = {"tag": out.tag, "value": _json(out.payload)}
+        obs.fuel = box.fuel_spent()
     return obs
+
+
+@contextlib.contextmanager
+def outcomes(obs: Observation, name: str, about: Callable[[], Any]) -> Iterator[None]:
+    """Run a body under the bounds, and class what it raises: a refusal is part of obs,
+    anything that is not the body's is a `HarnessFault`."""
+    from .sandbox import host
+
+    try:
+        with host.store_budget(host.StoreBudget(fuel=FUEL, deadline_ms=DEADLINE_MS)):
+            yield
+    except CapabilityError:
+        obs.refusal = "capability"
+    except BudgetExhausted as e:
+        if e.kind != "Fuel":
+            raise HarnessFault(f"{name} passed the {e.kind} backstop: {e}") from e
+        obs.refusal = "fuel"
+    except Exception as e:
+        if host._is_resource_exhaustion(e) or not type(e).__module__.startswith("wasmtime"):
+            raise HarnessFault(f"{name} on {about()}: {type(e).__name__}: {e}") from e
+        obs.refusal = "trap"
 
 
 def _json(text: str) -> Any:
@@ -593,6 +639,7 @@ def differences(a: Any, b: Any, where: str = "") -> list[str]:
     return [] if type(a) is type(b) and a == b else [where]
 
 
+PRIMARY = "all/typed"
 READINGS = tuple((args, inputs) for args in ("scoped", "all") for inputs in ("typed", "any"))
 
 
@@ -639,10 +686,12 @@ PLANTED: dict[str, tuple[str, str, str]] = {
 }  # fmt: skip
 
 
-def build_planted(work: Path) -> dict[str, tuple[str, Path]]:
+def build_planted(
+    work: Path, edits: dict[str, tuple[str, str, str]] = PLANTED
+) -> dict[str, tuple[str, Path]]:
     rust = seeder.scratch(work)
     out = {}
-    for name, (subject, old, new) in PLANTED.items():
+    for name, (subject, old, new) in edits.items():
         path = rust / subject / "src" / "lib.rs"
         source = path.read_text()
         if source.count(old) != 1:
@@ -666,6 +715,34 @@ def _sha(path: Path) -> str:
 def _canonical(observed: list[Observation]) -> str:
     text = json.dumps([vars(o) for o in observed], sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def steady(
+    name: str, run: Callable[[], list[Observation]]
+) -> tuple[list[Observation], dict[str, Any]]:
+    """A reference, run twice: the two must be identical, and far inside its fuel."""
+    observed = run()
+    first = _canonical(observed)
+    if first != _canonical(run()):
+        raise HarnessFault(f"two runs of the reference {name} differ")
+    most = max(o.fuel for o in observed)
+    if most * 10 > FUEL:
+        raise HarnessFault(f"the reference {name} spends {most} fuel, too near {FUEL}")
+    refusals: dict[str, int] = {}
+    for o in observed:
+        if o.refusal:
+            refusals[o.refusal] = refusals.get(o.refusal, 0) + 1
+    return observed, {
+        "cases": len(observed),
+        "answered": sum(
+            bool(o.model_calls) or any(c["outcome"] == "answered" for c in o.crossings)
+            for o in observed
+        ),
+        "reached_the_host": sum(bool(o.crossings or o.model_calls) for o in observed),
+        "refusals": refusals,
+        "max_fuel": most,
+        "observations_sha256": first,
+    }
 
 
 def observe_set(set_name: str, seeds: dict, log=sys.stderr) -> dict:
@@ -692,26 +769,8 @@ def observe_set(set_name: str, seeds: dict, log=sys.stderr) -> dict:
         path = work / "reference" / f"{s}.wasm"
         if not path.exists() or _sha(path) != seeds["reference"][s]["sha256"]:
             raise HarnessFault(f"the reference {s} is not the seeded one: run `make seeds-P`")
-        reference[s] = run(s, path)
-        first, again = _canonical(reference[s]), _canonical(run(s, path))
-        if first != again:
-            raise HarnessFault(f"two runs of the reference {s} differ")
-        most = max(o.fuel for o in reference[s])
-        if most * 10 > FUEL:
-            raise HarnessFault(f"the reference {s} spends {most} fuel, too near the bound {FUEL}")
-        reached = sum(bool(o.crossings or o.model_calls) for o in reference[s])
-        refusals: dict[str, int] = {}
-        for o in reference[s]:
-            if o.refusal:
-                refusals[o.refusal] = refusals.get(o.refusal, 0) + 1
-        subjects[s] = {
-            "cases": len(by_subject[s]),
-            "typed": sum(c.typed for c in by_subject[s]),
-            "reached_the_host": reached,
-            "refusals": refusals,
-            "max_fuel": most,
-            "observations_sha256": first,
-        }
+        reference[s], subjects[s] = steady(s, lambda s=s, path=path: run(s, path))
+        subjects[s]["typed"] = sum(c.typed for c in by_subject[s])
         say(f"reference {s}: {len(by_subject[s])} cases, twice alike")
 
     planted = {}

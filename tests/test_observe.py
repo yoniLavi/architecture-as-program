@@ -90,10 +90,10 @@ def test_every_site_s_clause_is_one_its_graph_grants():
         assert {s.clause for s in o.sites(name)} <= granted
 
 
-def test_the_subjects_no_graph_uses_are_named():
-    assert o.unsited("P") == []
-    # Carried to the registration: no committed graph states a clause for it.
-    assert o.unsited("B") == ["lib_schedule_transaction"]
+def test_every_subject_has_a_site_and_the_dropped_one_truly_has_none(monkeypatch):
+    assert o.unsited("P") == o.unsited("B") == []
+    monkeypatch.setattr(o, "B_SUBJECTS", (*o.B_SUBJECTS, *o.B_DROPPED))
+    assert o.unsited("B") == list(o.B_DROPPED)
 
 
 # ── hosts ────────────────────────────────────────────────────────────
@@ -276,3 +276,10 @@ def test_a_process_niced_twice_can_still_lower_its_priority():
     )  # fmt: skip
     assert done.returncode == 0, done.stderr
     assert int(done.stdout) >= 19
+
+
+def test_a_base_record_is_inside_its_own_clause():
+    clause = "UserProfile<[street, city]>"
+    made = o.records(RECORDS["ProfileUpdate"], clause, 64, 0)
+    assert set(made[0].value) == {"street", "city"}
+    assert any("first_name" in i.value for i in made if isinstance(i.value, dict))

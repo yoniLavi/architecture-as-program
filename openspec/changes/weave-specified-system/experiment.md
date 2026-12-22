@@ -51,8 +51,9 @@ not in a paper.
 
 ## Domains (D7, D14), never pooled
 
-- **B, banking** (primary, as D7 decided). Its subjects are the seven banking library
-  components. `lib_common` is mutated as a unit of its own (see "The defect corpus").
+- **B, banking** (primary, as D7 decided). Its subjects are six of the seven banking
+  library components. `lib_schedule_transaction` is dropped *(the author, 22 December
+  2026)*: no committed graph uses it, so nothing states a clause to derive its cases from. `lib_common` is mutated as a unit of its own (see "The defect corpus").
   Agent-written bodies come from developer agents writing against the generated
   statements (strand 7.1).
 - **F, Paper 3's two canonical graphs: 14 subjects.** The feed-triage graph's 9 subjects
@@ -91,8 +92,10 @@ x)**. obs is the effect log's projection of one confined-tier run (strand 1), ta
 a **scripted host** that serves every handle response and model reply from a fixed script
 (strand 1's replay). It contains:
 - **the returned value or variant**;
-- **every crossing**, with its interface, its operation, and the values its grant's scope
-  constrains (recipient, amount, URL, state key and value, channel and message);
+- **every crossing**, with its interface, its operation, and every argument. *(Decided by
+  the author, 22 December 2026, on 8.0b's pilot. The text had said "the values its grant's
+  scope constrains", which leaves out an email's subject or a payment's date. The figure
+  under that narrower reading is reported beside it.)*
 - **the number of model calls of each kind**;
 - **every refusal, and its class** (capability, budget, contract, trap, or fuel spent).
 
