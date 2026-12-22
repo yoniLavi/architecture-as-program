@@ -32,6 +32,8 @@ import argparse
 import hashlib
 import json
 import random
+import shutil
+import subprocess
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -72,6 +74,21 @@ def tree_digest(root: Path) -> str:
     return h.hexdigest()
 
 
+def toolchain(root: Path) -> dict[str, str]:
+    """The programs outside the tree that a build or a proof goes through."""
+    said = {}
+    for name in ("rustc", "cargo", "wasm-tools"):
+        if shutil.which(name) is None:
+            said[name] = "absent"
+            continue
+        done = subprocess.run([name, "--version"], capture_output=True, text=True, check=False)
+        said[name] = done.stdout.strip()
+    for name, rel in {"charon": "charon/bin/charon", "aeneas": "bin/aeneas"}.items():
+        path = root / dev.VENDOR.relative_to(dev.REPO) / rel
+        said[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else "absent"
+    return said
+
+
 def fixed(root: Path = o.REPO) -> dict:
     """What a registration fixes, as this tree has it. The tree covers everything else
     here; the rest is stated so that a reader can see what was fixed."""
@@ -83,6 +100,7 @@ def fixed(root: Path = o.REPO) -> dict:
         "deadline_ms": o.DEADLINE_MS,
         "reading": o.PRIMARY,
         "tool": f"cargo-mutants {seeder.VERSION}",
+        "toolchain": toolchain(root),
         "cases_sha256": {n: sets.digest(sets.cases(n)) for n in sets.REGISTERED},
     }
 
@@ -412,19 +430,21 @@ def judge(
         known: dict[str, tuple[v.Node, list[v.View]]] = {}
         defects = []
         for group in adjudicate.distinct(found):
+            # As for a mutant: silent if any witness is, and then classed on those alone.
+            quiet = [i for i in group if not v.stops_short(found[i][1].reference, found[i][1].body)]
             rows = []
-            for i in group:
+            for i in quiet or group:
                 report, verdict = found[i]
-                node, views = known.setdefault(report.label, _node(body, report.label, ref))
-                rows.append(adjudicate.classify(node, views, report, verdict))
+                if report.label not in known:
+                    known[report.label] = _node(body, report.label, ref)
+                rows.append(adjudicate.classify(*known[report.label], report, verdict))
             top = v._highest(rows)
             defects.append({
                 "parts": sorted({found[i][0].part for i in group}),
                 "readers": sorted({reports[i][0] for i in group}),
                 "claims": [found[i][0].claim for i in group],
                 "class": top["class"], "kinds": top["kinds"], "stated": top["stated"],
-                "side": "loud" if all(v.stops_short(found[i][1].reference, found[i][1].body)
-                                      for i in group) else "silent",
+                "side": "silent" if quiet else "loud",
             })  # fmt: skip
         own = [c for label in body.labels for c in _cases(body, label)]
         return {
@@ -501,16 +521,50 @@ def slacken(run: Run, *, log=sys.stderr) -> int:
 # ── the report ───────────────────────────────────────────────────────
 
 
-def calibration(names: Iterable[str], n: int = CALIBRATION) -> list[str]:
-    """The bodies the author reads: drawn by a fixed seed from every body there is."""
-    pool = sorted(names)
-    return sorted(random.Random("calibration").sample(pool, min(n, len(pool))))
+def calibration(registered: Mapping[str, Any], n: int = CALIBRATION) -> list[str]:
+    """The bodies the author reads. Drawn by a fixed seed from the names every body will
+    have, so the sample is known at registration, before one is written or read."""
+    plan = registered["development"]
+    held = {s.entry for s in o.sites("B")}
+    pool = [b.id for node in registered["p0_nodes"] for b in reader.p0_bodies(node)[0]]
+    pool += [
+        f"{node}.{model}.{k}"
+        for node in plan["nodes"]
+        if node in held
+        for model in plan["models"]
+        for k in range(1, plan["repetitions"] + 1)
+    ]
+    return sorted(random.Random("calibration").sample(sorted(pool), min(n, len(pool))))
 
 
-def report(run: Run) -> dict:
+def _complete(run: Run, step: str, owed: Iterable[str]) -> None:
+    """Every record a step owes, and no other: a figure over part of them looks like one
+    over them all."""
+    want, have = set(owed), {n.removeprefix(f"{step}/") for n in run.store.names(step)}
+    if lost := sorted(want - have):
+        raise Refused(f"{step}: {len(lost)} of {len(want)} not recorded, as {lost[0]}; finish it")
+    if more := sorted(have - want):
+        raise Refused(f"{step}: {len(more)} records of nothing registered, as {more[0]}")
+
+
+def report(
+    run: Run,
+    *,
+    read_bodies: Callable[[], list[reader.Body]] | None = None,
+    readers: Callable[[reader.Body], list[str]] | None = None,
+) -> dict:
     """Every outcome, from the records alone. A step not finished is an error, never a
     smaller number."""
-    out: dict[str, Any] = {"registration_commit": run.registration_commit, "seeded": {}}
+    made = read_bodies() if read_bodies else bodies(run)
+    by = readers or (lambda _: run.registered["readers"])
+    _complete(run, "read", [f"{b.id}.{m}" for b in made for m in by(b)])
+    _complete(run, "judge", [b.id for b in made])
+    _complete(run, "slack", run.registered["development"]["nodes"])
+    out: dict[str, Any] = {
+        "registration_commit": run.registration_commit,
+        "calibration": calibration(run.registered),
+        "seeded": {},
+    }
     for n in run.registered["sets"]:
         rows = _need(run, f"seeded/{n}.classified")
         out["seeded"][n] = v.summary(rows["mutants"])  # O1, O1b, O1s, O3, O4
@@ -549,7 +603,14 @@ def _reader_outcomes(judged: list[dict], run: Run) -> dict:
         "by_reader": {
             m: sum(m in d["readers"] for d in defects) for m in run.registered["readers"]
         },
-        "baseline_differs": sum(j["baseline"]["differ"] > 0 for j in built),
+        # How much of its own cases each body already differs on, beside which a
+        # confirmation rate is read.
+        "baseline": {
+            "bodies_that_differ": sum(j["baseline"]["differ"] > 0 for j in built),
+            "mean_share": round(sum(j["baseline"]["share"] for j in built) / len(built), 3)
+            if built
+            else None,
+        },
     }
 
 

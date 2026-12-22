@@ -261,7 +261,8 @@ def build(rust: Path, subjects: list[str], target_dir: Path, out: Path) -> dict[
     for p in subjects:
         one = cargo([p])
         if one is None:
-            result[p] = Built(False, error=f"the build did not finish in {BUILD_TIMEOUT_S}s")
+            # A slow machine is not a mutant that does not build.
+            raise SeederFault(f"building {p} did not finish in {BUILD_TIMEOUT_S}s")
         elif one.returncode != 0:
             start = one.stderr.find("error")
             result[p] = Built(False, error=one.stderr[max(start, 0) :][:800])

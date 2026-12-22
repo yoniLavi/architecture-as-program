@@ -229,6 +229,11 @@ def test_a_body_that_got_something_wrong_across_did_not_merely_stop():
     assert not v.stops_short(ref, got(("z", "answered")))  # sent wrongly, then failed
     assert not v.stops_short(ref, got(("b", "answered")))  # out of the reference's order
     assert not v.stops_short(ref, got(("a", "answered"), output=1))
+    # The service turned it away, but it was asked: a wrong payment the bank refused.
+    assert not v.stops_short(ref, got(("z", "error")))
+    asked = got(("a", "error"), ("a", "error"))
+    assert v.stops_short(asked, got(("a", "error")))
+    assert not v.stops_short(asked, got(*[("a", "error")] * 19))
 
 
 def test_the_interval_is_wilson_s():
@@ -311,6 +316,16 @@ def test_stating_more_never_lowers_a_class_and_every_class_is_one_of_four(every_
     assert changed > 50
 
 
+def test_covered_everywhere_asks_more_than_covered_somewhere():
+    reference = [_view(), _view()]
+    said, unsaid = _view(ok=False), _view(kind="b")
+    kept = [x for x in v.strongest(NODE, reference) if "kind" not in x.source]
+    both = v.judge(NODE, reference, [said, unsaid], kept)["silent"]
+    assert both["class"] == v.STATABLE and not both["everywhere"]
+    one = v.judge(NODE, reference, [said, reference[1]], kept)["silent"]
+    assert one["class"] == v.STATABLE and one["everywhere"]
+
+
 def test_the_cluster_interval_resamples_functions_and_reproduces():
     many = [[v.NOT] * 60, [v.CAUGHT], [v.CAUGHT], [v.CAUGHT]]
     low, high = v.cluster_interval(many)
@@ -318,3 +333,11 @@ def test_the_cluster_interval_resamples_functions_and_reproduces():
     # One large uncovered function: whether it is drawn decides the figure.
     assert low < 0.05 and high == 1.0
     assert v.cluster_interval([]) is None
+
+
+def test_what_the_record_covers_everywhere_is_part_of_what_it_covers():
+    for side in ("silent", "loud"):
+        part = RECORD["summary"][side]
+        assert part["coverage_on_every_case"]["covered"] <= part["coverage"]["covered"]
+        subjects = part["adequacy_gap_by_subject"]
+        assert set(subjects) == set(part["by_subject"])

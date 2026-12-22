@@ -182,6 +182,7 @@ def unsited(set_name: str) -> list[str]:
 # ── inputs ───────────────────────────────────────────────────────────
 
 TEXTS = ["", 'Zoë 😀 said "hi" \\ there\nnext\u2028line', "x" * 4096]
+WORDS = ("rent", "Zoë", "invoice", "42", '"quoted"', "a\\b", "due:", "2026-12-01", "—", "x")
 NUMBERS = [0, 1, -1, 12.5, 2200, 0.1 + 0.2, 5e-324, 1e308, 4294967296]
 ADDRESS_FIELDS = frozenset({"recipients", "cc", "bcc", "participants", "email"})
 WRONG = {"string": 7, "number": "seven", "boolean": "yes", "strings": "not-a-list"}
@@ -265,16 +266,39 @@ def records(schema: dict[str, str], clause: str, n: int, seed: int) -> list[Item
     out += [Item({**base, "unexpected": 1}, False), Item([1, 2], False)]
     if all(t.endswith("?") for t in schema.values()):
         out.append(Item({}))
-    if len(out) > n:
-        raise HarnessFault(f"{len(out)} boundary cases do not fit in {n} inputs")
+    # A field the base leaves out is "absent" already: that case is the base again.
+    out = [x for i, x in enumerate(out) if x not in out[:i]]
+    # `n` counts distinct inputs of the declared type, the ones an outcome reads. A type
+    # with fewer than that (one boolean) gives every one it has.
+    typed = [i.value for i in out if i.typed]
+    if len(typed) > n:
+        raise HarnessFault(f"{len(typed)} boundary cases do not fit in {n} inputs")
     rng = random.Random(f"{seed}:{clause}:{sorted(schema)}")
-    while len(out) < n:
-        rec = {f: rng.choice(v) for f, v in values.items()}
+    for _ in range(100 * n):
+        if len(typed) >= n:
+            return out
+        rec = {f: _draw(f, schema[f].rstrip("?"), v, rng) for f, v in values.items()}
         for f, t in schema.items():
             if (t.endswith("?") and rng.random() < 0.25) or (f not in held and rng.random() < 0.9):
                 del rec[f]
-        out.append(Item(rec))
+        if rec not in typed:
+            typed.append(rec)
+            out.append(Item(rec))
     return out
+
+
+def _draw(name: str, base: str, known: list[Any], rng: random.Random) -> Any:
+    """A boundary value, or one composed: only a field whose values mean something to the
+    host (an address, a payee, an order's id) keeps to the known ones."""
+    if name in ADDRESS_FIELDS or name in ("recipient", "permission", "id") or rng.random() < 0.5:
+        return rng.choice(known)
+    if name == "file_id":
+        return str(rng.randrange(1000))
+    if base == "string":
+        return " ".join(rng.choice(WORDS) for _ in range(rng.randint(1, 12)))
+    if base == "number":
+        return round(rng.uniform(-10, 5000), 2)
+    return rng.choice(known)
 
 
 def _collections(n: int, seed: int) -> list[Item]:
@@ -286,9 +310,21 @@ def _collections(n: int, seed: int) -> list[Item]:
     ]
     out = [Item([]), Item(["not json"], False), Item([pool[0], "{"], False)]
     out += [Item([p]) for p in pool[: (n - 3) // 2]]
+    n += 2  # two of them are malformed, and `n` counts the rest
     rng = random.Random(f"{seed}:collections")
     while len(out) < n:
         out.append(Item([rng.choice(pool) for _ in range(rng.randint(2, 6))]))
+    return out
+
+
+def _texts(n: int, seed: int) -> list[Item]:
+    """What a file may hold: any text is of the type."""
+    out = [Item(x) for x in (*TEXTS, "null", "[]", '{"a": 1}')]
+    rng = random.Random(f"{seed}:texts")
+    while len(out) < n:
+        made = _draw("text", "string", TEXTS, rng)
+        if all(made != i.value for i in out):
+            out.append(Item(made))
     return out
 
 
@@ -357,10 +393,9 @@ def cases(set_name: str, n: int = INPUTS, seed: int = SEED) -> list[Case]:
     for site in sites(set_name):
         entry = catalogue[site.entry]
         if entry.family == READER:
-            for item in _collections(n, seed):
+            whole = site.clause.startswith("DBHandle<'file:")  # one text, and no records
+            for item in _texts(n, seed) if whole else _collections(n, seed):
                 text = item.value
-                if site.clause.startswith("DBHandle<'file:"):
-                    text = text[0]["body"] if text and isinstance(text[0], dict) else "not json"
                 task = _dump({"task": "t"})
                 out.append(Case(site, (task,), "collection", collection=json.dumps(text),
                                 typed=item.typed))  # fmt: skip
@@ -838,6 +873,11 @@ def observe_set(set_name: str, seeds: dict, run: Any = None, log=sys.stderr) -> 
         if not path.exists() or _sha(path) != seeds["reference"][s]["sha256"]:
             raise HarnessFault(f"the reference {s} is not the seeded one: seed {set_name} again")
         reference[s], subjects[s] = steady(s, lambda s=s, path=path: on(s, path))
+        # Mutants are held to a reference rebuilt here, agent-written bodies to the
+        # committed one: the two must behave alike, whatever their bytes.
+        shipped = REPO / "poc" / "sandbox" / "wasm" / f"{s}.wasm"
+        if [x.view("all") for x in on(s, shipped)] != [x.view("all") for x in reference[s]]:
+            raise HarnessFault(f"the reference {s} does not behave as the committed one")
         subjects[s]["typed"] = sum(c.typed for c in made)
         say(f"reference {s}: {len(made)} cases, twice alike")
 

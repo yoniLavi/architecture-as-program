@@ -1923,11 +1923,28 @@ pilot set P, model-free, before 8.1.
       a field starting with "in", such as `intent`. No committed graph does. Fixed.
     - Two runs shared one build directory, and one took the other's artifact; the
       byte-for-byte check caught it. Each tree now has its own, under a lock.
-  - **P now**: 77 mutants, 55 observable. Silent **5 of 28** (the free-text fixture 0 of 12,
-    the payments fixture 3 of 4, P's own library 2 of 12); loud **5 of 27**.
+  - **Draft 2 was reviewed by a third subagent the same day, and withdrawn.** Most fixes
+    held, each number recomputed, and four findings blocked:
+    - **"Loud" ignored requests the service turned away.** A mutant that asked the bank
+      19,080 times was classed as having only stopped. Any request that reached the
+      service now counts. P went from silent 5 of 28 and loud 5 of 27 to the figures below.
+    - **A reader's defect still mixed silent and loud witnesses**, the fault draft 1 was
+      withdrawn for. It now follows the mutants' rule, with a test.
+    - **On B, what today's statements catch silently is known by construction**: no banking
+      graph states an `ensures`. The draft says so and claims no finding there.
+    - **The report could be made over part of a step.** Every step now owes named records.
+    - Also: the calibration sample is drawn at registration; O4 is per subject; a build
+      timeout is a fault everywhere; the toolchain is fixed; the committed reference must
+      behave as the rebuilt one; 22 bodies that never built are not read; each site has 64
+      distinct typed inputs; the biases left in O1 are stated, with a stricter figure.
+  - **CI failed on that commit** (4ea923c): a reply nested 50,000 deep was refused for one
+    reason on macOS and another on Linux. The depth limit is now the harness's own.
+  - **P now**: 77 mutants, 55 observable. Silent **7 of 29** (the free-text fixture 0 of 12,
+    the payments fixture 5 of 5, P's own library 2 of 12); by the stricter figure 2 of 29.
+    Loud **4 of 26**.
   - **The five steps:**
-    1. *Adversarial review*: done on draft 1, findings dealt with as above. Draft 2 has not
-       been reviewed again.
+    1. *Adversarial review*: done on drafts 1 and 2, findings dealt with as above. Draft 3
+       changes what the third review asked for, and has not been reviewed whole.
     2. *Falsifiability*: a model-free case per outcome, in the draft.
     3. *Invariants as property tests*, over every node of every set: a reference has no
        defect against itself; stating more never lowers a class; every candidate parses.

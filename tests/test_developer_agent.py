@@ -166,9 +166,12 @@ def test_a_core_is_rebuilt_without_its_proof(tmp_path):
 
     path, refused = d.component(SEND, "fn core() {}", tmp_path, cache=tmp_path, gate=gate)
     assert path == tmp_path / "lib_send_money.wasm" and refused == ""
-    assert seen == {"proof": "", "until": "shell"}
+    assert seen == {"proof": "", "until": "derivation"}
     assert d.component(SEND, "x", tmp_path, cache=tmp_path, gate=_gate(_no(stage="shell"))) == (
         None, "shell")  # fmt: skip
+    slow = _gate(_no("the build did not finish within 600s", stage="shell"))
+    with pytest.raises(o.HarnessFault, match="timed out"):
+        d.component(SEND, "x", tmp_path, cache=tmp_path, gate=slow)
 
 
 def test_the_real_screen_refuses_through_the_agent(tmp_path):

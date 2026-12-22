@@ -252,12 +252,27 @@ class Report:
     case: o.Case | t.TypedCase
 
 
+MAX_DEPTH = 64  # the deepest witness any node could need is under ten
+
+
+def _depth(text: str) -> int:
+    """How deeply a text's brackets nest, outside its strings."""
+    deepest = now = 0
+    for mark in re.findall(r"[\[{\]}]", re.sub(r'"(?:[^"\\]|\\.)*"', "", text)):
+        now += 1 if mark in "[{" else -1
+        deepest = max(deepest, now)
+    return deepest
+
+
 def parse(reply: str, body: Body) -> tuple[list[Report], list[dict]]:
     """The well-formed reports of a reply, and what was refused of it, classified."""
     start, end = reply.find("{"), reply.rfind("}")
+    text = reply[start : end + 1] if 0 <= start < end else ""
     try:
-        whole = json.loads(reply[start : end + 1]) if 0 <= start < end else None
-    except (ValueError, RecursionError):  # nested past what a reader could mean
+        # The parser's own limit is the platform's stack, so a reply refused as no JSON
+        # on one machine parsed on another (found by CI). This one is the same anywhere.
+        whole = json.loads(text) if text and _depth(text) <= MAX_DEPTH else None
+    except ValueError:
         whole = None
     if not isinstance(whole, dict) or not isinstance(whole.get("defects"), list):
         return [], [{"reason": NOT_JSON, "detail": "no object with a `defects` list"}]
@@ -267,8 +282,6 @@ def parse(reply: str, body: Body) -> tuple[list[Report], list[dict]]:
             made.append(_report(item, body))
         except Refused as e:
             refused.append({"index": k, "reason": e.reason, "detail": e.detail})
-        except RecursionError:
-            refused.append({"index": k, "reason": SHAPE, "detail": "nested too deeply"})
     return made, refused
 
 
@@ -456,13 +469,14 @@ def shown_as_recorded(record: dict) -> str:
 
 
 def p0_bodies(node: str) -> tuple[list[Body], int]:
-    """Paper 3's first attempts at one F node under P0, and how many held no source."""
+    """Paper 3's first attempts at one F node under P0 that built there, and how many did
+    not: a body that does not build has no behaviour, so no reader is asked about it."""
     out, without = [], 0
     for path in sorted(REGISTERED_RUNS.glob(f"{node}.{ARM}.*.json")):
         record = json.loads(path.read_text())
-        files = record["iterations"][0].get("files") or {}
-        source = files.get("lib.rs")
-        if not source:
+        first = record["iterations"][0]
+        source = (first.get("files") or {}).get("lib.rs")
+        if not source or {"build", "gate"} & set(first["classes"]):
             without += 1
             continue
         out.append(Body(record["trial"], node, shown_as_recorded(record), source))

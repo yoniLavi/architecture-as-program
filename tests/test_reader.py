@@ -40,8 +40,10 @@ def _typed(part="returned.overview", date="2026-10-09", entries=(ENTRY,), **host
 
 
 def test_f_s_readers_see_exactly_what_each_author_saw():
-    bodies = [b for g in t.F.values() for n in g for b in r.p0_bodies(n)[0]]
-    assert len(bodies) == 210 and not any(r.p0_bodies(n)[1] for g in t.F.values() for n in g)
+    found = {n: r.p0_bodies(n) for g in t.F.values() for n in g}
+    bodies = [b for made, _ in found.values() for b in made]
+    # 22 of the 210 did not build when they were written: nobody is asked to read them.
+    assert len(bodies) == 188 and sum(without for _, without in found.values()) == 22
     # `p0_bodies` holds each task to the hash in its record; a changed one is a fault.
     record = json.loads((r.REGISTERED_RUNS / f"{bodies[0].id}.json").read_text())
     with pytest.raises(o.HarnessFault, match="not the one its author was shown"):
@@ -108,6 +110,13 @@ def test_a_good_report_becomes_a_case_of_its_node():
 def test_a_malformed_witness_is_refused_with_its_reason(body, reply, reason):
     made, refused = r.parse(reply, body)
     assert made == [] and [x["reason"] for x in refused] == [reason], refused
+
+
+def test_the_depth_limit_is_the_harness_s_and_not_the_machine_s():
+    assert r._depth('{"a": [1, {"b": "}}]]"}]}') == 3
+    for depth, refused in ((r.MAX_DEPTH - 3, r.SHAPE), (r.MAX_DEPTH, r.NOT_JSON)):
+        reply = '{"defects": [{"a": ' + "[" * depth + "]" * depth + "}]}"
+        assert [x["reason"] for x in r.parse(reply, MAIL)[1]] == [refused]
 
 
 def test_one_malformed_report_does_not_take_the_others():

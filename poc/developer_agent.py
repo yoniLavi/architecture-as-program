@@ -229,13 +229,15 @@ def accepted_core(record: Mapping[str, Any]) -> str | None:
 def component(
     target: dev.Target, core: str, work: Path, *, cache: Path, gate: Gate = dev.gate
 ) -> tuple[Path | None, str]:
-    """A core built into the component its node's shell makes of it, and '' ; or None and
-    the stage that refused it. The proof is left out: a core the readers read need not
-    have a proof the gate would take."""
+    """A core built into the component its node's shell makes of it, holding exactly the
+    imports its clause grants, and '' ; or None and the stage that refused it. The proof is
+    left out: a core the readers read need not have a proof the gate would take."""
     try:
-        verdict = gate(target, dev.Submission(core, ""), work, cache=cache, until="shell")
+        verdict = gate(target, dev.Submission(core, ""), work, cache=cache, until="derivation")
     except dev.HarnessFault as e:
         raise o.HarnessFault(f"the gate: {e}") from e
     if verdict.stage != "unfinished":
+        if _TIMED_OUT.search(verdict.reason):
+            raise o.HarnessFault(f"building a body of {target.node} timed out")
         return None, verdict.stage
     return work / f"{target.artifact}.wasm", ""

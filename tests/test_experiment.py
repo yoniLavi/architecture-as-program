@@ -177,10 +177,91 @@ def test_a_record_edited_planted_or_from_another_registration_is_refused(repo):
         e.Run(repo, "d", GOOD).store.get("t0")
 
 
-def test_a_finished_step_is_needed_and_never_guessed(repo):
-    run = e.Run(repo, "c", {**GOOD, "sets": ["B"]})
-    with pytest.raises(e.Refused, match="finish the step"):
-        e.report(run)
+PLAN = {
+    **GOOD,
+    "sets": [],
+    "readers": ["m"],
+    "p0_nodes": [],
+    "development": {"nodes": [], "models": [], "repetitions": 0, "attempts": 1},
+}
+
+
+def _report(run, names):
+    return e.report(run, read_bodies=lambda: [reader.Body(n, "x", "", "") for n in names])
+
+
+def test_a_report_over_part_of_a_step_is_refused(repo):
+    """The second 8.1 review: one of two bodies judged gave a report over one."""
+    run = e.Run(repo, "c", PLAN)
+    done = {"domain": "B", "defects": [], "built": False, "reports": 0}
+    for name in ("read/a.m", "read/b.m", "judge/a"):
+        run.store.put(name, done)
+    with pytest.raises(e.Refused, match="judge: 1 of 2 not recorded, as b"):
+        _report(run, ["a", "b"])
+    run.store.put("judge/b", done)
+    assert _report(run, ["a", "b"])["readers"]["B"]["bodies"] == 2
+    run.store.put("judge/c", done)
+    with pytest.raises(e.Refused, match="records of nothing registered, as c"):
+        _report(run, ["a", "b"])
+    run.store.put("read/c.m", done)
+    slack = {**PLAN, "development": {**PLAN["development"], "nodes": ["DropSeen"]}}
+    for plan, said in (
+        ({**PLAN, "sets": ["B"]}, "seeded/B.classified is not recorded"),
+        (slack, "slack: 1 of 1 not recorded, as DropSeen"),
+    ):
+        with pytest.raises(e.Refused, match=said):
+            _report(e.Run(repo, "c", plan), ["a", "b", "c"])
+
+
+def test_a_defect_is_classed_on_its_silent_witnesses_alone(repo, monkeypatch):
+    """Two reports of one part, one shown silently and one only by a stop, which a
+    statement catches: the defect is silent, and nothing covers it (second 8.1 review)."""
+    from poc import adjudicate, vocabulary
+
+    run = e.Run(repo, "c", PLAN)
+    body = reader.library_body("lib_send_email", "// x", "b")
+    site = body.uses[0]
+    run.store.put("read/b.m", {"reply": "two"})
+    reports = [reader.Report(f"r{i}", "crossings.count", "N1", o.Case(site, (str(i),), "h"))
+               for i in range(2)]  # fmt: skip
+    ref = o.Observation(output=1, returned={"tag": "ok", "value": 1})
+    sent = [{"operation": "email.send", "args": {}, "scoped": [], "outcome": "answered"}] * 2
+    quiet = o.Observation(output=1, returned={"tag": "ok", "value": 1}, crossings=sent)
+    stop = o.Observation(refusal="capability")
+    verdicts = [adjudicate.Verdict(True, False, (), ref, got) for got in (quiet, stop)]
+    monkeypatch.setattr(e.reader, "parse", lambda reply, body: (reports, []))
+    monkeypatch.setattr(e.adjudicate, "adjudicate", lambda r, *_: verdicts[reports.index(r)])
+    monkeypatch.setattr(e.adjudicate, "distinct", lambda found: [[0, 1]])
+    monkeypatch.setattr(e.adjudicate, "baseline", lambda *a: {"differ": 0, "share": 0.0})
+    monkeypatch.setattr(e, "_node", lambda *a: (None, []))
+    classes = {"r0": vocabulary.NOT, "r1": vocabulary.CAUGHT}
+    monkeypatch.setattr(e.adjudicate, "classify", lambda node, views, report, verdict: {
+        "class": classes[report.claim], "kinds": [], "stated": None})  # fmt: skip
+    assert e.judge(run, read_bodies=lambda: [body], reference=lambda b: Path("x"),
+                   build=lambda *_: (Path("y"), "")) == 0  # fmt: skip
+    (defect,) = run.store.get("judge/b")["defects"]
+    assert (defect["side"], defect["class"]) == ("silent", vocabulary.NOT)
+    assert defect["readers"] == ["m"] and len(defect["claims"]) == 2
+
+
+def test_the_calibration_sample_is_known_before_a_body_is_written():
+    plan = {
+        "p0_nodes": ["DropSeen"],
+        "development": {"nodes": ["SendMoney", "DropSeen"], "models": ["m"], "repetitions": 5},
+    }
+    names = e.calibration(plan)
+    assert len(names) == e.CALIBRATION == len(set(names)) and names == e.calibration(plan)
+    pool = {b.id for b in reader.p0_bodies("DropSeen")[0]} | {
+        f"SendMoney.m.{k}" for k in range(1, 6)
+    }
+    assert set(names) <= pool
+
+
+def test_the_toolchain_is_named_and_an_absent_tool_is_said_to_be():
+    said = e.toolchain(o.REPO)
+    assert set(said) == {"rustc", "cargo", "wasm-tools", "charon", "aeneas"}
+    assert all(said.values())
+    assert e.toolchain(Path("/nowhere"))["charon"] == "absent"
 
 
 # ── this repository ──────────────────────────────────────────────────
@@ -189,7 +270,10 @@ def test_a_finished_step_is_needed_and_never_guessed(repo):
 def test_the_pilot_reached_what_the_outcomes_rest_on():
     rows = [k.split(" | ") for k in e.pilot_coverage()["rows"]]
     silent = {path for arm, _, _, path in rows if arm == "seeded-silent"}
-    assert {"stated-caught", "statable-not-stated", "not-statable"} <= silent | {"stated-caught"}
+    assert {"statable-not-stated", "not-statable"} <= silent
+    # No pilot graph states anything a silent defect breaks: nothing may count on it.
+    assert "stated-caught" not in silent
+    assert "stated-caught" in {path for arm, _, _, path in rows if arm == "seeded-loud"}
     # B's prediction rests on what may be said of a payment: no pilot had reached it
     # before the payments fixture (the 8.1 reviews).
     assert "atom:relational" in silent

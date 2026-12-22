@@ -67,7 +67,7 @@ def test_every_boundary_value_of_every_field_is_a_case():
         for v in o._values(f, t.rstrip("?"), clause):
             assert any(isinstance(r, dict) and r.get(f) == v for r in made), (f, v)
     assert any("recipient" not in r for r in made if isinstance(r, dict))
-    assert len(made) == 64
+    assert len({json.dumps(i.value) for i in o.records(schema, clause, 64, 0) if i.typed}) == 64
 
 
 def test_too_few_inputs_for_the_boundaries_is_a_fault():
@@ -298,3 +298,17 @@ def test_a_base_record_is_inside_its_own_clause():
     made = o.records(RECORDS["ProfileUpdate"], clause, 64, 0)
     assert set(made[0].value) == {"street", "city"}
     assert any("first_name" in i.value for i in made if isinstance(i.value, dict))
+
+
+def test_every_node_has_as_many_typed_inputs_as_is_said():
+    """`n` once counted malformed inputs too, which the primary reading leaves out."""
+    for name in o.SETS:
+        typed: dict = {}
+        for c in o.cases(name):
+            if c.typed:
+                typed.setdefault(c.site, set()).add((c.inputs, c.collection, c.replies))
+        for site, cs in typed.items():
+            fields = set(json.loads(site.params).get("fields", {}).values())
+            # `Extract` of one boolean has two answers, however they are worded.
+            if fields != {"boolean"}:
+                assert len(cs) >= o.INPUTS, (name, site.entry, site.clause)

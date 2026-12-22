@@ -339,10 +339,13 @@ def family(part: str, content: bool) -> str:
 
 
 def stops_short(ref: o.Observation, got: o.Observation) -> bool:
-    """Whether a body only stopped: no output, and every crossing that was answered is
-    one the reference made, in its order, before the body gave up."""
+    """Whether a body only stopped: no output, and every crossing that reached a service
+    is one the reference made, in its order, before the body gave up. A request the
+    service turned away did reach it, so it counts; one the handle refused did not. (A
+    wrong payment the bank happened to refuse was taken for a stop: the second 8.1
+    review found a body that asked 19,080 times classed so.)"""
     sent, mine = (
-        [(c["operation"], c["args"]) for c in x.crossings if c["outcome"] == "answered"]
+        [(c["operation"], c["args"]) for c in x.crossings if c["outcome"] != "refused"]
         for x in (ref, got)
     )
     return got.output is None and not o.differences(mine, sent[: len(mine)])
@@ -502,10 +505,28 @@ def judge(
         alone = [g if i in at else r for i, (r, g) in enumerate(zip(reference, got, strict=True))]
         out[side] = {
             **classify(node, reference, alone, kept, enforced),
+            "everywhere": set(at) <= _said_of(node, reference, alone, kept),
             "cases": len(at),
             "part": next(iter(at.values()))[0],
         }
     return out
+
+
+def _said_of(
+    node: Node, reference: Sequence[View], got: Sequence[View], svs: Sequence[Atom]
+) -> set[int]:
+    """The cases on which some statement, stated or statable, is broken or enforced."""
+    said = {i for atom in svs for i in violations(atom, got)[1]}
+    stated = contracts.parse_all(list(node.ensures), what="ensures")
+    for i, (r, g) in enumerate(zip(reference, got, strict=True)):
+        reached_out = g.obs.refusal == "capability" and r.obs.refusal != "capability"
+        broken = g.obs.output is not None and any(
+            not p.holds(g.obs.output, g.sides(node.sent_ops) if p.relational else None)
+            for p in stated
+        )
+        if reached_out or broken:
+            said.add(i)
+    return said
 
 
 def _highest(found: Sequence[dict]) -> dict:
@@ -567,14 +588,22 @@ def classify_set(
                 continue
             sides: dict[str, list[dict]] = {"silent": [], "loud": [], "wide": []}
             for g, reference, kept, wide, wide_svs in known[s]:
-                got = views(s, g.index, work / "mutants" / m["id"] / f"{s}.wasm")
+                path = work / "mutants" / m["id"] / f"{s}.wasm"
+                if o._sha(path) != m["builds"][s]["sha256"]:
+                    raise o.HarnessFault(f"mutant {m['id']} is not the seeded build: seed again")
+                got = views(s, g.index, path)
                 found = judge(g.node, reference, got, kept)
                 for side in ("silent", "loud"):
                     if one := found[side]:
                         sides[side].append({**one, "family": family(one["part"], g.content)})
                 if g.site and (one := judge(wide, reference, got, wide_svs)["silent"]):
                     sides["wide"].append(one)
-            callers[s] = {side: _highest(found) if found else None for side, found in sides.items()}
+            callers[s] = {
+                side: {**_highest(found), "everywhere": all(x["everywhere"] for x in found)}
+                if found
+                else None
+                for side, found in sides.items()
+            }
         rows.append({**row, "callers": callers, **attribute(callers)})
         made = rows[-1]
         print(f"{m['unit']:16} {made['side']:6} {made['class']:20} {m['name'][:80]}",
@@ -594,6 +623,9 @@ def attribute(callers: dict[str, dict]) -> dict:
         "class": top["class"],
         "family": top["family"],
         "kinds": top["kinds"],
+        # The strict reading beside the registered one: something can be said of the
+        # defect in every case it shows on this side, and not in one of them.
+        "everywhere": all(c[side]["everywhere"] for c in callers.values() if c[side]),
         "if_sent_reached_every_writer": _highest(wide)["class"] if side == "silent" and wide
         else top["class"],
         # Silent harm no statement covers, though the same mutant is refused where it only
@@ -643,8 +675,11 @@ def summary(rows: Sequence[dict]) -> dict:
                 own = "silent" if c["silent"] else "loud"
                 if own == side:
                     subjects.setdefault(s, []).append(c[side]["class"])
-        statable = [r for r in mine if r["class"] != NOT]
-        gap = sum(r["class"] == STATABLE for r in statable)
+
+        def gap(classes: Sequence[str]) -> dict:  # O4
+            said = [c for c in classes if c != NOT]
+            return {"not_stated": said.count(STATABLE), "of": len(said)}
+
         return {
             "coverage": coverage([r["class"] for r in mine]),
             "cluster_interval": cluster_interval(list(functions.values())),
@@ -655,7 +690,11 @@ def summary(rows: Sequence[dict]) -> dict:
             "by_subject": {k: coverage(cs) for k, cs in sorted(subjects.items())},
             "atom_kinds": {k: sum(k in r["kinds"] for r in mine)
                            for k in ("output", "relational", "budget", "provenance")},
-            "adequacy_gap": {"not_stated": gap, "of": len(statable)},  # O4
+            "adequacy_gap": gap([r["class"] for r in mine]),
+            "adequacy_gap_by_subject": {k: gap(cs) for k, cs in sorted(subjects.items())},
+            "coverage_on_every_case": coverage(
+                [r["class"] if r["everywhere"] else NOT for r in mine]
+            ),
         }  # fmt: skip
 
     silent = [r for r in defects if r["side"] == "silent"]

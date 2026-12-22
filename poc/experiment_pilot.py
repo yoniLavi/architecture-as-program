@@ -195,7 +195,11 @@ def pilot(log=sys.stderr) -> dict:
     again = {name: step() for name, step in steps.items()}
     unmoved = held == {p: p.stat().st_mtime_ns for p in (ROOT / e.RUNS).rglob("*.json")}
     zoo = [run.store.get(f"read/{b.id}.s2") or {} for b in [*planted, *extra]]
-    made = e.report(run)
+    made = e.report(
+        run,
+        read_bodies=lambda: [*planted, *extra],
+        readers=lambda b: ["s1", "s2"] if b.id in rp.SCRIPT else ["s2"],
+    )
     return {
         "codes": codes,
         "again": again,
