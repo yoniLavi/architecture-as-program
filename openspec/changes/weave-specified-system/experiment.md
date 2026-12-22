@@ -239,13 +239,28 @@ also given without it.
 
 | # | outcome | definition | kind | comes out the other way when |
 |---|---|---|---|---|
-| O1 | **seeded coverage** (primary) | coverage over observable seeded defects, by mutant, with a Wilson 95% interval and a by-function cluster interval beside it; per subject, and per field family (below) | the registered prediction (below) | P's free-text fixture gives coverage near 0 under the same operators; a P writer (`lib_send_email`) gives near 1 |
+| O1 | **silent seeded coverage** (primary; see "Loud and silent") | coverage over the *silent* observable seeded defects, by mutant, with a Wilson 95% interval and a by-function cluster interval beside it; per subject, and per field family (below) | the registered prediction (below) | P's free-text fixture gives 0 of 12 under the same operators; `lib_drive_write`, judged with `sent` naming its writes as it names a payment's, gives 3 of 3 |
+| O1b | **loud seeded coverage** | the same coverage over the *loud* defects, never pooled with O1's | registered beside O1 | shown on P: some loud defects are caught (2 of 22) and most are not |
 | O1s | **sensitivity** | O1 with `unobservable` mutants counted as `not-statable` | registered beside O1 | prompt-only mutants in P's `lib_ws_extract` move it below O1 |
-| O2 | **reader coverage** | coverage over confirmed reader-found defects in agent-written bodies | estimate, with interval | a planted report whose witness changes only the fixture's free-text output inside its bounds is classed `not-statable` |
+| O2 | **reader coverage** | coverage over the *distinct* defects readers found and the adjudicator confirmed: one per body and part, whoever reported it, with each reader's own count beside it *(the author, 22 December 2026)* | estimate, with interval | a planted report whose witness changes only the fixture's free-text output inside its bounds is classed `not-statable` |
 | O3 | **the gate check** | `stated-missed` = 0 | **a check of the gate, holding by construction** (D6), labelled so | a planted trusted-base fault (a run-time `ensures` check disabled in a test build) makes it non-zero |
 | O4 | **the adequacy gap** | `statable-not-stated` / statable, per subject | descriptive | a fixture graph that states its node's SVS(R) in full gives 0; removing its contract raises it |
 | O5 | **differential slack** (D6's second measure) | for each proved statement, the pairs of run-produced proved bodies that differ observably on I(N), out of all pairs; a lower bound on the statement's slack | estimate | two bodies under S3's `one_line_spec`, one returning an empty summary, differ: slack > 0. Two under `DropSeen`'s exact statement cannot: slack 0 |
 | O6 | **the cost** | statement lines, proof lines, attempts, gate refusals and model seconds per proved node | descriptive; no prediction | — (descriptive, labelled so) |
+
+**Loud and silent** *(the author, 22 December 2026)*. Many defects only make a body stop:
+it returns no output, and nothing it got across is other than what the reference sent
+first. The vocabulary cannot say that a node succeeds, so these are mostly `not-statable`,
+and they are also the defects nobody would miss. They are measured alike and **analysed
+apart**: the defects are split into loud and silent before either is classed, and each has
+its own coverage. O1 is asked of the silent ones; the two together are reported beside.
+The split was made after P was seen, and before any body of B or F was compared; the
+registration says so.
+
+**By function as well as overall** *(the author, 22 December 2026)*. The corpus is about
+222 mutants, not the 300–500 first assumed, and two functions hold 126 of them. Every
+seeded coverage is given per function, with the mean over functions beside the share over
+mutants, so no function sets the figure unseen.
 
 **Field families, for O1's breakdown.** Every output field and crossing value is
 classed:

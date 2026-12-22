@@ -31,7 +31,9 @@ def _view(text="hi", ok=True, kind="a", sent=None, given=None, calls=1, **kw) ->
     crossings = [{"operation": "payments.send", "args": s, "scoped": [], "outcome": "answered"}
                  for s in sent]  # fmt: skip
     out = None if text is None else {"text": text, "ok": ok, "kind": kind}
-    return v.View((given,), o.Observation(crossings=crossings, model_calls=calls, output=out, **kw))
+    returned = None if out is None else {"tag": "ok", "value": out}
+    return v.View((given,), o.Observation(crossings=crossings, model_calls=calls, output=out,
+                                          returned=returned, **kw))  # fmt: skip
 
 
 R = [_view(), _view("yo", kind="b", given={"text": "yo", "recipient": "R", "amount": 1.0})]
@@ -188,30 +190,131 @@ def test_every_observable_mutant_has_exactly_one_class():
         assert (rows[i]["class"] in v.PRECEDENCE) == (cls == "observable"), i
     for m in RECORD["mutants"]:
         if "callers" in m:
-            found = {c["class"] for c in m["callers"].values()}
-            assert m["class"] == min(found, key=v.PRECEDENCE.index)
+            assert v.attribute(m["callers"]) == {k: m[k] for k in v.attribute(m["callers"])}
 
 
 def test_the_summary_is_computed_from_the_rows():
     assert json.loads(json.dumps(v.summary(RECORD["mutants"]))) == RECORD["summary"]
-    assert RECORD["summary"]["classes"][v.MISSED] == 0
+    for side in ("silent", "loud"):
+        assert RECORD["summary"][side]["classes"][v.MISSED] == 0
 
 
-def test_the_free_text_fixture_is_the_low_end():
+def test_the_loud_and_the_silent_partition_the_defects():
     s = RECORD["summary"]
-    assert s["by_subject"]["lib_free_text"]["covered"] == 0
-    assert s["by_subject"]["lib_free_text"]["of"] >= 10
+    assert s["silent"]["coverage"]["of"] + s["loud"]["coverage"]["of"] == s["together"]["of"]
+    for part in ("silent", "loud"):
+        assert sum(s[part]["classes"].values()) == s[part]["coverage"]["of"]
+        assert sum(f["of"] for f in s[part]["by_function"].values()) == s[part]["coverage"]["of"]
 
 
-def test_the_pilot_writer_is_high_only_without_its_loud_failures():
-    """The design expected `lib_send_email` near 1. It is not, because the vocabulary
-    cannot say that a node succeeds: each of its uncovered defects only stops the run."""
-    s = RECORD["summary"]
-    assert s["by_subject"]["lib_send_email"]["share"] < 0.5
-    assert s["without_loud_failures"]["by_subject"]["lib_send_email"]["share"] == 1.0
+def test_the_pilot_shows_both_ends_of_silent_coverage():
+    """Under the vocabulary as it is: free text, of which nothing can be said, and a
+    payment, whose fields `sent` names."""
+    by = RECORD["summary"]["silent"]["by_subject"]
+    assert (by["lib_free_text"]["covered"], by["lib_free_text"]["of"]) == (0, 12)
+    assert by["lib_pay_fixture"]["share"] >= 0.75
+    assert RECORD["summary"]["silent"]["atom_kinds"]["relational"] >= 3
+
+
+def test_a_body_that_got_something_wrong_across_did_not_merely_stop():
+    def got(*sent, output=None):
+        return o.Observation(output=output, crossings=[
+            {"operation": "email.send", "args": {"to": x}, "scoped": [], "outcome": out}
+            for x, out in sent])  # fmt: skip
+
+    ref = got(("a", "answered"), ("b", "answered"), output=1)
+    assert v.stops_short(ref, got())
+    assert v.stops_short(ref, got(("a", "answered")))
+    assert v.stops_short(ref, got(("z", "refused")))  # refused: nothing got across
+    assert not v.stops_short(ref, got(("z", "answered")))  # sent wrongly, then failed
+    assert not v.stops_short(ref, got(("b", "answered")))  # out of the reference's order
+    assert not v.stops_short(ref, got(("a", "answered"), output=1))
 
 
 def test_the_interval_is_wilson_s():
     assert v.wilson(5, 10) == (0.237, 0.763)
     assert v.wilson(0, 0) is None
     assert v.wilson(0, 12)[0] == 0.0
+
+
+# ── silent and loud, case by case (the 8.1 review) ───────────────────
+
+
+def test_a_refusal_where_loud_does_not_cover_harm_done_where_silent():
+    """Three of P's five covered silent defects were counted so: a wrong event sent in one
+    case, and a refusal in another where the body merely stopped."""
+    reference = [_view(), _view()]
+    wrong = _view(kind="b")  # which kind is free: no statement says
+    refused = _view(None, sent=[], refusal="capability")
+    kept = [x for x in v.strongest(NODE, reference) if "kind" not in x.source]
+    found = v.judge(NODE, reference, [wrong, refused], kept)
+    assert found["silent"]["class"] == v.NOT and found["loud"]["class"] == v.CAUGHT
+    caller = {**{k: {**one, "family": "f"} for k, one in found.items()}, "wide": None}
+    got = v.attribute({"s": caller})
+    assert (got["side"], got["class"], got["caught_only_where_loud"]) == ("silent", v.NOT, True)
+    # Another caller where it is only loud and caught changes nothing.
+    loud = {"silent": None, "loud": caller["loud"], "wide": None}
+    assert v.attribute({"s": caller, "t": loud})["class"] == v.NOT
+    assert v.attribute({"t": loud})["side"] == "loud"
+
+
+def _nodes_and_references() -> list[tuple[v.Node, list[v.View]]]:
+    """Every node of every set, with what its shipped reference does on its cases."""
+    from poc import sets
+    from poc.observe_typed import shipped
+
+    out = []
+    for name in sets.SETS:
+        for subject, made in sets.cases(name).items():
+            for g in sets.groups(name, made):
+                index = g.index[::5]
+                views = [v.View(sets.inputs_of(made[i]), sets.observe(made[i], shipped(subject)))
+                         for i in index]  # fmt: skip
+                out.append((g.node, views))
+    return out
+
+
+@pytest.fixture(scope="module")
+def every_node():
+    return _nodes_and_references()
+
+
+def test_a_reference_has_no_defect_against_itself(every_node):
+    for node, views in every_node:
+        assert v.judge(node, views, views) == {"silent": None, "loud": None}, node.name
+        kept = v.strongest(node, views)
+        assert not any(v.violations(atom, views)[1] for atom in kept), node.name
+
+
+def test_stating_more_never_lowers_a_class_and_every_class_is_one_of_four(every_node):
+    """Over every real node: one case is changed each way a body can go wrong, and each
+    result is judged as the graph states it and with the whole of SVS(R) stated."""
+    from dataclasses import replace
+
+    changed = 0
+    for node, views in every_node:
+        whole = [a.source for a in v.strongest(node, views) if a.predicate is not None]
+        fuller = replace(node, ensures=tuple(dict.fromkeys((*node.ensures, *whole))))
+        for bad in (
+            replace(views[0].obs, output=None, returned=None, crossings=[], refusal="trap"),
+            replace(views[0].obs, crossings=[*views[0].obs.crossings] * 2, model_calls=9),
+            replace(views[0].obs, output={"text": ["x"]}, returned={"tag": "ok", "value": 1}),
+        ):
+            got = [v.View(views[0].inputs, bad), *views[1:]]
+            before, after = v.judge(node, views, got), v.judge(fuller, views, got)
+            assert [s is None for s in before.values()] == [s is None for s in after.values()]
+            for side, one in before.items():
+                if one is not None:
+                    changed += 1
+                    ranks = [v.PRECEDENCE.index(x["class"]) for x in (after[side], one)]
+                    assert ranks[0] <= ranks[1], (node.name, one, after[side])
+    assert changed > 50
+
+
+def test_the_cluster_interval_resamples_functions_and_reproduces():
+    many = [[v.NOT] * 60, [v.CAUGHT], [v.CAUGHT], [v.CAUGHT]]
+    low, high = v.cluster_interval(many)
+    assert [low, high] == v.cluster_interval(many)
+    # One large uncovered function: whether it is drawn decides the figure.
+    assert low < 0.05 and high == 1.0
+    assert v.cluster_interval([]) is None

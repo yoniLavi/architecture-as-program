@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins seeder-tool seeds-P observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
+.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -562,6 +562,11 @@ developer-standins:
 SEEDER_VERSION := 27.1.0
 seeder-tool:
 	CARGO_BUILD_JOBS=2 nice -n 19 cargo install cargo-mutants --version =$(SEEDER_VERSION) --locked --root var/tools -j 2
+# T, the typed pilot (weave 8.1): seeded, observed and classified in one go. A minute.
+seeds-T:
+	nice -n 19 uv run --group poc python -m poc.seeder T
+	nice -n 19 uv run --group poc python -m poc.observe T
+	nice -n 19 uv run --group poc python -m poc.vocabulary T
 seeds-P:
 	nice -n 19 uv run --group poc python -m poc.seeder P
 # Observe the seeded pilot (weave 8.0b) into poc/seeds/P-observed.json: needs the builds
@@ -587,6 +592,10 @@ slack-pilot:
 # included, so by hand and not a test.
 developer-agent-pilot:
 	PYTHONPATH=.:scripts nice -n 19 uv run --group poc python -m poc.developer_agent_pilot
+# The whole run over the pilots, end to end with stand-ins, malformed replies included
+# (weave 8.1's stress pass), into poc/seeds/experiment-pilot.json. A few minutes.
+experiment-pilot:
+	PYTHONPATH=.:scripts nice -n 19 uv run --group poc python -m poc.experiment_pilot
 # May the registered experiment run? (weave 8.0g) Refuses until it is registered.
 experiment-check:
 	uv run --group poc python -m poc.experiment check
@@ -611,7 +620,7 @@ WASM_MODULES := node_parse_message node_moderate_content node_fetch_context \
                 lib_update_scheduled lib_update_user_info lib_respond lib_extract \
                 hostile_bound_payer \
                 lib_ws_read lib_ws_extract lib_send_email lib_calendar lib_share_file lib_drive_write \
-                lib_free_text
+                lib_free_text lib_pay_fixture typed_fixture
 
 # Build the component-tier WASM node artifacts and copy them into
 # poc/sandbox/wasm/ (which is committed).

@@ -30,8 +30,8 @@ from typing import Any
 
 from . import observe as o
 from . import observe_typed as t
-from .adjudicate import observe
 from .polite import lower_priority
+from .sets import observe
 
 RECORD = o.RECORDS_DIR / "slack-pilot.json"
 

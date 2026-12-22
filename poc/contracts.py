@@ -352,7 +352,9 @@ def check(predicates: tuple[Predicate, ...], value: object, *, node: str, kind: 
             raise ContractError(
                 f"node {node!r}: a relational {kind} contract needs the node's inputs"
             )
-        for p in predicates:
+        # Only a relational atom's paths name sides: a field of the value itself may
+        # start with "in" (`intent`), and is no input.
+        for p in (p for p in predicates if p.relational):
             for path in p.paths:
                 root = path.split(".")[0]
                 if root.startswith("in") and int(root[2:]) >= len(inputs):

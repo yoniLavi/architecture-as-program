@@ -175,13 +175,23 @@ def test_a_screened_core_is_refused_before_anything_builds(tmp_path):
     assert not (tmp_path / "c").exists()
 
 
-def test_the_scratch_tree_holds_no_shipped_proof_of_its_node(tmp_path):
+def test_the_scratch_tree_holds_the_shared_lemmas_and_no_other_proof(tmp_path):
+    """The 8.1 review: the writers' proofs are near-copies of one another, and a Lean term
+    that reads a file could hand one back in an error."""
     sub = dev.Submission(SHIPPED_CORE + "\nunsafe fn x() {}", SHIPPED_PROOF)
     work = tmp_path / "w"
     assert dev.gate(DROP_SEEN, sub, work, cache=tmp_path / "c").stage == "splice"
     lean = work / "proofs" / "lean"
-    assert not (lean / DROP_SEEN.proof).exists()
-    assert (lean / "Proofs" / "Text.lean").exists()
+    assert [p.name for p in (lean / "Proofs").glob("*.lean")] == ["Text.lean"]
+    assert (lean / "Proofs.lean").read_text() == "import Proofs.Text\nimport Proofs.DropSeen\n"
+
+
+@pytest.mark.parametrize("term", ["include_str", "include_bytes"])
+def test_a_proof_may_not_read_a_file_as_a_term(term):
+    proof = SHIPPED_PROOF + f'\ntheorem a : ({term} "Text.lean").length = 0 := by decide\n'
+    why = dev.screen(DROP_SEEN, dev.Submission(SHIPPED_CORE, proof))
+    assert why is not None and "a file include" in why
+    assert term in (dev.PROOFS / "gate" / "check.sh").read_text()
 
 
 def test_a_reason_carries_no_absolute_path(tmp_path):

@@ -1,22 +1,29 @@
-"""The experiment's run guards (weave 8.0g, `experiment.md`).
+"""The experiment: its guards, its steps, and its report (weave 8.0g, 8.1).
 
-Nothing of B or F is compared, and no model is called, until `ready` returns. It refuses
-unless the registration:
+**Before the run**, `ready` refuses unless the registration:
 - exists, is committed, is unedited, and is approved by the author;
-- is named by a notebook entry (the experiment closes there: `lab-notebook`);
-- fixes what this tree would run: the cases, bounds, prompts, tool and modules (`fixed`)
-  hash to what was registered, so a change committed after approval is refused too;
-- counts on no path the pilot never reached (`poc.coverage.check_registration`).
+- is named by an open notebook entry (the experiment closes there: `lab-notebook`);
+- fixes what this tree would run (`fixed`): every tracked file under `GUARDED`, the
+  cases, the bounds. So a change committed after approval is refused, whatever it is in;
+- names the paths its outcomes count on, each of which the pilot reached.
 
-A `Run` then guards every trial. `before_trial` refuses if a guarded path differs from
-`HEAD`, or `HEAD` has moved since the run began: either way a trial would run code that is
-not the code its record names. A record is written only once its own outcomes recompute
-(`check_record`). A `HarnessFault` stops the run and nothing is recorded for its trial, so
-it is never charged to a body or a model.
+**During it**, a `Run` guards every trial. It exists only behind a ready registration, and
+`poc/sets.py` lets no body of B or F be compared without one. It refuses if a guarded path
+differs from `HEAD`, or `HEAD` has moved since the session began. Its records name the
+registration they were made under and are checked when read back (`poc/records.py`). A
+`HarnessFault` stops the run with nothing recorded for its trial, so it is never charged
+to a body or a model.
 
-`develop` runs the developer agents and `read` the readers, each only once `ready` has
-returned. They are the only commands of the experiment that call a model. The registration
-itself is written at 8.1; until then `ready` can only refuse, and so do they.
+**The steps**, each a command, each resuming where it stopped:
+
+    seeded     seed, observe and classify every registered set (no model)
+    develop    the developer agents (calls models)
+    read       the readers, once the development is complete (calls models)
+    judge      build every body read, and adjudicate every report (no model)
+    slack      pair the accepted bodies of each statement (no model)
+    report     every outcome, from the records alone
+
+`poc/experiment_pilot.py` takes the pilots through the same functions with stand-ins.
 """
 
 from __future__ import annotations
@@ -24,60 +31,68 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import coverage, developer_agent, outcomes, reader, repo_git, seeder
+from . import adjudicate, coverage, developer_agent, reader, repo_git, seeder, sets, slack
 from . import developer as dev
 from . import observe as o
 from . import observe_typed as t
+from . import vocabulary as v
 from .llm import ModelCallError, UsageLimitReached
 from .polite import lower_priority
+from .records import RecordRefused, Store
 
 REGISTRATION = "poc/experiment-registration.json"
 RUNS = "poc/experiment-runs"
-GUARDED = ("poc", "scripts", "graphs", "proofs")
-EXCEPTED = (RUNS,)
+GUARDED = ("poc", "scripts", "graphs", "proofs", "pyproject.toml", "uv.lock")
+EXCEPTED = (RUNS, REGISTRATION)
 EXIT_REFUSED = 2
-
-# Everything whose change would change an outcome, besides the cases themselves.
-MODULES = (
-    "poc/seeder.py", "poc/observe.py", "poc/observe_typed.py", "poc/vocabulary.py",
-    "poc/reader.py", "poc/adjudicate.py", "poc/slack.py", "poc/contracts.py",
-    "poc/developer.py", "poc/developer_agent.py", "poc/sandbox/host.py", "poc/sandbox/nodes.py",
-    "poc/sandbox/feed_nodes.py", "poc/agentdojo/confined.py", "poc/bank.py",
-    "poc/handles.py", "poc/sandbox/wit/caps.wit",
-)  # fmt: skip
+CALIBRATION = 20
 
 
 class Refused(RuntimeError):
     """A guard refused to let the run start, or go on."""
 
 
-def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+# ── what a registration fixes ────────────────────────────────────────
+
+
+def tree_digest(root: Path) -> str:
+    """Every tracked file the run could import, build, prove against or show a model."""
+    h = hashlib.sha256()
+    for rel in repo_git.at(root).files(GUARDED, EXCEPTED):
+        path = root / rel
+        data = path.read_bytes() if path.is_file() else b"(absent)"
+        h.update(f"{rel}\0{hashlib.sha256(data).hexdigest()}\n".encode())
+    return h.hexdigest()
 
 
 def fixed(root: Path = o.REPO) -> dict:
-    """What a registration fixes, as this tree has it."""
-    subjects = {n: t.cases(n) for nodes in t.F.values() for n in nodes}
+    """What a registration fixes, as this tree has it. The tree covers everything else
+    here; the rest is stated so that a reader can see what was fixed."""
     return {
+        "tree_sha256": tree_digest(root),
         "inputs": o.INPUTS,
         "seed": o.SEED,
         "fuel": o.FUEL,
         "deadline_ms": o.DEADLINE_MS,
         "reading": o.PRIMARY,
         "tool": f"cargo-mutants {seeder.VERSION}",
-        "cases_sha256": {
-            "B": o.digest(o.cases("B")),
-            **{f"F.{n}": o.digest(cs) for n, cs in subjects.items()},
-        },
-        "developer_sha256": _sha(f"{developer_agent.SYSTEM}\0{developer_agent.rules()}".encode()),
-        "reader_sha256": _sha(f"{reader.SYSTEM}\0{reader.PARTS}".encode()),
-        "modules_sha256": {m: _sha((root / m).read_bytes()) for m in MODULES},
+        "cases_sha256": {n: sets.digest(sets.cases(n)) for n in sets.REGISTERED},
+    }
+
+
+def listings() -> dict[str, str]:
+    """The identity of each registered set's mutants, by listing them only."""
+    return {
+        n: seeder.listing_digest([m for u in s.units() for m in seeder.list_unit(u)])
+        for n, s in sets.SETS.items()
+        if not s.pilot
     }
 
 
@@ -85,19 +100,26 @@ def fixed(root: Path = o.REPO) -> dict:
 
 
 def pilot_coverage(records: Path = o.RECORDS_DIR) -> dict:
-    """What the pilot reached, as `poc.coverage` reports it: the arm (`seeded` or
-    `reader`), the field family, the subject, and the class as the path."""
+    """What the pilots reached, as `poc.coverage` reports it: the arm (`seeded-silent`,
+    `seeded-loud`, `reader` or `differential`), the field family, the subject, and as the
+    path the class and, apart, each kind of atom that was violated."""
     rows = []
-    for m in json.loads((records / "P-classified.json").read_text())["mutants"]:
-        for subject, c in m.get("callers", {}).items():
-            rows.append(coverage.Reach("seeded", c["family"], subject, (c["class"],)))
+    for name in ("P", "T"):
+        for m in json.loads((records / f"{name}-classified.json").read_text())["mutants"]:
+            for subject, c in m.get("callers", {}).items():
+                for side in ("silent", "loud"):
+                    if (one := c[side]) is None:
+                        continue
+                    for path in (one["class"], *(f"atom:{k}" for k in one["kinds"])):
+                        rows.append(
+                            coverage.Reach(f"seeded-{side}", one["family"], subject, (path,))
+                        )
     planted = json.loads((records / "readers-pilot.json").read_text())["planted"]
     for name, body in planted.items():
         for report in body["reports"]:
             cls = report["class"] or "unconfirmed"
             rows.append(coverage.Reach("reader", report["part"], name, (cls,)))
-    slack = json.loads((records / "slack-pilot.json").read_text())
-    for name, pair in slack.items():
+    for name, pair in json.loads((records / "slack-pilot.json").read_text()).items():
         path = "differs" if pair["differ"] else "equal"
         rows.append(coverage.Reach("differential", "pair", name, (path,)))
     return coverage.report(rows)
@@ -119,8 +141,8 @@ def ready(
     *,
     current: Callable[[], dict] = fixed,
     pilot: Callable[[], dict] = pilot_coverage,
-) -> tuple[dict, str]:
-    """The registration and the commit that fixed it, or `Refused`."""
+) -> Run:
+    """The run a registration allows, or `Refused`."""
     path = root / REGISTRATION
     if not path.exists():
         raise Refused(f"no registration at {REGISTRATION}")
@@ -137,11 +159,13 @@ def ready(
         raise Refused(f"no open notebook entry names {REGISTRATION}")
     if drifted := _drift(registered.get("fixed", {}), current()):
         raise Refused(f"what would run is not what was registered: {', '.join(drifted[:10])}")
+    if not registered.get("counts_on"):
+        raise Refused(f"{REGISTRATION} does not name the paths its outcomes count on")
     try:
-        coverage.check_registration(registered.get("counts_on", ()), pilot())
+        coverage.check_registration(registered["counts_on"], pilot())
     except coverage.UnreachedPath as e:
         raise Refused(str(e)) from e
-    return registered, commit
+    return Run(root, commit, registered)
 
 
 def _drift(then: Any, now: Any, where: str = "") -> list[str]:
@@ -159,15 +183,26 @@ def _drift(then: Any, now: Any, where: str = "") -> list[str]:
 
 @dataclass
 class Run:
-    """A run that has started. Its head is fixed; every trial is held to it."""
+    """A session of a registered run. Its head is fixed; every trial is held to it."""
 
     root: Path
     registration_commit: str
+    registered: dict
     head: str = field(init=False)
+    store: Store = field(init=False)
 
     def __post_init__(self) -> None:
         self.head = repo_git.at(self.root).head()
+        self.store = _Guarded(
+            self.root / RUNS, {"registration_commit": self.registration_commit}, self
+        )
         self.before_trial()
+
+    @property
+    def var(self) -> Path:
+        """Builds, and attempts not yet a record. Named for the registration, so nothing
+        made before it, or under another, is gone on from."""
+        return self.root / "var" / "experiment" / self.registration_commit[:12]
 
     def before_trial(self) -> None:
         repo = repo_git.at(self.root)
@@ -176,68 +211,93 @@ class Run:
         if changed := repo.status(GUARDED, EXCEPTED):
             raise Refused("the tree differs from HEAD: " + ", ".join(changed[:10]))
 
-    def write(self, name: str, record: Mapping[str, Any]) -> Path:
-        """A trial's record, once its outcomes recompute from its own effects. The tree
-        is checked again: an edit made during the trial voids it."""
-        check_record(record)
-        self.before_trial()
-        path = self.root / RUNS / f"{name}.json"
-        reader._write(
-            path, {**record, "head": self.head, "registration_commit": self.registration_commit}
-        )
-        return path
+
+@dataclass(frozen=True)
+class _Guarded(Store):
+    """The run's records: the tree is checked again as each is written, so an edit made
+    during a trial voids it."""
+
+    run: Run | None = None
+
+    def put(self, name: str, record: Mapping[str, Any], **also: str) -> Path:
+        assert self.run is not None
+        self.run.before_trial()
+        return super().put(name, record, head=self.run.head, **also)
 
 
-def check_record(record: Mapping[str, Any]) -> None:
-    """Every outcome a record states is a stamp that recomputes from the effects beside
-    it (`poc.outcomes.check_record`). A record that states none has none to check."""
-    from .trace import Effect
-
-    stated = record.get("outcomes")
-    if stated is None:
-        return
-    effects = [Effect.from_dict(e) for e in record.get("effects", ())]
-    outcomes.check_record(dict(stated), effects)
+Trial = tuple[str, Callable[[], Mapping[str, Any]]]
 
 
-def trials(
-    run: Run, todo: Iterable[tuple[str, Callable[[], Mapping[str, Any]]]], log=sys.stderr
-) -> int:
+def trials(run: Run, todo: Iterable[Trial], log=sys.stderr) -> int:
     """Each trial once, skipping what is recorded. Returns 0; `EXIT_REFUSED` where a guard
     or a harness fault stopped the run; `EXIT_USAGE` at the usage ceiling; or 1 where a
     model call failed, which leaves its trial to a rerun. None records a trial it did not
     finish."""
     failed = 0
     for name, trial in todo:
-        if (run.root / RUNS / f"{name}.json").exists():
-            continue
         try:
+            if run.store.get(name) is not None:
+                continue
             run.before_trial()
-            run.write(name, trial())
+            run.store.put(name, trial())
         except UsageLimitReached as e:
             print(f"usage ceiling reached, stopping; rerun to resume: {e}", file=log)
             return reader.EXIT_USAGE
         except ModelCallError as e:
             failed += 1
             print(f"{name}: the call failed, nothing recorded: {e}", file=log)
-        except (Refused, o.HarnessFault, outcomes.OutcomeMismatch) as e:
+        except FAULTS as e:
             print(f"stopped at {name}, nothing recorded for it: {type(e).__name__}: {e}", file=log)
             return EXIT_REFUSED
     return 1 if failed else 0
 
 
-# ── the model's two parts ────────────────────────────────────────────
+FAULTS = (Refused, RecordRefused, o.HarnessFault, seeder.SeederFault)
+
+
+def _need(run: Run, name: str) -> dict:
+    record = run.store.get(name)
+    if record is None:
+        raise Refused(f"{name} is not recorded yet: finish the step that makes it")
+    return record
+
+
+# ── the seeded half ──────────────────────────────────────────────────
+
+
+def seeded(run: Run, *, log=sys.stderr) -> int:
+    """Seed, observe and classify each registered set, one record a step."""
+    todo: list[Trial] = []
+    for n in run.registered["sets"]:
+        work = o.REPO / "var" / "seeder" / n
+        todo += [
+            (f"seeded/{n}.seeds", lambda n=n, work=work: seeder.seed(n, work, run=run, log=log)),
+            (
+                f"seeded/{n}.observed",
+                lambda n=n: o.observe_set(n, _need(run, f"seeded/{n}.seeds"), run, log),
+            ),
+            (
+                f"seeded/{n}.classified",
+                lambda n=n: v.classify_set(
+                    n, _need(run, f"seeded/{n}.seeds"), _need(run, f"seeded/{n}.observed"),
+                    run, log,
+                ),
+            ),
+        ]  # fmt: skip
+    return trials(run, todo, log=log)
+
+
+# ── the models' half ─────────────────────────────────────────────────
 
 Backends = Callable[[str], Any]
 
 
-def develop(run: Run, registered: Mapping[str, Any], backends: Backends, *, log=sys.stderr,
+def develop(run: Run, backends: Backends, *, log=sys.stderr,
             gate: Callable[..., dev.Verdict] = dev.gate) -> int:  # fmt: skip
-    """Every registered developer trial: each node, model and repetition,
-    repetition outermost, so a run cut short is balanced over nodes and models."""
-    plan = registered["development"]
-    var = run.root / "var" / "experiment"
-    todo = []
+    """Every registered developer trial: each node, model and repetition, repetition
+    outermost, so a run cut short is balanced over nodes and models."""
+    plan = run.registered["development"]
+    todo: list[Trial] = []
     for n in range(1, plan["repetitions"] + 1):
         for node in plan["nodes"]:
             for model in plan["models"]:
@@ -245,8 +305,8 @@ def develop(run: Run, registered: Mapping[str, Any], backends: Backends, *, log=
 
                 def one(node=node, model=model, name=name) -> dict:
                     return developer_agent.trial(
-                        dev.TARGETS[node], model, backends(model), var / name,
-                        attempts=plan["attempts"], cache=var / "cache",
+                        dev.TARGETS[node], model, backends(model), run.var / name,
+                        attempts=plan["attempts"], cache=run.var / "cache",
                         budget=plan.get("budget"), gate=gate, log=log,
                     )  # fmt: skip
 
@@ -254,37 +314,264 @@ def develop(run: Run, registered: Mapping[str, Any], backends: Backends, *, log=
     return trials(run, todo, log=log)
 
 
-def bodies(run: Run, registered: Mapping[str, Any]) -> list[reader.Body]:
+def _developed(run: Run) -> list[tuple[str, dict]]:
+    """Every developer record, once all are in: before that, what a later step works on
+    would depend on where the run had got to."""
+    plan = run.registered["development"]
+    want = len(plan["nodes"]) * len(plan["models"]) * plan["repetitions"]
+    names = run.store.names("develop")
+    if len(names) != want:
+        raise Refused(f"{len(names)} of {want} developer trials are recorded; finish them first")
+    return [(n.removeprefix("develop/"), _need(run, n)) for n in names]
+
+
+def bodies(run: Run) -> list[reader.Body]:
     """What the readers read: F's P0 bodies, and the first attempt of every developer
     trial of a banking node. A first attempt with no core in it has no body to read."""
-    out = [b for nodes in t.F.values() for n in nodes for b in reader.p0_bodies(n)[0]]
+    out = [b for n in run.registered["p0_nodes"] for b in reader.p0_bodies(n)[0]]
     held = {s.entry for s in o.sites("B")}
-    for path in sorted((run.root / RUNS / "develop").glob("*.json")):
-        record = json.loads(path.read_text())
+    for name, record in _developed(run):
         core = developer_agent.first_core(record)
         if record["node"] in held and core is not None:
-            out.append(reader.b_body(record["node"], core, path.stem))
+            out.append(reader.b_body(record["node"], core, name))
     return out
 
 
-def read(run: Run, registered: Mapping[str, Any], backends: Backends, *, log=sys.stderr) -> int:
-    """Every body under every registered reader, once the development is complete: read
-    before, the set of bodies would depend on where the run had got to."""
-    plan = registered["development"]
-    want = len(plan["nodes"]) * len(plan["models"]) * plan["repetitions"]
-    have = len(list((run.root / RUNS / "develop").glob("*.json")))
-    if have != want:
-        raise Refused(f"{have} of {want} developer trials are recorded; finish them first")
+def read(run: Run, backends: Backends, *, log=sys.stderr) -> int:
+    """Every body under every registered reader."""
     try:
         code, _ = reader.run(
-            bodies(run, registered),
-            {m: (lambda m=m: backends(m)) for m in registered["readers"]},
-            run.root / RUNS / "read", before=run.before_trial, log=log,
+            bodies(run),
+            {m: (lambda m=m: backends(m)) for m in run.registered["readers"]},
+            run.store, before=run.before_trial, log=log,
         )  # fmt: skip
-    except (Refused, o.HarnessFault) as e:
+    except FAULTS as e:
         print(f"stopped: {type(e).__name__}: {e}", file=log)
         return EXIT_REFUSED
     return code
+
+
+# ── judging what was read ────────────────────────────────────────────
+
+Built = tuple[Path | None, str]  # a component, or why there is none
+
+
+def build_body(run: Run, body: reader.Body) -> Built:
+    """The component of one body read: Paper 3's crate for a P0 body, the node's shell for
+    a banking core. One that does not build, or imports what its clause does not grant,
+    has no behaviour to compare, and is counted."""
+    work = run.var / "bodies" / body.id
+    if body.uses:
+        path, refused = developer_agent.component(
+            dev.TARGETS[body.node], body.source, work, cache=run.var / "cache"
+        )
+        return path, refused and f"refused at {refused}"
+    from .generation import pipeline
+    from .generation.subjects import BY_NODE
+
+    record = json.loads((reader.REGISTERED_RUNS / f"{body.id}.json").read_text())
+    path, said = pipeline.build(record["iterations"][0]["files"], work, run.var / "cache" / "p0")
+    if path is None:
+        if "did not finish" in said:
+            raise o.HarnessFault(f"{body.id}: {said}")
+        return None, "does not build"
+    over, under = pipeline.gate(path, BY_NODE[body.node])
+    return (None, "refused by the derivation gate") if over or under else (path, "")
+
+
+def judge(
+    run: Run,
+    *,
+    read_bodies: Callable[[], list[reader.Body]] | None = None,
+    build: Callable[[Run, reader.Body], Built] = build_body,
+    reference: Callable[[reader.Body], Path] | None = None,
+    log=sys.stderr,
+) -> int:
+    """Every report on every body, adjudicated, grouped into distinct defects, classed."""
+    made = read_bodies() if read_bodies else bodies(run)
+    ref_of = reference or (lambda b: t.shipped(_component(b)))
+    readers = run.registered["readers"]
+
+    def one(body: reader.Body) -> dict:
+        reports: list[tuple[str, reader.Report]] = []
+        refused = {}
+        for m in readers:
+            said = _need(run, f"read/{body.id}.{m}")
+            good, bad = reader.parse(said["reply"], body)
+            reports += [(m, r) for r in good]
+            refused[m] = [x["reason"] for x in bad]
+        path, why = build(run, body)
+        out: dict[str, Any] = {
+            "body": body.id, "node": body.node, "domain": _domain(body), "refused": refused,
+            "built": path is not None, "why": why,
+        }  # fmt: skip
+        if path is None:
+            return {**out, "reports": len(reports), "defects": [], "baseline": None}
+        ref = ref_of(body)
+        found = [(r, adjudicate.adjudicate(r, ref, path)) for _, r in reports]
+        known: dict[str, tuple[v.Node, list[v.View]]] = {}
+        defects = []
+        for group in adjudicate.distinct(found):
+            rows = []
+            for i in group:
+                report, verdict = found[i]
+                node, views = known.setdefault(report.label, _node(body, report.label, ref))
+                rows.append(adjudicate.classify(node, views, report, verdict))
+            top = v._highest(rows)
+            defects.append({
+                "parts": sorted({found[i][0].part for i in group}),
+                "readers": sorted({reports[i][0] for i in group}),
+                "claims": [found[i][0].claim for i in group],
+                "class": top["class"], "kinds": top["kinds"], "stated": top["stated"],
+                "side": "loud" if all(v.stops_short(found[i][1].reference, found[i][1].body)
+                                      for i in group) else "silent",
+            })  # fmt: skip
+        own = [c for label in body.labels for c in _cases(body, label)]
+        return {
+            **out,
+            "reports": len(reports),
+            "confirmed": sum(x.confirmed for _, x in found),
+            "differs_elsewhere": sum(x.differs_elsewhere for _, x in found),
+            "defects": defects,
+            "baseline": adjudicate.baseline(own, ref, path),
+        }
+
+    return trials(run, [(f"judge/{b.id}", lambda b=b: one(b)) for b in made], log=log)
+
+
+def _component(body: reader.Body) -> str:
+    from .generation.subjects import BY_NODE
+
+    return body.uses[0].component if body.uses else BY_NODE[body.node].component
+
+
+def _domain(body: reader.Body) -> str:
+    if body.uses:
+        return "P" if body.uses[0].component in sets.SETS["P"].subjects else "B"
+    return next((n for n, s in sets.SETS.items() if body.node in s.nodes), "T")
+
+
+def _cases(body: reader.Body, label: str) -> list[Any]:
+    site = body.labels[label]
+    if site is None:
+        return t.cases(body.node)
+    return [c for c in o.cases(_domain(body)) if c.site == site and c.typed]
+
+
+def _node(body: reader.Body, label: str, ref: Path) -> tuple[v.Node, list[v.View]]:
+    site = body.labels[label]
+    node = v.typed_node(body.node) if site is None else v.library_node(site, _domain(body))
+    return node, [v.View(sets.inputs_of(c), sets.observe(c, ref)) for c in _cases(body, label)]
+
+
+# ── the differential runner over accepted bodies ─────────────────────
+
+
+def slacken(run: Run, *, log=sys.stderr) -> int:
+    """O5: every statement's accepted bodies, rebuilt and paired."""
+
+    def one(node: str, records: list[tuple[str, dict]]) -> dict:
+        built = {}
+        for name, record in records:
+            core = developer_agent.accepted_core(record)
+            if core is None:
+                continue
+            path, refused = developer_agent.component(
+                dev.TARGETS[node], core, run.var / "accepted" / name, cache=run.var / "cache"
+            )
+            if path is None:
+                raise o.HarnessFault(f"{name} was accepted, and now is refused at {refused}")
+            built[name] = path
+        return {"node": node, "trials": len(records), **slack.pairs(built, slack.cases_of(node))}
+
+    try:
+        done = _developed(run)
+    except FAULTS as e:
+        print(f"stopped: {e}", file=log)
+        return EXIT_REFUSED
+    by_node: dict[str, list[tuple[str, dict]]] = {}
+    for name, record in done:
+        by_node.setdefault(record["node"], []).append((name, record))
+    todo: list[Trial] = [
+        (f"slack/{n}", lambda n=n, rs=rs: one(n, rs)) for n, rs in sorted(by_node.items())
+    ]
+    return trials(run, todo, log=log)
+
+
+# ── the report ───────────────────────────────────────────────────────
+
+
+def calibration(names: Iterable[str], n: int = CALIBRATION) -> list[str]:
+    """The bodies the author reads: drawn by a fixed seed from every body there is."""
+    pool = sorted(names)
+    return sorted(random.Random("calibration").sample(pool, min(n, len(pool))))
+
+
+def report(run: Run) -> dict:
+    """Every outcome, from the records alone. A step not finished is an error, never a
+    smaller number."""
+    out: dict[str, Any] = {"registration_commit": run.registration_commit, "seeded": {}}
+    for n in run.registered["sets"]:
+        rows = _need(run, f"seeded/{n}.classified")
+        out["seeded"][n] = v.summary(rows["mutants"])  # O1, O1b, O1s, O3, O4
+    judged = [_need(run, name) for name in run.store.names("judge")]
+    out["readers"] = {d: _reader_outcomes([j for j in judged if j["domain"] == d], run)
+                      for d in sorted({j["domain"] for j in judged})}  # O2  # fmt: skip
+    out["slack"] = {}  # O5
+    for name in run.store.names("slack"):
+        s = _need(run, name)
+        out["slack"][s["node"]] = {k: s[k] for k in ("bodies", "cases", "differ", "slack")} | {
+            "pairs": len(s["pairs"])
+        }
+    out["cost"] = _cost(run)  # O6
+    out["missing"] = {"stated-missed": sum(
+        s[side]["classes"][v.MISSED] for s in out["seeded"].values() for side in ("silent", "loud")
+    )}  # fmt: skip
+    return out
+
+
+def _reader_outcomes(judged: list[dict], run: Run) -> dict:
+    defects = [d for j in judged for d in j["defects"]]
+    built = [j for j in judged if j["built"]]
+    reports = sum(j["reports"] for j in built)
+
+    def of(side: str) -> dict:
+        return v.coverage([d["class"] for d in defects if d["side"] == side])
+
+    return {
+        "bodies": len(judged),
+        "not_built": len(judged) - len(built),
+        "reports": reports,
+        "confirmed": sum(j["confirmed"] for j in built),
+        "differs_elsewhere": sum(j["differs_elsewhere"] for j in built),
+        "distinct_defects": len(defects),
+        "coverage": {side: of(side) for side in ("silent", "loud")},
+        "by_reader": {
+            m: sum(m in d["readers"] for d in defects) for m in run.registered["readers"]
+        },
+        "baseline_differs": sum(j["baseline"]["differ"] > 0 for j in built),
+    }
+
+
+def _cost(run: Run) -> dict:
+    out: dict[str, Any] = {}
+    for _, r in _developed(run) if run.registered["development"]["nodes"] else ():
+        c = out.setdefault(r["node"], {
+            "trials": 0, "accepted": 0, "attempts": 0, "model_seconds": 0.0, "refusals": {},
+            "statement_lines": r["statement_lines"], "proof_lines": [],
+        })  # fmt: skip
+        c["trials"] += 1
+        c["accepted"] += r["accepted_on"] is not None
+        c["attempts"] += len(r["attempts"])
+        c["model_seconds"] = round(c["model_seconds"] + r["model_seconds"], 1)
+        for stage in r["refusals"]:
+            c["refusals"][stage] = c["refusals"].get(stage, 0) + 1
+        if r["proof_lines"] is not None:
+            c["proof_lines"].append(r["proof_lines"])
+    return out
+
+
+# ── commands ─────────────────────────────────────────────────────────
 
 
 def _cli(ceiling: float) -> Backends:
@@ -295,26 +582,32 @@ def _cli(ceiling: float) -> Backends:
     return lambda model: ClaudeCLIBackend(model=model, ceiling=ceiling, windows=windows)
 
 
+STEPS = ("seeded", "develop", "read", "judge", "slack", "report")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="poc.experiment")
-    parser.add_argument("command", choices=("check", "coverage", "develop", "read"))
+    parser.add_argument("command", choices=("check", "coverage", "fixed", *STEPS))
     args = parser.parse_args(argv)
-    if args.command == "coverage":
-        print(json.dumps(pilot_coverage(), indent=1))
+    if args.command in ("coverage", "fixed"):
+        made = pilot_coverage() if args.command == "coverage" else {
+            "fixed": fixed(), "mutants": listings()}  # fmt: skip
+        print(json.dumps(made, indent=1))
         return 0
     try:
-        registered, commit = ready()
-    except Refused as e:
-        print(f"not ready: {e}", file=sys.stderr)
-        return EXIT_REFUSED
-    if args.command == "check":
-        print(f"registered at {commit}; ready to run")
-        return 0
-    lower_priority()
-    step = {"develop": develop, "read": read}[args.command]
-    try:
-        return step(Run(o.REPO, commit), registered, _cli(registered["ceiling"]))
-    except Refused as e:
+        run = ready()
+        if args.command == "check":
+            print(f"registered at {run.registration_commit}; ready to run")
+            return 0
+        lower_priority()
+        if args.command == "report":
+            run.store.put("report", report(run))
+            return 0
+        if args.command in ("develop", "read"):
+            step = {"develop": develop, "read": read}[args.command]
+            return step(run, _cli(run.registered["ceiling"]))
+        return {"seeded": seeded, "judge": judge, "slack": slacken}[args.command](run)
+    except FAULTS as e:
         print(f"refused: {e}", file=sys.stderr)
         return EXIT_REFUSED
 

@@ -18,9 +18,11 @@ from . import adjudicate as a
 from . import observe as o
 from . import observe_typed as t
 from . import reader as r
+from . import sets
 from . import vocabulary as v
 from .llm import LLMRequest, LLMResponse
 from .polite import lower_priority
+from .records import Store
 
 RECORD = o.RECORDS_DIR / "readers-pilot.json"
 WORK = o.REPO / "var" / "seeder" / "readers-pilot"
@@ -103,7 +105,7 @@ def _reference(report: r.Report, path: Path) -> tuple[v.Node, list[v.View]]:
         site = report.case.site
         made = [c for c in o.cases("P") if c.site == site and c.typed]
         node = v.library_node(site, "P")
-    return node, [v.View(a.inputs_of(c), a.observe(c, path)) for c in made]
+    return node, [v.View(sets.inputs_of(c), sets.observe(c, path)) for c in made]
 
 
 def pilot(log=sys.stderr) -> dict:
@@ -112,12 +114,13 @@ def pilot(log=sys.stderr) -> dict:
     runs = WORK / "runs"
     if runs.exists():
         shutil.rmtree(runs)
+    store = Store(runs)
     out = {}
     for name, script in SCRIPT.items():
         body = _body(name)
         reply = json.dumps({"defects": [d for d, _, _ in script]})
-        code, _ = r.run([body], {"stand-in": lambda reply=reply: StandIn(reply)}, runs, log=log)
-        record = json.loads(r.record_path(runs, body, "stand-in").read_text())
+        code, _ = r.run([body], {"stand-in": lambda reply=reply: StandIn(reply)}, store, log=log)
+        record = store.get(f"read/{body.id}.stand-in") or {}
         reports, refused = r.parse(record["reply"], body)
         component, path = built[name]
         ref = t.shipped(component)

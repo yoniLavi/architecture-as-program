@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import fcntl
 import hashlib
 import json
 import os
@@ -45,6 +46,7 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .polite import lower_priority
 
@@ -58,26 +60,6 @@ CARGO_JOBS = 2
 BUILD_TIMEOUT_S = 600
 MARK = " /* ~ changed by cargo-mutants ~ */"
 RECORDS = REPO / "poc" / "seeds"
-
-# The sets. P is the pilot (workspace's library): every harness step is piloted on it,
-# and its mutation set excludes `lib_common`, which `ws_common` re-exports, so piloting
-# never mutates B's code. B and F are not seeded before the registration is committed.
-SETS: dict[str, dict] = {
-    "P": {
-        "subjects": [
-            "lib_ws_read",
-            "lib_ws_extract",
-            "lib_send_email",
-            "lib_share_file",
-            "lib_drive_write",
-            "lib_calendar",
-        ],
-        "shared": {"ws_common": "lib_common"},  # the unit, and what it re-exports
-        # Subjects of their own that link no shared unit of the set: the free-text
-        # fixture (8.0c), whose use of `lib_common` is not mutated.
-        "fixtures": ["lib_free_text"],
-    },
-}
 
 CLASSES = ("gate-refused", "built", "does-not-build")  # highest first
 
@@ -141,6 +123,11 @@ def list_unit(unit: str, rust: Path = RUST) -> list[Mutant]:
     return out
 
 
+def listing_digest(mutants: list[Mutant]) -> str:
+    """The identity of a listing: every mutant's id, which hashes its full name."""
+    return hashlib.sha256("\n".join(sorted(m.id for m in mutants)).encode()).hexdigest()
+
+
 def _offset(text: str, line: int, column: int) -> int:
     lines = text.splitlines(keepends=True)
     return sum(len(x) for x in lines[: line - 1]) + column - 1
@@ -177,9 +164,22 @@ class Built:
     error: str = ""
 
 
+def lock(work: Path) -> Any:
+    """Hold a working tree for one run, or refuse it to a second. Released with the
+    returned file, or with the process."""
+    work.mkdir(parents=True, exist_ok=True)
+    held = (work / ".lock").open("w")
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as e:
+        held.close()
+        raise SeederFault(f"another run is building in {work}") from e
+    return held
+
+
 def scratch(work: Path) -> Path:
     """A copy of the Rust workspace and its WIT under `work` (the crates' `../../wit`
-    path holds). The build directory is shared across runs, outside the copy."""
+    path holds). The build directory is kept across runs, beside the copy."""
     tree = work / "tree"
     if tree.exists():
         shutil.rmtree(tree)
@@ -274,12 +274,10 @@ def build(rust: Path, subjects: list[str], target_dir: Path, out: Path) -> dict[
 
 
 def units_of(set_name: str) -> dict[str, list[str]]:
-    """Each unit and the subjects its mutants are built under."""
-    s = SETS[set_name]
-    units = {subj: [subj] for subj in (*s["subjects"], *s.get("fixtures", ()))}
-    for shared in s["shared"]:
-        units[shared] = list(s["subjects"])
-    return units
+    """Each unit and the subjects its mutants are built under (`poc/sets.py`)."""
+    from .sets import SETS
+
+    return SETS[set_name].units()
 
 
 def classify(per_caller: dict[str, str]) -> str:
@@ -288,7 +286,14 @@ def classify(per_caller: dict[str, str]) -> str:
     return next(c for c in CLASSES if c in per_caller.values())
 
 
-def seed(set_name: str, work: Path, *, units: list[str] | None = None, log=sys.stderr) -> dict:
+def seed(
+    set_name: str, work: Path, *, units: list[str] | None = None, run: Any = None, log=sys.stderr
+) -> dict:
+    """Every mutant of a set, built and classified at the gate. A set that is not a pilot
+    needs the registered `run`, and its listing must be the one registered."""
+    from .sets import allow
+
+    allow(set_name, run)
     lower_priority()
     version = tool_version()
     if version != VERSION:
@@ -296,8 +301,11 @@ def seed(set_name: str, work: Path, *, units: list[str] | None = None, log=sys.s
     plan = units_of(set_name)
     if units is not None:
         plan = {u: plan[u] for u in units}
+    held = lock(work)  # noqa: F841  (released when the run ends)
     rust = scratch(work)
-    target_dir = work.parent / "target"  # shared across runs: the reference is cached
+    # This tree's own: two trees building crates of one name into one directory take each
+    # other's artifacts, which the byte-for-byte check caught when a pilot ran beside P.
+    target_dir = work / "target"
     t0 = time.monotonic()
 
     def say(text: str) -> None:
@@ -318,9 +326,13 @@ def seed(set_name: str, work: Path, *, units: list[str] | None = None, log=sys.s
     mutants = [m for unit in plan for m in list_unit(unit, rust)]
     if len({m.id for m in mutants}) != len(mutants):
         raise SeederFault("two mutants share an id")
+    if run is not None and listing_digest(mutants) != run.registered["mutants"][set_name]:
+        raise SeederFault(f"{set_name}'s mutants are not the ones registered")
     say(f"{len(mutants)} mutants over {len(plan)} units")
     records = []
     for k, m in enumerate(mutants, start=1):
+        if run is not None:
+            run.before_trial()
         path = rust / m.file
         source = path.read_text()
         _write(path, apply(source, m))
@@ -412,7 +424,7 @@ def summary(record: dict) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="poc.seeder")
-    parser.add_argument("set", choices=sorted(SETS))
+    parser.add_argument("set", choices=("P", "T"))
     parser.add_argument("--unit", action="append", help="seed only these units")
     parser.add_argument("--out", help="write the record here (default: poc/seeds/<set>.json)")
     args = parser.parse_args(argv)

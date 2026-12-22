@@ -1,7 +1,7 @@
 """The repository queries `poc/` asks of git, behind one seam.
 
 Several harnesses refuse to run on a tree that differs from `HEAD`, record the commit
-they ran at, or check that an approval or a prediction is committed. They ask five
+they ran at, or check that an approval or a prediction is committed. They ask six
 questions, and only these: what `HEAD` is, which commit last changed a path, whether a
 path is tracked, how a path differs from `HEAD`, and which paths under some prefixes
 differ from it.
@@ -46,6 +46,10 @@ class Repo(Protocol):
         modified, staged, deleted or untracked, every untracked file listed."""
         ...
 
+    def files(self, include: tuple[str, ...], exclude: tuple[str, ...] = ()) -> list[str]:
+        """Every tracked path under `include` and not under `exclude`, sorted."""
+        ...
+
 
 @dataclass(frozen=True)
 class CLIRepo:
@@ -75,6 +79,10 @@ class CLIRepo:
         spec = [*include, *(f":(exclude){e}" for e in exclude)]
         out = self._git("status", "--porcelain", "--untracked-files=all", "--", *spec).stdout
         return [line[3:] for line in out.splitlines() if line.strip()]
+
+    def files(self, include: tuple[str, ...], exclude: tuple[str, ...] = ()) -> list[str]:
+        spec = [*include, *(f":(exclude){e}" for e in exclude)]
+        return sorted(p for p in self._git("ls-files", "-z", "--", *spec).stdout.split("\0") if p)
 
 
 def at(root: Path) -> Repo:

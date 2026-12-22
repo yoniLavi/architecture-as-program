@@ -458,6 +458,7 @@ FORBIDDEN_LEAN = {
         r"^\s*(elab|elab_rules|macro|macro_rules|syntax|notation|infix[lr]?|prefix|postfix"
         r"|declare_syntax_cat)\b"
     ),
+    "a file include": r"\binclude_(str|bytes)\b",
     "Lean's own API": r"\bLean\.|\bopen\s+[^\n]*\b(Lean|IO|System)\b|\bIO\b|\breadFile\b",
 }
 ALLOWED_IMPORTS = re.compile(r"Statements|Hosts|Cores|Aeneas(\.\S+)?|Mathlib(\.\S+)?|Proofs\.Text")
@@ -589,6 +590,19 @@ def scratch(work: Path, root: Path = REPO) -> None:
     vendor.symlink_to(VENDOR)
 
 
+def _only_proof(work: Path, target: Target) -> None:
+    """Leave the shared lemmas as the one proof in a scratch tree. The shipped proof is
+    the answer, and the other nodes' are near-copies of it: a Lean term that reads a file
+    could hand one back in an error (the 8.1 review). The proof stage writes the
+    submission's module, and the library is made of it and the lemmas."""
+    lean = work / "proofs" / "lean"
+    for path in (lean / "Proofs").glob("*.lean"):
+        if f"Proofs/{path.name}" not in SHARED_PROOFS:
+            path.unlink()
+    modules = [p.removesuffix(".lean").replace("/", ".") for p in (*SHARED_PROOFS, target.proof)]
+    (lean / "Proofs.lean").write_text("".join(f"import {m}\n" for m in modules))
+
+
 # Cargo's parallelism, as the generation harness caps it (`pipeline.CARGO_JOBS`): a
 # trial is one of many, and the machine has other work (the author, 20 December 2026,
 # after a run of these builds helped make it unresponsive).
@@ -637,13 +651,11 @@ def gate(
 
     # 1. splice
     scratch(work, root)
+    _only_proof(work, target)
     lib_path = work / "proofs" / "cores" / "src" / "lib.rs"
     lib = lib_path.read_text()
     start, end = section_span(lib, target.section)
     core = submission.core.rstrip("\n") + "\n\n"
-    # The shipped proof is the answer: not in the tree a submission is built in. The
-    # proof stage writes the submission's in its place.
-    (work / "proofs" / "lean" / target.proof).unlink()
     if why := screen(target, submission):
         return refused("splice", why)
     lib_path.write_text(lib[:start] + core + lib[end:])

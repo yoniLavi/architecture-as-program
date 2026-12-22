@@ -30,6 +30,7 @@ Unforgeable confinement is the job of the WASM/WASI tier (a later change).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -364,10 +365,12 @@ class HTTPClient:
         # `https://evil.example\@feeds.example.com/` passed here and would reach
         # `evil.example` (round L, 30 September 2026). Only http(s) is HTTP, and a
         # hostname is case-insensitive.
-        parts = urlsplit(url)
-        host = parts.hostname
-        if "\\" in url or parts.scheme not in ("http", "https") or parts.username is not None:
-            host = None
+        # A URL `urlsplit` cannot read at all (`http://[x/`) names no host either.
+        host = None
+        with contextlib.suppress(ValueError):
+            parts = urlsplit(url)
+            if "\\" not in url and parts.scheme in ("http", "https") and parts.username is None:
+                host = parts.hostname
         # `within` is a routing-point facade's narrowing (`poc/attenuate.py`): each
         # bound is intersected with the handle's own allowlist, so it can only take
         # hosts away, and it applies to every hop because every hop comes here.

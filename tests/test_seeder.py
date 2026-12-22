@@ -13,9 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from poc import seeder
+from poc import seeder, sets
 
 REPO = Path(__file__).resolve().parents[1]
+FIXTURES = ("lib_free_text", "lib_pay_fixture")
 RECORD = REPO / "poc" / "seeds" / "P.json"
 
 SOURCE = """fn run(x: u32) -> u32 {
@@ -54,10 +55,20 @@ def test_an_edit_unlike_the_tool_s_diff_is_a_fault():
 
 
 def test_a_shared_unit_is_built_under_every_subject_and_b_s_code_is_not_in_p():
+    p = sets.SETS["P"]
     units = seeder.units_of("P")
-    assert units["ws_common"] == seeder.SETS["P"]["subjects"]
-    assert all(units[s] == [s] for s in seeder.SETS["P"]["subjects"])
+    assert units["ws_common"] == [s for s in p.subjects if s not in FIXTURES]
+    assert all(units[s] == [s] for s in p.subjects)
     assert "lib_common" not in units
+    assert not set(units) & {u for n in sets.REGISTERED for u in seeder.units_of(n)}
+
+
+def test_one_tree_is_built_by_one_run_at_a_time(tmp_path):
+    held = seeder.lock(tmp_path)
+    with pytest.raises(seeder.SeederFault, match="another run"):
+        seeder.lock(tmp_path)
+    held.close()
+    seeder.lock(tmp_path).close()
 
 
 @pytest.mark.parametrize(

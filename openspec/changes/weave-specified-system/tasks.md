@@ -1778,18 +1778,22 @@ pilot set P, model-free, before 8.1.
   - **The writer is not near 1, so that half of the verify fails as written:**
     `lib_send_email` is 6 of 19. All 13 uncovered mutants *only ever fail the run*: the
     body returns an error or stops, and nothing is sent. The vocabulary cannot say "this
-    node succeeds". Without the defects that are both not statable and loud in this way,
-    it is **6 of 6**, and the fixture still 0 of 12.
-  - **P's O1**: 7 of 46 (0.15); 7 of 26 without loud failures; 23 of 62 with
-    `gate-refused` counted. O1s: 7 of 47. No `stated-missed`.
-  - **For 8.1, to the author:**
-    - Which figure is primary: O1 as designed, or O1 without loud failures. The split was
-      found on P, before any B or F body was compared; both are computed either way.
-    - O1's falsifier names `lib_send_email` near 1, and must be restated.
+    node succeeds".
+  - **Decided by the author, 22 December 2026: analyse loud and silent defects apart**
+    (`experiment.md`, "Loud and silent"). A first version of the split was wrong and is
+    withdrawn: it left out only the loud defects that were *uncovered*, so its
+    denominator depended on the outcome (it gave `lib_send_email` 6 of 6, though all 19
+    of its defects are loud). Defects are now split before they are classed. "Loud" also
+    asks that nothing wrong got across before the body stopped.
+  - **P, split, as first recorded: silent 5 of 24, loud 2 of 22. The silent figure was
+    wrong, and is 2 of 24** (8.1's review). Three mutants were silent in one node's cases
+    and refused only in another's, where they merely stopped. The class now comes from the
+    silent cases alone. P's record has since gained a fixture; its figures are at 8.1.
+  - **Also decided**: the corpus of about 222 is accepted, with every figure given by
+    function too; O2 counts distinct defects, one per body and part.
+  - **For 8.1:**
     - A fourth field family is needed. Most first differences are in no field: a call
       made or dropped, or a success turned failure (27 of P's 46).
-    - `sent` exists for payments only. Letting it reach every writer would cover 3 more
-      of `lib_drive_write`'s 14 and move P's O1 not at all, so no change is proposed.
     - A sum output has no atom for its variant, so `ModerateContent` keeps none but a
       call bound: F's low scores there would be the vocabulary's, not the body's.
 - [x] 8.0d The reader harness: prompt, witness schema, resume after the usage ceiling.
@@ -1820,11 +1824,10 @@ pilot set P, model-free, before 8.1.
     inside its bound) is `not-statable`; the same note past its bound is `stated-caught`.
   - A confirmed defect is classed at its witness alone, against the reference elsewhere,
     so a second defect in the same body does not lend it a class.
-  - **For 8.1**: O2 counts confirmed *reports*. Two readers may report one defect, so the
-    registration must fix the unit (a report, or a distinct body and part).
+  - O2's unit is a distinct body and part (the author, 22 December 2026).
 - [x] 8.0f The differential runner over pairs of run-produced proved bodies. Verify: the
   `one_line_spec` pair differs and the `DropSeen` pair does not.
-  - **Built 23 December 2026** (`poc/slack.py`, `tests/test_slack.py`, `make slack-pilot`;
+  - **Built 22 December 2026** (`poc/slack.py`, `tests/test_slack.py`, `make slack-pilot`;
     record `poc/seeds/slack-pilot.json`). No model was called. The loose pair differs on
     63 of 64 cases; the exact pair, `DropSeen` as shipped and rewritten by hand, on none
     of 72. One accepted body gives no slack figure, rather than 0.
@@ -1832,13 +1835,13 @@ pilot set P, model-free, before 8.1.
     returning an empty summary is a `cargo-mutants` mutant of that F subject, so running
     it would compute a registered outcome early. Both bodies satisfy S3's `one_line_spec`,
     checked on what they return in every case.
-- [ ] 8.0g Run guards: committed, unedited registration; tree equal to `HEAD` before
+- [x] 8.0g Run guards: committed, unedited registration; tree equal to `HEAD` before
   every trial; no edit to `poc/`, `scripts/` or `caps.wit` during a run; a harness fault
   stops the run; every record's outcomes pass `poc.outcomes.check_record` (1.2); a
   registration counting on a path the pilot's coverage report shows unreached is refused
   (`poc.coverage.check_registration`, 1.5).
   Verify: each guard refuses its planted violation.
-  - **Built 23 December 2026** (`poc/experiment.py`, `tests/test_experiment.py`, `make
+  - **Built 22 December 2026** (`poc/experiment.py`, `tests/test_experiment.py`, `make
     experiment-check`, which refuses until 8.1). Each guard refuses its planted violation,
     in a scratch repository through pygit2.
     - Beyond the task's list: the registration must be approved, and named by an open
@@ -1850,7 +1853,7 @@ pilot set P, model-free, before 8.1.
   - **For 8.1, from the pilot's coverage**: no seeded mutant's first difference on P is
     "derived from content", so no outcome may count on that family. `statable-not-stated`
     is thin: 2 of 96 mutant-and-subject pairs.
-- [x] 8.0h The developer agent (added 23 December 2026, found missing: 7.1 built the gate a
+- [x] 8.0h The developer agent (added 22 December 2026, found missing: 7.1 built the gate a
   submission goes through, and nothing that asks a model for one). It sends
   `developer.brief_text`, parses the reply into a core and a proof, keeps the first
   attempt before any gate feedback (B's bodies), feeds refusals back up to a registered
@@ -1859,7 +1862,7 @@ pilot set P, model-free, before 8.1.
   Verify: with stand-ins, a refusal reaches the next attempt as the gate's reason; a
   malformed reply is classified and not gated; a run resumes; no command calls a model
   without a ready registration.
-  - **Built 23 December 2026** (`poc/developer_agent.py`, `tests/test_developer_agent.py`;
+  - **Built 22 December 2026** (`poc/developer_agent.py`, `tests/test_developer_agent.py`;
     commands `python -m poc.experiment develop` and `read`, both refused today). No model
     was called.
     - Each call is a fresh process, so a retry carries the brief, the last reply and the
@@ -1879,6 +1882,60 @@ pilot set P, model-free, before 8.1.
   field, after which it is append-only and its artifacts hash-pinned) is the entry's
   own act, which no check forces (the author, 19 December 2026). Whether the run happens in
   this change or its own, the experiment closes with that entry, not with a paper.
+  - **Draft 1 was reviewed by two read-only subagents on 22 December 2026, and withdrawn.**
+    Neither compared a body of B or F. Both said it was not ready. Nearly every recorded
+    number recomputed. What they found, and what was done:
+    - **P's silent coverage was overstated: 2 of 24, not 5** (adversarial, shown on P). A
+      mutant was silent because of one case and covered because of another. Fixed: silent
+      and loud cases are judged apart (`vocabulary.judge`), and silent harm refused only
+      where loud is counted on its own.
+    - **The run could not be carried out** (both). Nothing seeded, observed or classified B
+      or F, adjudicated the readers, paired accepted bodies, or made the report; and
+      writing it after registration would have been refused as drift. Built: `poc/sets.py`
+      (one definition of every set), and the steps `seeded`, `develop`, `read`, `judge`,
+      `slack` and `report` of `poc/experiment.py`. No body of B or F is compared without a
+      `Run`, which only a ready registration makes.
+    - **The registration fixed too little** (both): contracts could be stripped from the
+      graphs unseen. It now fixes every tracked file the run reads, by one digest, and each
+      set's mutant listing.
+    - **The prediction rested on atoms no pilot had reached** (both). P gained a payments
+      fixture (`lib_pay_fixture`): relational and budget atoms now catch real mutants. T, a
+      typed pilot, was added (`typed_fixture`), since `Heartbeat` has one mutant and that
+      does not build. The coverage report names atom kinds, and a registration that counts
+      on nothing is refused.
+    - **A reader's reply could crash the run and be lost** (both): an unhashable node label,
+      deep nesting, half a surrogate pair. Fixed, and the raw reply is saved before it is
+      parsed, so a fault never asks the model twice.
+    - **A body asking for `http://[x/` was taken for a harness fault** (adversarial). The
+      HTTP handle now refuses a URL that cannot be read.
+    - **A Lean proof could read the other nodes' proofs** (adversarial): `include_str` as a
+      term, and the near-copies were in the scratch tree. Both closed.
+    - **O2 could count one cause several times, and lend a class across parts** (both).
+      Reports are grouped by what their witnesses show, and only statements about the named
+      part count.
+    - **Records were trusted unread** (adversarial). They now carry the registration, the
+      head and a digest, checked on reading (`poc/records.py`); saved attempts are kept per
+      registration.
+    - **O1's by-function interval, the confirmation baseline and the calibration sample
+      were missing** (conformance). Added.
+  - **Found while fixing it:**
+    - The runtime's contract checker crashed on a node that states a relational atom beside
+      a field starting with "in", such as `intent`. No committed graph does. Fixed.
+    - Two runs shared one build directory, and one took the other's artifact; the
+      byte-for-byte check caught it. Each tree now has its own, under a lock.
+  - **P now**: 77 mutants, 55 observable. Silent **5 of 28** (the free-text fixture 0 of 12,
+    the payments fixture 3 of 4, P's own library 2 of 12); loud **5 of 27**.
+  - **The five steps:**
+    1. *Adversarial review*: done on draft 1, findings dealt with as above. Draft 2 has not
+       been reviewed again.
+    2. *Falsifiability*: a model-free case per outcome, in the draft.
+    3. *Invariants as property tests*, over every node of every set: a reference has no
+       defect against itself; stating more never lowers a class; every candidate parses.
+    4. *Stress pass*: `poc/experiment_pilot.py` takes the pilots through every step to the
+       report with stand-ins, and sends 37 malformed replies. None raises, none makes a
+       report, each is recorded, and a second pass writes nothing.
+    5. *Pilot path coverage*: `python -m poc.experiment coverage`; what is not reached is
+       listed in the draft, and nothing counts on it.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written

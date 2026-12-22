@@ -23,10 +23,16 @@ refuses one that is.
 
 **When an atom is read** follows the runtime: a contract is checked once the body has
 returned an output. A body that fails returns none, so no output or relational atom is
-violated by failing. The vocabulary cannot say "this node succeeds", so a defect whose
-every difference is a run that returned no output is usually `not-statable`. It is marked
-`fails_loudly`: the graph's run stops on it. Coverage is also given without the defects
-that are both, beside the registered figure and never in place of it.
+violated by failing, and the vocabulary cannot say "this node succeeds".
+
+**Loud and silent defects are analysed apart** (the author, 22 December 2026), and the
+split is made *case by case*. On one case where a body differs from its reference it
+either only stopped (`stops_short`: no output, and nothing across but what the reference
+sent first), or something went wrong unannounced. A defect is *silent* if any case is, and
+O1 asks what the vocabulary says of **those cases alone**: a refusal in some other case,
+where the same mutant merely stopped, does not cover the harm done silently in this one
+(the 8.1 review found three of P's five "covered" silent defects counted so). A defect all
+of whose cases are loud is *loud*, with a coverage of its own.
 
 **The scope atom** is judged against the reference, case by case: a refusal at a crossing
 where the reference had none means the body reached outside its grant, and the handle
@@ -43,6 +49,7 @@ import argparse
 import dataclasses
 import json
 import math
+import random
 import re
 import sys
 import typing
@@ -52,7 +59,7 @@ from enum import Enum
 from types import SimpleNamespace
 from typing import Any
 
-from . import contracts, feed_values, seeder
+from . import contracts, feed_values
 from . import observe as o
 from . import values as support_values
 from .agentdojo.library import CATALOGUE, EXTRACT, READER, RECORDS, RESPOND, WRITER
@@ -331,6 +338,16 @@ def family(part: str, content: bool) -> str:
     return STRUCTURED
 
 
+def stops_short(ref: o.Observation, got: o.Observation) -> bool:
+    """Whether a body only stopped: no output, and every crossing that was answered is
+    one the reference made, in its order, before the body gave up."""
+    sent, mine = (
+        [(c["operation"], c["args"]) for c in x.crossings if c["outcome"] == "answered"]
+        for x in (ref, got)
+    )
+    return got.output is None and not o.differences(mine, sent[: len(mine)])
+
+
 # ── nodes of the sets ────────────────────────────────────────────────
 
 
@@ -463,65 +480,73 @@ def coverage(classes: Sequence[str]) -> dict:
     return {"covered": k, "of": n, "share": round(k / n, 3) if n else None, "wilson": wilson(k, n)}
 
 
-@dataclass
-class _Site:
-    node: Node
-    index: list[int]  # its typed cases, by position among the subject's
-    reference: list[View]
-    svs: list[Atom]
-    content: bool
-    # What if `sent` named every writer's crossing, and not only a payment's?
-    wide: Node
-    wide_svs: list[Atom]
+def judge(
+    node: Node,
+    reference: Sequence[View],
+    got: Sequence[View],
+    svs: Sequence[Atom] | None = None,
+    enforced: Callable[[Node, View], bool] = _enforced,
+) -> dict[str, dict | None]:
+    """One body at one node: the class of its silent cases and of its loud ones, each read
+    with the reference's behaviour everywhere else. None where there is no such case."""
+    kept = strongest(node, reference) if svs is None else svs
+    where: dict[str, dict[int, list[str]]] = {"silent": {}, "loud": {}}
+    for i, (r, g) in enumerate(zip(reference, got, strict=True)):
+        if parts := o.differences(r.obs.view("all"), g.obs.view("all")):
+            where["loud" if stops_short(r.obs, g.obs) else "silent"][i] = parts
+    out: dict[str, dict | None] = {}
+    for side, at in where.items():
+        if not at:
+            out[side] = None
+            continue
+        alone = [g if i in at else r for i, (r, g) in enumerate(zip(reference, got, strict=True))]
+        out[side] = {
+            **classify(node, reference, alone, kept, enforced),
+            "cases": len(at),
+            "part": next(iter(at.values()))[0],
+        }
+    return out
 
 
-def classify_set(set_name: str, seeds: dict, observed: dict, log=sys.stderr) -> dict:
-    """Every observable mutant of the set, classified; the seeded outcomes over P."""
-    if set_name != "P":
-        raise o.HarnessFault(f"{set_name} is not classified before the registration is committed")
+def _highest(found: Sequence[dict]) -> dict:
+    return min(found, key=lambda r: PRECEDENCE.index(r["class"]))
+
+
+def classify_set(
+    set_name: str, seeds: dict, observed: dict, run: Any = None, log=sys.stderr
+) -> dict:
+    """Every observable mutant of a set, classified. A set that is not a pilot needs the
+    registered `run`."""
+    from . import sets
+
+    sets.allow(set_name, run)
     o.lower_priority()
-    made = o.cases(set_name)
-    if observed["cases_sha256"] != o.digest(made):
-        raise o.HarnessFault("the observed record is of other cases: run `make observe-P`")
+    by_subject = sets.cases(set_name)
+    if observed["cases_sha256"] != sets.digest(by_subject):
+        raise o.HarnessFault(f"the observed record is of other cases: observe {set_name} again")
+    if observed["seeds_sha256"] != o.record_digest(seeds):
+        raise o.HarnessFault(f"the observed record is of other mutants: observe {set_name} again")
     work = o.REPO / "var" / "seeder" / set_name
-    subjects: dict[str, list[o.Case]] = {
-        s: [c for c in made if c.site.component == s] for s in o.subjects_of(set_name)
-    }
 
-    def views(cases: list[o.Case], path: Any) -> list[View]:
-        return [View(tuple(json.loads(i) for i in c.inputs), o.observe(c, path)) for c in cases]
+    def views(subject: str, index: Sequence[int], path: Any) -> list[View]:
+        made = by_subject[subject]
+        return [View(sets.inputs_of(made[i]), sets.observe(made[i], path)) for i in index]
 
-    sites: dict[str, list[_Site]] = {}
-    svs_record = {}
-    for s, cases in subjects.items():
-        sites[s] = []
-        typed = [i for i, c in enumerate(cases) if c.typed]
-        ref = dict(zip(typed, views([cases[i] for i in typed], work / "reference" / f"{s}.wasm"),
-                       strict=True))  # fmt: skip
-        for site in dict.fromkeys(c.site for c in cases):
-            node = library_node(site, set_name)
-            index = [i for i in typed if cases[i].site == site]
-            reference = [ref[i] for i in index]
-            family_ = o.SETS[set_name]["catalogue"][site.entry].family
-            kept = strongest(node, reference)
-            wide = every_writer(site, node)
-            sites[s].append(
-                _Site(
-                    node,
-                    index,
-                    reference,
-                    kept,
-                    family_ in (EXTRACT, READER, "fixture"),
-                    wide,
-                    strongest(wide, reference),
-                )
-            )
-            key = f"{site.entry} {site.clause} {json.loads(site.params)['node']}"
-            svs_record[key] = {
-                "candidates": len(candidates(node)) + len(budgets(reference)),
+    known: dict[str, list[tuple[sets.Group, list[View], list[Atom], Node, list[Atom]]]] = {}
+    specs = {}
+    for s, made in by_subject.items():
+        known[s] = []
+        for g in sets.groups(set_name, made):
+            reference = views(s, g.index, work / "reference" / f"{s}.wasm")
+            kept = strongest(g.node, reference)
+            wide = every_writer(g.site, g.node) if g.site else g.node
+            known[s].append((g, reference, kept, wide, strongest(wide, reference)))
+            specs[g.key] = {
+                "candidates": len(candidates(g.node)) + len(budgets(reference)),
                 "svs": [a.source for a in kept],
+                "kinds": sorted({a.kind for a in kept}),
             }
-        print(f"reference {s}: {len(sites[s])} sites", file=log, flush=True)
+        print(f"reference {s}: {len(known[s])} nodes", file=log, flush=True)
 
     rows = []
     by_id = {m["id"]: m for m in observed["mutants"]}
@@ -534,98 +559,128 @@ def classify_set(set_name: str, seeds: dict, observed: dict, log=sys.stderr) -> 
         if seen["classes"][o.PRIMARY] != "observable":
             rows.append({**row, "class": seen["classes"][o.PRIMARY]})
             continue
-        callers = {}
+        if run is not None:
+            run.before_trial()
+        callers: dict[str, dict] = {}
         for s, about in seen["callers"].items():
             if about["readings"][o.PRIMARY]["class"] != "observable":
                 continue
-            cases = subjects[s]
-            results, wider, first, loud = [], [], None, True
-            for site in sites[s]:
-                got = views(
-                    [cases[i] for i in site.index], work / "mutants" / m["id"] / f"{s}.wasm"
-                )
-                parts = [
-                    (r, g, d)
-                    for r, g in zip(site.reference, got, strict=True)
-                    if (d := o.differences(r.obs.view("all"), g.obs.view("all")))
-                ]
-                if not parts:
-                    continue
-                first = first or family(parts[0][2][0], site.content)
-                loud = loud and all(g.obs.output is None for _, g, _ in parts)
-                results.append(classify(site.node, site.reference, got, site.svs))
-                wider.append(classify(site.wide, site.reference, got, site.wide_svs))
-            top, wide = (
-                min(rs, key=lambda r: PRECEDENCE.index(r["class"])) for rs in (results, wider)
-            )
-            callers[s] = {**top, "family": first, "fails_loudly": loud,
-                          "if_sent_reached_every_writer": wide["class"]}  # fmt: skip
-        top = min(callers.values(), key=lambda r: PRECEDENCE.index(r["class"]))
-        rows.append({**row, "class": top["class"], "callers": callers,
-                     "family": top["family"],
-                     "fails_loudly": all(c["fails_loudly"] for c in callers.values()),
-                     "if_sent_reached_every_writer": min(
-                         (c["if_sent_reached_every_writer"] for c in callers.values()),
-                         key=PRECEDENCE.index)})  # fmt: skip
-        print(f"{m['unit']:16} {top['class']:20} {m['name'][:90]}", file=log, flush=True)
-    return {"set": set_name, "reading": o.PRIMARY, "sites": svs_record, "mutants": rows,
-            "summary": summary(rows)}  # fmt: skip
+            sides: dict[str, list[dict]] = {"silent": [], "loud": [], "wide": []}
+            for g, reference, kept, wide, wide_svs in known[s]:
+                got = views(s, g.index, work / "mutants" / m["id"] / f"{s}.wasm")
+                found = judge(g.node, reference, got, kept)
+                for side in ("silent", "loud"):
+                    if one := found[side]:
+                        sides[side].append({**one, "family": family(one["part"], g.content)})
+                if g.site and (one := judge(wide, reference, got, wide_svs)["silent"]):
+                    sides["wide"].append(one)
+            callers[s] = {side: _highest(found) if found else None for side, found in sides.items()}
+        rows.append({**row, "callers": callers, **attribute(callers)})
+        made = rows[-1]
+        print(f"{m['unit']:16} {made['side']:6} {made['class']:20} {m['name'][:80]}",
+              file=log, flush=True)  # fmt: skip
+    return {"set": set_name, "reading": o.PRIMARY, "nodes": specs, "mutants": rows,
+            "observed_sha256": o.record_digest(observed), "summary": summary(rows)}  # fmt: skip
+
+
+def attribute(callers: dict[str, dict]) -> dict:
+    """A mutant's side and class over its callers: silent if any caller shows a silent
+    case, and then the highest class among the callers' silent cases alone."""
+    side = "silent" if any(c["silent"] for c in callers.values()) else "loud"
+    top = _highest([c[side] for c in callers.values() if c[side]])
+    wide = [c["wide"] for c in callers.values() if c.get("wide")]
+    return {
+        "side": side,
+        "class": top["class"],
+        "family": top["family"],
+        "kinds": top["kinds"],
+        "if_sent_reached_every_writer": _highest(wide)["class"] if side == "silent" and wide
+        else top["class"],
+        # Silent harm no statement covers, though the same mutant is refused where it only
+        # stops: reported, and in no coverage.
+        "caught_only_where_loud": side == "silent" and top["class"] == NOT
+        and any(c["loud"] and c["loud"]["class"] != NOT for c in callers.values()),
+    }  # fmt: skip
+
+
+def cluster_interval(groups: Sequence[Sequence[str]], draws: int = 10_000) -> list[float] | None:
+    """A 95% percentile interval for a coverage, resampling whole functions: mutants of
+    one function fail alike, so they are not separate evidence. Seeded, so it reproduces."""
+    if not groups:
+        return None
+    rng = random.Random(0)
+    counts = [(sum(c != NOT for c in g), len(g)) for g in groups]
+    shares = []
+    for _ in range(draws):
+        drawn = rng.choices(counts, k=len(counts))
+        shares.append(sum(k for k, _ in drawn) / sum(n for _, n in drawn))
+    shares.sort()
+    return [round(shares[int(q * (draws - 1))], 3) for q in (0.025, 0.975)]
 
 
 def summary(rows: Sequence[dict]) -> dict:
     defects = [r for r in rows if r["class"] in PRECEDENCE]
-    gate = [r for r in rows if r["class"] == "gate-refused"]
-    unseen = [r for r in rows if r["class"] == "unobservable"]
-    classes = [r["class"] for r in defects]
-    only_budget = sum(
-        r["class"] == STATABLE and all(c["kinds"] == ["budget"] for c in r["callers"].values()
-                                       if c["class"] == STATABLE)
-        for r in defects
-    )  # fmt: skip
+    gate = sum(r["class"] == "gate-refused" for r in rows)
+    unseen = sum(r["class"] == "unobservable" for r in rows)
 
-    def by(key: str) -> dict:
-        return {
-            k: coverage([r["class"] for r in defects if r[key] == k])
-            for k in sorted({r[key] for r in defects})
-        }
+    def analysis(side: str) -> dict:
+        mine = [r for r in defects if r["side"] == side]
 
-    def loud(r: dict) -> bool:
-        return r["class"] == NOT and r["fails_loudly"]
+        def by(key: Callable[[dict], str]) -> dict[str, list[str]]:
+            out: dict[str, list[str]] = {}
+            for r in mine:
+                out.setdefault(key(r), []).append(r["class"])
+            return dict(sorted(out.items()))
 
-    def by_subject(key: str, keep: Callable[[dict], bool]) -> dict:
-        found: dict[str, list[str]] = {}
+        # By function as well as overall: a function with many mutants must not set the
+        # figure unseen (the author, 22 December 2026, accepting the smaller corpus).
+        functions = by(lambda r: f"{r['unit']}::{r['function']}")
+        shares = [coverage(cs)["share"] for cs in functions.values()]
+        subjects: dict[str, list[str]] = {}
         for r in defects:
             for s, c in r["callers"].items():
-                if keep(c):
-                    found.setdefault(s, []).append(c[key])
-        return {s: coverage(cs) for s, cs in sorted(found.items())}
+                # Of a caller's own mutants: those silent under it, or loud under it.
+                own = "silent" if c["silent"] else "loud"
+                if own == side:
+                    subjects.setdefault(s, []).append(c[side]["class"])
+        statable = [r for r in mine if r["class"] != NOT]
+        gap = sum(r["class"] == STATABLE for r in statable)
+        return {
+            "coverage": coverage([r["class"] for r in mine]),
+            "cluster_interval": cluster_interval(list(functions.values())),
+            "mean_over_functions": round(sum(shares) / len(shares), 3) if shares else None,
+            "classes": {c: sum(r["class"] == c for r in mine) for c in PRECEDENCE},
+            "by_family": {k: coverage(cs) for k, cs in by(lambda r: r["family"]).items()},
+            "by_function": {k: coverage(cs) for k, cs in functions.items()},
+            "by_subject": {k: coverage(cs) for k, cs in sorted(subjects.items())},
+            "atom_kinds": {k: sum(k in r["kinds"] for r in mine)
+                           for k in ("output", "relational", "budget", "provenance")},
+            "adequacy_gap": {"not_stated": gap, "of": len(statable)},  # O4
+        }  # fmt: skip
 
-    wide = "if_sent_reached_every_writer"
+    silent = [r for r in defects if r["side"] == "silent"]
     return {
-        "classes": {c: classes.count(c) for c in PRECEDENCE},
-        "gate_refused": len(gate),
-        "O1": coverage(classes),
-        "O1_with_gate_refused": coverage([*classes, *([CAUGHT] * len(gate))]),
-        "O1s": coverage([*classes, *([NOT] * len(unseen))]),
-        "by_family": by("family"),
-        "by_unit": by("unit"),
-        "by_subject": by_subject("class", lambda c: True),
-        "without_loud_failures": {
-            "O1": coverage([r["class"] for r in defects if not loud(r)]),
-            "by_subject": by_subject("class", lambda c: not loud(c)),
-        },
-        wide: {
-            "O1": coverage([r[wide] for r in defects]),
-            "by_subject": by_subject(wide, lambda c: True),
-        },
-        "statable_by_budget_alone": only_budget,
-        "not_statable_that_fail_loudly": sum(map(loud, defects)),
+        "silent": analysis("silent"),
+        "loud": analysis("loud"),
+        "together": coverage([r["class"] for r in defects]),
+        "gate_refused": gate,
+        "together_with_gate_refused": coverage(
+            [*(r["class"] for r in defects), *([CAUGHT] * gate)]
+        ),
+        "silent_with_unobservable": coverage([*(r["class"] for r in silent), *([NOT] * unseen)]),
+        "silent_if_sent_reached_every_writer": coverage(
+            [r["if_sent_reached_every_writer"] for r in silent]
+        ),
+        "silent_caught_only_where_loud": sum(r["caught_only_where_loud"] for r in silent),
+        "silent_by_budget_alone": sum(
+            r["class"] == STATABLE and r["kinds"] == ["budget"] for r in silent
+        ),
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="poc.vocabulary")
-    parser.add_argument("set", choices=sorted(seeder.SETS))
+    parser.add_argument("set", choices=("P", "T"))
     args = parser.parse_args(argv)
     seeds, observed = (
         json.loads((o.RECORDS_DIR / f"{args.set}{x}.json").read_text()) for x in ("", "-observed")

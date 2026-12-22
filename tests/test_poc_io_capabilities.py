@@ -328,3 +328,13 @@ def test_a_link_cannot_break_out_of_its_attribute():
 def test_a_digest_date_must_be_a_date(tmp_path):
     with pytest.raises(ValueError):
         digest.publish(tmp_path, "../../etc", "x")
+
+
+@pytest.mark.parametrize("url", ["http://[x/", "http://[::1", "//[", "https://a\\@b/", "", "x"])
+def test_a_url_no_parser_can_read_is_refused_and_does_not_crash_the_handle(url):
+    """`urlsplit` raises on an unclosed bracket, and that escaped as a host error, so a
+    body asking for one looked like a fault of the harness (weave 8.1's review)."""
+    http = HTTPClient(frozenset({"feeds.example.com"}))
+    for ask in (http.get, http.fetch):
+        with pytest.raises(CapabilityError, match="outside its allowlist"):
+            ask(url)

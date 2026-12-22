@@ -65,7 +65,7 @@ PROOF_FILES="$(find "$PROOFS.lean" "$PROOFS" -name '*.lean' 2>/dev/null || true)
 [ -n "$PROOF_FILES" ] || { echo "REFUSED: no proof library $PROOFS"; exit 1; }
 # Also anything that defines syntax or runs code at elaboration: the 7.3 review had a
 # proof read a file at build time and elaborate it (the sandbox denies writes, not reads).
-FORBIDDEN='^\s*(axiom|opaque|unsafe|@\[extern|@\[implemented_by|initialize|builtin_initialize|elab|elab_rules|macro|macro_rules|syntax|declare_syntax_cat)|debug\.skipKernelTC|native_decide|ofReduceBool|#eval|run_cmd|run_elab|run_meta|run_tac|IO\.|readFile|runParserCategory|Lean\.Elab|Lean\.Parser|sorry|sorryAx'
+FORBIDDEN='^\s*(axiom|opaque|unsafe|@\[extern|@\[implemented_by|initialize|builtin_initialize|elab|elab_rules|macro|macro_rules|syntax|declare_syntax_cat)|debug\.skipKernelTC|native_decide|ofReduceBool|#eval|run_cmd|run_elab|run_meta|run_tac|IO\.|readFile|include_str|include_bytes|runParserCategory|Lean\.Elab|Lean\.Parser|sorry|sorryAx'
 # shellcheck disable=SC2086
 if grep -nE "$FORBIDDEN" $PROOF_FILES; then
   echo "REFUSED: the proof file uses a forbidden construct"; exit 1

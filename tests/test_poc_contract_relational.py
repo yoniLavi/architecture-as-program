@@ -354,3 +354,13 @@ def test_the_output_form_runs_on_a_node(bind_fixture):
     with pytest.raises(ContractViolation) as caught:
         _host_run(bind_fixture, wrong, ["out.result == in0.iban"])
     assert caught.value.blame == contracts.BLAME_IMPLEMENTATION
+
+
+def test_a_field_starting_with_in_is_no_input_beside_a_relational_atom():
+    """`intent` was read as input number "tent", and the check crashed, wherever a node
+    stated a relational atom beside it (found by weave 8.1's property tests)."""
+    ensures = contracts.parse_all(["intent == 'x'", "out.a == in0.a"], what="ensures")
+    good, wrong = {"intent": "x", "a": 1}, {"intent": "y", "a": 1}
+    contracts.check(ensures, good, node="N", kind="ensures", inputs=({"a": 1},))
+    with pytest.raises(contracts.ContractViolation, match="intent"):
+        contracts.check(ensures, wrong, node="N", kind="ensures", inputs=({"a": 1},))

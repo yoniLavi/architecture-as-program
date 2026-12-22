@@ -89,8 +89,13 @@ def test_every_site_s_clause_is_one_its_graph_grants():
 
 
 def test_every_subject_has_a_site_and_the_dropped_one_truly_has_none(monkeypatch):
+    from dataclasses import replace
+
+    from poc import sets
+
     assert o.unsited("P") == o.unsited("B") == []
-    monkeypatch.setattr(o, "B_SUBJECTS", (*o.B_SUBJECTS, *o.B_DROPPED))
+    more = replace(sets.SETS["B"], subjects=(*o.B_SUBJECTS, *o.B_DROPPED))
+    monkeypatch.setitem(sets.SETS, "B", more)
     assert o.unsited("B") == list(o.B_DROPPED)
 
 
@@ -217,15 +222,24 @@ def test_spent_fuel_is_an_observation_and_a_passed_deadline_is_a_fault(monkeypat
 
 
 def test_no_other_set_is_observed_before_the_registration():
-    with pytest.raises(o.HarnessFault, match="before the registration"):
-        o.observe_set("B", SEEDS)
+    from poc import sets
+
+    for name in sets.REGISTERED:
+        with pytest.raises(o.HarnessFault, match="before the registration"):
+            o.observe_set(name, SEEDS)
+        with pytest.raises(o.HarnessFault, match="before the registration"):
+            # Anything that is not a Run is refused, whatever it claims.
+            sets.allow(name, object())  # type: ignore[arg-type]
 
 
 # ── the committed pilot record ───────────────────────────────────────
 
 
 def test_the_record_is_of_these_cases_and_bounds():
-    assert RECORD["cases_sha256"] == o.digest(CASES["P"])
+    from poc import sets
+
+    assert RECORD["cases_sha256"] == sets.digest(sets.cases("P"))
+    assert RECORD["seeds_sha256"] == o.record_digest(SEEDS)
     assert RECORD["bounds"] == {"fuel": o.FUEL, "deadline_ms": o.DEADLINE_MS}
     assert (RECORD["inputs_per_site"], RECORD["seed"]) == (o.INPUTS, o.SEED)
 

@@ -84,6 +84,11 @@ class Pygit2Repo:
             and not _under(path, exclude)
         )
 
+    def files(self, include: tuple[str, ...], exclude: tuple[str, ...] = ()) -> list[str]:
+        self.repo.index.read()
+        paths = (entry.path for entry in self.repo.index)
+        return sorted(p for p in paths if _under(p, include) and not _under(p, exclude))
+
 
 def scratch_repo(root: Path) -> pygit2.Repository:
     root.mkdir(parents=True, exist_ok=True)

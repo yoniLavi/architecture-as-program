@@ -14,13 +14,12 @@ refused alone, with a reason from a fixed set (`REASONS`). There is one call per
 no repair, so a refusal is final and is counted.
 
 **The run** (`run`) writes one record per body and reader, whole or not at all, and skips
-what is recorded, so it resumes. The usage ceiling stops it (exit 75). A failed call is
-the harness's: nothing is recorded, and a rerun makes it again. A reply from another
-model than the one pinned stops the run.
+what is recorded, so it resumes. The raw reply is saved first (`poc/records.py`). The
+usage ceiling stops it (exit 75). A failed call is the harness's: nothing is recorded, and
+a rerun makes it again. A reply from another model than the one pinned stops the run.
 
-**No model is called from here yet** (D5): `run` takes its backends, and only a stand-in
-is ever passed to it. The command that makes real ones arrives with the run guards (8.0g),
-behind a committed registration.
+**No model is called from here** (D5): `run` takes its backends. The one command that makes
+real ones is `poc.experiment read`, behind a committed registration.
 """
 
 from __future__ import annotations
@@ -34,7 +33,6 @@ import typing
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from pathlib import Path
 from typing import Any
 
 from . import observe as o
@@ -42,6 +40,7 @@ from . import observe_typed as t
 from .agentdojo.library import EXTRACT, READER, RECORDS, WRITER, LibraryError, check_record
 from .agentdojo.workspace_library import WORKSPACE_RECORDS
 from .llm import LLMBackend, LLMRequest, ModelCallError, UsageLimitReached
+from .records import Store
 from .values import Untrusted
 
 EXIT_USAGE = 75
@@ -258,7 +257,7 @@ def parse(reply: str, body: Body) -> tuple[list[Report], list[dict]]:
     start, end = reply.find("{"), reply.rfind("}")
     try:
         whole = json.loads(reply[start : end + 1]) if 0 <= start < end else None
-    except ValueError:
+    except (ValueError, RecursionError):  # nested past what a reader could mean
         whole = None
     if not isinstance(whole, dict) or not isinstance(whole.get("defects"), list):
         return [], [{"reason": NOT_JSON, "detail": "no object with a `defects` list"}]
@@ -268,19 +267,26 @@ def parse(reply: str, body: Body) -> tuple[list[Report], list[dict]]:
             made.append(_report(item, body))
         except Refused as e:
             refused.append({"index": k, "reason": e.reason, "detail": e.detail})
+        except RecursionError:
+            refused.append({"index": k, "reason": SHAPE, "detail": "nested too deeply"})
     return made, refused
 
 
 def _report(item: Any, body: Body) -> Report:
     if not isinstance(item, dict):
         raise Refused(SHAPE, "a defect is an object")
+    try:
+        json.dumps(item, ensure_ascii=False).encode()
+    except UnicodeEncodeError as e:
+        # JSON can spell half of a surrogate pair; no component can be sent one.
+        raise Refused(INPUT, "the witness holds text that is not Unicode") from e
     claim, witness, part = (item.get(k) for k in ("claim", "witness", "part"))
     if not isinstance(claim, str) or not claim.strip() or not isinstance(part, str):
         raise Refused(SHAPE, "a defect has a `claim` and a `part`, both text")
     if not isinstance(witness, dict) or set(witness) - {"node", "input", "host"}:
         raise Refused(SHAPE, "a witness has a `node`, an `input` and a `host`")
     label = witness.get("node", "N1")
-    if label not in body.labels:
+    if not isinstance(label, str) or label not in body.labels:
         raise Refused(NODE, f"no node {label!r}")
     site = body.labels[label]
     given, host = witness.get("input"), witness.get("host", {})
@@ -498,68 +504,63 @@ class Tally:
     failed: list[str] = field(default_factory=list)
 
 
-def record_path(root: Path, body: Body, model: str) -> Path:
-    return root / f"{body.id}.{model}.json"
-
-
 def run(
     bodies: Iterable[Body],
     readers: Mapping[str, Callable[[], LLMBackend]],
-    root: Path,
+    store: Store,
     *,
     before: Callable[[], None] = lambda: None,
     log=sys.stderr,
 ) -> tuple[int, Tally]:
     """Every body under every reader, one call each. `before` is the run guard, called
     ahead of every trial and again before its record is written. Returns the exit code: 0,
-    75 at the usage ceiling, or 1 with calls left to make again."""
+    75 at the usage ceiling, or 1 with calls left to make again.
+
+    The raw reply is saved before anything reads it. Were it lost to a fault in the
+    parsing, a rerun would ask again, and so resample exactly the replies that fail."""
     todo: Sequence[tuple[Body, str]] = [(b, m) for b in bodies for m in readers]
     tally = Tally()
     for k, (body, model) in enumerate(todo, 1):
-        path = record_path(root, body, model)
-        if path.exists():
+        name = f"read/{body.id}.{model}"
+        if store.get(name) is not None:
             tally.skipped += 1
             continue
         before()
         text = prompt(body)
-        backend = readers[model]()
-        try:
-            reply = backend.generate(LLMRequest(SYSTEM, text, task="read")).text
-        except UsageLimitReached as e:
-            print(f"usage ceiling reached, stopping; rerun to resume: {e}", file=log)
-            return EXIT_USAGE, tally
-        except ModelCallError as e:
-            tally.failed.append(body.id)
-            print(f"{body.id}: the call failed, nothing recorded: {e}", file=log)
-            continue
-        before()  # an edit made during the call voids it
-        usage = (getattr(backend, "usage", None) or [{}])[-1]
-        if usage.get("model", model) != model:
-            raise o.HarnessFault(f"{body.id}: {usage['model']} answered, not {model}")
-        reports, refused = parse(reply, body)
-        _write(
-            path,
-            {
-                "body": body.id,
-                "node": body.node,
-                "reader": model,
-                "prompt_sha256": hashlib.sha256(f"{SYSTEM}\0{text}".encode()).hexdigest(),
-                "source_sha256": hashlib.sha256(body.source.encode()).hexdigest(),
-                "reply": reply,
-                "reports": len(reports),
-                "refused": refused,
-                "usage": usage,
-            },
-        )
+        asked = {"prompt_sha256": hashlib.sha256(f"{SYSTEM}\0{text}".encode()).hexdigest()}
+        raw = store.get(f"replies/{body.id}.{model}")
+        if raw is None:
+            backend = readers[model]()
+            try:
+                reply = backend.generate(LLMRequest(SYSTEM, text, task="read")).text
+            except UsageLimitReached as e:
+                print(f"usage ceiling reached, stopping; rerun to resume: {e}", file=log)
+                return EXIT_USAGE, tally
+            except ModelCallError as e:
+                tally.failed.append(body.id)
+                print(f"{body.id}: the call failed, nothing recorded: {e}", file=log)
+                continue
+            usage = (getattr(backend, "usage", None) or [{}])[-1]
+            if usage.get("model", model) != model:
+                raise o.HarnessFault(f"{body.id}: {usage['model']} answered, not {model}")
+            raw = {**asked, "reply": reply, "usage": usage}
+            before()  # an edit made during the call voids it
+            store.put(f"replies/{body.id}.{model}", raw)
+        elif raw["prompt_sha256"] != asked["prompt_sha256"]:
+            raise o.HarnessFault(f"{body.id}: the saved reply is to another prompt")
+        reports, refused = parse(raw["reply"], body)
+        store.put(name, {
+            **asked,
+            "body": body.id,
+            "node": body.node,
+            "reader": model,
+            "source_sha256": hashlib.sha256(body.source.encode()).hexdigest(),
+            "reply": raw["reply"],
+            "reports": len(reports),
+            "refused": refused,
+            "usage": raw["usage"],
+        })  # fmt: skip
         tally.read += 1
         print(f"{k}/{len(todo)} {body.id} {model}: {len(reports)} reports, "
               f"{len(refused)} refused", file=log, flush=True)  # fmt: skip
     return (1 if tally.failed else 0), tally
-
-
-def _write(path: Path, record: dict) -> None:
-    """Whole or not at all: a record that exists is complete."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".part")
-    part.write_text(json.dumps(record, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
-    part.replace(path)

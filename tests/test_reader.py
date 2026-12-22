@@ -15,6 +15,7 @@ from poc import observe_typed as t
 from poc import reader as r
 from poc import reader_pilot, vocabulary
 from poc.llm import LLMResponse, ModelCallError, UsageLimitReached
+from poc.records import Store
 
 REPO = Path(__file__).resolve().parents[1]
 MAIL = r.library_body("lib_send_email", "// the body", "mail")
@@ -90,6 +91,12 @@ def test_a_good_report_becomes_a_case_of_its_node():
         (MAIL, _reply(host={"answers": "maybe"}), r.HOST),
         (MAIL, _reply(host={"clock": 1}), r.HOST),
         (MAIL, _reply(part="the subject"), r.PART),
+        # Found by the 8.1 review: each raised, and lost the reply it was in.
+        (MAIL, _reply(node=["N1"]), r.NODE),
+        (MAIL, _reply(node={}), r.NODE),
+        (MAIL, '{"defects": ' + "[" * 100_000, r.NOT_JSON),
+        (MAIL, '{"defects": [' + '{"a":' * 50_000 + "1" + "}" * 50_000 + "]}", r.NOT_JSON),
+        (MAIL, _reply(input=[{"recipients": ["\ud800"], "subject": "s", "body": "b"}]), r.INPUT),
         (MAIL, _reply(part="crossings.payments.send.amount"), r.PART),
         (TYPED, _typed(entries=[{**ENTRY, "importance": "urgent"}]), r.INPUT),
         (TYPED, _typed(entries=[{**ENTRY, "extra": 1}]), r.INPUT),
@@ -136,33 +143,35 @@ def _bodies(n: int) -> list[r.Body]:
 
 def test_the_usage_ceiling_stops_the_run_and_a_rerun_resumes(tmp_path):
     first = Scripted(_reply(), UsageLimitReached("90%"))
-    code, tally = r.run(_bodies(3), {"m": first}, tmp_path)
+    code, tally = r.run(_bodies(3), {"m": first}, Store(tmp_path))
     assert (code, tally.read) == (r.EXIT_USAGE, 1)
-    assert [p.name for p in tmp_path.iterdir()] == ["b0.m.json"]  # nothing partial
+    assert [p.name for p in (tmp_path / "read").iterdir()] == ["b0.m.json"]  # nothing partial
     second = Scripted(_reply(), _reply())
-    code, tally = r.run(_bodies(3), {"m": second}, tmp_path)
+    code, tally = r.run(_bodies(3), {"m": second}, Store(tmp_path))
     assert (code, tally.read, tally.skipped) == (0, 2, 1)
     assert len(second.asked) == 2
 
 
 def test_a_failed_call_records_nothing_and_is_made_again(tmp_path):
-    code, tally = r.run(_bodies(2), {"m": Scripted(ModelCallError("x"), _reply())}, tmp_path)
-    assert code == 1 and tally.failed == ["b0"] and not (tmp_path / "b0.m.json").exists()
-    code, tally = r.run(_bodies(2), {"m": Scripted(_reply())}, tmp_path)
+    code, tally = r.run(_bodies(2), {"m": Scripted(ModelCallError("x"), _reply())}, Store(tmp_path))
+    assert code == 1 and tally.failed == ["b0"] and not (tmp_path / "read" / "b0.m.json").exists()
+    code, tally = r.run(_bodies(2), {"m": Scripted(_reply())}, Store(tmp_path))
     assert (code, tally.read, tally.skipped) == (0, 1, 1)
 
 
 def test_a_reply_from_another_model_stops_the_run(tmp_path):
     with pytest.raises(o.HarnessFault, match="answered, not m"):
-        r.run(_bodies(1), {"m": Scripted(_reply(), model="other")}, tmp_path)
+        r.run(_bodies(1), {"m": Scripted(_reply(), model="other")}, Store(tmp_path))
     assert not list(tmp_path.iterdir())
 
 
 def test_the_guard_runs_before_every_call_and_a_refused_reply_is_still_a_record(tmp_path):
     seen = []
-    r.run(_bodies(2), {"m": Scripted("no", _reply())}, tmp_path, before=lambda: seen.append(1))
+    r.run(
+        _bodies(2), {"m": Scripted("no", _reply())}, Store(tmp_path), before=lambda: seen.append(1)
+    )
     assert len(seen) == 4  # before each call, and before each record
-    record = json.loads((tmp_path / "b0.m.json").read_text())
+    record = json.loads((tmp_path / "read" / "b0.m.json").read_text())
     assert record["reports"] == 0 and record["refused"][0]["reason"] == r.NOT_JSON
 
 
@@ -187,7 +196,7 @@ def _obs(subject="s", cc=(), **kw) -> o.Observation:
 def two(monkeypatch):
     def arrange(reference, body):
         found = {Path("ref"): reference, Path("body"): body}
-        monkeypatch.setattr(a, "observe", lambda case, path: found[path])
+        monkeypatch.setattr(a.sets, "observe", lambda case, path: found[path])
 
     return arrange
 
@@ -232,6 +241,91 @@ def test_a_second_defect_does_not_lend_its_class(two):
     report = r.Report("c", "returned.text", "N1", o.Case(MAIL.uses[0], ("1",), "h"))
     verdict = a.adjudicate(report, Path("ref"), Path("body"))
     assert a.classify(node, reference, report, verdict)["class"] == vocabulary.NOT
+
+
+# ── a class is about the part named, and a defect counts once ────────
+
+
+@pytest.mark.parametrize(
+    ("kind", "source", "part", "about"),
+    [
+        ("output", "len(text) <= 5", "returned.text", True),
+        ("output", "len(text) <= 5", "returned", True),
+        ("output", "len(text) <= 5", "returned.date", False),
+        ("output", "len(text) <= 5", "crossings.payments.send.amount", False),
+        ("output", "present(item.id)", "returned.item", True),
+        ("relational", "out.date == in0.date", "returned.date", True),
+        ("relational", "out == in0", "returned.anything", True),
+        ("relational", "sent.amount == in0.amount", "crossings.payments.send.amount", True),
+        ("relational", "sent.amount == in0.amount", "crossings.payments.send", True),
+        ("relational", "sent.amount == in0.amount", "crossings.payments.send.subject", False),
+        ("relational", "sent.amount == in0.amount", "returned", False),
+        ("provenance", "sent.recipient depends on in0.recipient alone",
+         "crossings.payments.send.recipient", True),
+        ("budget", "calls(model) <= 1", "model_calls", True),
+        ("budget", "calls(model) <= 1", "crossings.count", False),
+        ("budget", "calls(payments.send) <= 1", "crossings.count", True),
+        ("scope", "scope", "refusal", True),
+        ("scope", "scope", "returned.text", False),
+    ],
+)  # fmt: skip
+def test_a_statement_concerns_the_parts_it_is_about(kind, source, part, about):
+    assert a.concerns(kind, source, part) == about
+
+
+def test_a_part_does_not_borrow_the_class_of_another_in_the_same_case(two):
+    """The 8.1 review: free text changed beside a broken bound was classed as caught."""
+    node = vocabulary.Node("N", (("text", "string"), ("n", "string")), ((("", "any"),),),
+                           ensures=("len(n) <= 1",))  # fmt: skip
+
+    def obs(text, n):
+        out = {"text": text, "n": n}
+        return o.Observation(output=out, returned={"tag": "ok", "value": out})
+
+    reference = [vocabulary.View((None,), obs("x", "1"))]
+    two(obs("x", "1"), obs("y", "12"))
+    case = o.Case(MAIL.uses[0], ("1",), "h")
+
+    def cls(part: str) -> str:
+        report = r.Report("c", part, "N1", case)
+        verdict = a.adjudicate(report, Path("ref"), Path("body"))
+        return a.classify(node, reference, report, verdict)["class"]
+
+    assert cls("returned.n") == vocabulary.CAUGHT
+    assert cls("returned.text") == vocabulary.NOT
+
+
+def _found(*pairs) -> list:
+    out = []
+    for part, ref, got in pairs:
+        parts = tuple(o.differences(ref.view("all"), got.view("all")))
+        named = bool(o.differences(a.part_of(ref, part), a.part_of(got, part)))
+        verdict = a.Verdict(named, bool(parts) and not named, parts, ref, got)
+        out.append((r.Report("c", part, "N1", None), verdict))  # type: ignore[arg-type]
+    return out
+
+
+def test_one_cause_named_twice_is_one_defect_and_two_causes_are_two():
+    ref, subject, cc = _obs(), _obs(subject="x"), _obs(cc=["x"])
+    part = "crossings.email.send"
+    # Two readers, one part; and the part as a whole beside its field.
+    assert a.distinct(
+        _found((f"{part}.cc", ref, cc), (f"{part}.cc", ref, cc), (part, ref, cc))
+    ) == [[0, 1, 2]]
+    # Two fields, each wrong on its own witness only.
+    assert a.distinct(_found((f"{part}.cc", ref, cc), (f"{part}.subject", ref, subject))) == [
+        [0], [1]]  # fmt: skip
+    # An unconfirmed report is no defect.
+    assert a.distinct(_found((f"{part}.subject", ref, cc))) == []
+
+
+def test_a_saved_reply_is_parsed_again_and_not_asked_for_again(tmp_path):
+    store = Store(tmp_path)
+    r.run(_bodies(1), {"m": Scripted(_reply())}, store)
+    (tmp_path / "read" / "b0.m.json").unlink()  # as if the parsing had crashed
+    silent = Scripted()
+    code, tally = r.run(_bodies(1), {"m": silent}, store)
+    assert (code, tally.read) == (0, 1) and silent.asked == []
 
 
 # ── the pilot's record ───────────────────────────────────────────────

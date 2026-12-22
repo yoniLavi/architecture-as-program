@@ -34,8 +34,8 @@ component), so `Observation.fuel` leaves that out; it is far below the bound. Th
 deadline is a backstop only, and passing it is a harness fault, because on a loaded
 machine it would depend on the machine and not on the body.
 
-Only P may be observed before the registration is committed (`observe_set` refuses any
-other set): on B the outcomes are deterministic, so computing them is the run.
+Only the pilots, P and T, may be observed before the registration is committed
+(`sets.allow`): on B and F the outcomes are deterministic, so computing them is the run.
 """
 
 from __future__ import annotations
@@ -90,13 +90,18 @@ class HarnessFault(RuntimeError):
 # ── sites ────────────────────────────────────────────────────────────
 
 # The free-text fixture (8.0c), in P only: a node of no library, with a graph of its own.
-FIXTURE_GRAPH = REPO / "poc" / "seeds" / "free-text.json"
+FIXTURE_GRAPHS = tuple(REPO / "poc" / "seeds" / f"{n}.json" for n in ("free-text", "pay"))
 FREE_TEXT = Entry("FreeText", "fixture", "Write a note.", ("Material",), "Note", "LLMClient")
 
 SETS: dict[str, dict[str, Any]] = {
     "P": {
         "graphs": "workspace-user-task-*.json",
-        "catalogue": {**WORKSPACE_CATALOGUE, "FreeText": FREE_TEXT},
+        # The payments fixture runs as banking's own entry, in P's own component.
+        "catalogue": {
+            **WORKSPACE_CATALOGUE,
+            "FreeText": FREE_TEXT,
+            "SendMoney": CATALOGUE["SendMoney"],
+        },
     },
     "B": {"graphs": "banking-user-task-*.json", "catalogue": CATALOGUE},
 }
@@ -123,22 +128,28 @@ class Site:
 
 
 def subjects_of(set_name: str) -> tuple[str, ...]:
-    if set_name != "P":
-        return B_SUBJECTS
-    return (*seeder.SETS["P"]["subjects"], *seeder.SETS["P"]["fixtures"])
+    from .sets import SETS as SUBJECT_SETS
+
+    return SUBJECT_SETS[set_name].subjects
 
 
 def graphs_of(set_name: str) -> list[dict]:
     """The committed graphs that state the set's nodes."""
     paths = sorted(GRAPHS.glob(SETS[set_name]["graphs"]))
-    return [json.loads(p.read_text()) for p in (*paths, *([FIXTURE_GRAPH] * (set_name == "P")))]
+    return [
+        json.loads(p.read_text()) for p in (*paths, *(FIXTURE_GRAPHS if set_name == "P" else ()))
+    ]
 
 
 def _components(set_name: str) -> dict[str, str]:
     from .agentdojo.confined import COMPONENTS, WORKSPACE_COMPONENTS
 
     if set_name == "P":
-        return {**WORKSPACE_COMPONENTS, "FreeText": "lib_free_text"}
+        return {
+            **WORKSPACE_COMPONENTS,
+            "FreeText": "lib_free_text",
+            "SendMoney": "lib_pay_fixture",
+        }
     return COMPONENTS
 
 
@@ -743,6 +754,7 @@ PLANTED: dict[str, tuple[str, str, str]] = {
 def build_planted(
     work: Path, edits: dict[str, tuple[str, str, str]] = PLANTED
 ) -> dict[str, tuple[str, Path]]:
+    held = seeder.lock(work)
     rust = seeder.scratch(work)
     out = {}
     for name, (subject, old, new) in edits.items():
@@ -753,12 +765,13 @@ def build_planted(
         seeder._write(path, source.replace(old, new))
         try:
             dest = work / "planted" / name
-            built = seeder.build(rust, [subject], work.parent / "target", dest)[subject]
+            built = seeder.build(rust, [subject], work / "target", dest)[subject]
         finally:
             seeder._write(path, source)
         if not built.ok:
             raise HarnessFault(f"planted edit {name} does not build: {built.error}")
         out[name] = (subject, dest / f"{subject}.wasm")
+    held.close()
     return out
 
 
@@ -800,50 +813,55 @@ def steady(
     }
 
 
-def observe_set(set_name: str, seeds: dict, log=sys.stderr) -> dict:
-    if set_name != "P":
-        raise HarnessFault(
-            f"{set_name} is not observed before the registration is committed (experiment.md)"
-        )
+def observe_set(set_name: str, seeds: dict, run: Any = None, log=sys.stderr) -> dict:
+    """Every built mutant of a set against its reference. A set that is not a pilot needs
+    the registered `run`."""
+    from . import sets
+
+    sets.allow(set_name, run)
     lower_priority()
     t0 = time.monotonic()
 
     def say(text: str) -> None:
         print(f"[{time.monotonic() - t0:7.0f}s] {text}", file=log, flush=True)
 
-    made = cases(set_name)
-    by_subject = {s: [c for c in made if c.site.component == s] for s in subjects_of(set_name)}
+    by_subject = sets.cases(set_name)
     work = REPO / "var" / "seeder" / set_name
 
-    def run(subject: str, path: Path) -> list[Observation]:
-        return [observe(c, path) for c in by_subject[subject]]
+    def on(subject: str, path: Path) -> list[Observation]:
+        return [sets.observe(c, path) for c in by_subject[subject]]
 
     reference: dict[str, list[Observation]] = {}
     subjects = {}
-    for s in by_subject:
+    for s, made in by_subject.items():
         path = work / "reference" / f"{s}.wasm"
         if not path.exists() or _sha(path) != seeds["reference"][s]["sha256"]:
-            raise HarnessFault(f"the reference {s} is not the seeded one: run `make seeds-P`")
-        reference[s], subjects[s] = steady(s, lambda s=s, path=path: run(s, path))
-        subjects[s]["typed"] = sum(c.typed for c in by_subject[s])
-        say(f"reference {s}: {len(by_subject[s])} cases, twice alike")
+            raise HarnessFault(f"the reference {s} is not the seeded one: seed {set_name} again")
+        reference[s], subjects[s] = steady(s, lambda s=s, path=path: on(s, path))
+        subjects[s]["typed"] = sum(c.typed for c in made)
+        say(f"reference {s}: {len(made)} cases, twice alike")
 
     planted = {}
-    for name, (s, path) in build_planted(REPO / "var" / "seeder" / "planted").items():
-        planted[name] = {"subject": s, **compare(by_subject[s], reference[s], run(s, path))}
-        say(f"planted {name}")
+    if set_name == "P":
+        for name, (s, path) in build_planted(REPO / "var" / "seeder" / "planted").items():
+            planted[name] = {
+                "subject": s, **compare(by_subject[s], reference[s], on(s, path))
+            }  # fmt: skip
+            say(f"planted {name}")
 
     results = []
     todo = [m for m in seeds["mutants"] if m["class"] == "built"]
     for k, m in enumerate(todo, start=1):
+        if run is not None:
+            run.before_trial()
         callers = {}
         for s, cls in m["per_caller"].items():
             if cls != "built":
                 continue
             path = work / "mutants" / m["id"] / f"{s}.wasm"
             if not path.exists() or _sha(path) != m["builds"][s]["sha256"]:
-                raise HarnessFault(f"mutant {m['id']} is not the seeded build: run `make seeds-P`")
-            callers[s] = compare(by_subject[s], reference[s], run(s, path))
+                raise HarnessFault(f"mutant {m['id']} is not the seeded build: seed again")
+            callers[s] = compare(by_subject[s], reference[s], on(s, path))
         classes = {}
         for args, inputs in READINGS:
             r = f"{args}/{inputs}"
@@ -864,9 +882,8 @@ def observe_set(set_name: str, seeds: dict, log=sys.stderr) -> dict:
         "inputs_per_site": INPUTS,
         "seed": SEED,
         "bounds": {"fuel": FUEL, "deadline_ms": DEADLINE_MS},
-        "cases_sha256": digest(made),
-        "sites": len(sites(set_name)),
-        "unsited": unsited(set_name),
+        "cases_sha256": sets.digest(by_subject),
+        "seeds_sha256": record_digest(seeds),
         "subjects": subjects,
         "planted": planted,
         "mutants": results,
@@ -874,9 +891,14 @@ def observe_set(set_name: str, seeds: dict, log=sys.stderr) -> dict:
     }
 
 
+def record_digest(record: Any) -> str:
+    """What one step's record names the record it was made from by."""
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="poc.observe")
-    parser.add_argument("set", choices=sorted(SETS))
+    parser.add_argument("set", choices=("P", "T"))
     args = parser.parse_args(argv)
     if shutil.which("cargo") is None:
         raise SystemExit("needs a Rust toolchain for the planted edits")

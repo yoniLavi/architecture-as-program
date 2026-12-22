@@ -16,7 +16,9 @@ proof (O6). The **first attempt** is what the readers read (O2): it was written 
 feedback, whatever became of it. The **accepted** one is what O5 pairs.
 
 **Resuming.** An attempt is saved under `var/` as soon as its verdict is in, so stopping
-at the usage ceiling loses no call. The record itself is written whole, at the end.
+at the usage ceiling loses no call. The record itself is written whole, at the end. The
+directory is named for the registration (`experiment.Run.var`), so attempts made before
+it, or under another, are never gone on from; a digest catches one edited in between.
 
 **Faults.** A failed call records nothing and is made again on a rerun. A gate timeout is
 charged to the developer only if the machine was not overloaded: past one runnable
@@ -29,7 +31,6 @@ ready.
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import re
 import shutil
@@ -42,6 +43,7 @@ from typing import Any
 from . import developer as dev
 from . import observe as o
 from .llm import LLMBackend, LLMRequest
+from .records import Store
 
 NO_CORE, NO_PROOF, SEVERAL = "no-core", "no-proof", "several-blocks"
 MALFORMED = (NO_CORE, NO_PROOF, SEVERAL)
@@ -141,11 +143,11 @@ def trial(
     """One trial's record. Raises the backend's own errors, and `HarnessFault`; what was
     done before either is kept under `work` and not done again."""
     brief = dev.brief(target)
-    held = work / "attempts.json"
-    done: list[dict] = json.loads(held.read_text()) if held.exists() else []
+    store = Store(work)
+    done: list[dict] = (store.get("attempts") or {}).get("attempts", [])
     brief_sha = _sha(dev.brief_text(brief))
     if done and done[0]["brief_sha256"] != brief_sha:
-        raise o.HarnessFault(f"{held} holds attempts at another brief")
+        raise o.HarnessFault(f"{work} holds attempts at another brief")
     while len(done) < attempts and not (done and done[-1]["verdict"]["accepted"]):
         text = prompt(brief, done[-1] if done else None)
         reply = backend.generate(LLMRequest(SYSTEM, text, task="develop")).text
@@ -172,10 +174,7 @@ def trial(
             "model_seconds": round(usage.get("duration_ms", 0) / 1000, 1),
             "usage": usage,
         })  # fmt: skip
-        held.parent.mkdir(parents=True, exist_ok=True)
-        part = held.with_suffix(".part")
-        part.write_text(json.dumps(done))
-        part.replace(held)
+        store.put("attempts", {"attempts": done})
         where = f"{target.node} {model} attempt {k}/{attempts}"
         print(f"{where}: {verdict.stage}", file=log, flush=True)
     accepted = next((k for k, a in enumerate(done, 1) if a["verdict"]["accepted"]), None)

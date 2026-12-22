@@ -16,6 +16,7 @@ from poc import experiment as e
 from poc import observe as o
 from poc import reader
 from poc.llm import LLMResponse, ModelCallError, UsageLimitReached
+from poc.records import RecordRefused, Store
 from tests.gitrepo import commit_all, scratch_repo
 
 SEND = dev.TARGETS["SendMoney"]
@@ -115,11 +116,17 @@ def test_a_stopped_trial_goes_on_from_its_last_attempt(tmp_path, stop):
     assert record["accepted_on"] == 2
 
 
-def test_attempts_at_another_brief_are_not_gone_on_from(tmp_path):
+def test_attempts_at_another_brief_or_edited_ones_are_not_gone_on_from(tmp_path):
     with pytest.raises(ModelCallError):
         _trial(tmp_path, Model(GOOD, ModelCallError("x")), _gate(_no()))
-    held = tmp_path / "t" / "attempts.json"
-    held.write_text(held.read_text().replace(d._sha(dev.brief_text(dev.brief(SEND))), "0" * 64))
+    store = Store(tmp_path / "t")
+    held = store.get("attempts")
+    path = store.path("attempts")
+    path.write_text(path.read_text().replace("unsolved goals", "nothing much"))
+    with pytest.raises(RecordRefused, match="digest"):
+        _trial(tmp_path, Model(GOOD), _gate(YES))
+    held["attempts"][0]["brief_sha256"] = "0" * 64
+    store.put("attempts", {"attempts": held["attempts"]})
     with pytest.raises(o.HarnessFault, match="another brief"):
         _trial(tmp_path, Model(GOOD), _gate(YES))
 
@@ -177,6 +184,7 @@ def test_the_real_screen_refuses_through_the_agent(tmp_path):
 PLAN = {
     "development": {"nodes": ["SendMoney"], "models": ["m"], "repetitions": 2, "attempts": 2},
     "readers": ["r"],
+    "p0_nodes": [],
 }
 
 
@@ -186,7 +194,7 @@ def run(tmp_path):
     scratch_repo(root)
     (root / ".gitignore").write_text("var/\n")
     commit_all(root, "x")
-    return e.Run(root, "c")
+    return e.Run(root, "c", PLAN)
 
 
 def test_no_command_calls_a_model_without_a_ready_registration(monkeypatch, capsys):
@@ -196,46 +204,47 @@ def test_no_command_calls_a_model_without_a_ready_registration(monkeypatch, caps
     monkeypatch.setattr(e, "_cli", never)
     if (o.REPO / e.REGISTRATION).exists():
         pytest.skip("registered")
-    for command in ("develop", "read"):
+    for command in e.STEPS:
         assert e.main([command]) == e.EXIT_REFUSED
     assert "no registration" in capsys.readouterr().err
 
 
 def test_the_development_stops_at_the_ceiling_resumes_and_hands_on_first_attempts(run):
     model = Model(GOOD, GOOD, UsageLimitReached("90%"))
-    code = e.develop(run, PLAN, lambda m: model, gate=_gate(_no(), YES))
+    code = e.develop(run, lambda m: model, gate=_gate(_no(), YES))
     assert code == reader.EXIT_USAGE
     made = run.root / e.RUNS / "develop"
     assert [p.name for p in made.iterdir()] == ["SendMoney.m.1.json"]
+    assert e.read(run, lambda m: Model()) == e.EXIT_REFUSED
     with pytest.raises(e.Refused, match="1 of 2 developer trials"):
-        e.read(run, PLAN, lambda m: Model())
+        e.bodies(run)
     second = GOOD.replace("core()", "second()")
-    assert e.develop(run, PLAN, lambda m: Model(second), gate=_gate(YES)) == 0
+    assert e.develop(run, lambda m: Model(second), gate=_gate(YES)) == 0
     record = json.loads((made / "SendMoney.m.2.json").read_text())
     assert record["registration_commit"] == "c" and record["head"] == run.head
-    banking = [b for b in e.bodies(run, PLAN) if b.uses]
+    banking = [b for b in e.bodies(run) if b.uses]
     assert [b.id for b in banking] == ["SendMoney.m.1", "SendMoney.m.2"]
     assert "second()" in banking[1].source
 
 
 def test_a_failed_call_is_left_to_make_again_and_the_run_goes_on(run):
     turns = [ModelCallError("lost"), GOOD]
-    code = e.develop(run, PLAN, lambda m: Model(turns.pop(0)), gate=_gate(YES))
+    code = e.develop(run, lambda m: Model(turns.pop(0)), gate=_gate(YES))
     assert code == 1
     assert [p.name for p in (run.root / e.RUNS / "develop").iterdir()] == ["SendMoney.m.2.json"]
 
 
 def test_every_body_is_read_once_by_every_reader(run, monkeypatch):
-    e.develop(run, PLAN, lambda m: Model(GOOD), gate=_gate(YES, YES))
+    e.develop(run, lambda m: Model(GOOD), gate=_gate(YES, YES))
     monkeypatch.setattr(e.reader, "p0_bodies", lambda n: ([], 0))
-    assert e.read(run, PLAN, lambda m: Model('{"defects": []}', model=m)) == 0
+    assert e.read(run, lambda m: Model('{"defects": []}', model=m)) == 0
     names = sorted(p.name for p in (run.root / e.RUNS / "read").iterdir())
     assert names == ["SendMoney.m.1.r.json", "SendMoney.m.2.r.json"]
     (run.root / "poc").mkdir(exist_ok=True)
     (run.root / "poc" / "edit.py").write_text("x")
     for p in (run.root / e.RUNS / "read").iterdir():
         p.unlink()
-    assert e.read(run, PLAN, lambda m: Model('{"defects": []}', model=m)) == e.EXIT_REFUSED
+    assert e.read(run, lambda m: Model('{"defects": []}', model=m)) == e.EXIT_REFUSED
 
 
 def test_the_agent_is_sent_the_brief_its_reader_will_be_shown():
