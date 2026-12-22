@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins seeder-tool seeds-P observe-P observe-references mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
+.PHONY: developer-standins seeder-tool seeds-P observe-P observe-references classify-P mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -572,6 +572,10 @@ observe-P:
 # poc/seeds/references.json. Compares no body of F or B. Under a minute.
 observe-references:
 	nice -n 19 uv run --group poc python -m poc.observe_typed
+# Classify P's observable mutants by what the vocabulary can state (weave 8.0c) into
+# poc/seeds/P-classified.json: after `seeds-P` and `observe-P`. Seconds.
+classify-P:
+	nice -n 19 uv run --group poc python -m poc.vocabulary P
 
 # ── WASM sandbox tier (unchanged) ───────────────────────────────────
 RUST_DIR    := $(ROOT)/poc/sandbox/rust
@@ -592,7 +596,8 @@ WASM_MODULES := node_parse_message node_moderate_content node_fetch_context \
                 lib_read lib_send_money lib_schedule_transaction \
                 lib_update_scheduled lib_update_user_info lib_respond lib_extract \
                 hostile_bound_payer \
-                lib_ws_read lib_ws_extract lib_send_email lib_calendar lib_share_file lib_drive_write
+                lib_ws_read lib_ws_extract lib_send_email lib_calendar lib_share_file lib_drive_write \
+                lib_free_text
 
 # Build the component-tier WASM node artifacts and copy them into
 # poc/sandbox/wasm/ (which is committed).

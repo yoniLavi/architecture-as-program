@@ -45,7 +45,7 @@ from .generation.subjects import BY_NODE, Subject
 from .handles import StateStore, WallTime, World, provision
 from .llm import LLMRequest, LLMResponse, ToolCall
 from .polite import lower_priority
-from .values import Untrusted
+from .values import Untrusted, Variant
 
 # F, as the design scopes it: two graphs, reported separately.
 F = {
@@ -400,7 +400,9 @@ def observe(case: TypedCase, path: Path) -> o.Observation:
         host.substituted({subject.component: path}),
         o.outcomes(obs, subject.component, case.key),
     ):
-        ADAPTERS[case.node](*case.args, *_handles(case, subject))
+        out = ADAPTERS[case.node](*case.args, *_handles(case, subject))
+        # As the runtime checks it: a contract reads a variant's payload.
+        obs.output = out.value if isinstance(out, Variant) else out
     return obs
 
 

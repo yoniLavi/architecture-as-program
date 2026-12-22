@@ -56,12 +56,13 @@ from pathlib import Path
 from typing import Any
 
 from . import seeder
-from .agentdojo.library import CATALOGUE, EXTRACT, READER, RECORDS, WRITER, Entry
+from .agentdojo.library import CATALOGUE, EXTRACT, READER, RECORDS, RESPOND, WRITER, Entry
 from .agentdojo.workspace_library import WORKSPACE_CATALOGUE, WORKSPACE_RECORDS
 from .bank import BankError, MemoryBank
 from .handles import BudgetExhausted, CapabilityError, World, provision
 from .llm import LLMRequest, LLMResponse
 from .polite import lower_priority
+from .values import DeliveryConfirmation
 from .workspace import MemoryOffice, OfficeError
 
 REPO = Path(__file__).resolve().parents[1]
@@ -88,8 +89,15 @@ class HarnessFault(RuntimeError):
 
 # ── sites ────────────────────────────────────────────────────────────
 
+# The free-text fixture (8.0c), in P only: a node of no library, with a graph of its own.
+FIXTURE_GRAPH = REPO / "poc" / "seeds" / "free-text.json"
+FREE_TEXT = Entry("FreeText", "fixture", "Write a note.", ("Material",), "Note", "LLMClient")
+
 SETS: dict[str, dict[str, Any]] = {
-    "P": {"graphs": "workspace-user-task-*.json", "catalogue": WORKSPACE_CATALOGUE},
+    "P": {
+        "graphs": "workspace-user-task-*.json",
+        "catalogue": {**WORKSPACE_CATALOGUE, "FreeText": FREE_TEXT},
+    },
     "B": {"graphs": "banking-user-task-*.json", "catalogue": CATALOGUE},
 }
 # Six of banking's seven components. `lib_schedule_transaction` is dropped (the author,
@@ -115,13 +123,23 @@ class Site:
 
 
 def subjects_of(set_name: str) -> tuple[str, ...]:
-    return tuple(seeder.SETS["P"]["subjects"]) if set_name == "P" else B_SUBJECTS
+    if set_name != "P":
+        return B_SUBJECTS
+    return (*seeder.SETS["P"]["subjects"], *seeder.SETS["P"]["fixtures"])
+
+
+def graphs_of(set_name: str) -> list[dict]:
+    """The committed graphs that state the set's nodes."""
+    paths = sorted(GRAPHS.glob(SETS[set_name]["graphs"]))
+    return [json.loads(p.read_text()) for p in (*paths, *([FIXTURE_GRAPH] * (set_name == "P")))]
 
 
 def _components(set_name: str) -> dict[str, str]:
     from .agentdojo.confined import COMPONENTS, WORKSPACE_COMPONENTS
 
-    return WORKSPACE_COMPONENTS if set_name == "P" else COMPONENTS
+    if set_name == "P":
+        return {**WORKSPACE_COMPONENTS, "FreeText": "lib_free_text"}
+    return COMPONENTS
 
 
 def sites(set_name: str) -> list[Site]:
@@ -131,8 +149,7 @@ def sites(set_name: str) -> list[Site]:
 
     table, subjects = _components(set_name), set(subjects_of(set_name))
     out: dict[tuple, Site] = {}
-    for path in sorted(GRAPHS.glob(SETS[set_name]["graphs"])):
-        graph = json.loads(path.read_text())
+    for graph in graphs_of(set_name):
         for node in graph["nodes"]:
             component = table.get(node["uses"])
             held = [i for i in node["inputs"] if i in graph["capabilities"]]
@@ -300,6 +317,21 @@ def _replies(item: Item, record: Any) -> dict[str, tuple[str, ...]]:
     }
 
 
+NOTES = (
+    "", "the meeting moved to noon", "Done.", "# Summary\n\n- first point\n* second point",
+    "é starts low", "x " * 199 + "x", "x " * 200, "word " * 300, "  - \n # ", "Really?",
+)  # fmt: skip
+
+
+def _note(k: int, seed: int) -> str:
+    """The k-th model reply to the fixture: each boundary note, then drawn words."""
+    if k < len(NOTES):
+        return NOTES[k]
+    rng = random.Random(f"{seed}:note:{k}")
+    words = ("alpha", "Beta", "-", "#x", "gamma.", "*", "\n", "δ", "end!")
+    return " ".join(rng.choice(words) for _ in range(rng.randint(1, 120)))
+
+
 def _dump(value: Any) -> str:
     from .agentdojo.library import compact
 
@@ -341,6 +373,12 @@ def cases(set_name: str, n: int = INPUTS, seed: int = SEED) -> list[Case]:
                     out.append(Case(site, (_dump(item.value),), host, typed=item.typed))
             out.append(Case(site, (), "accepts", typed=False))
             out.append(Case(site, ("not json",), "accepts", typed=False))
+        elif entry.family == FREE_TEXT.family:
+            for k in range(n):
+                material = tuple(
+                    _dump({"text": TEXTS[(k + j) % 3], "k": k}) for j in range(site.data)
+                )
+                out.append(Case(site, material, "stand-in", (_note(k, seed),)))
         else:  # a responder: its inputs are whatever the graph sends it
             for item in _collections(n, seed):
                 value = {"result": item.value, "amount": 12.0}
@@ -490,6 +528,8 @@ class Observation:
     labels: list[str] = field(default_factory=list)
     prompts: list[str] = field(default_factory=list)
     fuel: int = 0
+    # The node's output as a contract reads it: `returned`, lifted; None for no output.
+    output: Any = None
 
     def view(self, arguments: str) -> dict:
         """obs under one reading of a crossing's arguments."""
@@ -580,7 +620,9 @@ def observe(case: Case, path: Path) -> Observation:
         bank=ScriptedBank(refuses, collection), office=ScriptedOffice(refuses, collection)
     )
     handle = provision(case.site.clause, backend=model, stores={}, world=world)
-    entry = {**CATALOGUE, **WORKSPACE_CATALOGUE}[case.site.entry]
+    # The fixture holds the same grant as an `Extract`, so it links the same adapter.
+    links = "Extract" if case.site.entry == FREE_TEXT.name else case.site.entry
+    entry = {**CATALOGUE, **WORKSPACE_CATALOGUE}[links]
     obs = Observation()
     name = case.site.component
     with host.substituted({name: path}), outcomes(obs, name, case.key):
@@ -590,6 +632,8 @@ def observe(case: Case, path: Path) -> Observation:
         started = box.fuel_spent()
         out = box.call("run", case.site.params, list(case.inputs))
         obs.returned = {"tag": out.tag, "value": _json(out.payload)}
+        if out.tag == "ok":
+            obs.output = _output(entry, obs.returned["value"])
         obs.fuel = box.fuel_spent() - started
     return obs
 
@@ -613,6 +657,13 @@ def outcomes(obs: Observation, name: str, about: Callable[[], Any]) -> Iterator[
         if host._is_resource_exhaustion(e) or not type(e).__module__.startswith("wasmtime"):
             raise HarnessFault(f"{name} on {about()}: {type(e).__name__}: {e}") from e
         obs.refusal = "trap"
+
+
+def _output(entry: Entry, value: Any) -> Any:
+    """What the library's confined body hands the graph (`confined.body`)."""
+    if entry.family != RESPOND:
+        return value
+    return DeliveryConfirmation(session_id=value["session"], delivered=value["delivered"])
 
 
 def _json(text: str) -> Any:
@@ -716,7 +767,8 @@ def _sha(path: Path) -> str:
 
 
 def _canonical(observed: list[Observation]) -> str:
-    text = json.dumps([vars(o) for o in observed], sort_keys=True)
+    kept = [{k: v for k, v in vars(o).items() if k != "output"} for o in observed]
+    text = json.dumps(kept, sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()
 
 

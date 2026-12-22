@@ -1760,9 +1760,38 @@ pilot set P, model-free, before 8.1.
   - **Found on the way**: `poc/polite.py` failed in a process niced twice (macOS puts it
     at 20 and refuses `os.nice(0)`), so a niced `make` of a niced target crashed. It and
     `proofs/mutations.py` now read the priority with `getpriority`.
-- [ ] 8.0c The vocabulary enumerator and classifier: C(N), SVS(R), the partition with
+- [x] 8.0c The vocabulary enumerator and classifier: C(N), SVS(R), the partition with
   precedence, field families. Verify: a hand-made atom outside the vocabulary is refused;
   P's free-text fixture comes out near 0 and a P writer near 1.
+  - **Built 22 December 2026** (`poc/vocabulary.py`, `tests/test_vocabulary.py`, `make
+    classify-P`; record `poc/seeds/P-classified.json`). No model was called.
+    - Every contract atom is a string the contract parser itself takes, so nothing
+      outside the grammar can be enumerated. Atoms are read when the runtime reads
+      them: once a body has returned an output.
+    - The free-text fixture is a crate of its own (`lib_free_text`, 34 lines, in P only,
+      in no library), on an existing world, with a graph that bounds its note's length.
+      P is re-seeded with it: 64 mutants over 249 lines, 46 observable.
+    - The four classes, their precedence, O3's planted fault (a disabled run-time check
+      gives `stated-missed`) and O4's (stating SVS(R) in full closes the gap) are each
+      shown by a model-free test. Only P may be classified before the registration.
+  - **The fixture is at the low end as designed: 0 of 12.**
+  - **The writer is not near 1, so that half of the verify fails as written:**
+    `lib_send_email` is 6 of 19. All 13 uncovered mutants *only ever fail the run*: the
+    body returns an error or stops, and nothing is sent. The vocabulary cannot say "this
+    node succeeds". Without the defects that are both not statable and loud in this way,
+    it is **6 of 6**, and the fixture still 0 of 12.
+  - **P's O1**: 7 of 46 (0.15); 7 of 26 without loud failures; 23 of 62 with
+    `gate-refused` counted. O1s: 7 of 47. No `stated-missed`.
+  - **For 8.1, to the author:**
+    - Which figure is primary: O1 as designed, or O1 without loud failures. The split was
+      found on P, before any B or F body was compared; both are computed either way.
+    - O1's falsifier names `lib_send_email` near 1, and must be restated.
+    - A fourth field family is needed. Most first differences are in no field: a call
+      made or dropped, or a success turned failure (27 of P's 46).
+    - `sent` exists for payments only. Letting it reach every writer would cover 3 more
+      of `lib_drive_write`'s 14 and move P's O1 not at all, so no change is proposed.
+    - A sum output has no atom for its variant, so `ModerateContent` keeps none but a
+      call bound: F's low scores there would be the vocabulary's, not the body's.
 - [ ] 8.0d The reader harness: prompt, witness schema, resume after the usage ceiling.
   Verify: with a stand-in reader, a malformed witness is refused with a classified
   reason.

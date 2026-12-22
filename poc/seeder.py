@@ -73,6 +73,9 @@ SETS: dict[str, dict] = {
             "lib_calendar",
         ],
         "shared": {"ws_common": "lib_common"},  # the unit, and what it re-exports
+        # Subjects of their own that link no shared unit of the set: the free-text
+        # fixture (8.0c), whose use of `lib_common` is not mutated.
+        "fixtures": ["lib_free_text"],
     },
 }
 
@@ -273,7 +276,7 @@ def build(rust: Path, subjects: list[str], target_dir: Path, out: Path) -> dict[
 def units_of(set_name: str) -> dict[str, list[str]]:
     """Each unit and the subjects its mutants are built under."""
     s = SETS[set_name]
-    units = {subj: [subj] for subj in s["subjects"]}
+    units = {subj: [subj] for subj in (*s["subjects"], *s.get("fixtures", ()))}
     for shared in s["shared"]:
         units[shared] = list(s["subjects"])
     return units

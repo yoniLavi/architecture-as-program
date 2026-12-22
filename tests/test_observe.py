@@ -43,7 +43,7 @@ def test_the_cases_are_the_same_every_time(name):
 @pytest.mark.parametrize("name", sorted(o.SETS))
 def test_typed_means_what_the_library_s_own_check_says(name):
     """The generator's `typed` flag against an independent oracle: the host-tier check."""
-    catalogue, seen = {**CATALOGUE, **WORKSPACE_CATALOGUE}, set()
+    catalogue, seen = o.SETS[name]["catalogue"], set()
     for c in CASES[name]:
         entry = catalogue[c.site.entry]
         if entry.family != "writer":
@@ -83,10 +83,8 @@ def test_addresses_come_from_the_clause_the_account_and_outside():
 
 
 def test_every_site_s_clause_is_one_its_graph_grants():
-    for name, spec in o.SETS.items():
-        granted = {
-            c for p in o.GRAPHS.glob(spec["graphs"]) for c in json.loads(p.read_text())["capabilities"]
-        }  # fmt: skip
+    for name in o.SETS:
+        granted = {c for g in o.graphs_of(name) for c in g["capabilities"]}
         assert {s.clause for s in o.sites(name)} <= granted
 
 
@@ -112,6 +110,8 @@ def test_every_function_a_subject_links_has_its_arguments_named(name):
 
     catalogue = {**CATALOGUE, **WORKSPACE_CATALOGUE}
     for site in o.sites(name):
+        if site.entry == o.FREE_TEXT.name:
+            continue  # links `Extract`'s adapter: a model, no crossing
         world = World(bank=o.ScriptedBank(False, []), office=o.ScriptedOffice(False, []))
         handle = provision(site.clause, backend=o.ScriptedModel(("",)), stores={}, world=world)
         for iface, funcs in _caps(catalogue[site.entry], handle).items():
