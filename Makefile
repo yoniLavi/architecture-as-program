@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins seeder-tool seeds-P observe-P observe-references classify-P readers-pilot slack-pilot experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
+.PHONY: developer-standins seeder-tool seeds-P observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -583,6 +583,10 @@ readers-pilot:
 # The differential runner's two controls (weave 8.0f) into poc/seeds/slack-pilot.json.
 slack-pilot:
 	nice -n 19 uv run --group poc python -m poc.slack
+# The developer agent through the real gate, once (weave 8.0h): a stand-in model, Lean
+# included, so by hand and not a test.
+developer-agent-pilot:
+	PYTHONPATH=.:scripts nice -n 19 uv run --group poc python -m poc.developer_agent_pilot
 # May the registered experiment run? (weave 8.0g) Refuses until it is registered.
 experiment-check:
 	uv run --group poc python -m poc.experiment check

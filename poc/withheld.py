@@ -96,6 +96,7 @@ def check(view: View, n: int = WINDOW) -> list[Leak]:
 
 def _developer_views() -> list[View]:
     from . import developer as dev
+    from . import developer_agent
 
     lean = REPO / "proofs" / "lean"
     lib = (REPO / "proofs" / "cores" / "src" / "lib.rs").read_text()
@@ -104,7 +105,7 @@ def _developer_views() -> list[View]:
         def shown() -> str:
             # As it is sent. As JSON every line break was a token of its own, so a
             # passage copied across one could not match (found by 8.0d's reader views).
-            return dev.brief_text(dev.brief(target))
+            return f"{developer_agent.SYSTEM}\n{developer_agent.prompt(dev.brief(target))}"
 
         def answers() -> dict[str, str]:
             a, b = dev.section_span(lib, target.section)
@@ -320,6 +321,7 @@ BUILDERS: dict[str, str] = {
         "exempt: a built task (held by its view) plus the model's attempt and its failure"
     ),
     "poc/reader.py:prompt": "view reader:",
+    "poc/developer_agent.py:prompt": "view developer:",
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
     ),

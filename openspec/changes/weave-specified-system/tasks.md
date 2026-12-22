@@ -1850,7 +1850,7 @@ pilot set P, model-free, before 8.1.
   - **For 8.1, from the pilot's coverage**: no seeded mutant's first difference on P is
     "derived from content", so no outcome may count on that family. `statable-not-stated`
     is thin: 2 of 96 mutant-and-subject pairs.
-- [ ] 8.0h The developer agent (added 23 December 2026, found missing: 7.1 built the gate a
+- [x] 8.0h The developer agent (added 23 December 2026, found missing: 7.1 built the gate a
   submission goes through, and nothing that asks a model for one). It sends
   `developer.brief_text`, parses the reply into a core and a proof, keeps the first
   attempt before any gate feedback (B's bodies), feeds refusals back up to a registered
@@ -1859,6 +1859,19 @@ pilot set P, model-free, before 8.1.
   Verify: with stand-ins, a refusal reaches the next attempt as the gate's reason; a
   malformed reply is classified and not gated; a run resumes; no command calls a model
   without a ready registration.
+  - **Built 23 December 2026** (`poc/developer_agent.py`, `tests/test_developer_agent.py`;
+    commands `python -m poc.experiment develop` and `read`, both refused today). No model
+    was called.
+    - Each call is a fresh process, so a retry carries the brief, the last reply and the
+      gate's reason, and no earlier refusal. A malformed reply uses an attempt.
+    - Each attempt is saved under `var/` when its verdict is in, so the usage ceiling
+      loses no call. Readers may start only once every developer trial is recorded.
+    - **A timeout on an overloaded machine is a harness fault**, never the developer's
+      (left open at 7.3).
+  - **Once through the real gate, Lean included** (`make developer-agent-pilot`): a
+    `sorry` is refused at `proof`, the reason reaches the second request, and the shipped
+    core is accepted and rebuilds with its clause's one interface. It is not compared with
+    its reference, being one of B's.
 - [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
   pre-registration steps, and put its registration to the author. Its registration file
   is named by a notebook entry opened at the same time (`lab-notebook`): the

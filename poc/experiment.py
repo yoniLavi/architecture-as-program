@@ -14,7 +14,9 @@ not the code its record names. A record is written only once its own outcomes re
 (`check_record`). A `HarnessFault` stops the run and nothing is recorded for its trial, so
 it is never charged to a body or a model.
 
-The registration itself is written at 8.1. Until then `ready` can only refuse.
+`develop` runs the developer agents and `read` the readers, each only once `ready` has
+returned. They are the only commands of the experiment that call a model. The registration
+itself is written at 8.1; until then `ready` can only refuse, and so do they.
 """
 
 from __future__ import annotations
@@ -28,9 +30,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import coverage, outcomes, reader, repo_git, seeder
+from . import coverage, developer_agent, outcomes, reader, repo_git, seeder
+from . import developer as dev
 from . import observe as o
 from . import observe_typed as t
+from .llm import ModelCallError, UsageLimitReached
+from .polite import lower_priority
 
 REGISTRATION = "poc/experiment-registration.json"
 RUNS = "poc/experiment-runs"
@@ -42,7 +47,7 @@ EXIT_REFUSED = 2
 MODULES = (
     "poc/seeder.py", "poc/observe.py", "poc/observe_typed.py", "poc/vocabulary.py",
     "poc/reader.py", "poc/adjudicate.py", "poc/slack.py", "poc/contracts.py",
-    "poc/developer.py", "poc/sandbox/host.py", "poc/sandbox/nodes.py",
+    "poc/developer.py", "poc/developer_agent.py", "poc/sandbox/host.py", "poc/sandbox/nodes.py",
     "poc/sandbox/feed_nodes.py", "poc/agentdojo/confined.py", "poc/bank.py",
     "poc/handles.py", "poc/sandbox/wit/caps.wit",
 )  # fmt: skip
@@ -70,6 +75,7 @@ def fixed(root: Path = o.REPO) -> dict:
             "B": o.digest(o.cases("B")),
             **{f"F.{n}": o.digest(cs) for n, cs in subjects.items()},
         },
+        "developer_sha256": _sha(f"{developer_agent.SYSTEM}\0{developer_agent.rules()}".encode()),
         "reader_sha256": _sha(f"{reader.SYSTEM}\0{reader.PARTS}".encode()),
         "modules_sha256": {m: _sha((root / m).read_bytes()) for m in MODULES},
     }
@@ -197,34 +203,120 @@ def check_record(record: Mapping[str, Any]) -> None:
 def trials(
     run: Run, todo: Iterable[tuple[str, Callable[[], Mapping[str, Any]]]], log=sys.stderr
 ) -> int:
-    """Each trial once, skipping what is recorded. Returns 0, or `EXIT_REFUSED` where a
-    guard or a harness fault stopped the run, with nothing recorded for that trial."""
+    """Each trial once, skipping what is recorded. Returns 0; `EXIT_REFUSED` where a guard
+    or a harness fault stopped the run; `EXIT_USAGE` at the usage ceiling; or 1 where a
+    model call failed, which leaves its trial to a rerun. None records a trial it did not
+    finish."""
+    failed = 0
     for name, trial in todo:
         if (run.root / RUNS / f"{name}.json").exists():
             continue
         try:
             run.before_trial()
             run.write(name, trial())
+        except UsageLimitReached as e:
+            print(f"usage ceiling reached, stopping; rerun to resume: {e}", file=log)
+            return reader.EXIT_USAGE
+        except ModelCallError as e:
+            failed += 1
+            print(f"{name}: the call failed, nothing recorded: {e}", file=log)
         except (Refused, o.HarnessFault, outcomes.OutcomeMismatch) as e:
             print(f"stopped at {name}, nothing recorded for it: {type(e).__name__}: {e}", file=log)
             return EXIT_REFUSED
-    return 0
+    return 1 if failed else 0
+
+
+# ── the model's two parts ────────────────────────────────────────────
+
+Backends = Callable[[str], Any]
+
+
+def develop(run: Run, registered: Mapping[str, Any], backends: Backends, *, log=sys.stderr,
+            gate: Callable[..., dev.Verdict] = dev.gate) -> int:  # fmt: skip
+    """Every registered developer trial: each node, model and repetition,
+    repetition outermost, so a run cut short is balanced over nodes and models."""
+    plan = registered["development"]
+    var = run.root / "var" / "experiment"
+    todo = []
+    for n in range(1, plan["repetitions"] + 1):
+        for node in plan["nodes"]:
+            for model in plan["models"]:
+                name = f"develop/{node}.{model}.{n}"
+
+                def one(node=node, model=model, name=name) -> dict:
+                    return developer_agent.trial(
+                        dev.TARGETS[node], model, backends(model), var / name,
+                        attempts=plan["attempts"], cache=var / "cache",
+                        budget=plan.get("budget"), gate=gate, log=log,
+                    )  # fmt: skip
+
+                todo.append((name, one))
+    return trials(run, todo, log=log)
+
+
+def bodies(run: Run, registered: Mapping[str, Any]) -> list[reader.Body]:
+    """What the readers read: F's P0 bodies, and the first attempt of every developer
+    trial of a banking node. A first attempt with no core in it has no body to read."""
+    out = [b for nodes in t.F.values() for n in nodes for b in reader.p0_bodies(n)[0]]
+    held = {s.entry for s in o.sites("B")}
+    for path in sorted((run.root / RUNS / "develop").glob("*.json")):
+        record = json.loads(path.read_text())
+        core = developer_agent.first_core(record)
+        if record["node"] in held and core is not None:
+            out.append(reader.b_body(record["node"], core, path.stem))
+    return out
+
+
+def read(run: Run, registered: Mapping[str, Any], backends: Backends, *, log=sys.stderr) -> int:
+    """Every body under every registered reader, once the development is complete: read
+    before, the set of bodies would depend on where the run had got to."""
+    plan = registered["development"]
+    want = len(plan["nodes"]) * len(plan["models"]) * plan["repetitions"]
+    have = len(list((run.root / RUNS / "develop").glob("*.json")))
+    if have != want:
+        raise Refused(f"{have} of {want} developer trials are recorded; finish them first")
+    try:
+        code, _ = reader.run(
+            bodies(run, registered),
+            {m: (lambda m=m: backends(m)) for m in registered["readers"]},
+            run.root / RUNS / "read", before=run.before_trial, log=log,
+        )  # fmt: skip
+    except (Refused, o.HarnessFault) as e:
+        print(f"stopped: {type(e).__name__}: {e}", file=log)
+        return EXIT_REFUSED
+    return code
+
+
+def _cli(ceiling: float) -> Backends:
+    """The subscription's CLI, one usage record shared by every call of the run."""
+    from .llm import ClaudeCLIBackend
+
+    windows: dict[str, float] = {}
+    return lambda model: ClaudeCLIBackend(model=model, ceiling=ceiling, windows=windows)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="poc.experiment")
-    parser.add_argument("command", choices=("check", "coverage"))
+    parser.add_argument("command", choices=("check", "coverage", "develop", "read"))
     args = parser.parse_args(argv)
     if args.command == "coverage":
         print(json.dumps(pilot_coverage(), indent=1))
         return 0
     try:
-        _, commit = ready()
+        registered, commit = ready()
     except Refused as e:
         print(f"not ready: {e}", file=sys.stderr)
         return EXIT_REFUSED
-    print(f"registered at {commit}; ready to run")
-    return 0
+    if args.command == "check":
+        print(f"registered at {commit}; ready to run")
+        return 0
+    lower_priority()
+    step = {"develop": develop, "read": read}[args.command]
+    try:
+        return step(Run(o.REPO, commit), registered, _cli(registered["ceiling"]))
+    except Refused as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return EXIT_REFUSED
 
 
 if __name__ == "__main__":
