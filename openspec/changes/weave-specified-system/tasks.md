@@ -1942,9 +1942,32 @@ pilot set P, model-free, before 8.1.
   - **P now**: 77 mutants, 55 observable. Silent **7 of 29** (the free-text fixture 0 of 12,
     the payments fixture 5 of 5, P's own library 2 of 12); by the stricter figure 2 of 29.
     Loud **4 of 26**.
+  - **The prediction is settled as a prior** (the author, 22 December 2026: "Happy to go with
+    your recommendation, but [...] preferring a Bayesian approach throughout, so let's
+    treat it as just an initial prior"). It is the contrast between values passed through
+    and free text, argued in the draft. `poc/belief.py` reuses the cost runs' hierarchical
+    model with functions as groups, a stated prior and a weak one beside it; Wilson and
+    resampling intervals are gone. `make belief-pilot`.
+  - **Draft 4 was reviewed by a fourth subagent the same day, and withdrawn.**
+    - **A defect's family was chosen by its outcome, in favour of the claim** (shown on P).
+      A mutant took the family of its best-covered caller. P's values passed through read 3
+      of 4 covered; counted in every family a defect shows in, by statements about those
+      parts, it is 3 of 7, and free text 3 of 20. The stated prior leaned on the old count
+      and no longer leans: `both` starts at 0.37, not 0.56. **The author accepted the
+      contrast on the old figures**, so it goes back to them with the new.
+    - The claims are now worded as rates, with what is true of the defects beside them. Two
+      empty families once drew from one seed, so a claim moved with no data; fixed. The
+      priors cannot be said to agree where a kind has no defect.
+    - **Nothing wrote or checked the registration.** `poc.experiment write` does, from
+      `design()`, unapproved; `incomplete` refuses a field missing or of the wrong kind (a
+      ceiling of 90 would never have stopped the run). Every path in `COUNTS_ON` was
+      reached by a pilot.
+    - **The author's calibration had no way in.** `sheet` writes the 20 bodies with each
+      confirmed defect, what the reference did and what the body did; the answers are
+      counted in the report. The report also goes to `dist/weave.json` for the entry.
   - **The five steps:**
-    1. *Adversarial review*: done on drafts 1 and 2, findings dealt with as above. Draft 3
-       changes what the third review asked for, and has not been reviewed whole.
+    1. *Adversarial review*: four rounds, findings dealt with as above. Draft 5 makes the
+       fourth's changes, which have tests and no further review.
     2. *Falsifiability*: a model-free case per outcome, in the draft.
     3. *Invariants as property tests*, over every node of every set: a reference has no
        defect against itself; stating more never lowers a class; every candidate parses.

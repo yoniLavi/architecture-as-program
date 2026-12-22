@@ -48,8 +48,6 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
-import math
-import random
 import re
 import sys
 import typing
@@ -351,6 +349,43 @@ def stops_short(ref: o.Observation, got: o.Observation) -> bool:
     return got.output is None and not o.differences(mine, sent[: len(mine)])
 
 
+def named(part: str, ref: o.Observation, got: o.Observation) -> str:
+    """A differing part as a statement or a report names it: `crossings[0].args.cc.count`
+    is `crossings.email.send.cc`."""
+    if m := re.match(r"crossings\[(\d+)\]\.args\.(\w+)", part):
+        made = max((ref.crossings, got.crossings), key=len)
+        return f"crossings.{made[int(m[1])]['operation']}.{m[2]}"
+    if part.startswith("returned.value"):
+        path = re.sub(r"\[\d+\]|\.count$", "", part.removeprefix("returned.value"))
+        names = [x for x in path.split(".") if x and x not in ("value", "tag")]
+        return ".".join(["returned", *names])
+    return part.split(".")[0] if part != "crossings.count" else part
+
+
+def concerns(kind: str, source: str, part: str) -> bool:
+    """Whether a statement is about the part a report names."""
+    root, _, rest = part.partition(".")
+    if kind == "scope":
+        return root in ("refusal", "crossings")
+    if kind == "budget":
+        op = source.removeprefix("calls(").split(")")[0]
+        if op == "model":
+            return root == "model_calls"
+        return part == "crossings.count" or rest == op
+    # The first path a statement names, whether bare or inside `len(...)`, `present(...)`.
+    first = re.sub(r"^(?:len|present)\(\s*", "", source).split()[0].rstrip(")")
+    if first.startswith("sent"):  # relational, or provenance, over a payment
+        field = first.removeprefix("sent.")
+        return root == "crossings" and (rest in PAYMENT_OPS or rest.rsplit(".", 1)[-1] == field)
+    if root != "returned":
+        return False
+    mine = first.removeprefix("out").removeprefix(".") if kind == "relational" else first
+    mine = mine.removeprefix("value.")  # `Untrusted`'s wrapper, which obs does not have
+    # An atom about a field is about everything it holds, and about the whole it is in.
+    return not rest or not mine or f"{mine}.".startswith(f"{rest}.") or f"{rest}.".startswith(
+        f"{mine}.")  # fmt: skip
+
+
 # ── nodes of the sets ────────────────────────────────────────────────
 
 
@@ -467,20 +502,12 @@ def typed_node(name: str) -> Node:
 # ── the pilot ────────────────────────────────────────────────────────
 
 
-def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float] | None:
-    if not n:
-        return None
-    p, d = k / n, 1 + z * z / n
-    mid = p + z * z / (2 * n)
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
-    return max(0.0, round((mid - half) / d, 3)), min(1.0, round((mid + half) / d, 3))
-
-
 def coverage(classes: Sequence[str]) -> dict:
-    """(stated or statable) / observable, with its interval."""
+    """(stated or statable) / observable, as a count. What is believed of it, with its
+    uncertainty, is `poc/belief.py`'s."""
     k = sum(c != NOT for c in classes)
     n = len(classes)
-    return {"covered": k, "of": n, "share": round(k / n, 3) if n else None, "wilson": wilson(k, n)}
+    return {"covered": k, "of": n, "share": round(k / n, 3) if n else None}
 
 
 def judge(
@@ -489,9 +516,16 @@ def judge(
     got: Sequence[View],
     svs: Sequence[Atom] | None = None,
     enforced: Callable[[Node, View], bool] = _enforced,
+    content: bool = False,
 ) -> dict[str, dict | None]:
     """One body at one node: the class of its silent cases and of its loud ones, each read
-    with the reference's behaviour everywhere else. None where there is no such case."""
+    with the reference's behaviour everywhere else. None where there is no such case.
+
+    `families` gives a class in *every* family its differing parts are in, by the cases
+    that show it there and the statements about those parts alone. A defect was once
+    filed under one family, the best-covered caller's, so a covered defect counted as a
+    payment's and an uncovered one under whatever came first: the family was chosen by
+    the outcome, in favour of what is believed of it (the fourth 8.1 review)."""
     kept = strongest(node, reference) if svs is None else svs
     where: dict[str, dict[int, list[str]]] = {"silent": {}, "loud": {}}
     for i, (r, g) in enumerate(zip(reference, got, strict=True)):
@@ -507,8 +541,42 @@ def judge(
             **classify(node, reference, alone, kept, enforced),
             "everywhere": set(at) <= _said_of(node, reference, alone, kept),
             "cases": len(at),
-            "part": next(iter(at.values()))[0],
+            "families": _by_family(node, reference, got, at, kept, enforced, content),
         }
+    return out
+
+
+def _by_family(
+    node: Node,
+    reference: Sequence[View],
+    got: Sequence[View],
+    at: dict[int, list[str]],
+    svs: Sequence[Atom],
+    enforced: Callable[[Node, View], bool],
+    content: bool,
+) -> dict[str, str]:
+    shown: dict[str, dict[int, set[str]]] = {}
+    for i, parts in at.items():
+        for part in parts:
+            name = named(part, reference[i].obs, got[i].obs)
+            shown.setdefault(family(part, content), {}).setdefault(i, set()).add(name)
+    out = {}
+    for fam, where in shown.items():
+        names = {n for ns in where.values() for n in ns}
+        about = dataclasses.replace(node, ensures=tuple(
+            e for e in node.ensures
+            if any(concerns("relational" if contracts.parse(e).relational else "output", e, n)
+                   for n in names)
+        ))  # fmt: skip
+        atoms = [a for a in svs if any(concerns(a.kind, a.source, n) for n in names)]
+        alone = [
+            g if i in where else r for i, (r, g) in enumerate(zip(reference, got, strict=True))
+        ]
+        found = classify(about, reference, alone, atoms, enforced)
+        cls = found["class"]
+        if found["stated"] == "scope" and not any(concerns("scope", "scope", n) for n in names):
+            cls = STATABLE if found["kinds"] else NOT
+        out[fam] = cls
     return out
 
 
@@ -592,14 +660,18 @@ def classify_set(
                 if o._sha(path) != m["builds"][s]["sha256"]:
                     raise o.HarnessFault(f"mutant {m['id']} is not the seeded build: seed again")
                 got = views(s, g.index, path)
-                found = judge(g.node, reference, got, kept)
+                found = judge(g.node, reference, got, kept, content=g.content)
                 for side in ("silent", "loud"):
                     if one := found[side]:
-                        sides[side].append({**one, "family": family(one["part"], g.content)})
+                        sides[side].append(one)
                 if g.site and (one := judge(wide, reference, got, wide_svs)["silent"]):
                     sides["wide"].append(one)
             callers[s] = {
-                side: {**_highest(found), "everywhere": all(x["everywhere"] for x in found)}
+                side: {
+                    **_highest(found),
+                    "everywhere": all(x["everywhere"] for x in found),
+                    "families": _families(found),
+                }
                 if found
                 else None
                 for side, found in sides.items()
@@ -612,6 +684,15 @@ def classify_set(
             "observed_sha256": o.record_digest(observed), "summary": summary(rows)}  # fmt: skip
 
 
+def _families(found: Sequence[dict]) -> dict[str, str]:
+    """The highest class in each family, over several nodes or callers."""
+    out: dict[str, str] = {}
+    for one in found:
+        for fam, cls in one["families"].items():
+            out[fam] = min(out.get(fam, cls), cls, key=PRECEDENCE.index)
+    return dict(sorted(out.items()))
+
+
 def attribute(callers: dict[str, dict]) -> dict:
     """A mutant's side and class over its callers: silent if any caller shows a silent
     case, and then the highest class among the callers' silent cases alone."""
@@ -621,7 +702,7 @@ def attribute(callers: dict[str, dict]) -> dict:
     return {
         "side": side,
         "class": top["class"],
-        "family": top["family"],
+        "families": _families([c[side] for c in callers.values() if c[side]]),
         "kinds": top["kinds"],
         # The strict reading beside the registered one: something can be said of the
         # defect in every case it shows on this side, and not in one of them.
@@ -633,21 +714,6 @@ def attribute(callers: dict[str, dict]) -> dict:
         "caught_only_where_loud": side == "silent" and top["class"] == NOT
         and any(c["loud"] and c["loud"]["class"] != NOT for c in callers.values()),
     }  # fmt: skip
-
-
-def cluster_interval(groups: Sequence[Sequence[str]], draws: int = 10_000) -> list[float] | None:
-    """A 95% percentile interval for a coverage, resampling whole functions: mutants of
-    one function fail alike, so they are not separate evidence. Seeded, so it reproduces."""
-    if not groups:
-        return None
-    rng = random.Random(0)
-    counts = [(sum(c != NOT for c in g), len(g)) for g in groups]
-    shares = []
-    for _ in range(draws):
-        drawn = rng.choices(counts, k=len(counts))
-        shares.append(sum(k for k, _ in drawn) / sum(n for _, n in drawn))
-    shares.sort()
-    return [round(shares[int(q * (draws - 1))], 3) for q in (0.025, 0.975)]
 
 
 def summary(rows: Sequence[dict]) -> dict:
@@ -682,10 +748,13 @@ def summary(rows: Sequence[dict]) -> dict:
 
         return {
             "coverage": coverage([r["class"] for r in mine]),
-            "cluster_interval": cluster_interval(list(functions.values())),
             "mean_over_functions": round(sum(shares) / len(shares), 3) if shares else None,
             "classes": {c: sum(r["class"] == c for r in mine) for c in PRECEDENCE},
-            "by_family": {k: coverage(cs) for k, cs in by(lambda r: r["family"]).items()},
+# A defect counts in each family it shows in, so these add to more than the whole.
+            "by_family": {
+                f: coverage([r["families"][f] for r in mine if f in r["families"]])
+                for f in sorted({f for r in mine for f in r["families"]})
+            },
             "by_function": {k: coverage(cs) for k, cs in functions.items()},
             "by_subject": {k: coverage(cs) for k, cs in sorted(subjects.items())},
             "atom_kinds": {k: sum(k in r["kinds"] for r in mine)

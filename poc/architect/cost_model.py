@@ -129,14 +129,14 @@ def _loglik(theta: np.ndarray, n: int, y: int) -> np.ndarray:
 
 def posterior(
     counts: Sequence[tuple[int, int]],
-    prior: str = "primary",
+    prior: str | dict = "primary",
     *,
     grid: Grid = FINE,
     seed: int = 0,
 ) -> dict[str, np.ndarray | float]:
     """Draws of the estimand and of `mu`, `tau`, each task's `p`, from `counts`: one
     `(n_t, y_t)` per task, a task with no graph as `(0, 0)`."""
-    spec = PRIORS[prior]
+    spec = PRIORS[prior] if isinstance(prior, str) else prior
     rng = np.random.default_rng(seed)
     mu = np.linspace(*grid.mu)
     dmu = mu[1] - mu[0]

@@ -236,12 +236,6 @@ def test_a_body_that_got_something_wrong_across_did_not_merely_stop():
     assert not v.stops_short(asked, got(*[("a", "error")] * 19))
 
 
-def test_the_interval_is_wilson_s():
-    assert v.wilson(5, 10) == (0.237, 0.763)
-    assert v.wilson(0, 0) is None
-    assert v.wilson(0, 12)[0] == 0.0
-
-
 # ── silent and loud, case by case (the 8.1 review) ───────────────────
 
 
@@ -254,7 +248,7 @@ def test_a_refusal_where_loud_does_not_cover_harm_done_where_silent():
     kept = [x for x in v.strongest(NODE, reference) if "kind" not in x.source]
     found = v.judge(NODE, reference, [wrong, refused], kept)
     assert found["silent"]["class"] == v.NOT and found["loud"]["class"] == v.CAUGHT
-    caller = {**{k: {**one, "family": "f"} for k, one in found.items()}, "wide": None}
+    caller = {**found, "wide": None}
     got = v.attribute({"s": caller})
     assert (got["side"], got["class"], got["caught_only_where_loud"]) == ("silent", v.NOT, True)
     # Another caller where it is only loud and caught changes nothing.
@@ -326,18 +320,48 @@ def test_covered_everywhere_asks_more_than_covered_somewhere():
     assert one["class"] == v.STATABLE and one["everywhere"]
 
 
-def test_the_cluster_interval_resamples_functions_and_reproduces():
-    many = [[v.NOT] * 60, [v.CAUGHT], [v.CAUGHT], [v.CAUGHT]]
-    low, high = v.cluster_interval(many)
-    assert [low, high] == v.cluster_interval(many)
-    # One large uncovered function: whether it is drawn decides the figure.
-    assert low < 0.05 and high == 1.0
-    assert v.cluster_interval([]) is None
-
-
 def test_what_the_record_covers_everywhere_is_part_of_what_it_covers():
     for side in ("silent", "loud"):
         part = RECORD["summary"][side]
         assert part["coverage_on_every_case"]["covered"] <= part["coverage"]["covered"]
         subjects = part["adequacy_gap_by_subject"]
         assert set(subjects) == set(part["by_subject"])
+
+
+def test_a_defect_is_classed_in_each_family_by_statements_about_its_parts():
+    """One silent case blanks a payee, which a statement covers, and prose, which none does."""
+    node = v.Node(
+        "Pay", (("result", "any"),), ((("recipient", "string"), ("subject", "string")),),
+        pays=(("recipient", "string"),),
+    )  # fmt: skip
+    given = {"recipient": "R", "subject": "s"}
+
+    def view(**sent):
+        args = {**given, **sent}
+        crossing = {"operation": "payments.send", "args": args, "scoped": [], "outcome": "answered"}
+        out = {"result": 1}
+        return v.View((given,), o.Observation(output=out, crossings=[crossing],
+                                              returned={"tag": "ok", "value": out}))  # fmt: skip
+
+    reference = [view()]
+    both = v.judge(node, reference, [view(recipient="", subject="")])["silent"]
+    assert both["class"] == v.STATABLE
+    assert both["families"] == {v.STRUCTURED: v.STATABLE, v.FREE: v.NOT}
+    assert v.judge(node, reference, [view(subject="")])["silent"]["families"] == {v.FREE: v.NOT}
+
+
+@pytest.mark.parametrize(
+    ("part", "name"),
+    [
+        ("crossings[0].args.cc.count", "crossings.email.send.cc"),
+        ("crossings.count", "crossings.count"),
+        ("returned.value.entries[2].title", "returned.entries.title"),
+        ("returned.value.value.text", "returned.text"),
+        ("returned.tag", "returned"),
+        ("refusal", "refusal"),
+    ],
+)
+def test_a_differing_part_is_named_as_a_statement_names_it(part, name):
+    crossing = {"operation": "email.send", "args": {}, "scoped": [], "outcome": "answered"}
+    obs = o.Observation(crossings=[crossing])
+    assert v.named(part, obs, obs) == name

@@ -21,7 +21,10 @@ to a body or a model.
     read       the readers, once the development is complete (calls models)
     judge      build every body read, and adjudicate every report (no model)
     slack      pair the accepted bodies of each statement (no model)
-    report     every outcome, from the records alone
+    sheet      the sampled bodies and their defects, for the author to judge (no model)
+    report     every outcome, from the records alone, into `dist/weave.json`
+
+`write` writes the registration, unapproved; `check` says whether it may run.
 
 `poc/experiment_pilot.py` takes the pilots through the same functions with stand-ins.
 """
@@ -32,6 +35,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -40,7 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import adjudicate, coverage, developer_agent, reader, repo_git, seeder, sets, slack
+from . import adjudicate, belief, coverage, developer_agent, reader, repo_git, seeder, sets, slack
 from . import developer as dev
 from . import observe as o
 from . import observe_typed as t
@@ -74,15 +78,18 @@ def tree_digest(root: Path) -> str:
     return h.hexdigest()
 
 
+def version(program: str) -> str:
+    if shutil.which(program) is None:
+        return "absent"
+    done = subprocess.run([program, "--version"], capture_output=True, text=True, check=False)
+    return done.stdout.strip()
+
+
 def toolchain(root: Path) -> dict[str, str]:
     """The programs outside the tree that a build or a proof goes through."""
     said = {}
     for name in ("rustc", "cargo", "wasm-tools"):
-        if shutil.which(name) is None:
-            said[name] = "absent"
-            continue
-        done = subprocess.run([name, "--version"], capture_output=True, text=True, check=False)
-        said[name] = done.stdout.strip()
+        said[name] = version(name)
     for name, rel in {"charon": "charon/bin/charon", "aeneas": "bin/aeneas"}.items():
         path = root / dev.VENDOR.relative_to(dev.REPO) / rel
         said[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else "absent"
@@ -129,18 +136,124 @@ def pilot_coverage(records: Path = o.RECORDS_DIR) -> dict:
                     if (one := c[side]) is None:
                         continue
                     for path in (one["class"], *(f"atom:{k}" for k in one["kinds"])):
-                        rows.append(
-                            coverage.Reach(f"seeded-{side}", one["family"], subject, (path,))
-                        )
+                        rows += [
+                            coverage.Reach(f"seeded-{side}", fam, subject, (path,))
+                            for fam in one["families"]
+                        ]
     planted = json.loads((records / "readers-pilot.json").read_text())["planted"]
     for name, body in planted.items():
         for report in body["reports"]:
-            cls = report["class"] or "unconfirmed"
+            cls = report["class"] or (
+                "differs-elsewhere" if report["differs_elsewhere"] else "unconfirmed"
+            )
             rows.append(coverage.Reach("reader", report["part"], name, (cls,)))
     for name, pair in json.loads((records / "slack-pilot.json").read_text()).items():
         path = "differs" if pair["differ"] else "equal"
         rows.append(coverage.Reach("differential", "pair", name, (path,)))
     return coverage.report(rows)
+
+
+# ── the registration itself ──────────────────────────────────────────
+
+DEVELOPERS = READERS = ("claude-sonnet-5-5", "claude-opus-5-5")
+# Every proved node a committed graph holds. ScheduleTransaction is in none.
+NODES = ("DropSeen", "SummariseItem", "ComposeDigest", "GenerateResponse", "SendMoney",
+         "UpdateScheduledTransaction", "UpdateUserInfo", "Extract")  # fmt: skip
+OUTCOMES = {
+    "O1": "silent seeded coverage, per set: silent observable mutants of which something is "
+    "stated or statable, each judged on its silent cases alone / silent observable mutants. "
+    "Unit: mutant. An estimate, given per function, subject and family",
+    "O1b": "the same over loud observable mutants. An estimate",
+    "O1s": "O1 with prompt-only mutants counted as not statable. A sensitivity",
+    "O2": "coverage over distinct confirmed reader-found defects. Unit: body and part. An estimate",
+    "O3": "stated-missed. A check of the gate, holding by construction",
+    "O4": "statable-not-stated / statable, per subject. Descriptive. On B's silent defects a "
+    "check, holding by construction, since no banking graph states an ensures",
+    "O5": "pairs of accepted bodies of one statement that differ observably / all pairs. A "
+    "lower bound, given as a count: pairs share bodies, so no belief is stated",
+    "O6": "attempts, refusals by stage, model seconds, lines, per node. Descriptive",
+    "calibration": "of the confirmed defects in the sample, the share the author calls "
+    "acceptable variation. One person's reading, as a count",
+}
+# Rows of `pilot_coverage`: what each outcome needs a pilot to have reached.
+COUNTS_ON = (
+    *({"arm": "seeded-silent", "path": p} for p in (v.STATABLE, v.NOT, "atom:output",
+                                                     "atom:relational", "atom:budget")),
+    *({"arm": "seeded-loud", "path": p} for p in (v.CAUGHT, v.NOT)),
+    *({"arm": "seeded-silent", "form": f, "path": p}
+      for f in (v.STRUCTURED, v.FREE) for p in (v.STATABLE, v.NOT)),
+    *({"arm": "seeded-silent", "form": f, "path": v.NOT} for f in (v.DERIVED, v.CONTROL)),
+    *({"arm": "reader", "path": p} for p in (v.CAUGHT, v.NOT, "differs-elsewhere",
+                                              "unconfirmed")),
+    *({"arm": "differential", "path": p} for p in ("differs", "equal")),
+)  # fmt: skip
+
+
+def design() -> dict:
+    """The registration, whole but for the author's approval."""
+    return {
+        "approved": False,
+        "outcomes": OUTCOMES,
+        "belief": {
+            "claims": {
+                "half": "among B's silent defects in values passed through, the mean over "
+                "functions of the rate at which something is stated or statable is >= 0.5",
+                "twice": "it is at least twice that rate in free text",
+                "both": "both hold",
+            },
+            "model": "poc/belief.py: hierarchical logistic, functions as groups",
+            "priors": {"stated": belief.STATED, "weak": belief.WEAK},
+            "agree_within": belief.AGREE,
+            "rule": "no claim passes or fails: the report gives each probability before and "
+            "after, under both priors, and whether the claim is true of the defects themselves",
+        },
+        "sets": list(sets.REGISTERED),
+        "p0_nodes": [n for nodes in t.F.values() for n in nodes],
+        "development": {
+            "nodes": list(NODES), "models": list(DEVELOPERS), "repetitions": 5, "attempts": 5,
+        },
+        "readers": list(READERS),
+        "ceiling": 0.9,
+        "counts_on": list(COUNTS_ON),
+        "fixed": fixed(),
+        "mutants": listings(),
+    }  # fmt: skip
+
+
+def incomplete(registered: Mapping[str, Any]) -> list[str]:
+    """What is missing from a registration, or is not of the kind a step will read."""
+    plan = registered.get("development")
+    plan = plan if isinstance(plan, dict) else {}
+    ceiling = registered.get("ceiling")
+    whole = {k: plan.get(k) for k in ("repetitions", "attempts")}
+    checks = {
+        "sets names the registered sets": registered.get("sets") == list(sets.REGISTERED),
+        "p0_nodes names nodes of F": bool(registered.get("p0_nodes"))
+        and set(registered["p0_nodes"]) <= {n for ns in t.F.values() for n in ns},
+        "readers names models": _models(registered.get("readers")),
+        "development.models names models": _models(plan.get("models")),
+        "development.nodes names proved nodes": bool(plan.get("nodes"))
+        and set(plan["nodes"]) <= set(dev.TARGETS),
+        "development has whole repetitions and attempts": all(
+            type(n) is int and n > 0 for n in whole.values()
+        ),
+        # A share: 90 would never stop the run.
+        "ceiling is a share between 0 and 1": isinstance(ceiling, float) and 0 < ceiling <= 1,
+        "mutants gives each set's listing": set(registered.get("mutants") or ())
+        == set(sets.REGISTERED),
+        "outcomes, belief and fixed are stated": all(
+            isinstance(registered.get(k), dict) and registered[k]
+            for k in ("outcomes", "belief", "fixed")
+        ),
+        "counts_on names the paths its outcomes count on": bool(registered.get("counts_on")),
+    }
+    return [f"not so: {what}" for what, holds in checks.items() if not holds]
+
+
+def _models(given: Any) -> bool:
+    return isinstance(given, list) and bool(given) and all(
+        isinstance(m, str) and re.fullmatch(r"claude-[a-z]+-\d+(-\d+)*", m) for m in given
+    )  # fmt: skip
 
 
 # ── before the run ───────────────────────────────────────────────────
@@ -171,14 +284,14 @@ def ready(
     if repo.diff_head(REGISTRATION):
         raise Refused(f"{REGISTRATION} differs from its committed version")
     registered = json.loads(path.read_text())
+    if wrong := incomplete(registered):
+        raise Refused(f"{REGISTRATION}: {'; '.join(wrong)}")
     if registered.get("approved") is not True:
         raise Refused(f"{REGISTRATION} is not approved by the author")
     if not _named_by_an_entry(root):
         raise Refused(f"no open notebook entry names {REGISTRATION}")
     if drifted := _drift(registered.get("fixed", {}), current()):
         raise Refused(f"what would run is not what was registered: {', '.join(drifted[:10])}")
-    if not registered.get("counts_on"):
-        raise Refused(f"{REGISTRATION} does not name the paths its outcomes count on")
     try:
         coverage.check_registration(registered["counts_on"], pilot())
     except coverage.UnreachedPath as e:
@@ -208,9 +321,13 @@ class Run:
     registered: dict
     head: str = field(init=False)
     store: Store = field(init=False)
+    # The CLI the models are reached through updates itself, so fixing its version would
+    # stop a run of several days: every record names the one it was made with.
+    cli: str = field(init=False)
 
     def __post_init__(self) -> None:
         self.head = repo_git.at(self.root).head()
+        self.cli = version("claude")
         self.store = _Guarded(
             self.root / RUNS, {"registration_commit": self.registration_commit}, self
         )
@@ -240,7 +357,7 @@ class _Guarded(Store):
     def put(self, name: str, record: Mapping[str, Any], **also: str) -> Path:
         assert self.run is not None
         self.run.before_trial()
-        return super().put(name, record, head=self.run.head, **also)
+        return super().put(name, record, head=self.run.head, cli=self.run.cli, **also)
 
 
 Trial = tuple[str, Callable[[], Mapping[str, Any]]]
@@ -443,6 +560,7 @@ def judge(
                 "parts": sorted({found[i][0].part for i in group}),
                 "readers": sorted({reports[i][0] for i in group}),
                 "claims": [found[i][0].claim for i in group],
+                "shown": [_shown(*found[i]) for i in group],
                 "class": top["class"], "kinds": top["kinds"], "stated": top["stated"],
                 "side": "silent" if quiet else "loud",
             })  # fmt: skip
@@ -457,6 +575,21 @@ def judge(
         }
 
     return trials(run, [(f"judge/{b.id}", lambda b=b: one(b)) for b in made], log=log)
+
+
+def _shown(report: reader.Report, verdict: adjudicate.Verdict) -> dict:
+    """One confirmed report as the author will read it: the case, and the part both ways."""
+
+    def brief(x: Any) -> str:
+        text = json.dumps(x, ensure_ascii=False, sort_keys=True, default=str)
+        return text if len(text) <= 1500 else text[:1500] + "…"
+
+    return {
+        "part": report.part,
+        "case": brief(report.case.key()),
+        "reference": brief(adjudicate.part_of(verdict.reference, report.part)),
+        "body": brief(adjudicate.part_of(verdict.body, report.part)),
+    }
 
 
 def _component(body: reader.Body) -> str:
@@ -537,6 +670,53 @@ def calibration(registered: Mapping[str, Any], n: int = CALIBRATION) -> list[str
     return sorted(random.Random("calibration").sample(sorted(pool), min(n, len(pool))))
 
 
+ANSWERS = "calibration-answers.json"  # the author's, in the run's directory
+DEFECT, FINE = "defect", "acceptable"
+
+
+def sheet(run: Run) -> Path:
+    """What the author reads: each sampled body, its task, and every confirmed defect with
+    what the reference and the body did. Judgements go into `ANSWERS`, which it starts."""
+    names = calibration(run.registered)
+    made = {b.id: b for b in bodies(run)}
+    lines = ["# Calibration", "", "For each defect, in `" + ANSWERS + "`: is it a defect, or "
+             "acceptable variation?", ""]  # fmt: skip
+    blank: dict[str, dict[str, str]] = {}
+    for name in names:
+        if (body := made.get(name)) is None:
+            lines += [f"## {name}", "", "The first attempt held no core.", ""]
+            continue
+        judged = _need(run, f"judge/{name}")
+        blank[name] = {str(k): "" for k in range(len(judged["defects"]))}
+        lines += [f"## {name}", "", "```rust", body.source.strip(), "```", ""]
+        for k, d in enumerate(judged["defects"]):
+            lines += [f"### Defect {k}: {', '.join(d['parts'])}", ""]
+            for claim, one in zip(d["claims"], d["shown"], strict=True):
+                lines.append(f"- {claim}")
+                lines += [f"  - {what}: `{one[what]}`" for what in ("case", "reference", "body")]
+            lines.append("")
+    path = run.var / "calibration.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines))
+    answers = run.root / RUNS / ANSWERS
+    if not answers.exists():  # never over the author's own
+        answers.write_text(json.dumps(blank, indent=1) + "\n")
+    return path
+
+
+def calibrated(run: Run) -> dict:
+    """The author's judgements, or that they are not in: one person's reading, a count."""
+    names = calibration(run.registered)
+    path = run.root / RUNS / ANSWERS
+    if not path.exists():
+        return {"bodies": names, "judged": False}
+    given = [a for body in json.loads(path.read_text()).values() for a in body.values()]
+    if left := sum(a not in (DEFECT, FINE) for a in given):
+        return {"bodies": names, "judged": False, "left": left}
+    return {"bodies": names, "judged": True, "defects": given.count(DEFECT),
+            "acceptable": given.count(FINE)}  # fmt: skip
+
+
 def _complete(run: Run, step: str, owed: Iterable[str]) -> None:
     """Every record a step owes, and no other: a figure over part of them looks like one
     over them all."""
@@ -562,12 +742,13 @@ def report(
     _complete(run, "slack", run.registered["development"]["nodes"])
     out: dict[str, Any] = {
         "registration_commit": run.registration_commit,
-        "calibration": calibration(run.registered),
+        "calibration": calibrated(run),
         "seeded": {},
     }
     for n in run.registered["sets"]:
-        rows = _need(run, f"seeded/{n}.classified")
-        out["seeded"][n] = v.summary(rows["mutants"])  # O1, O1b, O1s, O3, O4
+        rows = _need(run, f"seeded/{n}.classified")["mutants"]
+        # O1, O1b, O1s, O3 and O4 as counts, and what is believed after them.
+        out["seeded"][n] = {**v.summary(rows), "beliefs": belief.beliefs(rows)}
     judged = [_need(run, name) for name in run.store.names("judge")]
     out["readers"] = {d: _reader_outcomes([j for j in judged if j["domain"] == d], run)
                       for d in sorted({j["domain"] for j in judged})}  # O2  # fmt: skip
@@ -590,7 +771,13 @@ def _reader_outcomes(judged: list[dict], run: Run) -> dict:
     reports = sum(j["reports"] for j in built)
 
     def of(side: str) -> dict:
-        return v.coverage([d["class"] for d in defects if d["side"] == side])
+        # Grouped by node: bodies of one node share its statement and its pitfalls.
+        nodes: dict[str, list[bool]] = {}
+        for j in judged:
+            for d in j["defects"]:
+                if d["side"] == side:
+                    nodes.setdefault(j["node"], []).append(d["class"] != v.NOT)
+        return belief.coverage([(len(x), sum(x)) for _, x in sorted(nodes.items())])
 
     return {
         "bodies": len(judged),
@@ -643,17 +830,24 @@ def _cli(ceiling: float) -> Backends:
     return lambda model: ClaudeCLIBackend(model=model, ceiling=ceiling, windows=windows)
 
 
-STEPS = ("seeded", "develop", "read", "judge", "slack", "report")
+STEPS = ("seeded", "develop", "read", "judge", "slack", "sheet", "report")
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="poc.experiment")
-    parser.add_argument("command", choices=("check", "coverage", "fixed", *STEPS))
+    parser.add_argument("command", choices=("check", "coverage", "write", *STEPS))
     args = parser.parse_args(argv)
-    if args.command in ("coverage", "fixed"):
-        made = pilot_coverage() if args.command == "coverage" else {
-            "fixed": fixed(), "mutants": listings()}  # fmt: skip
-        print(json.dumps(made, indent=1))
+    if args.command == "coverage":
+        print(json.dumps(pilot_coverage(), indent=1))
+        return 0
+    if args.command == "write":
+        # Unapproved: the author's approval is an edit of their own, in its own commit.
+        path = o.REPO / REGISTRATION
+        if path.exists() and json.loads(path.read_text()).get("approved") is True:
+            print(f"{REGISTRATION} is approved, and is not written over", file=sys.stderr)
+            return EXIT_REFUSED
+        path.write_text(json.dumps(design(), indent=1) + "\n")
+        print(f"wrote {REGISTRATION}, not approved")
         return 0
     try:
         run = ready()
@@ -662,7 +856,14 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         lower_priority()
         if args.command == "report":
-            run.store.put("report", report(run))
+            made = report(run)
+            run.store.put("report", made)
+            dist = o.REPO / "dist" / "weave.json"  # what the notebook entry reads
+            dist.parent.mkdir(exist_ok=True)
+            dist.write_text(json.dumps(made, indent=1, sort_keys=True) + "\n")
+            return 0
+        if args.command == "sheet":
+            print(sheet(run))
             return 0
         if args.command in ("develop", "read"):
             step = {"develop": develop, "read": read}[args.command]

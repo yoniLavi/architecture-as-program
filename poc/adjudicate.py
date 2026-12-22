@@ -23,7 +23,6 @@ other's witness. Two causes that always show together are merged by this, a stat
 from __future__ import annotations
 
 import dataclasses
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,30 +87,7 @@ def baseline(cases: Sequence[Any], reference: Path, body: Path) -> dict:
     return {"cases": len(cases), "differ": on, "share": round(on / len(cases), 3)}
 
 
-def concerns(kind: str, source: str, part: str) -> bool:
-    """Whether a statement is about the part a report names."""
-    root, _, rest = part.partition(".")
-    if kind == "scope":
-        return root in ("refusal", "crossings")
-    if kind == "budget":
-        op = source.removeprefix("calls(").split(")")[0]
-        if op == "model":
-            return root == "model_calls"
-        return part == "crossings.count" or rest == op
-    # The first path a statement names, whether bare or inside `len(...)`, `present(...)`.
-    first = re.sub(r"^(?:len|present)\(\s*", "", source).split()[0].rstrip(")")
-    if first.startswith("sent"):  # relational, or provenance, over a payment
-        field = first.removeprefix("sent.")
-        return root == "crossings" and (rest in _PAY or rest.rsplit(".", 1)[-1] == field)
-    if root != "returned":
-        return False
-    mine = first.removeprefix("out").removeprefix(".") if kind == "relational" else first
-    # An atom about a field is about everything it holds, and about the whole it is in.
-    return not rest or not mine or f"{mine}.".startswith(f"{rest}.") or f"{rest}.".startswith(
-        f"{mine}.")  # fmt: skip
-
-
-_PAY = v.PAYMENT_OPS
+concerns = v.concerns
 
 
 def classify(node: v.Node, reference: Sequence[v.View], report: Report, verdict: Verdict) -> dict:

@@ -11,7 +11,7 @@ pytest.importorskip("wasmtime")
 
 from poc import experiment as e
 from poc import observe as o
-from poc import reader
+from poc import reader, sets
 from poc.experiment_pilot import ZOO
 from poc.records import RecordRefused
 from tests.gitrepo import commit_all, scratch_repo
@@ -21,7 +21,17 @@ GOOD = {
     "approved": True,
     "fixed": {"seed": 0, "modules_sha256": {"poc/x.py": "a"}},
     "counts_on": [{"path": "stated-caught", "arm": "seeded-silent"}],
-}
+    "outcomes": {"O1": "x"},
+    "belief": {"claims": {}},
+    "sets": ["B", "F1", "F2"],
+    "p0_nodes": ["DropSeen"],
+    "readers": ["claude-sonnet-5-5"],
+    "development": {
+        "nodes": ["DropSeen"], "models": ["claude-opus-5-5"], "repetitions": 1, "attempts": 1,
+    },
+    "ceiling": 0.9,
+    "mutants": {"B": "x", "F1": "x", "F2": "x"},
+}  # fmt: skip
 
 
 @pytest.fixture
@@ -109,6 +119,34 @@ def test_one_that_counts_on_an_unreached_path_is_refused(repo):
         _register(repo, counts_on=[want])
         with pytest.raises(e.Refused, match="never reached"):
             _ready(repo)
+
+
+@pytest.mark.parametrize(
+    ("changes", "said"),
+    [
+        ({"ceiling": 90}, "ceiling is a share"),  # it would never stop the run
+        ({"ceiling": 1.5}, "ceiling is a share"),
+        ({"readers": ["sonnet"]}, "readers names models"),
+        ({"readers": None}, "readers names models"),
+        ({"development": None}, "development"),
+        ({"development": {**GOOD["development"], "attempts": 0}}, "whole repetitions"),
+        ({"development": {**GOOD["development"], "nodes": ["Nope"]}}, "proved nodes"),
+        ({"sets": ["B"]}, "registered sets"),
+        ({"mutants": {"B": "x"}}, "each set's listing"),
+        ({"outcomes": {}}, "outcomes, belief and fixed"),
+    ],
+)
+def test_an_incomplete_registration_is_refused_before_anything_runs(repo, changes, said):
+    _register(repo, **changes)
+    with pytest.raises(e.Refused, match=said):
+        _ready(repo)
+
+
+def test_a_changed_tool_is_refused(repo):
+    then = {"toolchain": {"rustc": "1.98.1"}}
+    _register(repo, fixed=then)
+    with pytest.raises(e.Refused, match=r"toolchain\.rustc"):
+        _ready(repo, fixed={"toolchain": {"rustc": "1.99.0"}})
 
 
 # ── during the run ───────────────────────────────────────────────────
@@ -244,6 +282,27 @@ def test_a_defect_is_classed_on_its_silent_witnesses_alone(repo, monkeypatch):
     assert defect["readers"] == ["m"] and len(defect["claims"]) == 2
 
 
+def test_the_author_s_judgements_are_asked_for_kept_and_counted(repo, monkeypatch):
+    run = e.Run(repo, "c", PLAN)
+    body = reader.library_body("lib_send_email", "// the body", "a")
+    shown = {"part": "p", "case": "the case", "reference": "1", "body": "2"}
+    run.store.put("judge/a", {"defects": [
+        {"parts": ["p"], "claims": ["it is wrong"], "shown": [shown]}] * 2})  # fmt: skip
+    monkeypatch.setattr(e, "calibration", lambda registered: ["a", "b"])
+    monkeypatch.setattr(e, "bodies", lambda run: [body])
+    assert e.calibrated(run) == {"bodies": ["a", "b"], "judged": False}
+    text = e.sheet(run).read_text()
+    assert "// the body" in text and "it is wrong" in text and "`the case`" in text
+    assert "first attempt held no core" in text  # b's
+    answers = repo / e.RUNS / e.ANSWERS
+    assert json.loads(answers.read_text()) == {"a": {"0": "", "1": ""}}
+    assert e.calibrated(run)["left"] == 2
+    answers.write_text(json.dumps({"a": {"0": e.DEFECT, "1": e.FINE}}))
+    e.sheet(run)  # again: never over the author's own
+    made = e.calibrated(run)
+    assert (made["judged"], made["defects"], made["acceptable"]) == (True, 1, 1)
+
+
 def test_the_calibration_sample_is_known_before_a_body_is_written():
     plan = {
         "p0_nodes": ["DropSeen"],
@@ -260,6 +319,7 @@ def test_the_calibration_sample_is_known_before_a_body_is_written():
 def test_the_toolchain_is_named_and_an_absent_tool_is_said_to_be():
     said = e.toolchain(o.REPO)
     assert set(said) == {"rustc", "cargo", "wasm-tools", "charon", "aeneas"}
+    assert e.version("no-such-program") == "absent"
     assert all(said.values())
     assert e.toolchain(Path("/nowhere"))["charon"] == "absent"
 
@@ -284,7 +344,7 @@ def test_the_pilot_reached_what_the_outcomes_rest_on():
 
 def test_one_that_names_no_path_it_counts_on_is_refused(repo):
     _register(repo, counts_on=[])
-    with pytest.raises(e.Refused, match="does not name the paths"):
+    with pytest.raises(e.Refused, match="names the paths its outcomes count on"):
         _ready(repo)
 
 
@@ -337,6 +397,17 @@ def test_no_malformed_reply_raises_or_makes_a_report(k):
     ):
         made, _ = reader.parse(ZOO[k], body)
         assert made == []
+
+
+def test_what_is_written_is_complete_unapproved_and_counts_on_what_was_reached(monkeypatch):
+    from poc import coverage
+
+    # The mutant listings need the pinned tool, which CI does not have.
+    monkeypatch.setattr(e, "listings", lambda: dict.fromkeys(sets.REGISTERED, "x"))
+    made = json.loads(json.dumps(e.design()))
+    assert e.incomplete(made) == [] and made["approved"] is False
+    coverage.check_registration(made["counts_on"], e.pilot_coverage())
+    assert set(made["outcomes"]) >= {"O1", "O1b", "O1s", "O2", "O3", "O4", "O5", "O6"}
 
 
 def test_nothing_is_ready_before_the_registration_is_written():

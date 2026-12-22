@@ -163,3 +163,12 @@ def test_the_tool_lists_the_recorded_mutants():
 def test_the_makefile_installs_the_pinned_version():
     makefile = (REPO / "Makefile").read_text()
     assert f"SEEDER_VERSION := {seeder.VERSION}\n" in makefile
+
+
+def test_a_build_that_does_not_finish_is_a_fault_and_not_a_mutant_s(tmp_path, monkeypatch):
+    def slow(cmd, **kw):
+        raise seeder.subprocess.TimeoutExpired(cmd, 1)
+
+    monkeypatch.setattr(seeder.subprocess, "run", slow)
+    with pytest.raises(seeder.SeederFault, match="did not finish"):
+        seeder.build(tmp_path, ["lib_send_email"], tmp_path / "t", tmp_path / "o")

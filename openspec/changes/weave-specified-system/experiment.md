@@ -273,7 +273,13 @@ the claim's actual edge, with the same mutants on both sides, which the earlier 
 writer-versus-reader contrast did not have: it compared forwarding code against parsing
 code.
 
-**Coverage's registered threshold (D6 (iv)).** The seeded corpus is a fixed census of
+**Bayesian throughout** *(the author, 22 December 2026)*. This replaces the threshold
+described next, and every Wilson or cluster interval named in this document. The prediction
+is an initial prior on the contrast between values passed through and free text; the run
+updates it, and nothing passes or fails. The model and priors are `poc/belief.py`'s, argued
+in `registration-draft.md`.
+
+**Coverage's registered threshold (D6 (iv)), superseded.** The seeded corpus is a fixed census of
 mutants, not a sample, so a significance test over mutants would claim a population it
 does not have.
 - **The registered prediction is a threshold:** B's O1, with `gate-refused` excluded,
