@@ -1822,14 +1822,43 @@ pilot set P, model-free, before 8.1.
     so a second defect in the same body does not lend it a class.
   - **For 8.1**: O2 counts confirmed *reports*. Two readers may report one defect, so the
     registration must fix the unit (a report, or a distinct body and part).
-- [ ] 8.0f The differential runner over pairs of run-produced proved bodies. Verify: the
+- [x] 8.0f The differential runner over pairs of run-produced proved bodies. Verify: the
   `one_line_spec` pair differs and the `DropSeen` pair does not.
+  - **Built 23 December 2026** (`poc/slack.py`, `tests/test_slack.py`, `make slack-pilot`;
+    record `poc/seeds/slack-pilot.json`). No model was called. The loose pair differs on
+    63 of 64 cases; the exact pair, `DropSeen` as shipped and rewritten by hand, on none
+    of 72. One accepted body gives no slack figure, rather than 0.
+  - **The loose pair is built on the pilot's fixture, not on `SummariseItem`.** The body
+    returning an empty summary is a `cargo-mutants` mutant of that F subject, so running
+    it would compute a registered outcome early. Both bodies satisfy S3's `one_line_spec`,
+    checked on what they return in every case.
 - [ ] 8.0g Run guards: committed, unedited registration; tree equal to `HEAD` before
   every trial; no edit to `poc/`, `scripts/` or `caps.wit` during a run; a harness fault
   stops the run; every record's outcomes pass `poc.outcomes.check_record` (1.2); a
   registration counting on a path the pilot's coverage report shows unreached is refused
   (`poc.coverage.check_registration`, 1.5).
   Verify: each guard refuses its planted violation.
+  - **Built 23 December 2026** (`poc/experiment.py`, `tests/test_experiment.py`, `make
+    experiment-check`, which refuses until 8.1). Each guard refuses its planted violation,
+    in a scratch repository through pygit2.
+    - Beyond the task's list: the registration must be approved, and named by an open
+      notebook entry; what it fixes (cases, bounds, prompts, 16 modules) must hash as
+      registered, so a change committed after approval is refused too; and `HEAD` may not
+      move during a run. An edit made while a trial runs voids that trial.
+    - The coverage report takes the pilot's arm, field family, subject and class.
+      `poc.coverage.check_registration` can now name a family as well.
+  - **For 8.1, from the pilot's coverage**: no seeded mutant's first difference on P is
+    "derived from content", so no outcome may count on that family. `statable-not-stated`
+    is thin: 2 of 96 mutant-and-subject pairs.
+- [ ] 8.0h The developer agent (added 23 December 2026, found missing: 7.1 built the gate a
+  submission goes through, and nothing that asks a model for one). It sends
+  `developer.brief_text`, parses the reply into a core and a proof, keeps the first
+  attempt before any gate feedback (B's bodies), feeds refusals back up to a registered
+  number of attempts (O5, O6), and records model seconds, the brief's hash and each
+  verdict. A core is rebuilt into a component for the readers and the differential runner.
+  Verify: with stand-ins, a refusal reaches the next attempt as the gate's reason; a
+  malformed reply is classified and not gated; a run resumes; no command calls a model
+  without a ready registration.
 - [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
   pre-registration steps, and put its registration to the author. Its registration file
   is named by a notebook entry opened at the same time (`lab-notebook`): the

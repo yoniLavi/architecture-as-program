@@ -164,13 +164,14 @@ class UnreachedPath(ValueError):
 def check_registration(counts_on: Iterable[Mapping[str, str]], rep: Mapping) -> None:
     """Refuse a registration counting on any (arm, path) the report shows unreached.
     Each entry of `counts_on` names a `path` (families joined by `+`, as the report
-    writes them) and optionally an `arm`."""
+    writes them) and optionally an `arm` and a `form`."""
     rows = rep["rows"]
     missing = []
     for want in counts_on:
         hit = any(
             k.split(" | ")[-1] == want["path"]
             and ("arm" not in want or k.split(" | ")[0] == want["arm"])
+            and ("form" not in want or k.split(" | ")[1] == want["form"])
             for k in rows
         )
         if not hit:

@@ -161,7 +161,7 @@ def test_a_reply_from_another_model_stops_the_run(tmp_path):
 def test_the_guard_runs_before_every_call_and_a_refused_reply_is_still_a_record(tmp_path):
     seen = []
     r.run(_bodies(2), {"m": Scripted("no", _reply())}, tmp_path, before=lambda: seen.append(1))
-    assert len(seen) == 2
+    assert len(seen) == 4  # before each call, and before each record
     record = json.loads((tmp_path / "b0.m.json").read_text())
     assert record["reports"] == 0 and record["refused"][0]["reason"] == r.NOT_JSON
 

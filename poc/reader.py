@@ -511,8 +511,8 @@ def run(
     log=sys.stderr,
 ) -> tuple[int, Tally]:
     """Every body under every reader, one call each. `before` is the run guard, called
-    ahead of every trial. Returns the exit code: 0, 75 at the usage ceiling, or 1 with
-    calls left to make again."""
+    ahead of every trial and again before its record is written. Returns the exit code: 0,
+    75 at the usage ceiling, or 1 with calls left to make again."""
     todo: Sequence[tuple[Body, str]] = [(b, m) for b in bodies for m in readers]
     tally = Tally()
     for k, (body, model) in enumerate(todo, 1):
@@ -532,6 +532,7 @@ def run(
             tally.failed.append(body.id)
             print(f"{body.id}: the call failed, nothing recorded: {e}", file=log)
             continue
+        before()  # an edit made during the call voids it
         usage = (getattr(backend, "usage", None) or [{}])[-1]
         if usage.get("model", model) != model:
             raise o.HarnessFault(f"{body.id}: {usage['model']} answered, not {model}")
