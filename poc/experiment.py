@@ -875,4 +875,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # Through the module by its own name. Run as `__main__`, this file is a second copy
+    # of it, and `poc/sets.py` did not know that copy's `Run` for a registered one.
+    from poc.experiment import main as command
+
+    raise SystemExit(command())

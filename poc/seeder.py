@@ -35,11 +35,11 @@ lowest priority with two cargo jobs (the author, 20 December 2026).
 from __future__ import annotations
 
 import argparse
-import difflib
 import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -135,22 +135,29 @@ def _offset(text: str, line: int, column: int) -> int:
 
 def apply(source: str, m: Mutant) -> str:
     """The source with the mutant applied as the tool applies it, checked against the
-    tool's own diff: the removed and added lines must agree."""
+    tool's own diff: its hunks, applied to the source, must give the same lines."""
     a, b = _offset(source, *m.start), _offset(source, *m.end)
     mutated = source[:a] + m.replacement + MARK + source[b:]
-    ours = _changed(difflib.unified_diff(source.splitlines(), mutated.splitlines(), lineterm=""))
-    theirs = _changed(m.diff.splitlines())
-    if ours != theirs:
+    if _patched(source.splitlines(), m.diff) != mutated.splitlines():
         raise SeederFault(f"mutant {m.id} applied unlike the tool's diff: {m.name}")
     return mutated
 
 
-def _changed(lines) -> list[str]:
-    return [
-        x
-        for x in lines
-        if x and x[0] in "+-" and not x.startswith("+++") and not x.startswith("---")
-    ]
+def _patched(lines: list[str], diff: str) -> list[str] | None:
+    """`lines` with a unified diff applied exactly, or None where it does not fit. Not a
+    second diff to compare with the first: two right diffs of one edit can differ, and
+    `difflib` takes a common line for noise in a file of 200 lines or more, which stopped
+    the first registered run at `lib_common`."""
+    out, at = [], 0
+    for hunk in re.split(r"^(?=@@ )", diff, flags=re.M)[1:]:
+        head, *body = hunk.splitlines()
+        start = int(re.match(r"@@ -(\d+)", head)[1]) - 1  # type: ignore[index]
+        before = [x[1:] for x in body if x[:1] in (" ", "-", "")]
+        if start < at or lines[start : start + len(before)] != before:
+            return None
+        out += lines[at:start] + [x[1:] for x in body if x[:1] in (" ", "+", "")]
+        at = start + len(before)
+    return out + lines[at:]
 
 
 # ── building ─────────────────────────────────────────────────────────

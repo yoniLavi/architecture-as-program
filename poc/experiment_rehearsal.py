@@ -1,0 +1,189 @@
+"""The registered run rehearsed on its own sets, with nothing to find (weave 8.1).
+
+The first registered run stopped twice at faults no pilot could show: the pilots were
+started from another file, and no pilot crate is as long as `lib_common`. So this takes
+**B, F1 and F2 themselves** through every step of `poc/experiment.py`, with the reference
+in place of everything that could differ from it:
+
+- every mutant is an edit that changes no behaviour (a comment), relabelled `built` so
+  that the observing and the classifying run too; and every real mutant's edit is applied
+  as text, and built by nothing;
+- every developer answers with the shipped core and proof, under a stand-in gate;
+- every reader sends one well-formed witness for each body it is shown;
+- each body is a shipped core, built through its node's real shell. Paper 3's bodies are
+  read, and one a node is built, but none is run.
+
+So a reference is only ever compared with itself, and no outcome is computed. The one
+thing this can find is a fault, or a shell that does not behave as the component it stands
+for, which would put a difference into every agent-written body.
+
+By hand (`make experiment-rehearsal`), before a registration is approved. No model is
+called. Prints what differed, and exits 1 if anything did.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import shutil
+import sys
+from enum import Enum
+from typing import Any
+
+from . import developer as dev
+from . import experiment as e
+from . import observe as o
+from . import observe_typed as t
+from . import reader, seeder, sets
+from .developer_standins import shipped
+from .experiment_pilot import PilotRun, _Turns
+from .polite import lower_priority
+from .records import Store
+from .values import Untrusted
+
+ROOT = o.REPO / "var" / "experiment-rehearsal"
+
+
+def comment(unit: str) -> seeder.Mutant:
+    """An edit of a unit's first line that adds the tool's mark and nothing else."""
+    rel = f"{unit}/src/lib.rs"
+    lines = (seeder.RUST / rel).read_text().splitlines()
+    end = len(lines[0]) + 1
+    diff = f"--- a\n+++ b\n@@ -1,1 +1,1 @@\n-{lines[0]}\n+{lines[0]}{seeder.MARK}\n"
+    return seeder.Mutant(f"none-{unit}", unit, rel, "none", "None", f"{unit}: nothing changed",
+                         (1, end), (1, end), "", diff)  # fmt: skip
+
+
+def _json(value: Any) -> Any:
+    """A typed value as a reader would write it."""
+    if isinstance(value, Untrusted):
+        return _json(value.value)
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, tuple):
+        return [_json(x) for x in value]
+    if dataclasses.is_dataclass(value):
+        return {f.name: _json(getattr(value, f.name)) for f in dataclasses.fields(value)}
+    return value
+
+
+def witness(body: reader.Body) -> str:
+    """One report that parses, on a case of the body's own."""
+    label, site = next(iter(body.labels.items()))
+    fields = reader.host_fields(body, site)
+    host: dict[str, Any] = {}
+    if site is None:
+        case = t.cases(body.node)[0]
+        given = [_json(a) for a in case.args]
+    else:
+        case = next(c for c in o.cases("B") if c.site == site and c.typed)
+        given = [json.loads(x) for x in case.inputs]
+        if "collection" in fields:
+            host["collection"] = json.loads(case.collection)
+    if "replies" in fields:
+        host["replies"] = ["ok"]
+    seen = {"node": label, "input": given, "host": host}
+    return json.dumps({"defects": [{"claim": "none", "part": "returned", "witness": seen}]})
+
+
+def rehearse(log=sys.stderr) -> list[str]:
+    lower_priority()
+    wrong: list[str] = []
+    if ROOT.exists():
+        shutil.rmtree(ROOT)
+
+    # Every real edit, as text.
+    real = {n: [m for u in sets.SETS[n].units() for m in seeder.list_unit(u)]
+            for n in sets.REGISTERED}  # fmt: skip
+    for m in (m for ms in real.values() for m in ms):
+        seeder.apply((seeder.RUST / m.file).read_text(), m)
+    print(f"{sum(map(len, real.values()))} edits applied as text", file=log, flush=True)
+
+    plan = {
+        "sets": list(sets.REGISTERED),
+        "readers": list(e.READERS),
+        "p0_nodes": [],
+        "development": {"nodes": list(e.NODES), "models": list(e.DEVELOPERS), "repetitions": 1,
+                        "attempts": 1},
+        "mutants": {n: seeder.listing_digest([comment(u) for u in sets.SETS[n].units()])
+                    for n in sets.REGISTERED},
+    }  # fmt: skip
+    run = PilotRun(o.REPO, "rehearsal", plan)
+    run.root = ROOT
+    run.store = Store(ROOT / e.RUNS, {"registration_commit": "rehearsal"})
+
+    listed, seeded = seeder.list_unit, seeder.seed
+
+    def built(*args: Any, **kw: Any) -> dict:
+        record = seeded(*args, **kw)
+        for m in record["mutants"]:
+            if m["class"] != "not-in-any-subject":
+                wrong.append(f"{m['unit']}: a comment changed its component ({m['class']})")
+            m["class"] = "built"
+            m["per_caller"] = dict.fromkeys(m["builds"], "built")
+        return record
+
+    seeder.list_unit = lambda unit, rust=seeder.RUST: [comment(unit)]
+    seeder.seed = built
+    try:
+        wrong += _step("seeded", e.seeded(run, log=log))
+    finally:
+        seeder.list_unit, seeder.seed = listed, seeded
+    for n in sets.REGISTERED:
+        for m in (run.store.get(f"seeded/{n}.classified") or {}).get("mutants", ()):
+            if m["class"] != "equivalent-on-I":
+                wrong.append(f"{n} {m['unit']}: the reference is {m['class']} against itself")
+
+    yes = dev.Verdict(True, "accepted", "", 0.0)
+
+    def developer(node: str) -> str:
+        good = shipped(dev.TARGETS[node])
+        return f"```rust\n{good.core.strip()}\n```\n\n```lean\n{good.proof.strip()}\n```\n"
+
+    answers = iter([developer(n) for n in e.NODES for _ in e.DEVELOPERS])
+    wrong += _step("develop", e.develop(run, lambda m: _Turns(m, next(answers)), log=log,
+                                        gate=lambda *a, **k: yes))  # fmt: skip
+    made = e.bodies(run)
+    replies = iter([witness(b) for b in made for _ in e.READERS])
+    wrong += _step("read", e.read(run, lambda m: _Turns(m, next(replies)), log=log))
+    wrong += _step("judge", e.judge(run, log=log))
+    for body in made:
+        j = run.store.get(f"judge/{body.id}") or {}
+        if not j.get("built"):
+            wrong.append(f"{body.id}: a shipped core has no component: {j.get('why')}")
+        elif j["refused"] != {m: [] for m in e.READERS} or j["reports"] != len(e.READERS):
+            wrong.append(f"{body.id}: a good witness was refused: {j['refused']}")
+        elif j["confirmed"] or j["baseline"]["differ"]:
+            on = f"{j['baseline']['differ']} of {j['baseline']['cases']} cases"
+            wrong.append(f"{body.id}: its shell differs from the shipped component on {on}")
+    wrong += _step("slack", e.slacken(run, log=log))
+    e.sheet(run)
+    e.report(run)
+
+    # Paper 3's bodies: every prompt and one good witness each, and one built a node.
+    for node in (n for ns in t.F.values() for n in ns):
+        found, _ = reader.p0_bodies(node)
+        for body in found:
+            reader.prompt(body)
+            good, bad = reader.parse(witness(body), body)
+            if bad or len(good) != 1:
+                wrong.append(f"{body.id}: a good witness was refused: {bad}")
+        path, why = e.build_body(run, found[0])
+        print(f"P0 {node}: {'built' if path else why}", file=log, flush=True)
+        if path is None:
+            wrong.append(f"{found[0].id}: built when written, and now {why}")
+    return wrong
+
+
+def _step(name: str, code: int) -> list[str]:
+    return [f"{name} ended with {code}"] if code else []
+
+
+def main() -> int:
+    wrong = rehearse()
+    print("\n".join(wrong) or "nothing differed, and nothing stopped")
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

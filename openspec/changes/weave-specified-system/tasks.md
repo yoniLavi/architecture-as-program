@@ -1980,6 +1980,25 @@ pilot set P, model-free, before 8.1.
     pilot counts before them: the steps that call no model first, then a stop to show the
     result before `develop` and `read`. Registered in `poc/experiment-registration.json`;
     notebook entry 02 (`notebook/02-weave/`) is open for it.
+  - **The first registration (6f322c7) ended on 24 December 2026 with nothing recorded.**
+    `seeded` was started twice:
+    - *As `python -m poc.experiment`* it was refused at once: run so, the file is a second
+      copy of itself, and `poc/sets.py` did not know that copy's `Run`. No frozen file was
+      changed; the same `main` was called through an import.
+    - *It then stopped at the 90th of B's 91 mutants.* The seeder compared its edit with the
+      tool's diff by drawing a second diff, and `difflib` takes a lone `}` for noise in a
+      file of 200 lines or more. The edit was right and the check was wrong.
+    - **What was seen of B**: 89 mutants were built, and the log says which built and which
+      the import gate refused. No mutant was run on a case, and none was classed.
+    - Both are in the frozen tree, so this registration cannot go on. Fixed, with tests.
+  - **The run is now rehearsed on its own sets before approval** (`make
+    experiment-rehearsal`): B, F1 and F2 through every step, with the reference in place
+    of every mutant and every model's answer, so no outcome is computed. It came through
+    clean, and every shell behaves as its shipped component on all of B's and F's cases.
+    The pilots had missed both faults: they started from another file, and no pilot crate is
+    as long as `lib_common`.
+  - **Approved again by the author, 24 December 2026, on the same terms.** The second
+    registration differs from the first in its approval and in the digest of the tree.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written

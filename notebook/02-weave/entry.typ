@@ -35,4 +35,6 @@ The author's terms were that the steps that call no model run first, and that th
 
 = What ran
 
-Nothing yet.
+*The first registration ended with nothing recorded*, on 24 December 2026, at two faults of the harness. Its command was not recognised by the guard that keeps the banking library and the two graphs from being compared early, because of how the file was started. Started another way, with no frozen file changed, it stopped again at the ninetieth of the banking library's mutants, where a check on how an edit is applied was wrong and the edit was right. By then most of those mutants had been built, and none had been run or classed. Both faults were fixed, the whole run was rehearsed on its own sets with the reference in place of everything that could differ from it, and the author approved the experiment again the same day, unchanged but for the harness.
+
+Nothing has run under the second registration yet.

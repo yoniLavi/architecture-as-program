@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot belief-pilot experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
+.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot belief-pilot experiment-rehearsal experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -601,6 +601,10 @@ experiment-pilot:
 belief-pilot:
 	nice -n 19 uv run --group poc python -m poc.belief P
 	nice -n 19 uv run --group poc python -m poc.belief worth
+# The registered run rehearsed on B, F1 and F2 themselves, the reference in place of every
+# mutant and answer (weave 8.1). Before a registration is approved; no model, no outcome.
+experiment-rehearsal:
+	PYTHONPATH=.:scripts nice -n 19 uv run --group poc python -m poc.experiment_rehearsal
 # May the registered experiment run? (weave 8.0g) Refuses until it is registered.
 experiment-check:
 	uv run --group poc python -m poc.experiment check

@@ -172,3 +172,31 @@ def test_a_build_that_does_not_finish_is_a_fault_and_not_a_mutant_s(tmp_path, mo
     monkeypatch.setattr(seeder.subprocess, "run", slow)
     with pytest.raises(seeder.SeederFault, match="did not finish"):
         seeder.build(tmp_path, ["lib_send_email"], tmp_path / "t", tmp_path / "o")
+
+
+def test_an_edit_in_a_long_file_is_checked_by_applying_the_tool_s_diff():
+    """The first registered run stopped here. `difflib` takes a line as common as `}` for
+    noise in a file of 200 lines or more, and drew another right diff of the same edit."""
+    body = "".join(f"fn f{k}() {{\n    {k}\n}}\n" for k in range(100))
+    source = body + "fn last() {\n    one();\n    two();\n}\n"
+    n = source.count("\n")
+    diff = (
+        "--- a\n+++ b\n"
+        f"@@ -{n - 3},4 +{n - 3},3 @@\n fn last() {{\n-    one();\n-    two();\n"
+        f"+    x(){seeder.MARK}\n }}\n"
+    )
+    m = seeder.Mutant("x", "u", "f", "last", "FnValue", "n", (n - 2, 5), (n - 1, 11), "x()", diff)
+    assert seeder.apply(source, m).endswith(f"fn last() {{\n    x(){seeder.MARK}\n}}\n")
+    other = seeder.Mutant(**{**m.__dict__, "replacement": "y()"})
+    with pytest.raises(seeder.SeederFault, match="unlike the tool's diff"):
+        seeder.apply(source, other)
+    assert seeder._patched(["a"], "@@ -1,1 +1,1 @@\n-b\n+c") is None  # it does not fit
+
+
+@pytest.mark.skipif(not seeder.TOOL.exists(), reason="the pinned cargo-mutants is not installed")
+def test_every_edit_of_every_set_applies_as_the_tool_s():
+    """As text only: nothing is built, so nothing of B or F is learnt."""
+    for s in sets.SETS.values():
+        for unit in s.units():
+            for m in seeder.list_unit(unit):
+                seeder.apply((seeder.RUST / m.file).read_text(), m)

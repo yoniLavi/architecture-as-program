@@ -415,3 +415,15 @@ def test_nothing_is_ready_before_the_registration_is_written():
         pytest.skip("registered")
     with pytest.raises(e.Refused, match="no registration"):
         e.ready()
+
+
+def test_the_command_s_run_is_one_the_sets_know():
+    """Run as `python -m poc.experiment`, the file was a second copy of itself, whose `Run`
+    the guard on B and F refused. The first registered run stopped on it."""
+    import runpy
+
+    with pytest.raises(SystemExit) as stopped, pytest.MonkeyPatch.context() as patch:
+        patch.setattr("sys.argv", ["poc.experiment", "check"])
+        patch.setattr(e, "main", lambda: 7)  # the module's own, not the copy's
+        runpy.run_module("poc.experiment", run_name="__main__")
+    assert stopped.value.code == 7
