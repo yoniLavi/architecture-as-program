@@ -1,9 +1,10 @@
-# Draft registration of the experiment (task 8.1)
+# The registration of the experiment (task 8.1)
 
-**Status: fifth draft, 22 December 2026. Not approved, and nothing here has run.** The
-file a run reads (`poc/experiment-registration.json`) is written from this once the author
-approves it, by `python -m poc.experiment write`, with a notebook entry opened at the same time. Until then every step of
-`poc/experiment.py` refuses. The design is `experiment.md`. Four subagent reviews refused
+**Status: approved by the author, 23 December 2026, as the fifth draft.** The file a run
+reads is `poc/experiment-registration.json`, and notebook entry 02 is open for it. The
+author's terms: the steps that call no model run first, and their result goes to the
+author before any model is called. Nothing below has been changed since approval. The
+design is `experiment.md`. Four subagent reviews refused
 the first four drafts; what they found is in `tasks.md`, 8.1.
 
 ## The question

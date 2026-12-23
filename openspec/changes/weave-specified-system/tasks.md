@@ -1875,7 +1875,7 @@ pilot set P, model-free, before 8.1.
     `sorry` is refused at `proof`, the reason reaches the second request, and the shipped
     core is accepted and rebuilds with its clause's one interface. It is not compared with
     its reference, being one of B's.
-- [ ] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
+- [x] 8.1 Register the experiment designed at task 0.2, through AGENTS.md's five
   pre-registration steps, and put its registration to the author. Its registration file
   is named by a notebook entry opened at the same time (`lab-notebook`): the
   registration check requires that, and only that; closing the entry (its `closed`
@@ -1976,6 +1976,10 @@ pilot set P, model-free, before 8.1.
        report, each is recorded, and a second pass writes nothing.
     5. *Pilot path coverage*: `python -m poc.experiment coverage`; what is not reached is
        listed in the draft, and nothing counts on it.
+  - **Approved by the author, 23 December 2026**, on the fifth draft and with the corrected
+    pilot counts before them: the steps that call no model first, then a stop to show the
+    result before `develop` and `read`. Registered in `poc/experiment-registration.json`;
+    notebook entry 02 (`notebook/02-weave/`) is open for it.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written
