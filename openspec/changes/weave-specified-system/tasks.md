@@ -2017,6 +2017,34 @@ pilot set P, model-free, before 8.1.
     the steps that call no model: a pure harness fault may be fixed, registered again and
     run on without asking, each recorded. Not where a fix touches a definition, outcome,
     case, mutant, model or the prior, nor once any coverage figure has been seen.
+  - **The third registration (95673cc) ran its seeded half whole, and was stopped by the
+    author during `develop`, 24 December 2026.** Its records are kept in
+    `poc/experiment-ended/95673cc/`, and no later figure is pooled with them.
+    - **Seeded, complete.** Silent coverage: B 12 of 34, F1 37 of 87, F2 0 of 19. Caught
+      today: 0, 37 and 0; F1's 37 are all in one function, `date_of` of `node_start_run`.
+      Loud: B 3 of 27, none in F. `both` under the stated prior: B 0.38 to 0.82.
+    - **`develop`, cut short**: of 80 trials, 24 were attempted. 17 are recorded (11
+      accepted: Opus 7 of 8, Sonnet 4 of 9) and 7 are not, their calls having passed the
+      backend's 600s: `GenerateResponse` 4 of 4 and `DropSeen` 3 of 4. So the rates leave
+      out the trials that took longest. A 25th had made one attempt (`unfinished/`).
+    - **Why it was stopped.** The author's decision, for time and the models' reliability,
+      after a spike: 24 first calls to `claude-opus-5-6` and `claude-sonnet-5-6` (the 8
+      developer briefs and 4 pilot reader prompts, each to both) were all answered, in form,
+      within 366s, with no refusal. No code or proof in them was built or judged, so the
+      spike says nothing of which model is better (`spike-5-6.jsonl`).
+    - **The decision was made with results in view**: the seeded half, and 17 trials.
+    - A trial that never finishes would have left `read` and every later step refused, so
+      that run could not have reached its report without `GenerateResponse`.
+  - **What the fourth registration changes**, and nothing else:
+    - developers and readers are `claude-sonnet-5-6` and `claude-opus-5-6`;
+    - 3 repetitions, not 5 (48 trials): the author, for time. O5 has at most 15 pairs a
+      statement, not 45, and O6 is coarser;
+    - a model call may take 1,500s, not 600s (the agent's choice, told to the author);
+    - runs keep the lowest CPU priority and leave macOS's background band (the author). It
+      made one proof check take 9m33s against 1m27s, and proof checks were 6.8 of the 9.7
+      hours. O6's gate seconds are therefore not comparable with the third's.
+    - **The seeded half runs again**, since no record crosses registrations. Its answer is
+      known, so it is a check that it reproduces and not a second finding.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written

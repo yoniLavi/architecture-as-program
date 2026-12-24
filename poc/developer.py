@@ -634,8 +634,8 @@ def gate(
     never accepted."""
     if until is not None and until not in STAGES:
         raise ValueError(f"no stage {until!r}")
-    # Every build, translation and proof check below inherits the lowest priority.
-    lower_priority()
+    # Every build, translation and proof check below inherits the lowest CPU priority.
+    lower_priority(background=False)
     t0 = time.monotonic()
 
     def stopped(stage: str) -> Verdict | None:

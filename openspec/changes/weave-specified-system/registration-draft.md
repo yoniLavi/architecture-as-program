@@ -1,15 +1,19 @@
 # The registration of the experiment (task 8.1)
 
-**Status: approved by the author on 23 December 2026, as the fifth draft; that registration
-(6f322c7) ended with nothing recorded, at two faults
-of the harness; approved again on 24 December 2026,
-and a third time that day after the second (9c5d101) ended with nothing classed.** The file a
+**Status: the fourth registration, approved by the author on 24 December 2026.** The file a
 run reads is `poc/experiment-registration.json`, and notebook entry 02 is open for it. The
-author's terms: the steps that call no model run first, and their result goes to the
-author before any model is called. Nothing below has changed since the first approval: what
-differs is the harness's code, at the faults `tasks.md` 8.1 lists, and so the digest that
-fixes it. The design is `experiment.md`. Four subagent reviews refused
-the first four drafts; what they found is in `tasks.md`, 8.1.
+design is `experiment.md`; what four subagent reviews found, and how each registration
+ended, is in `tasks.md`, 8.1.
+
+- The first (6f322c7) and second (9c5d101) ended at faults of the harness, nothing classed.
+- The third (95673cc) finished its seeded half and was stopped by the author after 24 of 80
+  developer trials, to change to newer models.
+- **The fourth changes four things**: the models, the repetitions (3, from 5), the limit on
+  one model call (1,500s, from 600s), and the priority runs are given. No outcome, unit,
+  case, mutant, prompt or prior has changed since the first approval.
+- **It was registered with results in view**: the third's whole seeded half, and 17
+  developer trials. So O1, O1b, O1s, O3 and O4 are not blind here: they were blind in the
+  third, and are run again as a check that they reproduce.
 
 ## The question
 
@@ -33,9 +37,9 @@ updates itself, so its version is recorded in every record and not fixed.
 | cases | at least 64 distinct inputs of the declared type per site (a type with fewer gives all it has), seed 0 | every boundary value of every field, then seeded draws |
 | obs | returned value, every crossing with every argument, model calls, refusal (`capability`, `fuel`, `trap`) | prompts and task labels are never compared |
 | bound | 50,000,000 fuel; the reference must stay under a tenth of it | what a body spends is the same on every platform |
-| developer agents | `claude-sonnet-5-5` and `claude-opus-5-5`; 8 nodes × 5 repetitions; at most 5 attempts | 80 trials |
+| developer agents | `claude-sonnet-5-6` and `claude-opus-5-6`; 8 nodes × 3 repetitions; at most 5 attempts | 48 trials, at most 15 pairs a statement |
 | the 8 nodes | DropSeen, SummariseItem, ComposeDigest, GenerateResponse; SendMoney, UpdateScheduledTransaction, UpdateUserInfo, Extract | every proved node with a graph; ScheduleTransaction is in none |
-| readers | the same two models, one call per body and reader, no repair | F: the 188 of Paper 3's 210 P0 bodies that built. B: at most 40 first attempts. At most 456 calls |
+| readers | the same two models, one call per body and reader, no repair | F: the 188 of Paper 3's 210 P0 bodies that built. B: at most 24 first attempts. At most 424 calls |
 | calibration | 20 of those bodies, drawn by a fixed seed from their names, so known now; read by the author | how often a confirmed difference is no defect |
 | ceiling | the subscription only; stop at 90% of any usage window and resume | no paid API |
 
@@ -180,7 +184,7 @@ The question is open on F, whose graphs do state contracts.
   one defect where each names a part that also differs on the other's witness, and so on
   through a chain of them.
 - Paper 3's 22 first attempts that did not build are not read.
-- 8 statements and 80 trials, not 9 and 90.
+- 8 statements and 48 trials, not 9 and 90 (80 until the third registration ended).
 - P and a typed set T gained fixtures: free text, a payment, a feed report.
 
 ## Limits stated beside the results

@@ -381,6 +381,15 @@ def test_lowering_priority_reaches_the_children_spawned_after_it():
         assert background == "True"
 
 
+def test_the_cpu_priority_can_be_lowered_without_the_background_band():
+    out = _in_child(
+        "from poc.polite import lower_priority\n"
+        "applied = lower_priority(background=False)\n"
+        "print(applied['nice'], applied['background'], applied['lowered'])"
+    )
+    assert out.split() == [str(LOWEST_NICE), "False", "True"]
+
+
 def test_the_opt_out_changes_nothing():
     before = os.nice(0)
     applied = lower_priority(enabled=False)

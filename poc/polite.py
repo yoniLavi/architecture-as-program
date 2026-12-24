@@ -37,23 +37,26 @@ def _nice() -> int:
     return os.getpriority(os.PRIO_PROCESS, 0)
 
 
-def lower_priority(enabled: bool = True) -> dict[str, object]:
+def lower_priority(enabled: bool = True, *, background: bool = True) -> dict[str, object]:
     """Lower this process's priority, and so its future children's.
 
     Returns what was applied, for the caller's run record: a timing taken at low
     priority must say so. `enabled=False` (a `--no-nice` flag, for an idle
-    machine) changes nothing and reports the priority as it is."""
+    machine) changes nothing and reports the priority as it is. `background=False` lowers
+    the CPU priority alone: the background band made one proof check take 9m33s against
+    1m27s (one reading of each, 24 December 2026), so the experiment's runs go without it
+    (the author, that day). It cannot lift a process out of the band its parent put it in."""
     if not enabled:
         return {"nice": _nice(), "background": False, "lowered": False}
     current = _nice()
     if current < LOWEST_NICE:
         os.nice(LOWEST_NICE - current)
-    background = False
-    if sys.platform == "darwin" and shutil.which("taskpolicy"):
+    applied = False
+    if background and sys.platform == "darwin" and shutil.which("taskpolicy"):
         done = subprocess.run(
             ["taskpolicy", "-b", "-p", str(os.getpid())],
             capture_output=True,
             check=False,
         )
-        background = done.returncode == 0
-    return {"nice": _nice(), "background": background, "lowered": True}
+        applied = done.returncode == 0
+    return {"nice": _nice(), "background": applied, "lowered": True}

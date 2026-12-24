@@ -155,7 +155,10 @@ def pilot_coverage(records: Path = o.RECORDS_DIR) -> dict:
 
 # ── the registration itself ──────────────────────────────────────────
 
-DEVELOPERS = READERS = ("claude-sonnet-5-5", "claude-opus-5-5")
+DEVELOPERS = READERS = ("claude-sonnet-5-6", "claude-opus-5-6")
+# Longer than the backend's own 600s, at which 7 of the third registration's first 24
+# developer trials were lost: a trial never recorded leaves every later step refused.
+CALL_TIMEOUT_S = 1500.0
 # Every proved node a committed graph holds. ScheduleTransaction is in none.
 NODES = ("DropSeen", "SummariseItem", "ComposeDigest", "GenerateResponse", "SendMoney",
          "UpdateScheduledTransaction", "UpdateUserInfo", "Extract")  # fmt: skip
@@ -210,7 +213,7 @@ def design() -> dict:
         "sets": list(sets.REGISTERED),
         "p0_nodes": [n for nodes in t.F.values() for n in nodes],
         "development": {
-            "nodes": list(NODES), "models": list(DEVELOPERS), "repetitions": 5, "attempts": 5,
+            "nodes": list(NODES), "models": list(DEVELOPERS), "repetitions": 3, "attempts": 5,
         },
         "readers": list(READERS),
         "ceiling": 0.9,
@@ -827,7 +830,9 @@ def _cli(ceiling: float) -> Backends:
     from .llm import ClaudeCLIBackend
 
     windows: dict[str, float] = {}
-    return lambda model: ClaudeCLIBackend(model=model, ceiling=ceiling, windows=windows)
+    return lambda model: ClaudeCLIBackend(
+        model=model, ceiling=ceiling, windows=windows, timeout=CALL_TIMEOUT_S
+    )
 
 
 STEPS = ("seeded", "develop", "read", "judge", "slack", "sheet", "report")
@@ -854,7 +859,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "check":
             print(f"registered at {run.registration_commit}; ready to run")
             return 0
-        lower_priority()
+        lower_priority(background=False)
         if args.command == "report":
             made = report(run)
             run.store.put("report", made)

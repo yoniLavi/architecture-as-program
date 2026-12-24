@@ -1,5 +1,5 @@
 // Lab notebook entry 02 (notebook/README.md), opened with the registration it will close
-// (openspec/changes/weave-specified-system, task 8.1). Open: nothing has run. Figures
+// (openspec/changes/weave-specified-system, task 8.1). Open: not finished. Figures
 // will come from dist/weave.json (`python -m poc.experiment report`), and none is typed.
 #set document(
   title: "Lab notebook 02: What a graph's statements can say about defects in its nodes",
@@ -40,3 +40,7 @@ The author's terms were that the steps that call no model run first, and that th
 *The second registration ended the same night*, at a third fault of the harness. It had seeded the banking library, and stopped while observing its mutants, on one that returned something of the wrong shape: the harness raised where it should have recorded a failed run. Sixteen mutants had been observed, and the log says of each only whether it differed from its reference. None was classed. The rehearsal had used the reference in place of every mutant, and a reference never returns a wrong shape, so it now also tries a body that does every odd thing its types allow, on every node. That search found one more fault, in the payments handle itself, which let a payment of "not a number" through where the grant had no cap.
 
 The author approved a third registration the same day, and allowed any further fault of the harness, in the steps that call no model, to be fixed and registered again without asking, so long as no definition moved and no coverage had been seen.
+
+*The third registration was stopped by the author the same day.* Its seeded half, which calls no model, had finished. Its developer agents had not: under a third of their trials had been attempted, some of them lost because a model's answer took longer than the harness allowed, and those were on the same two nodes. The author chose to move to newer models rather than spend another day on the older ones. A short trial had shown that the newer models answered the same requests in time and refused none; it did not judge what they wrote. The choice was made with the seeded results and the finished trials in view. All of its records are kept in `poc/experiment-ended/95673cc/`, and are reported apart when this entry closes.
+
+The fourth registration, approved that day, changes the models, the number of repetitions, the time allowed for one answer and the priority the run is given on its machine. It changes no outcome, case, defect or prior. It runs the seeded half again, whose answer is by then known, as a check that it reproduces.

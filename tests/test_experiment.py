@@ -427,3 +427,10 @@ def test_the_command_s_run_is_one_the_sets_know():
         patch.setattr(e, "main", lambda: 7)  # the module's own, not the copy's
         runpy.run_module("poc.experiment", run_name="__main__")
     assert stopped.value.code == 7
+
+
+def test_a_registered_call_may_run_past_the_backend_s_own_limit():
+    """At 600s, 7 of the third registration's first 24 developer trials were lost."""
+    backend = e._cli(0.9)("claude-opus-5-6")
+    assert backend.timeout == e.CALL_TIMEOUT_S > type(backend)().timeout
+    assert (backend.model, backend.ceiling) == ("claude-opus-5-6", 0.9)
