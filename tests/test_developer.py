@@ -9,6 +9,7 @@ from __future__ import annotations
 import pathlib
 import re
 import shutil
+import subprocess
 
 import pytest
 
@@ -457,3 +458,48 @@ def test_the_repository_is_untouched_by_a_trial(tmp_path, cache):
 # a full Charon and Aeneas run, too heavy for every commit's hook. `make
 # developer-standins` runs every stand-in through the whole gate
 # (poc/developer_standins.py), the no-dedup core passing every stage before the proof.
+
+
+# ── a refused build says its errors (weave 8.1) ──────────────────────
+
+
+def _errors(log: str, tmp_path) -> str:
+    """The proof gate's own `errors`, on a log."""
+    script = (REPO / "proofs" / "gate" / "check.sh").read_text()
+    start = script.index("errors() {")
+    body = script[start : script.index("\n}\n", start) + 3]
+    path = tmp_path / "log"
+    path.write_text(log)
+    done = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", f'LOG="$1"\n{body}\nerrors', "x", str(path)],
+        capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    return done.stdout
+
+
+_WARNINGS = "".join(
+    f"warning: Proofs/X.lean:{n}:2: this tactic is never executed\n\nNote: a linter\n"
+    for n in range(40)
+)
+_END = "error: Lean exited with code 1\nSome required targets logged failures:\n- Proofs.X\n"
+
+
+def test_an_error_is_shown_whole_however_many_warnings_follow_it(tmp_path):
+    error = "error: Proofs/X.lean:9:4: unsolved goals\nx : Type\n⊢ a = b\n"
+    said = _errors(
+        f"✖ [3/4] Building Proofs.X\ntrace: .> lean X\n{error}{_WARNINGS}{_END}"
+        "error: build failed\n",
+        tmp_path,
+    )
+    assert said == error
+
+
+def test_the_first_errors_are_kept_where_there_are_too_many(tmp_path):
+    many = "".join(f"error: Proofs/X.lean:{n}:0: {'x' * 200}\n" for n in range(200))
+    said = _errors(many + _END, tmp_path)
+    assert said.startswith("error: Proofs/X.lean:0:0:") and len(said) < 6500
+    assert dev.gate_reason("REFUSED: no\n" + said, tmp_path).startswith("REFUSED: no\nerror:")
+
+
+def test_a_log_that_names_no_error_is_shown_by_its_end(tmp_path):
+    assert _errors(f"{_WARNINGS}killed\n", tmp_path).endswith("killed\n")

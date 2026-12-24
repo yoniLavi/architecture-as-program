@@ -1,6 +1,6 @@
 # The registration of the experiment (task 8.1)
 
-**Status: the fourth registration, approved by the author on 24 December 2026.** The file a
+**Status: the fifth registration, approved by the author on 24 December 2026.** The file a
 run reads is `poc/experiment-registration.json`, and notebook entry 02 is open for it. The
 design is `experiment.md`; what four subagent reviews found, and how each registration
 ended, is in `tasks.md`, 8.1.
@@ -8,12 +8,16 @@ ended, is in `tasks.md`, 8.1.
 - The first (6f322c7) and second (9c5d101) ended at faults of the harness, nothing classed.
 - The third (95673cc) finished its seeded half and was stopped by the author after 24 of 80
   developer trials, to change to newer models.
-- **The fourth changes four things**: the models, the repetitions (3, from 5), the limit on
+- **The fourth changed four things**: the models, the repetitions (3, from 5), the limit on
   one model call (1,500s, from 600s), and the priority runs are given. No outcome, unit,
-  case, mutant, prompt or prior has changed since the first approval.
-- **It was registered with results in view**: the third's whole seeded half, and 17
-  developer trials. So O1, O1b, O1s, O3 and O4 are not blind here: they were blind in the
-  third, and are run again as a check that they reproduce.
+  case, mutant or prior has changed since the first approval.
+- The fourth (b133c4a) was stopped by the author after 4 of 48 developer trials: a third of
+  the proof refusals did not tell the developer its error. **The fifth** mends that, tells
+  the developer to leave out its section's header line, and carries over the fourth's
+  seeded half.
+- **It was registered with results in view**: the whole seeded half, and 21 developer
+  trials. So O1, O1b, O1s, O3 and O4 are not blind here: they were blind in the third, and
+  the fourth ran them again and got the same.
 
 ## The question
 
@@ -27,7 +31,9 @@ by one digest: the crates, their components, the graphs and their contracts, the
 the statements and the harness. Beside it: the versions of `rustc`, `cargo` and
 `wasm-tools`, and the hashes of Charon and Aeneas. A change to any after approval is
 refused. **So a fault found in the harness mid-run ends the run**: it needs a new
-registration, and records made under this one are not carried over. The `claude` CLI
+registration. A finished step's records are carried over only where nothing that step reads
+has changed, which is checked (`experiment.UNREAD`), and they keep the name of the
+registration they were made under. The `claude` CLI
 updates itself, so its version is recorded in every record and not fixed.
 
 | | value | why |

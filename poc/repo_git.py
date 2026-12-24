@@ -1,10 +1,10 @@
 """The repository queries `poc/` asks of git, behind one seam.
 
 Several harnesses refuse to run on a tree that differs from `HEAD`, record the commit
-they ran at, or check that an approval or a prediction is committed. They ask six
+they ran at, or check that an approval or a prediction is committed. They ask a few
 questions, and only these: what `HEAD` is, which commit last changed a path, whether a
-path is tracked, how a path differs from `HEAD`, and which paths under some prefixes
-differ from it.
+path is tracked, how a path differs from `HEAD`, which paths under some prefixes
+differ from it, and what differs between an earlier commit and it.
 
 `at(root)` answers them with the `git` binary, as the harnesses always have. The test
 suite never runs that binary (the author's rule, 13 November 2026): `tests/conftest.py`
@@ -50,6 +50,17 @@ class Repo(Protocol):
         """Every tracked path under `include` and not under `exclude`, sorted."""
         ...
 
+    def changed(
+        self, since: str, include: tuple[str, ...], exclude: tuple[str, ...] = ()
+    ) -> list[str]:
+        """Paths under `include` (and not under `exclude`) that differ between the commit
+        `since` and `HEAD`, a rename as both its paths."""
+        ...
+
+    def text_at(self, commit: str, rel: str) -> str:
+        """A tracked file's text at a commit."""
+        ...
+
 
 @dataclass(frozen=True)
 class CLIRepo:
@@ -83,6 +94,16 @@ class CLIRepo:
     def files(self, include: tuple[str, ...], exclude: tuple[str, ...] = ()) -> list[str]:
         spec = [*include, *(f":(exclude){e}" for e in exclude)]
         return sorted(p for p in self._git("ls-files", "-z", "--", *spec).stdout.split("\0") if p)
+
+    def changed(
+        self, since: str, include: tuple[str, ...], exclude: tuple[str, ...] = ()
+    ) -> list[str]:
+        spec = [*include, *(f":(exclude){e}" for e in exclude)]
+        out = self._git("diff", "--name-only", "--no-renames", "-z", since, "HEAD", "--", *spec)
+        return sorted(p for p in out.stdout.split("\0") if p)
+
+    def text_at(self, commit: str, rel: str) -> str:
+        return self._git("show", f"{commit}:{rel}").stdout
 
 
 def at(root: Path) -> Repo:

@@ -73,6 +73,7 @@ def rules() -> str:
     lean = ", ".join(dev.FORBIDDEN_LEAN)
     return (
         f"The core may not use: {rust}.\n"
+        "Give the core without its section's header line (`// ── …`), which is already there.\n"
         f"The proof may not use: {lean}, `sorry`, or an axiom of its own. It may import "
         "only `Statements`, `Hosts`, `Cores`, `Proofs.Text`, and modules of Aeneas and Mathlib."
     )

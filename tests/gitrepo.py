@@ -89,6 +89,17 @@ class Pygit2Repo:
         paths = (entry.path for entry in self.repo.index)
         return sorted(p for p in paths if _under(p, include) and not _under(p, exclude))
 
+    def changed(
+        self, since: str, include: tuple[str, ...], exclude: tuple[str, ...] = ()
+    ) -> list[str]:
+        then = self.repo.revparse_single(since).peel(pygit2.Tree)
+        now = self.repo.revparse_single("HEAD").peel(pygit2.Tree)
+        paths = {f.path for d in then.diff_to_tree(now).deltas for f in (d.old_file, d.new_file)}
+        return sorted(p for p in paths if _under(p, include) and not _under(p, exclude))
+
+    def text_at(self, commit: str, rel: str) -> str:
+        return (self.repo.revparse_single(commit).peel(pygit2.Tree) / rel).data.decode()
+
 
 def scratch_repo(root: Path) -> pygit2.Repository:
     root.mkdir(parents=True, exist_ok=True)

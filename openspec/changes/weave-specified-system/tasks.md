@@ -2045,6 +2045,25 @@ pilot set P, model-free, before 8.1.
       hours. O6's gate seconds are therefore not comparable with the third's.
     - **The seeded half runs again**, since no record crosses registrations. Its answer is
       known, so it is a check that it reproduces and not a second finding.
+  - **The fourth registration (b133c4a) was stopped by the author the same day, at a fault in
+    what a developer is told.** Its seeded half reproduced the third's exactly. Of its
+    developer trials 4 are recorded (2 accepted) and one more was begun; all are kept in
+    `poc/experiment-ended/b133c4a/`.
+    - **The fault.** The proof gate handed back the last 30 lines of the build log. Lean
+      prints a file's warnings after its errors, so 4 of the first 11 proof refusals named
+      no error at all, and 14 of the third registration's 48. No verdict was wrong, but the
+      next attempt had nothing to go on: **both runs' acceptance rates are too low, by an
+      amount not known**. Now the errors are given, first ones first.
+    - **A second one, found beside it.** All 5 refusals at `splice` in the two runs were for
+      repeating the section's header line, which the brief shows and did not say to leave
+      out. It now does (the agent's addition, told to the author).
+  - **What the fifth registration changes**: those two things in what a developer is told,
+    and a rule.
+    - **A finished step may now be carried over** (the author: "if it's our rules, and
+      they're not useful; let's change them"). It is refused if any guarded file the step
+      reads has changed, or its cases, bounds, tools or mutants; its records keep the name of
+      the registration they were made under; and nothing of it can be made again or mixed. A
+      test watches what the seeded half opens. The fifth carries the fourth's seeded half.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written

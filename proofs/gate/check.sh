@@ -44,6 +44,16 @@ GATE="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$(cd "$1" && pwd)"; PINS="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 BASE="$3"; PROOFS="$4"; shift 4
 LOG="$(mktemp -t proof-gate.XXXXXX)"
+# What a failed build said: its errors, the first ones whole, and the log's end only where
+# it named none. Lean prints a file's warnings after its errors, so the last 30 lines alone
+# hid the error from the prover in 14 of 48 refusals (weave 8.1).
+errors() {
+  awk '/^(warning|info|trace):/ || /^(✔|✖|⚠|ℹ) \[/ {on = 0}
+       /^error: / {on = !/^error: (build failed|Lean exited with code)/}
+       /^Some required targets logged failures/ {on = 0}
+       on && said < 6000 {print; said += length($0) + 1; any = 1}
+       END {exit !any}' "$LOG" || tail -30 "$LOG"
+}
 cd "$PROJECT"
 
 shasum -a 256 -c "$PINS" >/dev/null 2>&1 || {
@@ -79,7 +89,7 @@ rm -rf .lake/build
 # Every library but the proofs: read from the lakefile's [[lean_lib]] names.
 LIBS="$(awk '/^\[\[lean_lib\]\]/{f=1;next} f&&/^name *=/{gsub(/[" ]/,"",$0); sub(/name=/,"",$0); print; f=0}' lakefile.toml | grep -vx "$PROOFS" | tr '\n' ' ')"
 # shellcheck disable=SC2086
-lake build $LIBS >"$LOG" 2>&1 || { echo "REFUSED: the pinned code does not build"; tail -20 "$LOG"; exit 1; }
+lake build $LIBS >"$LOG" 2>&1 || { echo "REFUSED: the pinned code does not build"; errors; exit 1; }
 OLEANS=""
 for lib in $LIBS; do OLEANS="$OLEANS .lake/build/lib/lean/$lib.olean"; done
 # shellcheck disable=SC2086
@@ -108,7 +118,7 @@ case "$(uname -s)" in
   *) echo "REFUSED: no sandbox on $(uname -s)"; exit 1 ;;
 esac
 "${SANDBOX[@]}" lake build "$PROOFS" >"$LOG" 2>&1 || {
-  echo "REFUSED: the proofs do not build (in the sandbox)"; tail -30 "$LOG"; exit 1; }
+  echo "REFUSED: the proofs do not build (in the sandbox)"; errors; exit 1; }
 
 # shellcheck disable=SC2086
 after="$(shasum -a 256 $OLEANS)"

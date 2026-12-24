@@ -256,3 +256,8 @@ def test_the_agent_is_sent_the_brief_its_reader_will_be_shown():
     for what in (*dev.FORBIDDEN_RUST, *dev.FORBIDDEN_LEAN):
         assert what in text
     assert Path(dev.__file__).exists()
+
+
+def test_a_brief_says_not_to_repeat_the_header_line():
+    """Every refusal at `splice` in the third and fourth registrations was for this."""
+    assert "header line" in d.rules()

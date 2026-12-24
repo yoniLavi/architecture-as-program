@@ -162,6 +162,23 @@ CALL_TIMEOUT_S = 1500.0
 # Every proved node a committed graph holds. ScheduleTransaction is in none.
 NODES = ("DropSeen", "SummariseItem", "ComposeDigest", "GenerateResponse", "SendMoney",
          "UpdateScheduledTransaction", "UpdateUserInfo", "Extract")  # fmt: skip
+# A step's records carried over from an earlier registration, not made again (the author,
+# 24 December 2026). Allowed only while nothing the step reads has changed since: any
+# guarded file but those in `UNREAD`, and what `fixed` states beside the tree.
+CARRIED = {"seeded": "b133c4ae0acf9a3e1be3389d8bac0522d8c2ae9e"}
+# What a step does not read, so that a change to it leaves its records good. A test watches
+# the files the seeded half's modules open. This file is here because it only puts the
+# seeded half's steps in order, and it holds the guards, which change when a rule does.
+UNREAD = {
+    "seeded": (
+        "proofs",
+        "poc/developer.py",
+        "poc/developer_agent.py",
+        "poc/experiment.py",
+        "poc/repo_git.py",
+        "poc/experiment-ended",
+    )
+}
 OUTCOMES = {
     "O1": "silent seeded coverage, per set: silent observable mutants of which something is "
     "stated or statable, each judged on its silent cases alone / silent observable mutants. "
@@ -218,6 +235,7 @@ def design() -> dict:
         "readers": list(READERS),
         "ceiling": 0.9,
         "counts_on": list(COUNTS_ON),
+        "carried": dict(CARRIED),
         "fixed": fixed(),
         "mutants": listings(),
     }  # fmt: skip
@@ -248,9 +266,18 @@ def incomplete(registered: Mapping[str, Any]) -> list[str]:
             isinstance(registered.get(k), dict) and registered[k]
             for k in ("outcomes", "belief", "fixed")
         ),
+        "carried names steps that can be, each from a commit": _carried(registered),
         "counts_on names the paths its outcomes count on": bool(registered.get("counts_on")),
     }
     return [f"not so: {what}" for what, holds in checks.items() if not holds]
+
+
+def _carried(registered: Mapping[str, Any]) -> bool:
+    given = registered.get("carried", {})
+    return isinstance(given, dict) and all(
+        step in UNREAD and isinstance(c, str) and re.fullmatch(r"[0-9a-f]{40}", c)
+        for step, c in given.items()
+    )
 
 
 def _models(given: Any) -> bool:
@@ -295,11 +322,29 @@ def ready(
         raise Refused(f"no open notebook entry names {REGISTRATION}")
     if drifted := _drift(registered.get("fixed", {}), current()):
         raise Refused(f"what would run is not what was registered: {', '.join(drifted[:10])}")
+    for step, since in registered.get("carried", {}).items():
+        _may_carry(repo, step, since, registered)
     try:
         coverage.check_registration(registered["counts_on"], pilot())
     except coverage.UnreachedPath as e:
         raise Refused(str(e)) from e
     return Run(root, commit, registered)
+
+
+def _may_carry(repo: Any, step: str, since: str, registered: Mapping[str, Any]) -> None:
+    """Refuses unless a step would now make the records it made under `since`."""
+    if changed := repo.changed(since, GUARDED, (*EXCEPTED, *UNREAD[step])):
+        raise Refused(f"{step} cannot be carried from {since[:7]}: {', '.join(changed[:10])}")
+
+    def stated(r: Mapping[str, Any]) -> dict:
+        rest = {k: v for k, v in r.get("fixed", {}).items() if k != "tree_sha256"}
+        return {"fixed": rest, "sets": r.get("sets"), "mutants": r.get("mutants")}
+
+    then = json.loads(repo.text_at(since, REGISTRATION))
+    if then.get("approved") is not True:
+        raise Refused(f"{step} cannot be carried from {since[:7]}: it was not approved")
+    if drifted := _drift(stated(then), stated(registered)):
+        raise Refused(f"{step} cannot be carried from {since[:7]}: {', '.join(drifted[:10])}")
 
 
 def _drift(then: Any, now: Any, where: str = "") -> list[str]:
@@ -357,8 +402,23 @@ class _Guarded(Store):
 
     run: Run | None = None
 
+    def _from(self, name: str) -> str | None:
+        assert self.run is not None
+        return self.run.registered.get("carried", {}).get(name.split("/")[0])
+
+    def get(self, name: str) -> dict | None:
+        """A record of this registration, or, of a step carried over, of the one named."""
+        if since := self._from(name):
+            record = Store(self.root, {"registration_commit": since}).get(name)
+            if record is None:
+                raise RecordRefused(f"{name}: carried from {since[:7]}, and not here")
+            return record
+        return super().get(name)
+
     def put(self, name: str, record: Mapping[str, Any], **also: str) -> Path:
         assert self.run is not None
+        if since := self._from(name):
+            raise Refused(f"{name} is carried from {since[:7]}, and is not made again")
         self.run.before_trial()
         return super().put(name, record, head=self.run.head, cli=self.run.cli, **also)
 
@@ -745,6 +805,7 @@ def report(
     _complete(run, "slack", run.registered["development"]["nodes"])
     out: dict[str, Any] = {
         "registration_commit": run.registration_commit,
+        "carried": run.registered.get("carried", {}),
         "calibration": calibrated(run),
         "seeded": {},
     }

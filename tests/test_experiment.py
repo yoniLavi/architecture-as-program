@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -434,3 +438,99 @@ def test_a_registered_call_may_run_past_the_backend_s_own_limit():
     backend = e._cli(0.9)("claude-opus-5-6")
     assert backend.timeout == e.CALL_TIMEOUT_S > type(backend)().timeout
     assert (backend.model, backend.ceiling) == ("claude-opus-5-6", 0.9)
+
+
+# ── a step carried over from an earlier registration (24 December 2026) ──
+
+
+def _carrying(repo) -> tuple[str, Path]:
+    """A seeded record made under the first registration, and a second that carries it."""
+    first = _ready(repo)
+    first.store.put("seeded/B.seeds", {"n": 1})
+    _register(repo, carried={"seeded": first.registration_commit})
+    return first.registration_commit, repo
+
+
+def test_a_finished_step_is_carried_and_says_whose_it_is(repo):
+    first, _ = _carrying(repo)
+    run = _ready(repo)
+    record = run.store.get("seeded/B.seeds")
+    assert record["n"] == 1 and record["registration_commit"] == first != run.registration_commit
+    assert e.trials(run, [("seeded/B.seeds", lambda: pytest.fail("made again"))]) == 0
+
+
+def test_a_carried_step_is_never_made_or_mixed(repo):
+    _carrying(repo)
+    run = _ready(repo)
+    with pytest.raises(e.Refused, match="carried"):
+        run.store.put("seeded/B.observed", {"n": 2})
+    with pytest.raises(RecordRefused, match="not here"):
+        run.store.get("seeded/B.observed")
+    # Any other step's records are still this registration's alone.
+    Path(repo / e.RUNS / "develop").mkdir()
+    (repo / e.RUNS / "develop" / "x.json").write_text(
+        (repo / e.RUNS / "seeded" / "B.seeds.json").read_text()
+    )
+    with pytest.raises(RecordRefused, match="another registration_commit"):
+        run.store.get("develop/x")
+
+
+def test_a_step_is_not_carried_past_a_change_to_what_it_reads(repo):
+    _carrying(repo)
+    (repo / "poc" / "developer.py").write_text("changed = 1\n")
+    commit_all(repo, "unread")
+    _ready(repo)
+    (repo / "poc" / "x.py").write_text("x = 9\n")
+    commit_all(repo, "read")
+    with pytest.raises(e.Refused, match=r"cannot be carried from .*poc/x\.py"):
+        _ready(repo)
+
+
+def test_a_step_is_not_carried_past_a_change_to_its_cases_or_tools(repo):
+    first, _ = _carrying(repo)
+    fixed = {**GOOD["fixed"], "seed": 1}
+    _register(repo, carried={"seeded": first}, fixed=fixed)
+    with pytest.raises(e.Refused, match=r"cannot be carried from .*fixed\.seed"):
+        _ready(repo, fixed=fixed)
+
+
+@pytest.mark.parametrize("carried", [{"develop": "a" * 40}, {"seeded": "HEAD"}, []])
+def test_only_a_step_known_to_be_separable_is_carried(repo, carried):
+    _register(repo, carried=carried)
+    with pytest.raises(e.Refused, match="carried names"):
+        _ready(repo)
+
+
+def test_the_seeded_half_opens_nothing_it_is_said_not_to_read():
+    """`UNREAD` is what lets its records stand, so it is watched and not asserted."""
+    code = """
+import sys
+opened = set()
+sys.addaudithook(lambda ev, a: opened.add(str(a[0])) if ev == "open" else None)
+from poc import observe_typed as t, seeder, sets, vocabulary as v
+for name, s in sets.SETS.items():
+    for u in s.units():
+        for p in (seeder.RUST / u).rglob("*.rs"):
+            p.read_text()
+    for subject, made in sets.cases(name).items():
+        for g in sets.groups(name, made):
+            views = [v.View(sets.inputs_of(made[i]), sets.observe(made[i], t.shipped(subject)))
+                     for i in g.index[:2]]
+            v.judge(g.node, views, views, content=g.content)
+print("\\n".join(sorted(opened)))
+"""
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(o.REPO), str(o.REPO / "scripts")])}
+    done = subprocess.run([sys.executable, "-c", code], cwd=o.REPO, env=env,
+                          capture_output=True, text=True, check=True)  # fmt: skip
+    opened = {p.removeprefix(f"{o.REPO}/") for p in done.stdout.splitlines()}
+    assert any(p.endswith("caps.wit") or p.endswith(".wasm") or p.startswith("graphs/")
+               for p in opened)  # fmt: skip
+    unread = [u.removesuffix(".py") for u in e.UNREAD["seeded"]]
+
+    def is_unread(path: str) -> bool:
+        source = re.sub(r"__pycache__/(\w+)\.cpython.*", r"\1.py", path)
+        return any(source == f"{u}.py" or source.startswith(f"{u}/") for u in unread)
+
+    assert is_unread("poc/__pycache__/developer.cpython-313.pyc") and is_unread("proofs/x")
+    read = sorted(p for p in opened if is_unread(p))
+    assert not read

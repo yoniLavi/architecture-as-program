@@ -548,13 +548,15 @@ def _errors(stderr: str, limit: int = 3000) -> str:
 def gate_reason(said: str, work: Path) -> str:
     """The proof gate's refusal as a developer is shown it: Lake's `trace:` lines (the
     full command, with every package's absolute path) dropped, and the scratch tree's
-    and repository's paths made relative."""
+    and repository's paths made relative. Cut at its end, not its start: the first error
+    is the one to mend, and the later ones often follow from it."""
     kept = [
         line
         for line in said.splitlines()
         if not line.lstrip().startswith("trace:") and "LEAN_PATH=" not in line
     ]
-    return _tail(scrub("\n".join(kept), work), 4000)
+    text = scrub("\n".join(kept), work).strip()
+    return text if len(text) <= 4000 else text[:4000] + "…"
 
 
 def scratch(work: Path, root: Path = REPO) -> None:
