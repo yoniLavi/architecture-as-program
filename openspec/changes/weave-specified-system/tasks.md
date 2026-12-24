@@ -1999,6 +1999,24 @@ pilot set P, model-free, before 8.1.
     as long as `lib_common`.
   - **Approved again by the author, 24 December 2026, on the same terms.** The second
     registration differs from the first in its approval and in the digest of the tree.
+  - **The second registration (9c5d101) ended the same night, at a third fault.** It seeded B
+    and recorded that, and stopped observing at `lib_respond`: a mutant returned something
+    that is no delivery confirmation, and `observe._output` raised where a graph's run would
+    have failed. Fixed: such a body had no output.
+    - **What was seen of B this time**: the log's lines for the 16 mutants observed before
+      the stop, each saying whether it differs from its reference and not where. Two were
+      read, in the log's tail. Nothing was classed, so no coverage of B is known.
+    - Its one record is kept, unused, in `poc/experiment-ended/9c5d101/`.
+    - **The rehearsal could not have shown it**: the reference stood for every mutant, and
+      never returns a wrong shape. It now also puts every node of every set under a body
+      that is no mutant and does every odd thing its types allow (`wild`), as a test too.
+  - **That search found a fault in the shipped payments handle**: a payment of NaN crashed
+    a capped grant's check and *passed* an uncapped one's, reaching the bank. Any amount
+    that is not finite is now refused (`poc/bank.py`).
+  - **Approved a third time by the author, 24 December 2026**, with a standing permission for
+    the steps that call no model: a pure harness fault may be fixed, registered again and
+    run on without asking, each recorded. Not where a fix touches a definition, outcome,
+    case, mutant, model or the prior, nor once any coverage figure has been seen.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written

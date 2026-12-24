@@ -2,11 +2,12 @@
 
 **Status: approved by the author on 23 December 2026, as the fifth draft; that registration
 (6f322c7) ended with nothing recorded, at two faults
-of the harness; approved again on 24 December 2026.** The file a
+of the harness; approved again on 24 December 2026,
+and a third time that day after the second (9c5d101) ended with nothing classed.** The file a
 run reads is `poc/experiment-registration.json`, and notebook entry 02 is open for it. The
 author's terms: the steps that call no model run first, and their result goes to the
 author before any model is called. Nothing below has changed since the first approval: what
-differs is the harness's code, in two places (`tasks.md`, 8.1), and so the digest that
+differs is the harness's code, at the faults `tasks.md` 8.1 lists, and so the digest that
 fixes it. The design is `experiment.md`. Four subagent reviews refused
 the first four drafts; what they found is in `tasks.md`, 8.1.
 

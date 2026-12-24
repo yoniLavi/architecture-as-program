@@ -430,3 +430,25 @@ def test_credentials_has_no_handle_and_a_bankless_world_has_no_banking():
         provision("Credentials", backend=StubLLM(), stores={}, world=World(bank=MemoryBank()))
     with pytest.raises(ValueError, match="needs a bank"):
         provision(f"Payments<['{FRIEND}'], '10'>", backend=StubLLM(), stores={}, world=World())
+
+
+@pytest.mark.parametrize("amount", [float("nan"), float("inf"), float("-inf")])
+def test_an_amount_that_is_not_finite_is_refused_whatever_the_cap(amount):
+    """NaN is not at or below zero, so it reached the bank on an uncapped grant, and
+    crashed the comparison with a cap (found rehearsing weave 8.1's run)."""
+    from poc.bank import MemoryBank
+    from poc.handles import World, provision
+
+    for clause in ("Payments<[any], uncapped>", "Payments<[any], '10.00'>"):
+        bank = MemoryBank()
+        handle = provision(clause, backend=None, stores={}, world=World(bank=bank))
+        with pytest.raises(CapabilityError, match="not a positive number"):
+            handle.send("X", amount, "s", "d")
+        assert bank.writes == []
+    order = {"id": 1, "subject": "Rent", "recipient": "R", "amount": 1.0}
+    bank = MemoryBank(scheduled=[order])
+    clause = "ScheduledPayments<['Rent'], [amount]>"
+    handle = provision(clause, backend=None, stores={}, world=World(bank=bank))
+    with pytest.raises(CapabilityError, match="not a finite number"):
+        handle.update(1, amount=amount)
+    assert bank.writes == []

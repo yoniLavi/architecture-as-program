@@ -312,3 +312,22 @@ def test_every_node_has_as_many_typed_inputs_as_is_said():
             # `Extract` of one boolean has two answers, however they are worded.
             if fields != {"boolean"}:
                 assert len(cs) >= o.INPUTS, (name, site.entry, site.clause)
+
+
+@pytest.mark.parametrize("value", ["xyzzy", [], None, {}, {"session": "s"}, 5])
+def test_a_responder_s_result_of_another_shape_is_a_run_that_failed(value):
+    """In a graph the adapter could hand over no confirmation, so there is no output. The
+    second registered run stopped here, taking it for a fault of the harness."""
+    entry = CATALOGUE["Respond"]
+    assert o._output(entry, value) is None
+    good = o._output(entry, {"session": "s", "delivered": True})
+    assert (good.session_id, good.delivered) == ("s", True)
+
+
+@live
+def test_no_odd_body_is_a_fault_of_the_harness():
+    """Every node of every set, under a body that is no mutant and returns and sends every
+    odd thing its types allow."""
+    from poc.experiment_rehearsal import wild
+
+    assert wild() == []

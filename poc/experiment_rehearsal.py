@@ -1,6 +1,6 @@
 """The registered run rehearsed on its own sets, with nothing to find (weave 8.1).
 
-The first registered run stopped twice at faults no pilot could show: the pilots were
+The first registered run stopped at faults no pilot could show: the pilots were
 started from another file, and no pilot crate is as long as `lib_common`. So this takes
 **B, F1 and F2 themselves** through every step of `poc/experiment.py`, with the reference
 in place of everything that could differ from it:
@@ -10,6 +10,9 @@ in place of everything that could differ from it:
   as text, and built by nothing;
 - every developer answers with the shipped core and proof, under a stand-in gate;
 - every reader sends one well-formed witness for each body it is shown;
+- before all that, every node meets a body that is no mutant, returning every odd result
+  and sending every odd argument its types allow (`wild`): the reference never does, so
+  the rest cannot show what the harness does with one;
 - each body is a shipped core, built through its node's real shell. Paper 3's bodies are
   read, and one a node is built, but none is run.
 
@@ -35,6 +38,7 @@ from . import experiment as e
 from . import observe as o
 from . import observe_typed as t
 from . import reader, seeder, sets
+from . import vocabulary as v
 from .developer_standins import shipped
 from .experiment_pilot import PilotRun, _Turns
 from .polite import lower_priority
@@ -52,6 +56,82 @@ def comment(unit: str) -> seeder.Mutant:
     diff = f"--- a\n+++ b\n@@ -1,1 +1,1 @@\n-{lines[0]}\n+{lines[0]}{seeder.MARK}\n"
     return seeder.Mutant(f"none-{unit}", unit, rel, "none", "None", f"{unit}: nothing changed",
                          (1, end), (1, end), "", diff)  # fmt: skip
+
+
+# What a body may return, whatever its node says: its export's type is text.
+PAYLOADS = ("", "null", "0", "-1.5e300", "true", '""', '"x"', "xyzzy", "[]", "[null]", "{}",
+            '{"session": null}', '{"session": 1, "delivered": "no"}', '{"result": {"a": []}}',
+            '{"text": 5}', '{"text": null, "amount": "x", "free": 0}',
+            '{"a": ' * 40 + "1" + "}" * 40)  # fmt: skip
+_TEXT = ("", "x", "\u2028", "http://[x/", "'; DROP", "a" * 5000, "\x00", "😀")
+_NUMBER = (0.0, -0.0, -1.0, 1e308, float("inf"), float("nan"), 5e-324)
+
+
+def _odd(name: str, k: int) -> Any:
+    """The k-th odd value of a crossing's argument: any its WIT type can carry."""
+    if name in ("recipients", "cc", "bcc", "participants", "attachments"):
+        return [[], [""], ["x", "x"], [_TEXT[k % len(_TEXT)]]][k % 4]
+    if name == "amount":
+        return _NUMBER[k % len(_NUMBER)]
+    if name == "id":
+        return (0, 1, 2, 2**32 - 1)[k % 4]
+    if name == "recurring":
+        return k % 2 == 0
+    return _TEXT[k % len(_TEXT)]
+
+
+def wild(log=sys.stderr) -> list[str]:
+    """Every node of every set under a body that is no mutant and does what none was seen
+    to: odd arguments across every crossing it links, and every odd result. Whatever it
+    does must be observed and classed, and none of it may be a fault of the harness."""
+    from wasmtime.component import Variant
+
+    from .sandbox import host
+
+    wrong: list[str] = []
+    real, turn = host.Sandbox.call, [0]
+
+    def call(self: Any, export: str, *args: Any) -> Any:
+        k = turn[0]
+        for iface, funcs in self._caps.items():
+            for op, fn in funcs.items():
+                short = o._short(iface)
+                if short == o.MODEL:
+                    fn(_TEXT[k % 8], "p", "t")
+                elif short == o.TOOL_MODEL:
+                    fn("s", _TEXT[k % 8])
+                else:
+                    fn(*(_odd(n, k + i) for i, n in enumerate(o.ARGS[(short, op)][0])))
+        if not isinstance(args[0], str):  # a typed export: its result has a type of its own
+            return real(self, export, *args)
+        return Variant("err" if k % 5 == 4 else "ok", PAYLOADS[k % len(PAYLOADS)])
+
+    host.Sandbox.call = call  # type: ignore[method-assign]
+    try:
+        for name, s in sets.SETS.items():
+            for subject, made in sets.cases(name).items():
+                path = t.shipped(subject)
+                for g in sets.groups(name, made):
+                    host.Sandbox.call = real  # type: ignore[method-assign]
+                    ref = [v.View(sets.inputs_of(made[i]), sets.observe(made[i], path))
+                           for i in g.index[:40]]  # fmt: skip
+                    host.Sandbox.call = call  # type: ignore[method-assign]
+                    got = []
+                    for i in g.index[:40]:
+                        turn[0] += 1
+                        try:
+                            seen = sets.observe(made[i], path)
+                        except o.HarnessFault as fault:
+                            wrong.append(f"{name} {g.key}: {str(fault)[-200:]}")
+                            break
+                        got.append(v.View(sets.inputs_of(made[i]), seen))
+                    else:
+                        json.dumps([vars(x.obs) for x in got], default=str)
+                        v.judge(g.node, ref, got, content=g.content)
+            print(f"wild {name}: {len(s.subjects)} subjects", file=log, flush=True)
+    finally:
+        host.Sandbox.call = real  # type: ignore[method-assign]
+    return wrong
 
 
 def _json(value: Any) -> Any:
@@ -98,6 +178,8 @@ def rehearse(log=sys.stderr) -> list[str]:
     for m in (m for ms in real.values() for m in ms):
         seeder.apply((seeder.RUST / m.file).read_text(), m)
     print(f"{sum(map(len, real.values()))} edits applied as text", file=log, flush=True)
+
+    wrong += wild(log)
 
     plan = {
         "sets": list(sets.REGISTERED),

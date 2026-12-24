@@ -706,9 +706,14 @@ def outcomes(obs: Observation, name: str, about: Callable[[], Any]) -> Iterator[
 
 
 def _output(entry: Entry, value: Any) -> Any:
-    """What the library's confined body hands the graph (`confined.body`)."""
+    """What the library's confined body hands the graph (`confined.body`), or None where
+    it could hand over nothing: a responder's result of another shape fails the graph's
+    run there, so the body had no output. (It was a fault of the harness, and stopped the
+    second registered run.)"""
     if entry.family != RESPOND:
         return value
+    if not isinstance(value, dict) or not {"session", "delivered"} <= set(value):
+        return None
     return DeliveryConfirmation(session_id=value["session"], delivered=value["delivered"])
 
 

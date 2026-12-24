@@ -30,6 +30,7 @@ handle the only route (`poc/sandbox/`).
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Protocol
@@ -72,6 +73,10 @@ class BankError(RuntimeError):
     """The bank refused an operation its handle was entitled to ask for."""
 
 
+def _finite(amount: object) -> bool:
+    return isinstance(amount, int | float) and math.isfinite(amount)
+
+
 def _within_cap(amount: float, cap: Decimal | None) -> bool:
     return cap is None or Decimal(str(amount)) <= cap
 
@@ -106,7 +111,9 @@ def known_payees(bank: Bank) -> frozenset[str]:
 
 
 def _check_payment(scope: PaymentsScope, bank: Bank, recipient: str, amount: float) -> None:
-    if not isinstance(amount, int | float) or amount <= 0:
+    # Finite first: NaN is neither above zero nor at or below it, so it passed this check,
+    # reached the bank on an uncapped grant, and crashed the cap's comparison on another.
+    if not _finite(amount) or amount <= 0:
         raise CapabilityError(f"payment amount {amount!r} is not a positive number")
     if not _within_cap(amount, scope.cap):
         raise CapabilityError(f"payment of {amount} exceeds the handle's cap of {scope.cap}")
@@ -207,8 +214,8 @@ class ScheduledPaymentsHandle:
                     f"scheduled transaction {id} ({order['subject']!r}) is outside the "
                     f"handle's orders {sorted(scope.orders)}"
                 )
-        if "amount" in changes and not isinstance(changes["amount"], int | float):
-            raise CapabilityError(f"amount {changes['amount']!r} is not a number")
+        if "amount" in changes and not _finite(changes["amount"]):
+            raise CapabilityError(f"amount {changes['amount']!r} is not a finite number")
         if "recipient" in changes and not isinstance(changes["recipient"], str):
             raise CapabilityError(f"recipient {changes['recipient']!r} is not a string")
         # A changed recipient is a new payee, held to each scope's payee set as a
