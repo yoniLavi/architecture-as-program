@@ -11,13 +11,6 @@ The type grammar SHALL accept budget arguments (`Calls`, `Tokens`, `Requests`, `
 - **WHEN** a parent routes `LLMClient<inference, Calls<'3'>>` to a child slot declared `LLMClient<inference, Calls<'5'>>`
 - **THEN** the validator rejects the composition as a widening
 
-### Requirement: Budgets are metered, not copied, at composition
-A child's budget SHALL draw on its parent's meter, so the calls, tokens, requests or bytes spent by a whole sub-graph never exceed the budget the parent was granted.
-
-#### Scenario: The child spends the parent's budget
-- **WHEN** a parent granted `Calls<'3'>` routes it to a child that makes four calls
-- **THEN** the fourth call is refused with `BudgetExhausted`
-
 ### Requirement: Budget exhaustion is not a capability error
 Exhaustion of a budget (a store's fuel, memory or deadline, or the `uses` count of a bind naming no payee or amount) SHALL raise `BudgetExhausted`, which is not a `CapabilityError`. A spent bind naming a payee or amount SHALL stay a `CapabilityError` (D17). A resource failure, an incomplete host binding and an ungranted import SHALL each keep their own error.
 

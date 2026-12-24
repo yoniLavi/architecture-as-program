@@ -45,6 +45,22 @@ The back half (steps 5–6: decomposition, escalation as a graph change, minimis
 likely Paper 5, reusing Paper 3's harness, with enforced attenuation required.
 Reviewability by real people (steps 7–8) needs participants, and comes later.
 
+## 24 December 2026: the weave is built, and its experiment has run
+
+The system below was built and its one experiment is closed in notebook entry 02
+(`notebook/02-weave/`); the change is archived. In short:
+
+- **The vocabulary says little about defects in small bodies.** Something can be said of 8 of
+  30 silent defects seeded in the banking library (corrected after the run), of 37 of 87 in
+  feed triage, all in one function, and of none of 19 in customer support.
+- **The prior is not settled**: that contracts reach defects in passed-through values far more
+  than those in free text.
+- **Developer agents passed the proof gate** in 46 of 48 trials.
+
+The planned parts that no outcome needed are in
+`openspec/changes/build-deferred-weave-strands`, each to be built only when something needs
+it.
+
 ## 15 December 2026: the claim, and the weave
 
 **The claim** (agreed with the author). For every property the graph can state, a human
@@ -79,7 +95,7 @@ find, inside the vocabulary, is also caught at the architecture level, and any e
 falsifies it or marks the vocabulary's edge. *(Superseded by the revision below: inside
 the vocabulary that holds by construction, so the outcome is coverage.)*
 
-**The weave** (`openspec/changes/weave-specified-system`, tentatively approved 15 December 2026,
+**The weave** (`openspec/changes/archive/2026-12-24-weave-specified-system`, tentatively approved 15 December 2026,
 approved 19 December 2026). It is
 one change that merges the four open changes left unstarted:
 - `add-resource-budgets`, `add-contract-composition-check` and `add-proved-cores`, from

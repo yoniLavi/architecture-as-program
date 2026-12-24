@@ -35,7 +35,7 @@ December 2026, it did not stand on its own: its abstract and introduction assume
 earlier papers, and its body read as a record of runs rather than a paper. Its
 mechanism and results were folded into the next paper, and its last text is at the
 git tag `paper-5-before-fold`. The ordinal 5 was retired and reclaimed the same day:
-the next paper, from `openspec/changes/weave-specified-system`, is **Paper 5**. In
+the next paper, from `openspec/changes/archive/2026-12-24-weave-specified-system`, is **Paper 5**. In
 new writing the draft is *the former grants paper*. It is now entry 01 of the lab
 notebook, below. Its evidence, `dist/grants.json`, still builds and stays pinned
 (`tests/test_grants_entry_pinned.py`).

@@ -41,15 +41,8 @@ A proved core's effect log SHALL carry the value its capability scope constrains
 - **WHEN** GenerateResponse's statement is generated
 - **THEN** it states that every lookup's tool is the granted one, for every model reply
 
-### Requirement: A proved call bound narrows the declared budget
-Where a node's proved call bound is smaller than its declared `Calls` budget, the runtime SHALL meter it at the proved bound; a proof SHALL never widen a declared budget.
-
-#### Scenario: A proved bound below the declared budget
-- **WHEN** a node declares `Calls<'5'>` and its proof bounds it at 3
-- **THEN** the node runs under a meter of 3
-
 ### Requirement: A proof never removes a run-time check
-A proved node SHALL keep every run-time check it would have without the proof: its `requires`, its `ensures`, its budget meters and its scope checks. A check that fails on a proved property, including a meter narrowed to a proved bound, SHALL be reported as a trusted-base fault, apart from an ordinary contract failure.
+A proved node SHALL keep every run-time check it would have without the proof: its `requires`, its `ensures`, its budget meters and its scope checks. A check that fails on a proved property SHALL be reported as a trusted-base fault, apart from an ordinary contract failure.
 
 #### Scenario: A proved property fails at run time
 - **WHEN** a node's `ensures` is proved and its run-time check of that `ensures` fails

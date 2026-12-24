@@ -32,18 +32,6 @@ The implication check SHALL be fuzzed against the contract evaluator for every v
 - **WHEN** the check is changed to report discharged for a pair the evaluator separates
 - **THEN** the fuzz test fails
 
-### Requirement: A contract can relate a node's output to its input
-The contract vocabulary SHALL gain one relational atom form, path equality between two of a node's sides: its output (`out.f`), an input (`in0.g`), or each payment its leaf body attempted (`sent.f`), in the evaluator and the parser on both tiers (`out.f == in0.g`). A precondition SHALL relate inputs only. A relation beyond path equality SHALL be refused at parse.
-
-#### Scenario: A payment bound to the bill's value
-- **WHEN** a payment node's contract states `sent.recipient == in0.recipient`
-- **THEN** at run time a body paying another recipient breaks the contract, blamed on the body, on both tiers
-- **AND** the gate's generated statement of it (strand 5) says that every payment the body attempts goes to its input's recipient, for every model reply, and claims nothing about whether that input is right
-
-#### Scenario: A relation beyond path equality
-- **WHEN** a contract states `out.amount == in0.amount + 1`
-- **THEN** parsing refuses it as outside the vocabulary
-
 ### Requirement: The implication check carries a guarantee across a node
 The implication check SHALL carry a guarantee across a node whose contract states a path equality, deciding equalities by union-find over paths, still without a solver.
 

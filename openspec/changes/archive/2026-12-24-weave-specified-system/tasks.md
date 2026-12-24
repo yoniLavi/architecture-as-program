@@ -507,7 +507,7 @@ recorded here, before the next strand leans on it.
     1.4 grant forms gain 58 budgeted forms, and every rewrite still only narrows. Nothing
     meters a budget at run time (B2.2 and B2.3 are deferred); a budgeted handle
     reaching the runtime is refused as an unrecognised shape.
-- [ ] ~~B1.2~~ Validator: a budget that widens at composition is rejected, in the same class
+- Not built, moved to `build-deferred-weave-strands`: ~~B1.2~~ Validator: a budget that widens at composition is rejected, in the same class
   as a widening scope. Verify: a corpus case pinned to that reason class. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [x] B2.1 `BudgetExhausted`, a sibling of `CapabilityError`, never its subclass. The
   `uses` counter is reclassified to raise it. Verify: a test that a spent `uses` is not
@@ -523,10 +523,10 @@ recorded here, before the next strand leans on it.
     count-only bind's second payment is `BudgetExhausted` and escapes
     `except CapabilityError`; the bound grant's is still a `CapabilityError`; the effect
     log classes them `budget` and `refused`. The stress table classes it `refused`.
-- [ ] ~~B2.2~~ Backend meters for `Calls` and `Tokens`, shared down the routing chain (a
+- Not built, moved to `build-deferred-weave-strands`: ~~B2.2~~ Backend meters for `Calls` and `Tokens`, shared down the routing chain (a
   child's meter draws on its parent's), on both tiers. Verify: a two-level composition in
   which the child exhausts the parent's meter. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] ~~B2.3~~ `Requests` on `HTTPClient` and `Bytes` on `StateHandle`, metered at the
+- Not built, moved to `build-deferred-weave-strands`: ~~B2.3~~ `Requests` on `HTTPClient` and `Bytes` on `StateHandle`, metered at the
   crossing. Verify: one test per kind, on both tiers. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [x] B3.1 `engine_config()` gains fuel and epoch interruption. A node's `budget`
   annotation sets fuel, memory and a deadline. Verify:
@@ -621,13 +621,13 @@ recorded here, before the next strand leans on it.
 
 ## 3. Contract composition (was `add-contract-composition-check`)
 
-- [ ] ~~C1.1~~ Port the implication check from `spikes/specified-architecture/s2/implication.py`
+- Not built, moved to `build-deferred-weave-strands`: ~~C1.1~~ Port the implication check from `spikes/specified-architecture/s2/implication.py`
   into `scripts/`, stdlib-only. Verify: the spike's 25 tests, moved to `tests/`, pass. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] ~~C1.2~~ Wire it into the validator as warnings, with contradicted and vacuous edges as
+- Not built, moved to `build-deferred-weave-strands`: ~~C1.2~~ Wire it into the validator as warnings, with contradicted and vacuous edges as
   errors. Verify:
   - a corpus case pinned to the contradicted reason class;
   - the canonical graphs still validate, their warnings listed. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] ~~C1.3~~ Fuzz every verdict class against `poc.contracts`' evaluator, with the widened
+- Not built, moved to `build-deferred-weave-strands`: ~~C1.3~~ Fuzz every verdict class against `poc.contracts`' evaluator, with the widened
   value set. Fix or pin `x >= 0 ⇒ len(x) >= 0`. Verify: the fuzz fails if any verdict is
   made unsound by hand. *(Note: the fuzz starts from a fixed seed corpus with one case per
   verdict class, so a hand-made unsoundness in any class is sampled.)* *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
@@ -658,7 +658,7 @@ recorded here, before the next strand leans on it.
     blamed on the implementation; the validator and the parser agree on every case.
     (The spec scenario's `in0.recipient` is `in0.iban` here: the fixture's bill names
     its payee `iban`.)
-- [ ] ~~3.5~~ A discharged edge keeps its run-time check (the contract-composition
+- Not built, moved to `build-deferred-weave-strands`: ~~3.5~~ A discharged edge keeps its run-time check (the contract-composition
   requirement, extended to proofs by D9), and the vacuous class is pinned beside the
   contradicted one. Verify: a test fails if a discharged edge's run-time check is removed;
   a corpus case pinned to the vacuous reason class. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
@@ -1044,7 +1044,7 @@ recorded here, before the next strand leans on it.
       only link to the shipped body (on its generated inputs); the prompt text sent to
       the model is not stated for any node; `respond` is stated not to call the model
       more than three times, but not for which conversation.
-- [ ] ~~P2.3~~ Call bounds: the proved bound narrows the node's `Calls` budget (needs
+- Not built, moved to `build-deferred-weave-strands`: ~~P2.3~~ Call bounds: the proved bound narrows the node's `Calls` budget (needs
   `add-resource-budgets`, now strand 2). Verify: a test that a declared budget larger than the proved
   bound is narrowed, and a smaller one is kept. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [x] 5.1 Receipts: per node, its generated statements, what is proven, what is checked,
@@ -1391,11 +1391,11 @@ recorded here, before the next strand leans on it.
 
 ## 6. Reflection for developer agents (deferred by task 0.2, except 6.3)
 
-- [ ] ~~6.1~~ The generator: graph JSON and WIT to a per-node Rust module (signature, contract
+- Not built, moved to `build-deferred-weave-strands`: ~~6.1~~ The generator: graph JSON and WIT to a per-node Rust module (signature, contract
   with typed predicate checks, granted interfaces, budget, trust labels); no
   handle-producing API. Verify: byte-identical regeneration; a test fails if the module
   exposes a function returning a handle. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
-- [ ] ~~6.2~~ Port one hand-written body to use it. Verify: same imports as the original;
+- Not built, moved to `build-deferred-weave-strands`: ~~6.2~~ Port one hand-written body to use it. Verify: same imports as the original;
   contract and differential checks agree. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 - [x] 6.3 The Blood watch entry in `docs/PRIOR-ART.md` (from `try-agent-language-experiments`
   1.1–1.2): announced versus verified, and the three checks, or "not yet public" with the
@@ -1408,7 +1408,7 @@ recorded here, before the next strand leans on it.
       `needs`), and a second source language for the gate, where both are blocked on a
       wasm component target;
     - what would reopen it: shipping with a component target before Rattle has one.
-- [ ] ~~6.4~~ Verify the strand (two subagents). *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
+- Not built, moved to `build-deferred-weave-strands`: ~~6.4~~ Verify the strand (two subagents). *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
 
 ## 7. The pipeline end to end
 
@@ -1556,7 +1556,7 @@ recorded here, before the next strand leans on it.
       test checks that a gate run leaves its process at nice 19;
     - the slow translate test is gone, since `make developer-standins` covers that
       stage.
-- [ ] ~~7.2~~ Escalation as a graph change: a developer's request for authority becomes a
+- Not built, moved to `build-deferred-weave-strands`: ~~7.2~~ Escalation as a graph change: a developer's request for authority becomes a
   graph edit that goes back through the formal review and the reviewer, shown as a graph
   diff with the receipts it changes. Verify: no path gives a body authority its node's
   clause does not name; the diff lists every changed grant, statement and receipt. *(Deferred by task 0.2, design D18: no outcome uses it; moved out at 8.2.)*
@@ -2115,7 +2115,14 @@ pilot set P, model-free, before 8.1.
     - **Entry 02 closed 24 December 2026**, naming the commit of its final text.
     - **Not done**: the adjudicator still confirms any difference in the named part, and the
       families keep their registered definition. Both are for a later experiment's design.
-- [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
+- [x] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written
   in the archive commit.
+  - **The author's go, 24 December 2026: archive, and move the unbuilt parts to a new
+    change.** They are in `openspec/changes/build-deferred-weave-strands` (proposed, not
+    approved): B1.2, B2.2, B2.3, P2.3, C1.1 to C1.3, the second half of 3.4, 3.5, 6.1, 6.2
+    and 7.2, with their requirements. Each is marked so above, and none is ticked.
+  - One requirement was narrowed to what is true: only an experiment that runs graphs must
+    take its counters from the effect log. The experiment of 8.1 runs single components,
+    and has its own record of crossings.

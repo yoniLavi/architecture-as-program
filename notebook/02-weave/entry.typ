@@ -200,3 +200,9 @@ In all #dd.accepted of #dd.trials trials were accepted within five attempts, aft
 = Records
 
 The registered run is in `poc/experiment-runs/`, the correction in `poc/experiment-corrected/`, and what the second, third and fourth registrations left, with the short trial, in `poc/experiment-ended/`. The run's records each carry a digest of themselves and the registration they were made under; the seeded half's name the fourth. The answers of the agent that judged the sample are in `calibration-answers.json`, which carries neither, and what it was shown and said is summed up in `tasks.md` and not kept whole.
+
+= Addenda
+
+== 24 December 2026
+
+The change this entry names, `openspec/changes/weave-specified-system`, was archived the same day, and is now at `openspec/changes/archive/2026-12-24-weave-specified-system`. The files named under it are there. Nothing else here has changed.

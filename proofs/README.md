@@ -1,6 +1,6 @@
 # Proofs
 
-The proof gate and, as they arrive, the proved cores (`openspec/changes/weave-specified-system`,
+The proof gate and, as they arrive, the proved cores (`openspec/changes/archive/2026-12-24-weave-specified-system`,
 strand 5; its early probe is task 1.8).
 
 - `gate/check.sh` — the gate, moved out of S3's spike (`spikes/specified-architecture/s3/`,

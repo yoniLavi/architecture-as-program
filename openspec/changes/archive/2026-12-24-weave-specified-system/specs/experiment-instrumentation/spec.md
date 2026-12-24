@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Every crossing is logged with its values
-The runtime SHALL record, for every crossing on either tier, the handle kind and instance, the operation, its arguments and response, naming the values the grant's scope constrains (payee, amount, recipient, tool, URL, field), the grant the crossing went through, and its outcome (crossed, refused, held, budget spent). An experiment's outcome counters MUST be computed from this log, never from a counter kept beside it.
+The runtime SHALL record, for every crossing on either tier, the handle kind and instance, the operation, its arguments and response, naming the values the grant's scope constrains (payee, amount, recipient, tool, URL, field), the grant the crossing went through, and its outcome (crossed, refused, held, budget spent). An experiment that runs graphs MUST compute its outcome counters from this log, never from a counter kept beside it.
 
 #### Scenario: A new handle kind is counted without a new counter
 - **WHEN** a standing order is redirected to a payee through `ScheduledPayments`
