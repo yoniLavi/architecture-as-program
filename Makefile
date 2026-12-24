@@ -239,6 +239,11 @@ $(DIST)/grants.md: $(GRANTS_RECORDS) | $(DIST)
 $(DIST)/grants.json: $(DIST)/grants.md
 	@test -f $@ || { echo "poc.slice.grants did not write $@" >&2; exit 1; }
 
+# Notebook entry 02's evidence (weave 8.1), from the experiment's committed records.
+# Stdlib-only, and calls no model.
+$(DIST)/weave.json: poc/experiment_render.py poc/records.py $(wildcard poc/experiment-runs/*.json poc/experiment-runs/*/*.json poc/experiment-ended/*/develop.log poc/experiment-ended/*/*/*.json poc/experiment-ended/*/*.jsonl) | $(DIST)
+	$(PY) -m poc.experiment_render
+
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
 $(DIST)/generation.json: $(DIST)/generation.md

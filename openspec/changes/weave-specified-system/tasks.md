@@ -2080,6 +2080,9 @@ pilot set P, model-free, before 8.1.
       only the two findings, the code and the tasks: 1 `defect`, 1 `acceptable`, both at
       about medium confidence. It is of the readers' and developers' family, so **no person
       has checked any confirmed defect**. The sample's other 18 bodies had no defect to judge.
+  - **Written up in notebook entry 02** (`notebook/02-weave/`), from `dist/weave.json`,
+    which `make build` renders from the committed records (`poc/experiment_render.py`). The
+    entry is open until two subagents have reviewed it.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written
