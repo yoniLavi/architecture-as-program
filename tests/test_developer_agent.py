@@ -205,8 +205,7 @@ def test_no_command_calls_a_model_without_a_ready_registration(monkeypatch, caps
         raise AssertionError("a backend was made")
 
     monkeypatch.setattr(e, "_cli", never)
-    if (o.REPO / e.REGISTRATION).exists():
-        pytest.skip("registered")
+    monkeypatch.setattr(e, "REGISTRATION", "poc/no-such-registration.json")
     for command in e.STEPS:
         assert e.main([command]) == e.EXIT_REFUSED
     assert "no registration" in capsys.readouterr().err

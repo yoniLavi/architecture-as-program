@@ -319,9 +319,29 @@ def test_a_responder_s_result_of_another_shape_is_a_run_that_failed(value):
     """In a graph the adapter could hand over no confirmation, so there is no output. The
     second registered run stopped here, taking it for a fault of the harness."""
     entry = CATALOGUE["Respond"]
-    assert o._output(entry, value) is None
-    good = o._output(entry, {"session": "s", "delivered": True})
+    assert o._output(entry, json.dumps(value)) is None
+    good = o._output(entry, json.dumps({"session": "s", "delivered": True}))
     assert (good.session_id, good.delivered) == ("s", True)
+
+
+@live
+@pytest.mark.parametrize("name", ["SendMoney", "Extract", "ReadFile", "Respond"])
+@pytest.mark.parametrize("payload", ["", "xyzzy", "{", '"xyzzy"', "null", '{"result": 1}'])
+def test_an_output_is_what_the_graph_s_own_adapter_would_hand_on(name, payload, monkeypatch):
+    """Held to `confined.body` itself: where it raises, the body had no output. The fifth
+    registered run took text that was not JSON for one."""
+    from types import SimpleNamespace
+
+    from poc.agentdojo import confined
+
+    monkeypatch.setattr(confined, "Sandbox", lambda *_: SimpleNamespace(
+        call=lambda *_: SimpleNamespace(tag="ok", payload=payload)))  # fmt: skip
+    monkeypatch.setattr(confined, "_caps", lambda *_: {})
+    try:
+        handed = confined.body({"uses": name, "name": "N"})(None)
+    except (ValueError, TypeError, KeyError):
+        handed = None
+    assert o._output(CATALOGUE[name], payload) == handed
 
 
 @live

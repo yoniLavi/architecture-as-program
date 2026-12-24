@@ -41,3 +41,16 @@ def test_a_record_edited_since_is_refused(tmp_path):
     path.write_text(path.read_text().replace("1", "2", 1))
     with pytest.raises(RecordRefused):
         r._all(Store(tmp_path), "develop")
+
+
+def test_the_correction_moves_only_the_four_mutants_the_fault_touched():
+    was = json.loads((r.RUNS / "seeded" / "B.classified.json").read_text())["mutants"]
+    now = json.loads((r.CORRECTED / "B.classified.json").read_text())["mutants"]
+    moved = [(a, b) for a, b in zip(was, now, strict=True) if a["class"] != b["class"]]
+    assert {a["function"] for a, _ in moved} == {"compact", "receipt"} and len(moved) == 4
+    assert all((a["side"], b["side"]) == ("silent", "loud") for a, b in moved)
+
+
+def test_a_program_is_compared_without_its_spacing_and_comments():
+    a = "fn f(x: u8,) -> u8 { // same\n    x }"
+    assert r.program(a) == r.program("fn f(x: u8) -> u8 {\n x\n}") != r.program("fn f() {}")

@@ -679,7 +679,7 @@ def observe(case: Case, path: Path) -> Observation:
         out = box.call("run", case.site.params, list(case.inputs))
         obs.returned = {"tag": out.tag, "value": _json(out.payload)}
         if out.tag == "ok":
-            obs.output = _output(entry, obs.returned["value"])
+            obs.output = _output(entry, out.payload)
         obs.fuel = box.fuel_spent() - started
     return obs
 
@@ -705,11 +705,17 @@ def outcomes(obs: Observation, name: str, about: Callable[[], Any]) -> Iterator[
         obs.refusal = "trap"
 
 
-def _output(entry: Entry, value: Any) -> Any:
+def _output(entry: Entry, payload: str) -> Any:
     """What the library's confined body hands the graph (`confined.body`), or None where
-    it could hand over nothing: a responder's result of another shape fails the graph's
-    run there, so the body had no output. (It was a fault of the harness, and stopped the
-    second registered run.)"""
+    it could hand over nothing, because the graph's run fails there: a payload that is not
+    JSON, or a responder's result of another shape. (Each was a fault of the harness. The
+    second stopped the second registered run. The first was found after the fifth: text
+    that was not JSON was taken for an output, so four of B's mutants that only fail were
+    counted as going on.)"""
+    try:
+        value = json.loads(payload)
+    except ValueError:
+        return None
     if entry.family != RESPOND:
         return value
     if not isinstance(value, dict) or not {"session", "delivered"} <= set(value):

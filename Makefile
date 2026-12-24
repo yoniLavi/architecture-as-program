@@ -241,7 +241,7 @@ $(DIST)/grants.json: $(DIST)/grants.md
 
 # Notebook entry 02's evidence (weave 8.1), from the experiment's committed records.
 # Stdlib-only, and calls no model.
-$(DIST)/weave.json: poc/experiment_render.py poc/records.py $(wildcard poc/experiment-runs/*.json poc/experiment-runs/*/*.json poc/experiment-ended/*/develop.log poc/experiment-ended/*/*/*.json poc/experiment-ended/*/*.jsonl) | $(DIST)
+$(DIST)/weave.json: poc/experiment_render.py poc/records.py $(wildcard poc/experiment-runs/*.json poc/experiment-runs/*/*.json poc/experiment-ended/*/develop.log poc/experiment-ended/*/*/*.json poc/experiment-ended/*/*.jsonl poc/experiment-corrected/*.json) | $(DIST)
 	$(PY) -m poc.experiment_render
 
 # Each of the two artifacts above writes its .json in the same recipe as its .md;

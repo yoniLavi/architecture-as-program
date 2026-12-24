@@ -414,9 +414,8 @@ def test_what_is_written_is_complete_unapproved_and_counts_on_what_was_reached(m
     assert set(made["outcomes"]) >= {"O1", "O1b", "O1s", "O2", "O3", "O4", "O5", "O6"}
 
 
-def test_nothing_is_ready_before_the_registration_is_written():
-    if (o.REPO / e.REGISTRATION).exists():
-        pytest.skip("registered")
+def test_nothing_is_ready_before_the_registration_is_written(monkeypatch):
+    monkeypatch.setattr(e, "REGISTRATION", "poc/no-such-registration.json")
     with pytest.raises(e.Refused, match="no registration"):
         e.ready()
 

@@ -2083,6 +2083,37 @@ pilot set P, model-free, before 8.1.
   - **Written up in notebook entry 02** (`notebook/02-weave/`), from `dist/weave.json`,
     which `make build` renders from the committed records (`poc/experiment_render.py`). The
     entry is open until two subagents have reviewed it.
+  - **Reviewed by two read-only subagents, 24 December 2026, before closing.** Each count
+    they recomputed from the records matched the entry. What they found, and what was done:
+    - **B's headline rested on a fault of the harness** (adversarial; checked in the code
+      and recomputed). `observe._output` took a payload that is not JSON for an output,
+      where `confined.body` raises. Four mutants of `lib_common` (`compact`, `receipt`) that
+      only fail were classed silent and statable. **The author, shown this, chose to report
+      the registered figures and corrected ones, and to trust the corrected**
+      (`poc/experiment_corrected.py`, `poc/experiment-corrected/`; post hoc, results in
+      view): silent coverage **8 of 30**, not 12 of 34; `both` 0.37 to **0.41**, not 0.82.
+      Fixed, and a test now holds `observe` to `confined.body`. P, made again, is unchanged;
+      F does not pass through that code.
+    - **The contrast turns on what is filed as passed through** (adversarial). The family
+      takes in what a service answered. Counting only what is sent, `both` ends at 0.85, on
+      3 defects. So the run does not settle the prior, and the entry says so.
+    - **The entry misstated the claim** (conformance): it is about means over functions, and
+      the entry gave shares of defects. Corrected, with `half` and `twice` given too.
+    - **O2 was given without its baseline** (conformance), and at least 7 of 59 confirmations
+      show something other than what was reported; customer support's 9 are two causes, one
+      of them doubtful (adversarial). Stated.
+    - **O5 is weaker than it looked** (adversarial): 45 of 110 pairs are one program, and 31
+      differ only in prompts. Stated.
+    - **The fourth registration redrew the calibration sample, untold** (conformance): the
+      draw is over names holding the model and repetition. Stated.
+    - **8.0g's clause on `check_record` was never met** (conformance): no step stamps an
+      outcome, so nothing calls it. The records are held by a digest, the registration they
+      name, and a recomputation by the review. **A departure, not noted when 8.0g was ticked.**
+    - Two guard tests had skipped since the registration existed; they run again. Feed
+      triage's contract (`len(date) == 10`), missing registered figures, the approval dates
+      and what is not kept of the calibration are now stated.
+    - **Not done**: the adjudicator still confirms any difference in the named part, and the
+      families keep their registered definition. Both are for a later experiment's design.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written
