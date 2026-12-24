@@ -2112,6 +2112,7 @@ pilot set P, model-free, before 8.1.
     - Two guard tests had skipped since the registration existed; they run again. Feed
       triage's contract (`len(date) == 10`), missing registered figures, the approval dates
       and what is not kept of the calibration are now stated.
+    - **Entry 02 closed 24 December 2026**, naming the commit of its final text.
     - **Not done**: the adjudicator still confirms any difference in the named part, and the
       families keep their registered definition. Both are for a later experiment's design.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
