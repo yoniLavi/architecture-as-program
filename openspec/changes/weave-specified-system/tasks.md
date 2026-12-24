@@ -2064,6 +2064,22 @@ pilot set P, model-free, before 8.1.
       reads has changed, or its cases, bounds, tools or mutants; its records keep the name of
       the registration they were made under; and nothing of it can be made again or mixed. A
       test watches what the seeded half opens. The fifth carries the fourth's seeded half.
+  - **The fifth registration (3e05c88) ran every step to its report, 24 December 2026.** No
+    call failed. Records in `poc/experiment-runs/`; every figure in `report.json`.
+    - **O1, silent seeded** (carried): B 12 of 34, F1 37 of 87, F2 0 of 19; stated today 0,
+      37 and 0. Belief in `both` on B: 0.38 to 0.82 (stated prior), 0.17 to 0.78 (weak).
+    - **O2, readers**: F1 0 of 36 distinct confirmed defects, F2 9 of 23, all
+      `statable-not-stated`. On B 24 bodies gave no report at all, so O2 says nothing of B.
+    - **O5**: no pair of accepted bodies of one statement differed, 0 of 110 over 8
+      statements. A lower bound, and by construction where a statement fixes the output.
+    - **O6**: 46 of 48 accepted within 5 attempts (Opus 24 of 24, Sonnet 22 of 24). The
+      models, the feedback, the brief and the call limit all changed since the third
+      registration, so the rise is credited to none of them alone.
+    - **Deviation: the calibration is a model's reading, not the author's**, who declined to
+      do it (24 December 2026). A fresh subagent (`claude-opus-5-6`, by its own account) saw
+      only the two findings, the code and the tasks: 1 `defect`, 1 `acceptable`, both at
+      about medium confidence. It is of the readers' and developers' family, so **no person
+      has checked any confirmed defect**. The sample's other 18 bodies had no defect to judge.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go. The
   experiment's run may be its own change. Before the archive, a deferred strand's spec
   delta is dropped or moved to a new change, and each new capability's Purpose is written
