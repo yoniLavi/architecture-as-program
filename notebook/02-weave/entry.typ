@@ -65,10 +65,10 @@
 
   Yoni Lavi
 
-  Lab notebook 02. Opened 23 December 2026. *Open.*
+  Lab notebook 02. Opened 23 December 2026, closed 24 December 2026.
 ]
 
-This is a lab notebook entry, not a publication. The experiment has run, and this is its account. The entry stays open until it has been reviewed.
+This is a lab notebook entry, not a publication. The experiment has run and two agents have reviewed this account of it. It is closed: from here on it changes only by dated addenda.
 
 = The question
 

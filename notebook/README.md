@@ -133,4 +133,4 @@ What it cannot see:
 | Entry | Records | Closes | Status |
 |---|---|---|---|
 | [`01-grants/`](01-grants/) | Value-bound grants, payee and value provenance: the former grants paper, recovered from the tag `paper-5-before-fold` | `poc/architect/cost-registration.json`, `poc/architect/second-registration.json` | closed 19 December 2026 |
-| [`02-weave/`](02-weave/) | What a graph's statements can say about defects in its nodes: seeded defects, defects model readers find, and what developer agents do against a proof gate | `poc/experiment-registration.json` | open |
+| [`02-weave/`](02-weave/) | What a graph's statements can say about defects in its nodes: seeded defects, defects model readers find, and what developer agents do against a proof gate | `poc/experiment-registration.json` | closed 24 December 2026 |
