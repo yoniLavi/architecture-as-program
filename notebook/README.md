@@ -134,4 +134,4 @@ What it cannot see:
 |---|---|---|---|
 | [`01-grants/`](01-grants/) | Value-bound grants, payee and value provenance: the former grants paper, recovered from the tag `paper-5-before-fold` | `poc/architect/cost-registration.json`, `poc/architect/second-registration.json` | closed 19 December 2026 |
 | [`02-weave/`](02-weave/) | What a graph's statements can say about defects in its nodes: seeded defects, defects model readers find, and what developer agents do against a proof gate | `poc/experiment-registration.json` | closed 24 December 2026 |
-| [`03-coverage/`](03-coverage/) | What a wider vocabulary can say about defects in unseen nodes: seeded defects in AgentDojo's travel and Slack library, under two versions of the vocabulary | `poc/coverage-registration.json` | open |
+| [`03-coverage/`](03-coverage/) | What a wider vocabulary can say about defects in unseen nodes: seeded defects in AgentDojo's travel and Slack library, under two versions of the vocabulary | `poc/coverage-registration.json` | closed 26 December 2026 |

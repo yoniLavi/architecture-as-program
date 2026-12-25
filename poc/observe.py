@@ -551,6 +551,7 @@ class ScriptedBank(MemoryBank):
             ],
         )
         self.refuses, self.collection = refuses, collection
+        self.written = 0  # writes that got here, refused or not
 
     def read(self, scope: str) -> Any:
         return copy.deepcopy(self.collection)
@@ -559,6 +560,7 @@ class ScriptedBank(MemoryBank):
         return MemoryBank.read(self, scope)
 
     def _answer(self, op: str) -> dict:
+        self.written += 1
         if self.refuses:
             raise BankError("the bank refuses")
         return {"done": op}
@@ -807,6 +809,16 @@ def handle_of(case: Case) -> Any:
     return provision(case.site.clause, backend=model, stores={}, world=world)
 
 
+def asked_of(handle: Any) -> Callable[[], int] | None:
+    """How often the handle's service was asked, where a handle can refuse a request with an
+    error of its own. The bank and the office need no count: the only such error of theirs
+    comes of a look in their own records (a standing order or a file with no such number), so
+    they were asked. The author's choice, 25 December 2026; the other reading of the bank's is
+    in `poc/coverage_corrected.py`."""
+    services = getattr(handle, "_services", None)
+    return (lambda: services.asked) if isinstance(services, ScriptedServices) else None
+
+
 def observe(case: Case, path: Path, run: Any = None) -> Observation:
     """One component on one case, on the confined tier. A travel or Slack component needs
     the second registration's `run`."""
@@ -818,8 +830,7 @@ def observe(case: Case, path: Path, run: Any = None) -> Observation:
         sets.held("TS", run)
     handle, entry = handle_of(case), linked(case.site)
     obs = Observation()
-    services = getattr(handle, "_services", None)
-    asked = (lambda: services.asked) if isinstance(services, ScriptedServices) else None
+    asked = asked_of(handle)
     name = case.site.component
     with host.substituted({name: path}), outcomes(obs, name, case.key):
         # Instantiation spends the body's fuel too. Its other failures (an import not

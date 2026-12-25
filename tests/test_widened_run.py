@@ -47,6 +47,24 @@ def test_v0_gives_entry_02_s_banking_specifications_again():
     assert seen == committed["nodes"]
 
 
+def test_v1_gives_entry_03_s_specifications_again(monkeypatch):
+    """The same for travel and Slack under both versions, from the committed components. The
+    classes need the run's builds: `python -m poc.coverage_corrected`, its records removed."""
+    monkeypatch.setattr(sets, "held", lambda *a: None)
+    committed = json.loads((o.REPO / "poc/coverage-corrected/TS.classified.json").read_text())
+    seen = {version: {} for version in v.VERSIONS}
+    for s, made in sets.cases("TS").items():
+        path = o.REPO / "poc" / "sandbox" / "wasm" / f"{s}.wasm"
+        for g in sets.groups("TS", made):
+            views = [v.View(sets.inputs_of(made[i]), sets.observe(made[i], path)) for i in g.index]
+            wide = widened.widen(g.node, g.site, "TS")
+            for version, node in ((v.V0, g.node), (v.V1, wide)):
+                seen[version][g.key] = [a.source for a in v.strongest(node, views)]
+    for version in v.VERSIONS:
+        nodes = committed["versions"][version]["nodes"]
+        assert seen[version] == {k: x["svs"] for k, x in nodes.items()}
+
+
 @pytest.mark.parametrize("form", ["when out is V: text == 'a'", "each out.items: it.n >= 0",
                                   "sent.to == in0.to"])  # fmt: skip
 def test_v0_refuses_a_form_of_v1(form):

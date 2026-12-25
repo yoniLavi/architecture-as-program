@@ -32,6 +32,13 @@ def test_the_counts_beside_it_agree_with_the_report(made, name):
     assert one["strict"]["both"]["V1"]["of"] == silent["of"]
 
 
+def test_banking_on_the_other_reading_moves_four_defects_and_no_coverage():
+    made = r.banking()
+    assert made["entry_02"]["silent"] == {"covered": 8, "of": 30}
+    assert made["other"]["silent"] == made["R6"]["silent"] == {"covered": 8, "of": 26}
+    assert made["other"]["loud"]["of"] == made["entry_02"]["loud"]["of"] + 4
+
+
 def test_the_correction_moves_two_defects_from_silent_to_loud_and_nothing_else():
     def sides(root):
         rows = json.loads((root / "TS.classified.json").read_text())["versions"]

@@ -154,8 +154,21 @@ def render() -> dict[str, Any]:
         **out,
         "library": {"components": len(seeds["reference"]), "writers": len(writers)},
         "pilots": pilots,
+        "gain": {
+            k: {
+                "all": two(
+                    out["corrected"]["report"][name]["R2"]["all"]["V1 less V0"][
+                        "mean_over_functions"
+                    ]
+                )
+            }
+            for k, name in SCOPES.items()
+        },
         "seen_mean": {
-            n: {v: two(x["silent"]["all"][v]["mean_over_functions"]) for v in ("V0", "V1")}
+            n: {
+                "loud": two(x["loud"]["all"]["V1"]["mean_over_functions"]),
+                **{v: two(x["silent"]["all"][v]["mean_over_functions"]) for v in ("V0", "V1")},
+            }
             for n, x in out["corrected"]["report"]["R6"].items()
         },
         "banking_before": {
@@ -165,11 +178,40 @@ def render() -> dict[str, Any]:
     }
 
 
+def banking() -> dict[str, Any]:
+    """Banking on the reading the author did not take, beside entry 02's own. A file apart, so
+    that entry 02's addendum can read it without resting on entry 03's."""
+    other = Store(CORRECTED).get("B.only-writes")
+    then = Store(REPO / "poc" / "experiment-corrected").get("B.classified")
+    if other is None or then is None:
+        raise SystemExit("banking's two readings are not recorded")
+
+    def of(rows: list, side: str) -> dict[str, int]:
+        mine = [m for m in rows if m.get("side") == side]
+        return {
+            "covered": sum(m["class"] != "not-statable" for m in mine),
+            "of": len(mine),
+        }
+
+    r6 = other["R6"]["V1"]["mutants"]
+    both = {
+        name: x["beliefs"]["contrast"]["stated"]["after"]["both"]
+        for name, x in (("other", other["entry 02"]), ("entry_02", then))
+    }
+    return {
+        "R6": {side: of(r6, side) for side in ("silent", "loud")},
+        "entry_02": {side: of(then["mutants"], side) for side in ("silent", "loud")},
+        "other": {side: of(other["entry 02"]["mutants"], side) for side in ("silent", "loud")},
+        "both": {name: chance(p) for name, p in both.items()},
+    }
+
+
 def main() -> int:
-    path = REPO / "dist" / "coverage.json"
-    path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(render(), indent=1, sort_keys=True) + "\n")
-    print(f"wrote {path.relative_to(REPO)}", file=sys.stderr)
+    for name, made in (("coverage", render()), ("coverage-banking", banking())):
+        path = REPO / "dist" / f"{name}.json"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(made, indent=1, sort_keys=True) + "\n")
+        print(f"wrote {path.relative_to(REPO)}", file=sys.stderr)
     return 0
 
 

@@ -119,7 +119,8 @@ answered as recommended. That is a build step, and it is not part of the run.
     `statements._atom` refuses to render them. 4,000 generated cases agree with a plain
     reading of each form, both ways, and 20,000 generated clauses get the same verdict from
     the parser and the validator's mirror, but for literals, which the mirror never read.
-- [ ] 2.6 Pins unchanged after the widening, as in 1.4. Verify: `make build` green.
+- [x] 2.6 Pins unchanged after the widening, as in 1.4. Verify: `make build` green.
+  - Green in CI on 5068045 and every commit since. Ticked late, at 8.1.
 - [x] 2.7 Two read-only subagents, conformance and adversarial, check groups 1 and 2,
   briefed with the change and the code. Verify: their findings and what was done are
   recorded here.
@@ -332,11 +333,11 @@ answered as recommended. That is a build step, and it is not part of the run.
 
 ## 7. Notebook entry 03
 
-- [ ] 7.1 Write entry 03 from the committed records, every figure interpolated: the
+- [x] 7.1 Write entry 03 from the committed records, every figure interpolated: the
   registration, departures, outcomes as registered, R6 and anything post hoc labelled,
   limits beside results. Verify: `scripts/check-notebook.py` passes, and the entry closes
   the registration.
-- [ ] 7.2 Two read-only subagents review the entry before it closes. Verify: findings dealt
+- [x] 7.2 Two read-only subagents review the entry before it closes. Verify: findings dealt
   with, then the entry is closed.
   - **A fault of the harness, found by the adversarial review (H1).** `EmailSendHandle` turns
     down an attachment that is no JSON before the service is asked, and tells the body of it as
@@ -355,13 +356,31 @@ answered as recommended. That is a build step, and it is not part of the run.
     registered; the pilots' disagreement; the freeze against V1's forms; the pattern the library
     was written to; pass and fail wording; what holds by construction beside its result; limits
     that were registered and missing; entry 02's 0.85.
+  - **Second review, of the corrected entry and the change** (with 8.1). Fixed: registered
+    figures in brackets wherever one moved; the one deviation (6.1's estimate) stated; which
+    rows of R1 and which means were missing; that the two moved mutants are mostly not caught;
+    what the loud coverage is; "caught today" said of silent defects only.
+  - **To the author: a borderline case in banking, and so in entry 02.** Four silent defects
+    ask to change an order that does not exist, and the handle finds that out in the bank's
+    own list. **Kept as silent, and disclosed in both entries** (the author, 26 December
+    2026): 8 of 30 stands; on the other reading it is 8 of 26, and entry 02's belief 0.53 and
+    not 0.41. `B.only-writes`, `dist/coverage-banking.json`, and a dated addendum to entry 02.
   - **Kept:** V1's classes can be made again only after seeding again (the builds are not
     committed); the entry's Records says so.
 
 ## 8. Close
 
-- [ ] 8.1 Conformance and adversarial subagents check the change against its specs. Verify:
+- [x] 8.1 Conformance and adversarial subagents check the change against its specs. Verify:
   findings recorded; any that would change a result or claim goes to the author.
+  - What touched the entry is under 7.2. **Fixed besides:** no test held V1's specifications on
+    travel and Slack to their record (`test_v1_gives_entry_03_s_specifications_again`); the
+    runtime spec forbade all quantification, so its requirement is now modified by this change;
+    AGENTS.md's list of what is frozen, and two claims there that were too broad.
+  - **Accepted:** the classes themselves are held by a command that needs the builds, and not
+    by a test (3.1); 6.1's Verify was not met, and the entry says so.
+  - **At the archive:** `defect-coverage`'s Purpose, those of `contract-composition` (payments
+    only) and `agentdojo-evaluation` (banking only), and the change's path in AGENTS.md and
+    ROADMAP.md.
 - [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go, writing
   `defect-coverage`'s Purpose in the archive commit. Verify: `openspec validate --archived`
   passes.

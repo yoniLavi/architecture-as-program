@@ -245,8 +245,11 @@ $(DIST)/weave.json: poc/experiment_render.py poc/records.py $(wildcard poc/exper
 	$(PY) -m poc.experiment_render
 
 # Notebook entry 03's evidence (second-coverage-run), likewise from committed records.
-$(DIST)/coverage.json: poc/coverage_render.py poc/records.py $(wildcard poc/coverage-runs/*.json poc/coverage-corrected/*.json) | $(DIST)
+$(DIST)/coverage.json: poc/coverage_render.py poc/records.py $(wildcard poc/coverage-runs/*.json poc/coverage-corrected/*.json) poc/experiment-corrected/B.classified.json poc/experiment-corrected/B.sent-only.json | $(DIST)
 	$(PY) -m poc.coverage_render
+
+# Written beside it, and read by entry 02's addendum too.
+$(DIST)/coverage-banking.json: $(DIST)/coverage.json ;
 
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.

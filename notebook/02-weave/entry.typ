@@ -206,3 +206,11 @@ The registered run is in `poc/experiment-runs/`, the correction in `poc/experime
 == 24 December 2026
 
 The change this entry names, `openspec/changes/weave-specified-system`, was archived the same day, and is now at `openspec/changes/archive/2026-12-24-weave-specified-system`. The files named under it are there. Nothing else here has changed.
+
+== 26 December 2026
+
+#let ow = json("/dist/coverage-banking.json")
+
+*Four of banking's silent defects are a borderline case, and entry 02 did not say so.* The review of notebook entry 03 found it. The four drop a check on the number of a standing order, so the body asks to change an order that does not exist. Our own handle looks the number up in the bank's list, finds nothing and tells the body so, and no write is sent. They were counted as silent, on the ground that the bank was asked. The author looked at this and kept it, because the request was well formed and wrong, and only the bank's records turned it down.
+
+On the other reading, that only a write that is sent reaches the bank, the four are loud. Something could then be said of #ow.other.silent.covered of #ow.other.silent.of silent defects, where the corrected figure is #ow.entry_02.silent.covered of #ow.entry_02.silent.of, and the belief in both claims would end at #ow.both.other and not #ow.both.entry_02. It is not settled on either. No figure above has changed. This entry now also reads `dist/coverage-banking.json`, made from `poc/coverage-corrected/B.only-writes.json` with every result in view.

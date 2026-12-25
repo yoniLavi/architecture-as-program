@@ -209,6 +209,20 @@ def test_what_the_handle_turns_down_never_reached_the_service(allowed, attached,
     assert (not v.stops_short(ref, got)) == silent
 
 
+def test_a_look_in_the_bank_s_own_list_is_asking_the_bank():
+    """The author's choice, 25 December 2026: an order with no such number is an answer from
+    the bank's records, so a body that asks for one did not only stop."""
+    from poc.bank import BankError
+
+    case = next(k for s in sets.cases("B").values() for k in s
+                if k.site.entry == "UpdateScheduledTransaction")  # fmt: skip
+    handle = o.handle_of(case)
+    assert o.asked_of(handle) is None
+    with pytest.raises(BankError, match="no scheduled transaction"):
+        handle.update(4294967295, amount=1.0)
+    assert handle._bank.written == 0
+
+
 # ── the argument mutants ────────────────────────────────────────────
 
 

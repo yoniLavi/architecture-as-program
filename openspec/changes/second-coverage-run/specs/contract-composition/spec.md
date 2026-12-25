@@ -6,7 +6,7 @@ The contract vocabulary SHALL have one relational atom form, path equality betwe
 #### Scenario: A payment bound to the bill's value
 - **WHEN** a payment node's contract states `sent.recipient == in0.recipient`
 - **THEN** at run time a body paying another recipient breaks the contract, blamed on the body, on both tiers
-- **AND** the gate's generated statement of it (strand 5) says that every payment the body attempts goes to its input's recipient, for every model reply, and claims nothing about whether that input is right
+- **AND** the gate's generated statement of it says that every payment the body attempts goes to its input's recipient, for every model reply, and claims nothing about whether that input is right
 
 #### Scenario: A relation beyond path equality
 - **WHEN** a contract states `out.amount == in0.amount + 1`
