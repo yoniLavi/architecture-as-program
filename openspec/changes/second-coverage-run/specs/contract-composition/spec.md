@@ -15,7 +15,7 @@ The contract vocabulary SHALL have one relational atom form, path equality betwe
 ## ADDED Requirements
 
 ### Requirement: `sent` ranges over every declared write
-`sent` SHALL range over the write operations the field-writer table declares for the node's granted capability kinds, whatever the kind, and SHALL be refused at validation on a node whose grants declare no write operation.
+`sent` SHALL range over the write operations one table declares for the node's granted capability kinds, whatever the kind, and SHALL be refused at validation on a node whose grants declare no write operation.
 
 #### Scenario: A message bound to its channel
 - **WHEN** a messaging node's contract states `sent.channel == in0.channel`

@@ -36,7 +36,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
-from type_parser import TApp, TList, TName, TString, parse_type
+from type_parser import TApp, TList, TName, TString, parse_type, write_operations
 
 from . import contracts, proved
 from .attenuate import AttenuationError, BindError, attenuate, bind_from
@@ -558,22 +558,20 @@ def _entry_node(graph: AssembledGraph) -> Node:
     return entries[0]
 
 
-def _payments_attempted(entry: NodeTrace) -> list[dict]:
-    """The named arguments of every payment the node's leaf body attempted, whatever
-    came of it: every call on a payments interface logged against the node, at any
-    depth. Depth matters on the host tier, where a payment made from a tool callback
-    is logged inside the model call (depth 1) though the confined tier logs it at
-    depth 0. A facade's call to its inner handle may log the same payment twice, with
-    the same arguments, which a universal equality cannot tell from once. What a
-    relational `ensures` reads as `sent` (weave 3.4). A sub-graph node has no leaf
-    body, and `sent` is refused on one."""
+def _writes_attempted(entry: NodeTrace) -> list[dict]:
+    """The named arguments of every write the node's leaf body attempted, whatever came of
+    it: every call logged against the node, at any depth, to an operation its grant's kind
+    declares a write (`type_parser.WRITE_OPERATIONS`). Depth matters on the host tier, where
+    a write made from a tool callback is logged inside the model call (depth 1) though the
+    confined tier logs it at depth 0. A facade's call to its inner handle may log the same
+    write twice, with the same arguments, which a universal equality cannot tell from once.
+    What an `ensures` reads as `sent` (weave 3.4, payments only until second-coverage-run
+    2.1). A sub-graph node has no leaf body, and `sent` is refused on one."""
     from . import codec
-    from .sandbox.interfaces import PAYMENTS, PAYMENTS_RECURRING, SCHEDULED_PAYMENTS
 
-    kinds = {PAYMENTS, PAYMENTS_RECURRING, SCHEDULED_PAYMENTS}
     sent = []
     for e in entry.effects:
-        if e.kind == "call" and e.interface in kinds:
+        if e.kind == "call" and e.grant and e.operation in write_operations(e.grant):
             try:
                 sent.append(codec.decode(e.args))
             except codec.CodecError:
@@ -745,12 +743,10 @@ def execute(
         # registered implementation. Resolution is checked first so composition is
         # decided by the graph, not by whatever happens to be in the registry.
         child = resolve(node_name)
-        if child is not None and any(
-            p.relational and any(q.split(".")[0] == "sent" for q in p.paths) for p in node.ensures
-        ):
+        if child is not None and any(p.over_sent for p in node.ensures):
             raise ExecutionError(
                 f"node {node_name!r} is a sub-graph and states `sent` in its ensures; its "
-                f"payments are its child's, so the atom would hold of none"
+                f"writes are its child's, so the atom would hold of none"
             )
         if child is not None and node.budget:
             raise ExecutionError(
@@ -806,9 +802,8 @@ def execute(
                 node=node_name,
                 kind="ensures",
                 inputs=inputs,
-                sent=_payments_attempted(entry)
-                if any(p.relational for p in node.ensures)
-                else None,
+                sent=_writes_attempted(entry) if any(p.relational for p in node.ensures) else None,
+                variant=output.role if isinstance(output, Variant) else None,
             )
         except contracts.ContractViolation as violation:
             # A proved ensures is still checked (D9). Failing on the shipped confined

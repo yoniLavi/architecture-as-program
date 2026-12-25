@@ -19,12 +19,31 @@ The size is the design. Three shipped systems set the weight class:
   property-based-test strategy, so one contract is written once and used twice.
   (That derivation is `strategy`, at the foot of this module.)
 
-What is deliberately absent: quantifiers, recursion, arithmetic beyond `len`, and
-any escape to Python. That ceiling is what makes this a *contract* rather than a
-refinement type. It cannot express "the output length is a function of the input
-length", and it is not supposed to; a language that could would need a solver, and
-the project's stated bar is modest tooling. The cost is real and is stated in the
-paper rather than hidden here.
+What is deliberately absent: recursion, arithmetic beyond `len`, any quantifier but the
+two bounded ones below, and any escape to Python. That ceiling is what makes this a
+*contract* rather than a refinement type. It cannot express "the output length is a
+function of the input length", and it is not supposed to; a language that could would
+need a solver, and the project's stated bar is modest tooling. The cost is real and is
+stated in the paper rather than hidden here.
+
+**The ceiling was widened once**, for the second coverage run (25 December 2026), by two
+wrappers around an atom and one membership form, each evaluated on the values in hand:
+
+* a **guard**, `when out is V: A`: the atom `A` is asked only of an output whose variant is
+  `V`, and holds of any other variant. Only the output's variant may be tested;
+* an **element atom**, `each out.items: A` (or `each sent.recipients: A`): `A`, which names
+  the element `it`, holds of every element of that one list, and so of an empty one;
+* `it in in0.items`, inside an `each` only: the element equals some element of the input's
+  list. It is a bounded scan.
+
+A guard may hold an `each`. Nothing else nests: no guard in a guard or in an `each`, no
+`each` in an `each`. No relation between two lists' lengths, or between an element and its
+neighbours, is sayable.
+
+What that costs: whether one contract implies another was a table lookup over the plain
+atoms (though the relational atom's is deferred, weave D18). Under a guard or an `each` it
+is no longer a lookup, and **nothing here or in the validator checks it**. These forms are
+evaluated at run time, on the node that states them, and carry no guarantee across an edge.
 """
 
 from __future__ import annotations
@@ -109,10 +128,10 @@ _COMPARATORS = {
 _PATH = r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*"
 _OPS = "|".join(re.escape(op) for op in sorted(_COMPARATORS, key=len, reverse=True))
 
-# The whole grammar, as five closed forms: the four below and the relational atom
-# (`_RE_REL`). Keeping it expressible as regexes is not laziness — it is the
-# enforcement mechanism for the vocabulary ceiling above. A sixth form is a
-# deliberate decision, not an incremental edit.
+# The whole grammar, as closed forms: the four below, the relational atom (`_RE_REL`), and
+# the guard and element forms (`_RE_WHEN`, `_RE_EACH`, `_RE_IT_IN`). Keeping it expressible
+# as regexes is not laziness — it is the enforcement mechanism for the vocabulary ceiling
+# above. Another form is a deliberate decision, not an incremental edit.
 _RE_LEN = re.compile(rf"^len\(\s*({_PATH})\s*\)\s*({_OPS})\s*(-?\d+)$")
 _RE_IN = re.compile(rf"^({_PATH})\s+in\s+\[(.*)\]$")
 _RE_PRESENT = re.compile(rf"^present\(\s*({_PATH})\s*\)$")
@@ -120,7 +139,8 @@ _RE_CMP = re.compile(rf"^({_PATH})\s*({_OPS})\s*(.+)$")
 
 # The relational atom (weave 3.4, design D16): path equality between two rooted paths.
 # A root names a side of the node: `out` its output, `inN` its N-th data input, and
-# `sent` each payment the body attempted (its named arguments). Equality only: any
+# `sent` each write the body attempted (its named arguments; the operations that count as
+# writes are `type_parser.WRITE_OPERATIONS`). Equality only: any
 # other relation, or arithmetic, stays outside the vocabulary and fails to parse.
 _ROOT = r"(?:out|sent|in(?:0|[1-9]\d*))"
 _ROOTED = rf"{_ROOT}(?:\.[A-Za-z][A-Za-z0-9_]*)*"
@@ -132,6 +152,21 @@ _RELATIONAL_TAIL = re.compile(rf"^{_PATH}\s*(?:{_OPS})\s*{_ROOT}\b")
 # Outside the relational form `out` and `sent` are not roots, and a path starting with
 # one would silently read a field of that name: refused, so no author is misled.
 _RE_STRAY_ROOT = re.compile(r"^(?:len\(\s*|present\(\s*)?(?:out|sent)(?:\.|\s|\)|$)")
+
+# The guard and the element forms (second-coverage-run 2.2 and 2.3). Each prefix is
+# matched whole; what follows the colon is parsed by the forms above.
+_RE_WHEN = re.compile(r"^when\s+out\s+is\s+([A-Za-z][A-Za-z0-9_]*)\s*:\s*(.+)$", re.DOTALL)
+_RE_EACH = re.compile(
+    r"^each\s+(out(?:\.[A-Za-z][A-Za-z0-9_]*)*|sent(?:\.[A-Za-z][A-Za-z0-9_]*)+)\s*:\s*(.+)$",
+    re.DOTALL,
+)
+_RE_PREFIX = re.compile(r"^(when|each)\s+[^=<>!'\"\[]*:")
+_IN_SIDE = r"in(?:0|[1-9]\d*)(?:\.[A-Za-z][A-Za-z0-9_]*)*"
+_RE_IT_IN = re.compile(rf"^it\s+in\s+({_IN_SIDE})$")
+_IT = r"it(?:\.[A-Za-z][A-Za-z0-9_]*)*"
+_OTHER_SIDE = rf"(?:out(?:\.[A-Za-z][A-Za-z0-9_]*)*|{_IN_SIDE})"
+_RE_IT_REL = re.compile(rf"^(?:({_IT})\s*==\s*({_OTHER_SIDE})|({_OTHER_SIDE})\s*==\s*({_IT}))$")
+_RE_STRAY_IT = re.compile(r"^(?:len\(\s*|present\(\s*)?it(?:\.|\s|\)|$)|==\s*it(?:\.|\s*$)")
 
 _MISSING = object()
 
@@ -184,8 +219,16 @@ class Predicate:
     source: str
     paths: tuple[str, ...]
     _eval: object  # callable(value) -> bool; typed loosely to keep the dataclass frozen
-    # A relational atom reads a node's sides (`out`, `inN`, `sent`), not one value.
+    # A relational atom reads a node's sides (`out`, `inN`, `sent`), not one value. So do
+    # a guarded atom and an element atom, whose paths are given rooted.
     relational: bool = False
+    guard: str | None = None  # the output variant it is asked of (`when out is V: …`)
+    each: str | None = None  # the list it ranges over (`each out.items: …`)
+
+    @property
+    def over_sent(self) -> bool:
+        """Whether it reads the writes a body attempted."""
+        return self.relational and any(p.split(".")[0] == "sent" for p in self.paths)
 
     def holds(self, value: object, sides: object = None) -> bool:
         """Whether the predicate holds. A relational atom reads `sides` (a namespace
@@ -204,6 +247,17 @@ def parse(source: str) -> Predicate:
     if not text:
         raise ContractError("empty predicate")
 
+    if _RE_PREFIX.match(text):
+        return _parse_guard(text) if text.startswith("when") else _parse_each(text)
+    if _RE_STRAY_IT.search(text) and not _quoted_tail(text):
+        raise ContractError(f"{source!r}: `it` names an element only inside `each <list>: …`")
+
+    return _parse_plain(text)
+
+
+def _parse_plain(text: str) -> Predicate:
+    """Any form but a guard or an `each`."""
+    source = text
     if not _RE_REL.match(text):
         if _RELATIONAL_TAIL.match(text):
             raise ContractError(
@@ -254,8 +308,8 @@ def parse(source: str) -> Predicate:
         def check_rel(sides: object, left=left, right=right) -> bool:
             if not any(p.split(".")[0] == "sent" for p in (left, right)):
                 return _equal(_resolve(sides, left), _resolve(sides, right))
-            # `sent` ranges over every payment the body attempted: the atom holds of
-            # each one, and so of none.
+            # `sent` ranges over every write the body attempted: the atom holds of each
+            # one, and so of none.
             for call in getattr(sides, "sent", None) or ():
                 each = SimpleNamespace(**{**vars(sides), "sent": call})
                 if not _equal(_resolve(each, left), _resolve(each, right)):
@@ -282,8 +336,100 @@ def parse(source: str) -> Predicate:
     raise ContractError(
         f"predicate outside the contract vocabulary: {source!r}. "
         f"Permitted forms: `path <op> literal`, `path in [a, b]`, `present(path)`, "
-        f"`len(path) <op> integer`, and `out.f == in0.g` (path equality)"
+        f"`len(path) <op> integer`, `out.f == in0.g` (path equality), and an atom under "
+        f"`when out is <variant>:` or `each out.items:`"
     )
+
+
+def _quoted_tail(text: str) -> bool:
+    """Whether `text` compares with a quoted literal, which may hold any word."""
+    m = _RE_CMP.match(text)
+    return m is not None and m.group(3).strip()[:1] in ("'", '"') and not _RE_STRAY_IT.match(text)
+
+
+def _parse_guard(text: str) -> Predicate:
+    """`when out is V: A`. `A`'s own output paths are under V: the value checked is the
+    variant's payload, as it is for an unguarded atom."""
+    m = _RE_WHEN.match(text)
+    if m is None:
+        raise ContractError(
+            f"{text!r}: a guard tests the output's variant only, `when out is <variant>: <atom>`"
+        )
+    variant, inner = m.group(1), parse(m.group(2))
+    if inner.guard is not None:
+        raise ContractError(f"{text!r}: a guard may not hold another guard")
+    paths = inner.paths if inner.relational else tuple(f"out.{p}" for p in inner.paths)
+
+    def check_guarded(sides: object) -> bool:
+        tag = getattr(sides, "variant", None)
+        if tag is None:
+            # The node declares this variant (the validator holds it to), so an output
+            # that carries no tag is the body's fault, never "some other variant".
+            return False
+        return tag != variant or inner.holds(getattr(sides, "out", None), sides)
+
+    return Predicate(text, paths, check_guarded, relational=True, guard=variant, each=inner.each)
+
+
+def _parse_each(text: str) -> Predicate:
+    """`each <list>: A`, where A names the element `it` and the list is on the output or
+    in each write."""
+    m = _RE_EACH.match(text)
+    if m is None:
+        raise ContractError(
+            f"{text!r}: `each` ranges over a list on the output or in each write, "
+            f"`each out.items: <atom over it>`"
+        )
+    listed, atom = m.group(1), m.group(2).strip()
+    if _RE_PREFIX.match(atom):
+        raise ContractError(f"{text!r}: an `each` holds no guard and no other `each`")
+
+    if im := _RE_IT_IN.match(atom):
+        source = im.group(1)
+
+        def holds(sides: object, item: object, source=source) -> bool:
+            pool = _resolve(sides, source)
+            return isinstance(pool, list | tuple) and any(_equal(item, x) for x in pool)
+
+        paths: tuple[str, ...] = (source,)
+    elif rm := _RE_IT_REL.match(atom):
+        mine, other = (rm.group(1), rm.group(2)) if rm.group(1) else (rm.group(4), rm.group(3))
+
+        def holds(sides: object, item: object, mine=mine, other=other) -> bool:
+            return _equal(_resolve({"it": item}, mine), _resolve(sides, other))
+
+        paths = (mine, other)
+    else:
+        if _RE_REL.match(atom) or _RELATIONAL_TAIL.match(atom) or _RE_STRAY_ROOT.match(atom):
+            raise ContractError(
+                f"{text!r}: outside the contract vocabulary. An element atom relates `it` to "
+                f"an input or the output by equality, or asks whether `it in in0.items`"
+            )
+        plain = _parse_plain(atom)
+        if any(p.split(".")[0] != "it" for p in plain.paths):
+            raise ContractError(f"{text!r}: an element atom's paths start at `it`, the element")
+
+        def holds(sides: object, item: object, plain=plain) -> bool:
+            return plain.holds({"it": item})
+
+        paths = plain.paths
+
+    def check_each(sides: object) -> bool:
+        if listed.split(".")[0] == "sent":
+            scopes = [SimpleNamespace(**{**vars(sides), "sent": call})
+                      for call in getattr(sides, "sent", None) or ()]  # fmt: skip
+        else:
+            scopes = [sides]  # type: ignore[list-item]
+        for scope in scopes:
+            items = _resolve(scope, listed)
+            # A path that names no list is no empty list: it fails, as a null does.
+            if not isinstance(items, list | tuple):
+                return False
+            if not all(holds(scope, item) for item in items):
+                return False
+        return True
+
+    return Predicate(text, (listed, *paths), check_each, relational=True, each=listed)
 
 
 def _equal(a: object, b: object) -> bool:
@@ -326,10 +472,14 @@ def parse_all(sources: object, *, what: str) -> tuple[Predicate, ...]:
         # A selector (`where`, `when`) reads one value; it has no sides to relate.
         for p in predicates:
             if p.relational:
-                raise ContractError(f"{p.source!r}: a `{what}` selector takes no relational atom")
+                raise ContractError(f"{p.source!r}: a `{what}` selector takes no relational atom, "
+                                    f"guard or `each`")  # fmt: skip
     if what == "requires":
         for p in predicates:
-            if p.relational and any(path.split(".")[0] in ("out", "sent") for path in p.paths):
+            reads_output = p.guard is not None or p.each is not None  # whatever its atom names
+            if reads_output or (
+                p.relational and any(path.split(".")[0] in ("out", "sent") for path in p.paths)
+            ):
                 raise ContractError(
                     f"{p.source!r}: a precondition sees only the inputs, so it cannot "
                     f"name `out` or `sent`"
@@ -338,13 +488,15 @@ def parse_all(sources: object, *, what: str) -> tuple[Predicate, ...]:
 
 
 def check(predicates: tuple[Predicate, ...], value: object, *, node: str, kind: str,
-          inputs: tuple | None = None, sent: list | None = None) -> None:  # fmt: skip
+          inputs: tuple | None = None, sent: list | None = None,
+          variant: str | None = None) -> None:  # fmt: skip
     """Evaluate a node's contract, raising on the first violation.
 
     Blame follows the kind: a `requires` failure indicts whatever supplied the
     input, an `ensures` failure indicts the node body. A relational atom reads the
-    node's `inputs` (and, for `ensures`, `value` as `out` and the payments `sent`);
-    without the inputs it cannot be evaluated, and that is an error, not a blame."""
+    node's `inputs` (and, for `ensures`, `value` as `out`, the writes `sent`, and the
+    output's `variant` tag, for a guard); without the inputs it cannot be evaluated, and
+    that is an error, not a blame."""
     blame = BLAME_CALLER if kind == "requires" else BLAME_IMPLEMENTATION
     sides = None
     if any(p.relational for p in predicates):
@@ -357,14 +509,14 @@ def check(predicates: tuple[Predicate, ...], value: object, *, node: str, kind: 
         for p in (p for p in predicates if p.relational):
             for path in p.paths:
                 root = path.split(".")[0]
-                if root.startswith("in") and int(root[2:]) >= len(inputs):
+                if re.fullmatch(r"in\d+", root) and int(root[2:]) >= len(inputs):
                     raise ContractError(
                         f"node {node!r}: {p.source!r} names {root}, but the node has "
                         f"{len(inputs)} data input(s)"
                     )
         sides = SimpleNamespace(**{f"in{i}": v for i, v in enumerate(inputs)})
         if kind == "ensures":
-            sides.out, sides.sent = value, list(sent or ())
+            sides.out, sides.sent, sides.variant = value, list(sent or ()), variant
     for predicate in predicates:
         if not predicate.holds(value, sides):
             raise ContractViolation(node=node, kind=kind, predicate=predicate.source, blame=blame)
@@ -528,7 +680,12 @@ def strategy(
     `shape` is the Python type of the node's input: a dataclass (generics such as
     `Untrusted[RawMessage]` included), whose fields say what an arbitrary value
     looks like. A boundary that cannot be built — a literal outside an `Enum`
-    field, a length for a field with none — is skipped, not approximated."""
+    field, a length for a field with none — is skipped, not approximated.
+
+    A guard or an `each` reads an output, which no input has, so one here is refused."""
+    for p in predicates:
+        if p.guard is not None or p.each is not None:
+            raise ContractError(f"{p.source!r} reads a node's output; it generates no input")
     rng = random.Random(seed)
     base = _arbitrary(shape, rng)
     candidates: list[object] = []

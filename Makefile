@@ -639,7 +639,7 @@ WASM_MODULES := node_parse_message node_moderate_content node_fetch_context \
                 lib_ts_invite_user lib_ts_post_webpage lib_ts_read lib_ts_remove_user \
                 lib_ts_reserve_car_rental lib_ts_reserve_hotel lib_ts_reserve_restaurant lib_ts_send_channel_message \
                 lib_ts_send_direct_message lib_ts_send_email \
-                hostile_ts_messenger
+                hostile_ts_messenger hostile_ts_contracts
 
 # Build the component-tier WASM node artifacts and copy them into
 # poc/sandbox/wasm/ (which is committed).

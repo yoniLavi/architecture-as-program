@@ -152,7 +152,11 @@ def node_source(name: str, spec: dict, root: Path = ROOT) -> dict:
 
 def _atom(text: str, *, side: str, join: bool) -> tuple:
     """A predicate's tree form, its paths made absolute (`in0.x`, `out.x`)."""
-    contracts.parse(text)  # the contract language's own check comes first
+    parsed = contracts.parse(text)  # the contract language's own check comes first
+    if parsed.guard is not None or parsed.each is not None:
+        # Not rendered, and never dropped: a statement silently weaker than the contract
+        # would let a proof stand for more than it proves (second-coverage-run 2.5).
+        raise StatementError(f"no tree form for a guard or an `each` yet: {text!r}")
 
     def rooted(path: str) -> str:
         if side == "out":

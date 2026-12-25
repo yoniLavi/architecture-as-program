@@ -251,13 +251,13 @@ def test_sent_on_a_sub_graph_node_is_refused(bind_fixture):
     assert any("sub-graph node 'Child' states `sent`" in e for e in errors), errors
 
 
-def test_sent_on_a_node_with_no_payments_grant_is_refused():
+def test_sent_on_a_node_with_no_writing_grant_is_refused():
     from poc.graph import load_graph_dict, validate_graph_dicts
 
     graph = load_graph_dict("customer-support")
     graph["nodes"][1]["ensures"] = ["sent.recipient == in0.iban"]
     errors = validate_graph_dicts([graph])
-    assert any("holds no payments grant" in e for e in errors), errors
+    assert any("holds no grant that writes" in e for e in errors), errors
 
 
 @pytest.mark.parametrize(

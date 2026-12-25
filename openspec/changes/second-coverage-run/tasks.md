@@ -83,22 +83,42 @@ answered as recommended. That is a build step, and it is not part of the run.
 
 ## 2. V1: the vocabulary widened
 
-- [ ] 2.1 Generalise `sent` to every writer kind, over the write operations
+- [x] 2.1 Generalise `sent` to every writer kind, over the write operations
   `poc/architect/fieldwriters.py` declares, in `poc/contracts.py` and the validator's
   syntax mirror. Verify: a messaging node's `sent.channel == in0.channel` is broken by a
   body posting elsewhere, on both tiers; `sent` on a node with no write grant fails
   validation.
-- [ ] 2.2 Add the variant guard. Verify: the spec's scenarios pass on both tiers; a guard on
+  - `fieldwriters.py` declares who writes each field a *reader* returns, not which
+    operations write, so there was no such table to use. It is now
+    `type_parser.WRITE_OPERATIONS` (validator and runtime share it), held to the handles by
+    a test: an operation that is neither declared a write nor a known read fails. The spec
+    says "one table". An HTTP GET counts as a read, though its URL can carry data out.
+  - A write's arguments are read whatever operation it was, so an atom over a field that one
+    of a kind's operations lacks is false of that operation's writes, not skipped.
+- [x] 2.2 Add the variant guard. Verify: the spec's scenarios pass on both tiers; a guard on
   an input and a nested guard are refused at parse; a guarded atom holds on every other
   variant.
-- [ ] 2.3 Add element atoms, `each … : A` and `it in inK.path`. Verify: the spec's
+  - An output with no variant tag, on a node that declares the variant, breaks the
+    guarded atom: it is not "another variant". Validation refuses a guard on a variant the
+    output does not declare, which would otherwise hold of everything.
+  - Found by the fuzz against the validator's mirror: a guard over an input-only atom was
+    accepted in a `requires`. Refused now, by both parsers.
+- [x] 2.3 Add element atoms, `each … : A` and `it in inK.path`. Verify: the spec's
   scenarios pass on both tiers; an empty list satisfies every element atom; nesting and a
   length relation between lists are refused.
-- [ ] 2.4 Update `poc/contracts.py`'s docstring to say exactly how the ceiling widened, and
+  - A path that names no list (absent, null, a string) fails the atom; only a list that is
+    there and empty satisfies it. `each sent.f` ranges over that list in every write.
+  - A guard may hold an `each` (the spec's "any other atom"); no other nesting.
+- [x] 2.4 Update `poc/contracts.py`'s docstring to say exactly how the ceiling widened, and
   that implication under a guard or an `each` is not checked. Verify: the hedge holds on
   review, and no paper text changes.
-- [ ] 2.5 `contracts.strategy` and the boundary generator handle the new forms, or refuse
+  - No paper text changed. The hedge is checked again by 2.7's reviewers.
+- [x] 2.5 `contracts.strategy` and the boundary generator handle the new forms, or refuse
   them explicitly. Verify: property tests over generated values for each form.
+  - `strategy` refuses both by name (they read an output, which no input has), and
+    `statements._atom` refuses to render them. 4,000 generated cases agree with a plain
+    reading of each form, both ways, and 20,000 generated clauses get the same verdict from
+    the parser and the validator's mirror, but for literals, which the mirror never read.
 - [ ] 2.6 Pins unchanged after the widening, as in 1.4. Verify: `make build` green.
 - [ ] 2.7 Two read-only subagents, conformance and adversarial, check groups 1 and 2,
   briefed with the change and the code. Verify: their findings and what was done are

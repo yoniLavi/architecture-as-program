@@ -60,6 +60,7 @@ from type_parser import (
     trust_level,
     trust_meet,
     unparse,
+    write_operations,
 )
 
 _NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
@@ -163,15 +164,14 @@ def _has_budget(t: Type) -> bool:
 
 
 def _states_sent(node: dict) -> bool:
-    """Whether a node's `ensures` states a relational atom over `sent`."""
+    """Whether a node's `ensures` names `sent`: in the relational atom, bare or guarded, or
+    as the list an `each` ranges over."""
     ensures = node.get("ensures")
     if not isinstance(ensures, list):
         return False
     return any(
-        isinstance(c, str) and (m := _CONTRACT_REL.match(c.strip())) is not None
-        and "sent" in (m.group(1).split(".")[0], m.group(2).split(".")[0])
-        for c in ensures
-    )  # fmt: skip
+        isinstance(c, str) and _CONTRACT_SENT.search(_CONTRACT_QUOTED.sub("''", c)) for c in ensures
+    )
 
 
 def _budget_shape_error(budget: object) -> str | None:
@@ -244,12 +244,10 @@ def _validate_semantic(graph: dict, path: Path, errors: list[str]) -> dict[str, 
                 f"a kind that takes it ({_BUDGET_KINDS_TEXT})"
             )
             continue
-        if _states_sent(n) and not any(
-            t.lstrip().startswith(("Payments<", "ScheduledPayments<")) for t in n["inputs"]
-        ):
+        if _states_sent(n) and not any(write_operations(t) for t in n["inputs"]):
             errors.append(
                 f"{path.name}: node {nname!r} states `sent` in its ensures but holds no "
-                f"payments grant, so the atom would hold of no payment"
+                f"grant that writes, so the atom would hold of no write"
             )
             continue
         budget_error = _budget_shape_error(n.get("budget"))
@@ -1218,7 +1216,7 @@ def _validate_cross_graph(
             if _states_sent(n):
                 errors.append(
                     f"{path.name}: sub-graph node {ref!r} states `sent` in its ensures; its "
-                    f"payments are its child's, so the atom would hold of none"
+                    f"writes are its child's, so the atom would hold of none"
                 )
             if "budget" in n:
                 errors.append(
@@ -1314,6 +1312,73 @@ _CONTRACT_REL_TAIL = re.compile(rf"^{_CONTRACT_PATH}\s*(==|!=|>=|<=|>|<)\s*{_CON
 _CONTRACT_STRAY_ROOT = re.compile(r"^(?:len\(\s*|present\(\s*)?(?:out|sent)(?:\.|\s|\)|$)")
 
 
+# The guard and the element forms (second-coverage-run 2.2, 2.3).
+_CONTRACT_WHEN = re.compile(r"^when\s+out\s+is\s+([A-Za-z][A-Za-z0-9_]*)\s*:\s*(.+)$", re.DOTALL)
+_CONTRACT_EACH = re.compile(
+    r"^each\s+(out(?:\.[A-Za-z][A-Za-z0-9_]*)*|sent(?:\.[A-Za-z][A-Za-z0-9_]*)+)\s*:\s*(.+)$",
+    re.DOTALL,
+)
+_CONTRACT_PREFIX = re.compile(r"^(when|each)\s+[^=<>!'\"\[]*:")
+_CONTRACT_IN_SIDE = r"in(?:0|[1-9]\d*)(?:\.[A-Za-z][A-Za-z0-9_]*)*"
+_CONTRACT_IT = r"it(?:\.[A-Za-z][A-Za-z0-9_]*)*"
+_CONTRACT_OTHER = rf"(?:out(?:\.[A-Za-z][A-Za-z0-9_]*)*|{_CONTRACT_IN_SIDE})"
+_CONTRACT_IT_RELATED = re.compile(
+    rf"^(?:it\s+in\s+{_CONTRACT_IN_SIDE}|{_CONTRACT_IT}\s*==\s*{_CONTRACT_OTHER}"
+    rf"|{_CONTRACT_OTHER}\s*==\s*{_CONTRACT_IT})$"
+)
+_CONTRACT_STRAY_IT = re.compile(r"^(?:len\(\s*|present\(\s*)?it(?:\.|\s|\)|$)|==\s*it(?:\.|\s*$)")
+_CONTRACT_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+_CONTRACT_SENT = re.compile(r"(?<![\w.])sent\b")
+
+
+def _contract_atom_error(text: str) -> str | None:
+    """Why one predicate is outside the vocabulary, or None."""
+    if _CONTRACT_PREFIX.match(text):
+        if text.startswith("when"):
+            if (m := _CONTRACT_WHEN.match(text)) is None:
+                return "guards on something but the output's variant (`when out is <variant>: …`)"
+            inner = m.group(2).strip()
+            if inner.startswith("when") and _CONTRACT_PREFIX.match(inner):
+                return "holds a guard inside a guard"
+            return _contract_atom_error(inner)
+        if (m := _CONTRACT_EACH.match(text)) is None:
+            return "ranges over something but a list on the output or in each write"
+        atom = m.group(2).strip()
+        if _CONTRACT_PREFIX.match(atom):
+            return "nests a guard or an `each` inside an `each`"
+        if _CONTRACT_IT_RELATED.match(atom):
+            return None
+        if (
+            not _CONTRACT_STRAY_IT.match(atom)
+            or _CONTRACT_REL_TAIL.match(atom)
+            or re.search(r"==\s*it(?:\.|\s*$)", _CONTRACT_QUOTED.sub("''", atom))
+        ):
+            return "is an element atom outside the contract vocabulary: it must read `it`"
+        return _contract_plain_error(atom)
+    if _CONTRACT_STRAY_IT.search(_CONTRACT_QUOTED.sub("''", text)):
+        return "names `it` outside an `each <list>: …`"
+    return _contract_plain_error(text)
+
+
+def _contract_plain_error(text: str) -> str | None:
+    if m := _CONTRACT_REL.match(text):
+        return "relates a path to itself" if m.group(1) == m.group(2) else None
+    if _CONTRACT_REL_TAIL.match(text):
+        return (
+            "is a relation outside the contract vocabulary: a relational atom is path "
+            "equality only, `out.f == in0.g`"
+        )
+    if _CONTRACT_STRAY_ROOT.match(text):
+        return "uses `out` or `sent` outside the relational atom; they are roots only in it"
+    if not any(form.match(text) for form in _CONTRACT_FORMS):
+        return (
+            "is outside the contract vocabulary (permitted: `path <op> literal`, "
+            "`path in [a, b]`, `present(path)`, `len(path) <op> integer`, `out.f == in0.g`, "
+            "and an atom under `when out is <variant>:` or `each out.items:`)"
+        )
+    return None
+
+
 def _contract_syntax_error(node: dict) -> str | None:
     """A node's `requires`/`ensures` must be lists of predicates in the closed
     vocabulary. Mirrors poc/contracts.py's grammar deliberately: the runtime parses
@@ -1329,31 +1394,26 @@ def _contract_syntax_error(node: dict) -> str | None:
             return f"`{key}` must be a list of non-empty predicate strings"
         for clause in clauses:
             text = clause.strip()
-            if (m := _CONTRACT_REL.match(text)) and m.group(1) == m.group(2):
-                return f"`{key}` predicate {clause!r} relates a path to itself"
-            if _CONTRACT_REL.match(text):
-                if key == "requires" and re.search(r"(?:^|==\s*)(?:out|sent)\b", text):
+            if (error := _contract_atom_error(text)) is not None:
+                return f"`{key}` predicate {clause!r} {error}"
+            names = _CONTRACT_QUOTED.sub("''", text)
+            sided = _CONTRACT_PREFIX.match(text) or _CONTRACT_REL.match(text)
+            if key == "requires" and sided and re.search(r"(?<![\w.])(?:out|sent)\b", names):
+                return (
+                    f"`requires` predicate {clause!r} names `out` or `sent`; a "
+                    f"precondition sees only the inputs"
+                )
+            if (m := _CONTRACT_WHEN.match(text)) and "output" in node:
+                try:
+                    roles = sum_roles(parse_type(node["output"]))
+                except ParseError:
+                    roles = []  # an output that does not parse is its own error
+                if m.group(1) not in roles:
+                    # It would hold of every output, and say nothing.
                     return (
-                        f"`requires` predicate {clause!r} names `out` or `sent`; a "
-                        f"precondition sees only the inputs"
+                        f"`{key}` predicate {clause!r} guards on the variant {m.group(1)!r}, "
+                        f"which the output does not declare (it declares {sorted(roles)})"
                     )
-                continue
-            if _CONTRACT_REL_TAIL.match(text):
-                return (
-                    f"`{key}` predicate {clause!r} is a relation outside the contract "
-                    f"vocabulary: a relational atom is path equality only, `out.f == in0.g`"
-                )
-            if _CONTRACT_STRAY_ROOT.match(text):
-                return (
-                    f"`{key}` predicate {clause!r}: `out` and `sent` are roots only in "
-                    f"the relational atom"
-                )
-            if not any(form.match(text) for form in _CONTRACT_FORMS):
-                return (
-                    f"`{key}` predicate {clause!r} is outside the contract vocabulary "
-                    f"(permitted: `path <op> literal`, `path in [a, b]`, `present(path)`, "
-                    f"`len(path) <op> integer`, `out.f == in0.g`)"
-                )
     return None
 
 

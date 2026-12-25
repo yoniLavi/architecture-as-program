@@ -353,6 +353,55 @@ def contains_capability(t: Type) -> bool:
     return False
 
 
+# The operations of each capability kind that write: what `sent` ranges over in a contract
+# (second-coverage-run 2.1). Named as the host's handles name them, which is how both tiers
+# log a call. One table, for the validator and the runtime. A kind that is not here writes
+# nothing: a model call, a read, the clock. An HTTP GET is counted a read, though its URL
+# can carry data out; `sent` says nothing of it.
+WRITE_OPERATIONS: dict[str, frozenset[str]] = {
+    "DBHandle": frozenset({"write", "append"}),
+    "ResponseChannel": frozenset({"send"}),
+    "EventEmitter": frozenset({"emit"}),
+    "Notifier": frozenset({"notify"}),
+    "StateHandle": frozenset({"put", "delete"}),
+    "Payments": frozenset({"send", "schedule"}),
+    "ScheduledPayments": frozenset({"update"}),
+    "UserProfile": frozenset({"update"}),
+    "Email": frozenset({"send"}),
+    "Calendar": frozenset({"create", "add_participants"}),
+    "FileShare": frozenset({"share"}),
+    "DriveWrite": frozenset({"create", "append", "delete"}),
+    "CalendarCreate": frozenset({"create"}),
+    "CalendarCancel": frozenset({"cancel"}),
+    "HotelReservation": frozenset({"reserve"}),
+    "CarRentalReservation": frozenset({"reserve"}),
+    "RestaurantReservation": frozenset({"reserve"}),
+    "EmailSend": frozenset({"send"}),
+    "ChannelMembership": frozenset({"add"}),
+    "DirectMessaging": frozenset({"send"}),
+    "ChannelPosting": frozenset({"send"}),
+    "WorkspaceInvite": frozenset({"invite"}),
+    "MemberRemoval": frozenset({"remove"}),
+    "WebpagePost": frozenset({"post"}),
+}
+
+
+def write_operations(grant: str) -> frozenset[str]:
+    """The write operations a granted type declares; none for a data type, a kind that
+    does not write, or a `read`-mode grant of one that can."""
+    try:
+        t = parse_type(grant)
+    except ParseError:
+        return frozenset()
+    if not isinstance(t, TApp):
+        return frozenset()
+    if t.head in ("DBHandle", "StateHandle"):
+        mode = t.args[1] if len(t.args) > 1 else None
+        if not isinstance(mode, TName) or mode.name == "read":
+            return frozenset()
+    return WRITE_OPERATIONS.get(t.head, frozenset())
+
+
 def deep_trust_level(t: Type) -> Trust:
     """The trust level of a type counting `Untrusted<_>` *anywhere* inside
     it — under a type constructor such as `List<Untrusted<X>>`, or in any
