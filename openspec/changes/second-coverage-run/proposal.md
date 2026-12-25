@@ -43,7 +43,7 @@ the vocabulary's fault.
   - an atom guarded by the output's variant;
   - an atom over each element of a list;
   - `sent` for every writer kind, not just payments, ranging over the write operations
-    already declared in the field-writer table.
+    already declared in the field-writer table (built as `type_parser.WRITE_OPERATIONS`).
 - **The coverage measure is run twice on the same defects**, once with entry 02's vocabulary
   (V0) and once with the extended one (V1). This shows how much of a low figure the
   vocabulary caused. Banking and the two canonical graphs are re-classified under V1 too, and
@@ -100,6 +100,6 @@ the vocabulary's fault.
   components.
 - `poc/agentdojo/` gains travel and Slack library entries; AgentDojo stays isolated in its
   group.
-- New records under `poc/experiment2-*`, a registration file, and `notebook/03-…/`.
+- New records under `poc/coverage-runs/`, a registration file, and `notebook/03-…/`.
 - Pins that must not move: Papers 2–4's figure pins, entry 02's committed records and
   rendered data, and the grants entry pin.

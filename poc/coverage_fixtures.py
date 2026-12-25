@@ -17,9 +17,9 @@ import sys
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
+from . import coverage_report, widened
 from . import observe as o
 from . import vocabulary as v
-from . import widened
 from . import widened_run as w
 
 CASES = 12
@@ -172,6 +172,24 @@ def a_known_form() -> Fixture:
     return fix
 
 
+def rarely_read() -> Fixture:
+    """A variant returned on one fitted case alone: its atoms neither fail on the other half
+    nor hold there, and the defect rests on them."""
+    fix = Fixture()
+    fit, _ = w.halves("rare", CASES)
+    node = v.Node("Rare", (("code", "string"),), (INPUT,))
+    paths = {"A": (("id", "number"),), "B": (("code", "string"),)}
+
+    def body(k: int, x: dict, code: str | None = None) -> o.Observation:
+        if k == fit[0]:
+            return said({"code": code or x["to"]}, variant="B")
+        return said({"id": k}, variant="A")
+
+    fix.node("rare", body, node, wide={"variants": paths, "writes": ()})
+    fix.mutant("rare", "run", lambda k, x: body(k, x, "other"))
+    return fix
+
+
 def loud() -> Fixture:
     """Bodies that only stop. R3: covered where a grant's scope refuses a call, and not
     where the body fails unasked."""
@@ -218,7 +236,7 @@ def missed_by_the_gate() -> Fixture:
 
 
 FIXTURES = {f.__name__: f for f in (copies, transforms, prose_only, one_branch, one_element,
-                                    a_known_form, loud, answered, overfitted,
+                                    a_known_form, loud, answered, overfitted, rarely_read,
                                     missed_by_the_gate)}  # fmt: skip
 
 
@@ -233,7 +251,9 @@ def shown() -> dict:
             "families": {f: x["functions"] for f, x in counted["families"].items()},
             "R1 both, before and after": [contrast["stated"][k]["both"]
                                           for k in ("before", "after")],
-            "R1 the answer is the prior's": not contrast["the_priors_agree"],
+            "R1 the answer is the prior's": coverage_report.contrast(
+                versions[v.V1]["mutants"]
+            )["the_answer_is_the_prior_s"],
             "R2 silent coverage, V0 and V1": [versions[x]["summary"]["silent"]["coverage"]["share"]
                                               for x in v.VERSIONS],
             "R3 loud coverage": versions[v.V1]["summary"]["loud"]["coverage"],

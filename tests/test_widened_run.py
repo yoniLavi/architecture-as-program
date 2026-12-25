@@ -92,6 +92,15 @@ def test_no_fixture_defect_is_covered_under_v0_and_not_under_v1(name):
     assert _covered(made, v.V0) <= _covered(made, v.V1)
 
 
+def test_the_pilot_s_defects_are_covered_under_v1_wherever_they_are_under_v0():
+    for name in ("P", "PA", "T"):
+        made = json.loads((o.RECORDS_DIR / f"{name}-widened.json").read_text())
+        rows = {w: {r["id"]: r["class"] for r in made["versions"][w]["mutants"]
+                    if r["class"] in v.PRECEDENCE} for w in v.VERSIONS}  # fmt: skip
+        assert set(rows[v.V0]) == set(rows[v.V1]) and rows[v.V0]
+        assert all(rows[v.V1][i] != v.NOT for i, c in rows[v.V0].items() if c != v.NOT)
+
+
 def test_the_property_fails_for_a_v1_that_lost_a_form_of_v0(monkeypatch):
     """Its defect is covered by an output atom no graph states, under V0 alone now."""
     whole = v.candidates
@@ -300,23 +309,10 @@ def _held(fix) -> dict:
 
 
 def test_an_atom_the_other_half_asks_nothing_of_has_not_passed():
-    """A variant returned on one fitted case alone: its atoms neither fail nor hold."""
-    fix = fixtures.Fixture()
-    fit, _ = w.halves("rare", fixtures.CASES)
-    node = v.Node("Rare", (("code", "string"),), (fixtures.INPUT,))
-    paths = {"A": (("id", "number"),), "B": (("code", "string"),)}
-
-    def body(k, x, code=None):
-        if k == fit[0]:
-            return fixtures.said({"code": code or x["to"]}, variant="B")
-        return fixtures.said({"id": k}, variant="A")
-
-    fix.node("rare", body, node, wide={"variants": paths, "writes": ()})
-    fix.mutant("rare", "run", lambda k, x: body(k, x, "other"))
-    got = _held(fix)
+    got = _held(fixtures.rarely_read())
     assert got["atoms"]["failed"] == 0 and got["by_kind"]["unread"]["guarded"] > 0
     assert got["covered"] == 1 and got["covered_only_by_atoms_that_fail"] == []
-    assert got["covered_only_by_atoms_that_fail_or_were_not_read"] == ["0"]
+    assert got["covered_otherwise_only_by_atoms_not_read"] == ["0"]
 
 
 def test_a_provenance_atom_is_checked_across_the_halves_and_not_within_each():
@@ -376,6 +372,14 @@ def test_the_mutants_with_no_defect_are_counted_beside_the_classes():
     assert "silent_if_sent_reached_every_writer" not in said
 
 
+def test_the_pilot_s_summary_agrees_with_entry_02_s_on_every_mutant():
+    old = json.loads((o.RECORDS_DIR / "P-classified.json").read_text())
+    new = json.loads((o.RECORDS_DIR / "P-widened.json").read_text())["versions"][v.V0]
+    for key in ("gate_refused", "together", "together_with_gate_refused",
+                "silent_with_unobservable"):  # fmt: skip
+        assert new["summary"][key] == old["summary"][key], key
+
+
 def test_the_tool_s_mutants_are_given_alone_beside_both():
     fix = fixtures.copies()
     genres = {str(i): "argument" if i < 4 else "FnValue" for i in range(len(fix.bodies))}
@@ -389,6 +393,16 @@ def test_the_tool_s_mutants_are_given_alone_beside_both():
     assert counted["silent"]["defects"] == 20 and counted["tool_alone"]["silent"]["defects"] == 16
     assert made["summary"]["silent"]["coverage"]["of"] == 20
     assert made["tool_alone"]["summary"]["silent"]["coverage"]["of"] == 16
+
+
+def test_the_tool_s_hold_out_is_its_own():
+    """The fixture's one overfitted defect is an argument mutant, or the tool's."""
+    fix = fixtures.overfitted()
+    for genre, alone in (("argument", 0), ("FnValue", 1)):
+        rows = [({**m, "genre": genre}, x) for m, x in fix.mutants()]
+        made = w.classify(rows, list(fix.subjects.values()), io.StringIO(), NONE)
+        assert len(made["holdout"][v.V1]["covered_only_by_atoms_that_fail"]) == 1
+        assert len(made["holdout_tool_alone"][v.V1]["covered_only_by_atoms_that_fail"]) == alone
 
 
 # ── every outcome's other direction ─────────────────────────────────
@@ -406,14 +420,18 @@ def _both(figures: dict) -> tuple[float, float]:
 
 def test_r1_goes_up_on_writers_that_copy_and_down_on_writers_that_transform(shown):
     before, after = _both(shown["copies"])
-    assert after > 0.95 > before and not shown["copies"]["R1 the answer is the prior's"]
+    assert after > 0.95 > before
+    assert not any(shown["copies"]["R1 the answer is the prior's"].values())
     before, after = _both(shown["transforms"])
     assert after < 0.05 < before
+    # Claim by claim: nothing is covered, so `twice` stays the prior's, and `both` does not.
+    whose = shown["transforms"]["R1 the answer is the prior's"]
+    assert whose == {"half": False, "twice": True, "both": False}
 
 
 def test_r1_is_the_prior_s_where_nothing_passed_through_was_broken(shown):
     assert v.STRUCTURED not in shown["prose_only"]["families"]
-    assert shown["prose_only"]["R1 the answer is the prior's"]
+    assert all(shown["prose_only"]["R1 the answer is the prior's"].values())
 
 
 def test_r2_moves_on_a_branch_and_an_element_and_not_on_prose(shown):

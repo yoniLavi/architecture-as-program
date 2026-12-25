@@ -42,3 +42,14 @@ For each node, the strongest statable specification SHALL also be fitted on a re
 #### Scenario: An atom true only of the cases tried
 - **WHEN** a fixture's reference satisfies an atom on its fitted half and breaks it on the held-out half
 - **THEN** the atom is reported as failing hold-out, and the defects it alone covers are reported apart
+
+### Requirement: Operators we wrote are told apart from the tool's
+Where a set is seeded by rules written in this repository as well as by an independent mutation tool, each mutant SHALL carry its operator, and every count, coverage and belief over that set SHALL be given for all its mutants and for the tool's alone. A rule SHALL be applied wherever it applies, with nothing left out by hand, and a set registered in a closed entry SHALL keep the operators it was registered with.
+
+#### Scenario: A set seeded by both
+- **WHEN** a set's record is made
+- **THEN** it holds the figures for both operators together, and beside them those for the tool's mutants alone
+
+#### Scenario: A rule applied to every argument
+- **WHEN** the argument rules are applied to a writer
+- **THEN** every argument of every writing call is emptied, and each with a later argument of its type is swapped with the next

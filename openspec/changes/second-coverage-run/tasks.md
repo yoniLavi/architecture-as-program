@@ -94,7 +94,7 @@ answered as recommended. That is a build step, and it is not part of the run.
     a test: an operation that is neither declared a write nor a known read fails. The spec
     says "one table". An HTTP GET counts as a read, though its URL can carry data out.
   - A write's arguments are read whatever operation it was, so an atom over a field that one
-    of a kind's operations lacks is false of that operation's writes, not skipped.
+    of a kind's operations lacks is false of that operation's writes, not skipped. *(Reversed at 2.7: it is not asked of them.)*
 - [x] 2.2 Add the variant guard. Verify: the spec's scenarios pass on both tiers; a guard on
   an input and a nested guard are refused at parse; a guarded atom holds on every other
   variant.
@@ -188,7 +188,7 @@ answered as recommended. That is a build step, and it is not part of the run.
 - [x] 3.6 Fixtures for every outcome's other direction (design D4): writers that
   transform what they send (D4, corrected), writers that copy it, free-text-only
   writers, defects in one branch of a sum, and a planted trusted-base fault. Verify: each gives the direction D4 names, with no model.
-  - `poc/coverage_fixtures.py`, nine fixtures through the run's own `count` and `classify`.
+  - `poc/coverage_fixtures.py`, eleven fixtures (nine at first) through the run's own `count` and `classify`.
     Copying writers take `both` from 0.37 to above 0.95; transforming ones, to under 0.05.
 
 ## 4. Observation for travel and Slack
@@ -249,25 +249,63 @@ answered as recommended. That is a build step, and it is not part of the run.
 
 ## 5. The registration, tested before it goes to the author
 
-- [ ] 5.1 Draft `registration-draft.md` and the registration file: outcomes R1–R6 with
+- [x] 5.1 Draft `registration-draft.md` and the registration file: outcomes R1–R6 with
   labels and units, the prior per question 2, the weak prior, the families, the size-check
   rule per question 4, the hold-out seed, and the input and mutant hashes. Verify:
   `harness registered` refuses an uncommitted or edited file.
-- [ ] 5.2 Adversarial review of the mechanism, the harness and the draft, by two read-only
+  - `registration-draft.md`; the file itself is what `python -m poc.coverage_run design` prints,
+    and is written when the author approves. `coverage_run.incomplete` holds its outcomes,
+    prior, families, operators, size rule and paths to the code's, and `ready` refuses an
+    uncommitted or edited one (tests).
+  - **`poc/coverage_report.py`** computes every registered figure, written now and run on the
+    pilots, so that none is defined after its data are seen.
+- [x] 5.2 Adversarial review of the mechanism, the harness and the draft, by two read-only
   subagents. Verify: each finding dealt with and recorded.
-- [ ] 5.3 Falsifiability: each outcome's model-free case from 3.6 run through the
+  - Both reported 25 December 2026. Neither found a fault that would end the run. **Acted on:**
+    - what holds by construction on TS is labelled so: V0 on sent values, the guarded form,
+      R3 between versions, R5;
+    - the draft told of one pilot, PA, that takes `both` to 0.002, and not of P, which takes it
+      up to 0.57. Both are given;
+    - the tool's mutants alone are known now to be too few for R1, and the draft says so;
+    - "the answer is the prior's" is said claim by claim;
+    - figures promised with no code: V1 less V0, what a form gains, hold-out for the tool's
+      alone, banking's functions added (the author's answer 2), means per family;
+    - a reader's question counts as a sent value, so R1 is also given without the readers;
+    - the families as built, the whole list of free-text names, and two writers of 12 whose
+      tools are also in P;
+    - each set is classified on its own committed count, TS first, and `check` holds entry
+      02's builds to their hashes;
+    - the guard compares every part of the file with the code; tests that could not fail;
+    - the cost, which was put at half.
+  - **Accepted:** `TS.observed` may pass the commit hook's 500 KB, which would refuse the
+    commit and not the run. If it does, it goes to the author. The class-by-class half of
+    3.1 needs builds under `var/`, so it is a command and no test; both reviewers' reruns
+    gave every committed class.
+- [x] 5.3 Falsifiability: each outcome's model-free case from 3.6 run through the
   registered pipeline. R5 is labelled as holding by construction. Verify: recorded per
   outcome.
-- [ ] 5.4 Invariants as property tests, over every grant form, writer kind and atom form:
+  - The table in the draft, each case through `count` and `classify`
+    (`tests/test_widened_run.py`, `tests/test_coverage_report.py`). What cannot come out
+    otherwise on TS is listed at the draft's head, and pinned by a test.
+- [x] 5.4 Invariants as property tests, over every grant form, writer kind and atom form:
   monotonicity (3.2); a guarded atom never fires off its variant; `sent` ranges only over
   declared writes. Verify: tests green.
-- [ ] 5.5 The stress pass: every pilot node, plus bodies that do every odd thing their
+  - `tests/test_poc_contract_widened.py`, "The invariants": every argument of every operation
+    in `WRITE_OPERATIONS` under three forms, and eleven inner forms under a guard, each shown
+    to fire where it should. Monotonicity: `tests/test_widened_run.py`.
+- [x] 5.5 The stress pass: every pilot node, plus bodies that do every odd thing their
   types allow (entry 02's search), through the whole harness. Verify: no exception; any
   fault fixed and recorded.
-- [ ] 5.6 Pilot path coverage: each family, each V1 form (satisfied and broken), and `sent`
+  - `experiment_rehearsal.wild` now covers TS, PA and the second run's steps:
+    `test_no_odd_body_is_a_fault_of_the_harness` passes. Its first pass here found a fault of
+    its own (a name used twice), and the reviews of 4.4 the one of the harness: a query that
+    is no query.
+- [x] 5.6 Pilot path coverage: each family, each V1 form (satisfied and broken), and `sent`
   on a non-payment writer are reached on P or the fixtures. Verify: a coverage report
   committed. A path the registration counts on and the pilot never reached blocks the
   registration.
+  - `poc/seeds/coverage-pilot.json`. Five paths are reached by a fixture alone, and one was by
+    nothing (an atom the other half never reads), for which a fixture was added.
 - [ ] 5.7 The author approves the registration. Verify: recorded here, at a commit.
 
 ## 6. The run

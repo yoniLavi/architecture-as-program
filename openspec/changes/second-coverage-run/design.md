@@ -106,6 +106,10 @@ Families as in entry 02, with one split made before the run:
 - *free text*;
 - *no field*: a call made or dropped, or success turned to failure.
 
+*As built (25 December 2026): the second family takes from the fourth too, since prose a
+service answered is what it answered; and what a node of no service returns, prose aside, is a
+sixth, small family. `registration-draft.md` gives each whole.*
+
 The contrast is between the first family and free text. A defect counts in every family it
 shows in, as before.
 
@@ -163,7 +167,7 @@ lower their priority (`poc/polite.py`).
 ### D8. The five steps before approval
 
 The five steps are run on the registration before it goes to the author: adversarial review,
-falsifiability, invariants, the stress pass and pilot coverage. They are tasks 5.1–5.5. Pilot
+falsifiability, invariants, the stress pass and pilot coverage. They are tasks 5.2–5.6. Pilot
 coverage here means that every outcome's path is reached on P and on the fixtures: each
 family, each V1 form, guarded and element atoms both satisfied and broken, and `sent` on a
 non-payment writer.
@@ -179,6 +183,9 @@ non-payment writer.
   text, came from entry 02's pilot. T and S test it fresh, but the question is not new.
 
 ## Estimate
+
+*Superseded 25 December 2026: 14 components and a shared crate, 105 mutants; the measured estimate
+is in `registration-draft.md`.*
 
 | part | size | basis | time |
 |---|---|---|---|

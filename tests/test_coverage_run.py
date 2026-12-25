@@ -303,11 +303,13 @@ GOOD = {
     "sets": ["TS"],
     "seen": list(c.SEEN),
     "mutants": {"TS": "x"},
-    "outcomes": {k: {"label": "l", "unit": "u", "kind": "k"} for k in c.OUTCOMES},
-    "belief": {"model": "m"},
-    "size_check": {"rule": "r"},
+    "outcomes": c.OUTCOMES,
+    "belief": c.believed(),
+    "size_check": c.SIZE_CHECK,
+    "operators": c.operators(),
+    "families": c.FAMILIES,
     "fixed": {"seed": 0},
-    "counts_on": [{"arm": "a"}],
+    "counts_on": list(c.COUNTS_ON),
 }
 PILOT = {"rows": {"a | - | - | -": 1}}
 
@@ -361,7 +363,13 @@ def test_an_edited_registration_is_refused(tmp_path, reached):
     ({"seen": []}, "seen names"),
     ({"mutants": {}}, "mutants gives"),
     ({"outcomes": {**GOOD["outcomes"], "R5": {"label": "l", "unit": "", "kind": "k"}}}, "a unit"),
-    ({"size_check": {}}, "size_check"),
+    ({"outcomes": {**GOOD["outcomes"], "R5": {"label": "l", "unit": "u", "kind": "k"}}},
+     "those this file defines"),
+    ({"belief": {**GOOD["belief"], "agree_within": 0.5}}, "the prior is the one"),
+    ({"size_check": {**c.SIZE_CHECK, "wanted": 4}}, "size_check"),
+    ({"operators": {"TS": ["tool"]}}, "operators"),
+    ({"families": {}}, "families"),
+    ({"counts_on": list(c.COUNTS_ON)[:1]}, "counts_on"),
     ({"counts_on": []}, "counts_on"),
 ])  # fmt: skip
 def test_an_incomplete_registration_is_refused(tmp_path, reached, change, why):
@@ -369,6 +377,26 @@ def test_an_incomplete_registration_is_refused(tmp_path, reached, change, why):
     commit_all(tmp_path)
     with pytest.raises(e.Refused, match=why):
         _ready(tmp_path)
+
+
+def test_every_path_the_outcomes_count_on_is_reached_by_a_pilot_or_a_fixture():
+    made = c.pilot_coverage()
+    c.coverage.check_registration(c.COUNTS_ON, made)
+    for want in c.COUNTS_ON:  # and each is looked for: without its own rows it is refused
+
+        def its(key, want=want):
+            arm, form, _, path = key.split(" | ")
+            return (arm, path) == (want["arm"], want["path"]) and want.get("form", form) == form
+
+        kept = {k: n for k, n in made["rows"].items() if not its(k)}
+        assert len(kept) < len(made["rows"])
+        with pytest.raises(c.coverage.UnreachedPath):
+            c.coverage.check_registration([want], {"rows": kept})
+
+
+@pytest.mark.slow
+def test_the_pilot_coverage_is_what_its_records_give():
+    assert json.loads(json.dumps(c.reach_of_the_pilots())) == c.pilot_coverage()
 
 
 def test_a_drifted_tree_an_unnamed_entry_and_an_unreached_path_are_refused(tmp_path, monkeypatch):
@@ -401,23 +429,33 @@ def test_the_command_s_run_is_one_the_sets_know(monkeypatch):
     assert stopped.value.code == 7
 
 
-def test_nothing_is_classified_until_every_set_is_counted(tmp_path, reached, monkeypatch):
+def test_a_set_is_classified_on_its_own_committed_count_and_ts_first(
+    tmp_path, reached, monkeypatch
+):
     _repo(tmp_path)
     commit_all(tmp_path)
-    run = _ready(tmp_path)
     observed = {"n": 1}
+    made = []
+
+    def built(n, seeds, seen, run, *_):
+        made.append(n)
+        return SimpleNamespace(set_name=n, observed=seen, subjects=[], others=list,
+                               mutants=lambda: iter(()), origin=dict)  # fmt: skip
+
     monkeypatch.setattr(c, "_records", lambda run, n: ({}, observed))
-    monkeypatch.setattr(c.widened_run, "Built", lambda *a: pytest.fail("a set was classified"))
+    monkeypatch.setattr(c.widened_run, "Built", built)
+    monkeypatch.setattr(c.widened_run, "classify", lambda *a, **k: {"done": True})
     whole = {"observed_sha256": o.record_digest(observed), "silent": {}, "families": {}}
-    for n in ("TS", "B", "F1"):
-        run.store.put(f"{n}.count", whole)
+    run, log = _ready(tmp_path), io.StringIO()
+    run.store.put("TS.count", whole)
+    assert c.classify(run, log) == e.EXIT_REFUSED and "TS: the count at" not in log.getvalue()
+    assert "TS: no committed count" in log.getvalue()
+    assert run.store.get("TS.classified") is None
     commit_all(tmp_path)
     run = _ready(tmp_path)
-    with pytest.raises(e.Refused, match="F2.count is not recorded".replace(".", r"\.")):
-        c.classify(run)
-    run.store.put("F2.count", whole)
-    with pytest.raises(c.widened_run.NoCount, match="F2: no committed count"):
-        c.classify(run)
+    assert c.classify(run, log) == e.EXIT_REFUSED  # at B, which has no count
+    assert run.store.get("TS.classified")["done"] and run.store.get("B.classified") is None
+    assert made == ["TS", "TS", "B"] and "B: no committed count" in log.getvalue()
 
 
 def test_entry_02_s_records_are_read_as_it_left_them():
@@ -435,3 +473,5 @@ def test_there_is_no_registration_yet_or_it_is_what_the_guard_reads():
     if not path.exists():
         with pytest.raises(e.Refused, match="no registration"):
             c.ready()
+    else:
+        assert c.incomplete(json.loads(path.read_text())) == []

@@ -551,3 +551,56 @@ def test_a_generator_and_a_statement_refuse_the_forms_by_name():
             contracts.strategy((contracts.parse(clause),), str)
         with pytest.raises(statements.StatementError, match="no tree form for a guard"):
             statements._atom(clause, side="out", join=False)
+
+
+# ── The invariants, over everything there is (task 5.4) ─────────────
+
+WRITES = [
+    (kind, op, fields)
+    for kind, ops in type_parser.WRITE_OPERATIONS.items()
+    for op, fields in ops.items()
+]
+JUNK = [None, "", "x", "y", 0, -1, 2.5, True, [], ["x"], [None], {"a": 1}, [{"score": -1}]]
+
+
+def _junk(rng, *fields) -> dict:
+    return {f: rng.choice(JUNK) for f in fields if rng.random() < 0.8}
+
+
+@pytest.mark.parametrize("form", ["{s} == in0.v", "each {s}: it in in0.v", "each {s}: it == in0.v"])
+def test_sent_asks_a_write_only_what_its_operation_declares(form):
+    """For each argument of each writer's operation, writes of operations that do not have
+    it change no verdict, whatever they carry; and one that has it is asked."""
+    rng = random.Random(1)
+    asked = 0
+    for kind, op, fields in WRITES:
+        for f in fields:
+            clause = form.format(s=f"sent.{f}")
+            others = [w for w in WRITES if f not in w[2]]
+            for v in ("x", ["x"], None):
+                inputs = ({"v": v},)
+                for own in ("x", ["x"], [], "no"):
+                    mine = contracts.Write({f: own}, fields)
+                    strays = [contracts.Write(_junk(rng, f, *w), w)
+                              for _, _, w in rng.sample(others, 3)]  # fmt: skip
+                    alone = _holds(clause, {}, inputs=inputs, sent=[mine])
+                    assert _holds(clause, {}, inputs=inputs, sent=[*strays, mine]) == alone
+                    assert _holds(clause, {}, inputs=inputs, sent=strays), (kind, op, f)
+                    asked += not alone
+    assert asked > len(WRITES)
+
+
+@pytest.mark.parametrize("inner", [
+    "a == 1", "a != 'x'", "a >= 0", "a in ['x']", "present(a)", "len(a) <= 0",
+    "out.a == in0.a", "sent.body == in0.a", "each out.a: it.score >= 0", "each out.a: it in in0.a",
+    "each sent.body: it in in0.a",
+])  # fmt: skip
+def test_a_guarded_atom_never_fires_off_its_variant(inner):
+    rng = random.Random(2)
+    clause, fired = f"when out is V: {inner}", 0
+    for _ in range(300):
+        out, inputs = _junk(rng, "a"), (_junk(rng, "a"),)
+        sent = [contracts.Write(_junk(rng, "body"), ("recipient", "body"))]
+        assert _holds(clause, out, inputs=inputs, sent=sent, variant=rng.choice(["W", "v", "VV"]))
+        fired += not _holds(clause, out, inputs=inputs, sent=sent, variant="V")
+    assert 0 < fired < 300  # on its variant it can do either

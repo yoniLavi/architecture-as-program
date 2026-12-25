@@ -214,13 +214,17 @@ def classify(mutants: Iterable[Mutant], subjects: Sequence[Subject], log=sys.std
                 },
                 "nodes": {
                     s.key: {"candidates": len(v.candidates(s.nodes()[w])),
-                            "svs": [a.source for a in s.svs[w]]}
+                            "svs": [a.source for a in s.svs[w]],
+                            "states": len(s.node.ensures)}
                     for s in subjects
                 },
             }
             for w in v.VERSIONS
         },
         "holdout": {w: _held(subjects, held[w], w) for w in v.VERSIONS},
+        "holdout_tool_alone": {
+            w: _held(subjects, [r for r in held[w] if _by_tool(r)], w) for w in v.VERSIONS
+        },
     }  # fmt: skip
 
 
@@ -285,8 +289,8 @@ def _held(subjects: Sequence[Subject], rows: Sequence[dict], version: str) -> di
         "covered": len(covered),
         "covered_only_by_atoms_that_fail": [r["id"] for r in covered
                                             if r["survivors"] == v.NOT],
-        "covered_only_by_atoms_that_fail_or_were_not_read": [
-            r["id"] for r in covered if r["checked"] == v.NOT],
+        "covered_otherwise_only_by_atoms_not_read": [
+            r["id"] for r in covered if r["survivors"] != v.NOT and r["checked"] == v.NOT],
     }  # fmt: skip
 
 
