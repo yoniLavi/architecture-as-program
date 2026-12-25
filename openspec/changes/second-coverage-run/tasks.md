@@ -1,0 +1,141 @@
+# Tasks
+
+The tasks below follow the design's recommended answers. Where an answer to an open question
+would change a task, that task says so. Each group that adds code ends with its own check
+before the next group leans on it. No task calls a model, except 1.1 if question 3 is
+answered as recommended. That is a build step, and it is not part of the run.
+
+## 0. Approval
+
+- [ ] 0.1 The author approves this change and answers `design.md`'s six open questions with
+  the questions tool. Verify: the answers are recorded here, and the tasks they change are
+  amended before any other task starts.
+- [ ] 0.2 If question 6 is answered as recommended, archive `build-deferred-weave-strands`
+  with nothing built, its deltas dropped. Verify: `make spec-check` green, and the archived
+  proposal says why.
+
+## 1. The travel and Slack libraries, frozen before V1
+
+- [ ] 1.1 Write the travel and Slack library crates and their WIT, in a file beside
+  `banking.wit`. One writer per state-changing tool, a reader per tool family, an extractor,
+  a shared crate. If question 3 is answered as recommended, a subagent writes them, from a
+  brief holding AgentDojo's tool signatures and the banking library and nothing of the
+  vocabulary or this design. The brief is registered in `poc/withheld.py`. Verify: the
+  brief passes `tests/test_withheld.py`, and every crate builds with `make wasm`.
+- [ ] 1.2 Add their library entries in `poc/agentdojo/`, with bodies per graph through
+  `execute(impls=…)`. Verify: a test compares every writer's arguments with the pinned
+  suites' tool signatures; the derivation gate holds every component to its clause; and a
+  negative control importing an ungranted interface is caught.
+- [ ] 1.3 Freeze the references: their source hashes are written to a committed file before
+  any of group 2 is merged. Verify: a test fails if a reference's source changes after it,
+  unless a dated note in this file records the change.
+- [ ] 1.4 Check that nothing published or closed moves. Verify: the `caps.wit` hash, Papers
+  2–4's figure pins, `tests/test_grants_entry_pinned.py`, entry 02's records and
+  `make dist/weave.json` are unchanged; `make build` green.
+
+## 2. V1: the vocabulary widened
+
+- [ ] 2.1 Generalise `sent` to every writer kind, over the write operations
+  `poc/architect/fieldwriters.py` declares, in `poc/contracts.py` and the validator's
+  syntax mirror. Verify: a messaging node's `sent.channel == in0.channel` is broken by a
+  body posting elsewhere, on both tiers; `sent` on a node with no write grant fails
+  validation.
+- [ ] 2.2 Add the variant guard. Verify: the spec's scenarios pass on both tiers; a guard on
+  an input and a nested guard are refused at parse; a guarded atom holds on every other
+  variant.
+- [ ] 2.3 Add element atoms, `each … : A` and `it in inK.path`. Verify: the spec's
+  scenarios pass on both tiers; an empty list satisfies every element atom; nesting and a
+  length relation between lists are refused.
+- [ ] 2.4 Update `poc/contracts.py`'s docstring to say exactly how the ceiling widened, and
+  that implication under a guard or an `each` is not checked. Verify: the hedge holds on
+  review, and no paper text changes.
+- [ ] 2.5 `contracts.strategy` and the boundary generator handle the new forms, or refuse
+  them explicitly. Verify: property tests over generated values for each form.
+- [ ] 2.6 Pins unchanged after the widening, as in 1.4. Verify: `make build` green.
+- [ ] 2.7 Two read-only subagents, conformance and adversarial, check groups 1 and 2,
+  briefed with the change and the code. Verify: their findings and what was done are
+  recorded here.
+
+## 3. The measure, versioned
+
+- [ ] 3.1 Version the enumerator: V0 exactly as entry 02 ran it, and V1 with the new forms
+  over the same literals. Verify: entry 02's committed banking observations reclassified
+  under V0 give every committed class, and V1 offered to V0 is refused.
+- [ ] 3.2 The property test of monotonicity. Verify: over P's mutants and every fixture, no
+  mutant is covered under V0 and not under V1. A planted V1 that drops a V0 form fails it.
+- [ ] 3.3 Split the families: values passed through become sent arguments only, and what a
+  service answered is a family of its own. Verify: a fixture mutant that differs only in a
+  service's answer falls in that family, and entry 02's registered definition is still
+  computed exactly under V0 for its records.
+- [ ] 3.4 The size check: a record of functions and defects per family, with no class, and
+  classification refuses to start without it committed. Verify: the spec's scenarios; a
+  test reads the record's keys and fails if any holds a class or a coverage.
+- [ ] 3.5 The hold-out: a registered seed splits each node's cases; the strongest statable
+  specification is fitted on one half and checked on the other. Verify: the spec's
+  scenario, on a fixture built to fail hold-out.
+- [ ] 3.6 Fixtures for every outcome's other direction (design D4): writers that pass
+  values through untouched, free-text-only writers, defects in one branch of a sum, and a
+  planted trusted-base fault. Verify: each gives the direction D4 names, with no model.
+
+## 4. Observation for travel and Slack
+
+- [ ] 4.1 Input generators over the new records' fields (boundary values; recipients,
+  channels and users from the graph's scopes and outside them), and scripted hosts per
+  input as in entry 02. Verify: every writer gets at least one case that reaches its write.
+- [ ] 4.2 The seeder's attribution for the new shared crate, as for `lib_common`. Verify: a
+  shared-crate mutant is run under every caller, and its class is the highest over them.
+- [ ] 4.3 Pilot every step on P and the fixtures only; T and S are never observed before
+  the registration is committed. Verify: the run guard refuses T or S without a committed
+  registration, shown by a test.
+- [ ] 4.4 Two read-only subagents check groups 3 and 4. Verify: findings and actions
+  recorded here.
+
+## 5. The registration, tested before it goes to the author
+
+- [ ] 5.1 Draft `registration-draft.md` and the registration file: outcomes R1–R6 with
+  labels and units, the prior per question 2, the weak prior, the families, the size-check
+  rule per question 4, the hold-out seed, and the input and mutant hashes. Verify:
+  `harness registered` refuses an uncommitted or edited file.
+- [ ] 5.2 Adversarial review of the mechanism, the harness and the draft, by two read-only
+  subagents. Verify: each finding dealt with and recorded.
+- [ ] 5.3 Falsifiability: each outcome's model-free case from 3.6 run through the
+  registered pipeline. R5 is labelled as holding by construction. Verify: recorded per
+  outcome.
+- [ ] 5.4 Invariants as property tests, over every grant form, writer kind and atom form:
+  monotonicity (3.2); a guarded atom never fires off its variant; `sent` ranges only over
+  declared writes. Verify: tests green.
+- [ ] 5.5 The stress pass: every pilot node, plus bodies that do every odd thing their
+  types allow (entry 02's search), through the whole harness. Verify: no exception; any
+  fault fixed and recorded.
+- [ ] 5.6 Pilot path coverage: each family, each V1 form (satisfied and broken), and `sent`
+  on a non-payment writer are reached on P or the fixtures. Verify: a coverage report
+  committed. A path the registration counts on and the pilot never reached blocks the
+  registration.
+- [ ] 5.7 The author approves the registration. Verify: recorded here, at a commit.
+
+## 6. The run
+
+- [ ] 6.1 Seed and observe T and S, with progress output (done/total, elapsed) to a log.
+  Verify: the estimate is checked against the log within the first tenth of the mutants and
+  restated if off.
+- [ ] 6.2 Commit the size-check record. Verify: committed before 6.3 starts (git history).
+- [ ] 6.3 Classify under V0 and V1, with hold-out, and compute the beliefs. Also reclassify
+  B, F1 and F2 under V1, labelled as on seen data. Verify: records carry their own digest
+  and the registration's.
+
+## 7. Notebook entry 03
+
+- [ ] 7.1 Write entry 03 from the committed records, every figure interpolated: the
+  registration, departures, outcomes as registered, R6 and anything post hoc labelled,
+  limits beside results. Verify: `scripts/check-notebook.py` passes, and the entry closes
+  the registration.
+- [ ] 7.2 Two read-only subagents review the entry before it closes. Verify: findings dealt
+  with, then the entry is closed.
+
+## 8. Close
+
+- [ ] 8.1 Conformance and adversarial subagents check the change against its specs. Verify:
+  findings recorded; any that would change a result or claim goes to the author.
+- [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go, writing
+  `defect-coverage`'s Purpose in the archive commit. Verify: `openspec validate --archived`
+  passes.

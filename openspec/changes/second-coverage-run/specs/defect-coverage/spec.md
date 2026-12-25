@@ -1,0 +1,44 @@
+## ADDED Requirements
+
+### Requirement: Coverage is computed under a named vocabulary version
+The coverage measure SHALL be computed under a named vocabulary version, and every version once used in a closed notebook entry SHALL stay reproducible: the same mutants, cases and observations SHALL give the same classes under it after any later widening of the vocabulary.
+
+#### Scenario: Entry 02's classes under its own vocabulary
+- **WHEN** entry 02's committed banking observations are classified under V0 after V1 is added
+- **THEN** every mutant gets the class its committed record holds
+
+#### Scenario: The same defects under two versions
+- **WHEN** a run is classified under V0 and V1
+- **THEN** each mutant has a class under each, and no mutant is covered under V0 and not under V1
+
+### Requirement: Candidate statements come from the grammar alone
+The candidate statements for a node SHALL be enumerated from the version's grammar over the node's signature and graph, with literals only from types, the graph's own contracts, 0, and, for a call bound, the reference's own maximum, which SHALL be reported apart. A statement the version's grammar does not parse SHALL be refused.
+
+#### Scenario: An atom outside the version
+- **WHEN** a guarded atom is offered as a candidate under V0
+- **THEN** it is refused as outside that version's vocabulary
+
+### Requirement: Families are counted before any defect is classified
+A run SHALL observe its defects and count, per field family, the functions with a silent defect, and SHALL record that count before any defect is classified. Classification SHALL refuse to start until that record is committed.
+
+#### Scenario: Classification before the count
+- **WHEN** classification is started on a set with no committed family count
+- **THEN** it refuses, and nothing is classified
+
+#### Scenario: The count reveals no coverage
+- **WHEN** the family count is recorded
+- **THEN** it holds the number of functions and defects per family and no class, atom or coverage figure
+
+### Requirement: Passed-through values are those a body sent
+In a run registered under this definition, the family of values passed through SHALL hold only a difference in an argument a body sent across a crossing that is not a model call. A difference in what a service answered SHALL be its own family.
+
+#### Scenario: A defect only in a service's answer
+- **WHEN** a mutant differs from its reference only in a value it read from a service
+- **THEN** it falls in the family of what a service answered, and not in values passed through
+
+### Requirement: Overfitting is measured by hold-out
+For each node, the strongest statable specification SHALL also be fitted on a registered half of the node's cases and checked on the other half, and the run SHALL report the share of fitted atoms that fail on the held-out half and the coverage that rests on them.
+
+#### Scenario: An atom true only of the cases tried
+- **WHEN** a fixture's reference satisfies an atom on its fitted half and breaks it on the held-out half
+- **THEN** the atom is reported as failing hold-out, and the defects it alone covers are reported apart
