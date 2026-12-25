@@ -1,9 +1,11 @@
 # The registration of the second coverage run (task 5.1)
 
-**Status: a draft, not approved.** The file a run reads will be
-`poc/coverage-registration.json`, which `python -m poc.coverage_run design` prints from the
-code, and notebook entry 03 will be open for it. The design is `design.md`. No component of
-the travel and Slack library has been run as a mutant, or on one of the run's cases.
+**Status: approved by the author on 25 December 2026**, on the text of 5969ab7 and with one
+change of theirs: **R2 is the primary outcome, and R1 a secondary one**, run and reported as
+drafted. No figure was added or dropped. The file a run reads is
+`poc/coverage-registration.json`, and notebook entry 03 is open for it. The design is
+`design.md`. When it was approved, no component of the travel and Slack library had been run
+as a mutant, or on one of the run's cases.
 
 ## The question
 
@@ -71,8 +73,8 @@ Each figure over TS is given for both operators together, and for the tool's mut
 
 | # | outcome | unit | kind |
 |---|---|---|---|
-| R1 | belief in `half`, `twice` and `both` over silent defects under V1, values a body sent against free text. Beside it: under V0; without the readers; with banking's functions added (post hoc) | probability of each claim, before and after, under both priors; functions are groups | a prior, updated |
-| R2 | silent coverage under V1, overall, per family, and per form (`sent`, `element`): the defects the form breaks on, and those of them V0 does not cover. Beside it V0's, and V1 less V0 | silent defects covered / silent defects; and the mean over functions | an estimate, no prediction |
+| R1 | belief in `half`, `twice` and `both` over silent defects under V1, values a body sent against free text. Beside it: under V0; without the readers; with banking's functions added (post hoc) | probability of each claim, before and after, under both priors; functions are groups | secondary: a prior, updated |
+| R2 | silent coverage under V1, overall, per family, and per form (`sent`, `element`): the defects the form breaks on, and those of them V0 does not cover. Beside it V0's, and V1 less V0 | silent defects covered / silent defects; and the mean over functions | **primary**: an estimate, no prediction |
 | R3 | loud coverage, the same under both versions by construction | loud defects covered / loud defects; and the mean over functions | an estimate, never pooled with R1 or R2 |
 | R4 | atoms fitted on half of the cases that fail once the other half is added; those the other half asks nothing of, apart; the defects covered only by the first, or otherwise only by the second | atoms failing / atoms the other half reads; defects, a count | an estimate |
 | R5 | `stated-missed` is 0; empty on TS and B, with content on F1 and F2 only | mutants, a count, beside the nodes that state a contract | a check of the gate, **holding by construction** |

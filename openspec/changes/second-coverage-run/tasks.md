@@ -306,7 +306,9 @@ answered as recommended. That is a build step, and it is not part of the run.
   registration.
   - `poc/seeds/coverage-pilot.json`. Five paths are reached by a fixture alone, and one was by
     nothing (an atom the other half never reads), for which a fixture was added.
-- [ ] 5.7 The author approves the registration. Verify: recorded here, at a commit.
+- [x] 5.7 The author approves the registration. Verify: recorded here, at a commit.
+  - Approved 25 December 2026 on 5969ab7: run every step without stopping unless something
+    fails, with **R2 primary and R1 secondary**, all else as drafted.
 
 ## 6. The run
 

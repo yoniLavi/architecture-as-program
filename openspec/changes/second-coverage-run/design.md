@@ -118,6 +118,9 @@ shows in, as before.
 Labels and units are fixed here, as AGENTS.md asks. Every figure is Bayesian, under
 `poc/belief.py`'s model, reused unchanged, with functions as groups.
 
+**The author, at approval (25 December 2026): R2 leads, and R1 is secondary.** The new forms cover
+prose a body copies as well as values, so R1 asks mostly how much these bodies copy.
+
 | # | outcome | kind | comes out the other way when (model-free) |
 |---|---|---|---|
 | R1 | **the contrast** (primary): belief in `half`, `twice` and `both` over silent seeded defects in T and S, under V1 | prior, updated (D6) | a fixture library whose writers *transform* what they send (a prefix, a changed case) gives `both` low, since no path equality holds of the reference; one with only free-text writers leaves values passed through without defects, and the report says the answer is the prior's |

@@ -51,7 +51,8 @@ OUTCOMES = {
         "functions added",
         "unit": "probability of each claim, before and after, under the stated and the weak "
         f"prior; a function is a group and a defect an observation. {_BOTH}",
-        "kind": "a prior, updated. It mostly asks how often these bodies copy a value verbatim",
+        "kind": "secondary: a prior, updated. It mostly asks how often these bodies copy a "
+        "value verbatim",
     },
     "R2": {
         "label": "silent coverage of TS under V1, overall, per family, and per form (sent, "
@@ -59,7 +60,7 @@ OUTCOMES = {
         "cover. Beside it V0's, and V1 less V0. By construction V0 covers no value a TS writer "
         "sent, and the guarded form covers nothing on TS, where no node returns a sum",
         "unit": f"silent defects covered / silent defects, and the mean over functions. {_BOTH}",
-        "kind": "an estimate, with no prediction",
+        "kind": "the primary outcome: an estimate, with no prediction",
     },
     "R3": {
         "label": "loud coverage of TS, the same under both versions by construction. A write to "
@@ -86,6 +87,7 @@ OUTCOMES = {
         "kind": "descriptive, on data already seen",
     },
 }
+PRIMARY = "R2"  # the author, 25 December 2026; the design led with R1
 SIZE_CHECK = {
     "record": "functions and defects per family, holding no class, committed before a set is "
     "classified",
@@ -182,6 +184,7 @@ def design() -> dict:
         "sets": list(sets.SECOND),
         "seen": list(SEEN),
         "operators": operators(),
+        "primary": PRIMARY,
         "outcomes": OUTCOMES,
         "belief": believed(),
         "families": FAMILIES,
@@ -207,6 +210,7 @@ def incomplete(registered: Mapping[str, Any]) -> list[str]:
         "the outcomes are those this file defines": outcomes == OUTCOMES,
         "the prior is the one the beliefs are computed from": registered.get("belief")
         == believed(),
+        "the primary outcome is the one approved": registered.get("primary") == PRIMARY,
         "operators are the sets'": registered.get("operators") == operators(),
         "families are those the count uses": registered.get("families") == FAMILIES,
         "size_check is the one the report makes": registered.get("size_check") == SIZE_CHECK,
