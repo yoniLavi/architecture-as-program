@@ -1,6 +1,14 @@
 # Build the deferred strands of the weave
 
-**Status: proposed 24 December 2026, not approved.** It holds what `weave-specified-system`
+**Status: archived 25 December 2026 with nothing built**, by its own end condition ("When it
+ends", below). The next experiment, `second-coverage-run`, was designed that day and needs
+none of the four parts: its call bounds are read from the effect log's counts, so they need
+no meter, and the composition check classifies edges, not bodies. The author chose the
+archive with that change's question 6. No task was started and the change was never
+approved, so its spec deltas were removed (their text is at `e3c10af`) and
+no main spec moved. The rest of this file is as proposed, kept for whoever needs a part.
+
+**As proposed 24 December 2026, not approved.** It holds what `weave-specified-system`
 planned and did not build. Its author decision 0.2 (design D18) deferred these because no
 outcome of the experiment used them; the author chose on 24 December 2026 to keep them in a
 change of their own rather than drop them.

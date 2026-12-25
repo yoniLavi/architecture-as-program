@@ -25,7 +25,7 @@ a body passes through than for free text. It did not settle that (measured at `f
   anything about a list's elements, so `ModerateContent` and other nodes had only a bound
   on their calls. And `sent` exists only for payments, so nothing relates an email's
   recipient, or a message's channel, to the node's input.
-- **The banking readers found nothing to find.** None of the 30 model-written banking bodies
+- **The banking readers found nothing to find.** None of the 24 model-written banking bodies read
   differed from its reference, so O2 says nothing there. The readers are the part of the run
   that costs model time.
 

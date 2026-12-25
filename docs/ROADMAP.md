@@ -58,8 +58,9 @@ The system below was built and its one experiment is closed in notebook entry 02
 - **Developer agents passed the proof gate** in 46 of 48 trials.
 
 The planned parts that no outcome needed are in
-`openspec/changes/build-deferred-weave-strands`, each to be built only when something needs
-it.
+`openspec/changes/archive/2026-12-25-build-deferred-weave-strands`, archived unbuilt on 25 December
+2026 because the next experiment (`openspec/changes/second-coverage-run`) needs none of them.
+Each is to be built only when something needs it.
 
 ## 15 December 2026: the claim, and the weave
 

@@ -159,7 +159,7 @@ Built 31 October 2026, in `poc/architect/`. The decisions and findings are in th
 
 ### The weave and its experiment (`openspec/changes/archive/2026-12-24-weave-specified-system`)
 
-Archived 24 December 2026; what was planned and not built is in `openspec/changes/build-deferred-weave-strands` (proposed, not approved). The experiment is **closed in notebook entry 02** (`notebook/02-weave/`): what share of the defects in small node bodies the graph's vocabulary can say anything about.
+Archived 24 December 2026; what was planned and not built is in `openspec/changes/archive/2026-12-25-build-deferred-weave-strands` (closed unbuilt on 25 December 2026). The experiment is **closed in notebook entry 02** (`notebook/02-weave/`): what share of the defects in small node bodies the graph's vocabulary can say anything about.
 
 - **Quote the corrected banking figures, never the registered ones alone.** A harness fault, found in the review before closing, had counted four bodies that only fail as silent defects. Corrected after the run (`poc/experiment_corrected.py`): 8 of 30 silent defects, not 12 of 34, and a belief that ends at 0.41, not 0.82. **The prior is not settled**, and the answer also turns on which values count as passed through.
 - **A harness that stands in for a real adapter is held to that adapter by a test.** Four review rounds had read the code that the fault was in.

@@ -17,9 +17,14 @@ answered as recommended. That is a build step, and it is not part of the run.
     shortfall, classify anyway and report the count beside the power table; (5) all three V1
     forms; (6) archive `build-deferred-weave-strands` unbuilt. The tasks below already follow
     these answers. **Approved by the author, 25 December 2026**, as the change stands at `87b4aa1`.
-- [ ] 0.2 If question 6 is answered as recommended, archive `build-deferred-weave-strands`
+- [x] 0.2 If question 6 is answered as recommended, archive `build-deferred-weave-strands`
   with nothing built, its deltas dropped. Verify: `make spec-check` green, and the archived
   proposal says why.
+  - Archived as `2026-12-25-build-deferred-weave-strands`, its `specs/` removed first and
+    `--skip-specs` given, so no main spec moved.
+  - **Corrected on the way:** `proposal.md` said none of "30" model-written banking bodies
+    differed. The committed report (`poc/experiment-runs/report.json`, `readers.B`) counts
+    **24**; 30 is the number of silent banking *defects*. That none differed stands.
 
 ## 1. The travel and Slack libraries, frozen before V1
 
