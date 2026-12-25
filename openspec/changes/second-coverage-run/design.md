@@ -1,6 +1,6 @@
 # Design
 
-Status: proposed 25 December 2026, not approved. The measurement this change runs is entry
+Status: proposed and approved by the author, 25 December 2026. The measurement this change runs is entry
 02's, set out in `openspec/changes/archive/2026-12-24-weave-specified-system/experiment.md`
 and `registration-draft.md`. What is kept from it is named, not restated. What is new is
 argued here.
@@ -166,7 +166,7 @@ No model time.
 
 ## Open questions for the author
 
-*All six answered by the author on 25 December 2026, each on its recommended option (`tasks.md` 0.1). The change is not yet approved.*
+*All six answered by the author on 25 December 2026, each on its recommended option (`tasks.md` 0.1). The author approved the change the same day.*
 
 1. **Readers and developers: drop them?** *Recommended: drop.* Banking's readers had
    nothing to find, and a confirmed report was a low bar (entry 02). The seeded half is

@@ -7,7 +7,7 @@ answered as recommended. That is a build step, and it is not part of the run.
 
 ## 0. Approval
 
-- [ ] 0.1 The author approves this change and answers `design.md`'s six open questions with
+- [x] 0.1 The author approves this change and answers `design.md`'s six open questions with
   the questions tool. Verify: the answers are recorded here, and the tasks they change are
   amended before any other task starts.
   - **All six answered by the author, 25 December 2026, each on its recommended option**
@@ -16,7 +16,7 @@ answered as recommended. That is a build step, and it is not part of the run.
     it as a post hoc sequential update; (3) a blind subagent writes the references; (4) on a
     shortfall, classify anyway and report the count beside the power table; (5) all three V1
     forms; (6) archive `build-deferred-weave-strands` unbuilt. The tasks below already follow
-    these answers. The approval itself is still to come, so this box stays unticked.
+    these answers. **Approved by the author, 25 December 2026**, as the change stands at `87b4aa1`.
 - [ ] 0.2 If question 6 is answered as recommended, archive `build-deferred-weave-strands`
   with nothing built, its deltas dropped. Verify: `make spec-check` green, and the archived
   proposal says why.

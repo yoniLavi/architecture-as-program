@@ -1,7 +1,6 @@
 # A second coverage run
 
-**Status: proposed 25 December 2026, not approved.** Nothing here is built until the author
-approves it and answers the design's open questions (task 0.1). The author chose this
+**Status: proposed and approved by the author, 25 December 2026** (task 0.1). The author chose this
 direction on 25 December 2026, over building `build-deferred-weave-strands` as a block,
 escalation, or writing Paper 5 from entry 02 as it stands.
 
