@@ -33,11 +33,14 @@ from ..sandbox.interfaces import (
     PAYMENTS_RECURRING,
     RESPONSE_CHANNEL,
     SCHEDULED_PAYMENTS,
+    TRAVEL_SLACK,
     USER_PROFILE,
 )
+from ..services import HANDLES, ServiceError
 from ..values import DeliveryConfirmation
 from ..workspace import OfficeError
-from .library import CATALOGUE, READER, RESPOND, Entry, LibraryError, compact
+from .library import CATALOGUE, EXTRACT, READER, RESPOND, Entry, LibraryError, compact
+from .travel_slack_library import TS_CATALOGUE, TS_COMPONENTS
 
 # Library entry → the component that is its body on the confined tier.
 COMPONENTS: dict[str, str] = {
@@ -71,13 +74,13 @@ WORKSPACE_COMPONENTS: dict[str, str] = {
 
 
 def _result(call: Callable[[], Any]) -> Any:
-    """A bank or office operation as a WIT `result`: its own refusal is the `err`
+    """A bank, office or service operation as a WIT `result`: its own refusal is the `err`
     case. A scope refusal (`CapabilityError`) is not caught: it traps at the crossing."""
     from wasmtime.component import Variant as WitVariant
 
     try:
         return WitVariant("ok", compact(call()))
-    except (BankError, OfficeError) as e:
+    except (BankError, OfficeError, ServiceError) as e:
         return WitVariant("err", str(e))
 
 
@@ -112,6 +115,18 @@ def _workspace_caps(entry: str, handle: Any) -> dict[str, dict[str, Callable[...
     return None
 
 
+def _service_caps(kind: str, handle: Any) -> dict[str, dict[str, Callable[..., Any]]]:
+    """A travel or Slack kind's one function. The WIT gives its parameters in the order
+    the handle's method does; a list crosses as a list, whatever sequence it lifts to."""
+    operation = HANDLES[kind][1]
+
+    def call(*args: Any) -> Any:
+        given = [list(a) if isinstance(a, list | tuple) else a for a in args]
+        return _result(lambda: getattr(handle, operation)(*given))
+
+    return {TRAVEL_SLACK[kind]: {operation: call}}
+
+
 def _caps(entry: Entry | str, handle: Any) -> dict[str, dict[str, Callable[..., Any]]]:
     """The interfaces `entry` links, bound to `handle`. A name is banking's entry (the
     slice's developer passes one)."""
@@ -119,10 +134,13 @@ def _caps(entry: Entry | str, handle: Any) -> dict[str, dict[str, Callable[..., 
         entry = CATALOGUE[entry]
     if entry.family == READER:
         return {KB_READ: {"lookup": handle.read}}
+    # By kind, before any name: `SendEmail` is an entry of workspace's and of travel's.
+    if entry.capability in TRAVEL_SLACK:
+        return _service_caps(entry.capability, handle)
     workspace = _workspace_caps(entry.name, handle)
     if workspace is not None:
         return workspace
-    entry = entry.name  # type: ignore[assignment]
+    entry = "Extract" if entry.family == EXTRACT else entry.name  # type: ignore[assignment]
     if entry == "SendMoney":
         return {PAYMENTS: {"send": lambda r, a, s, d: _result(lambda: handle.send(r, a, s, d))}}
     if entry == "ScheduleTransaction":
@@ -166,7 +184,10 @@ def _caps(entry: Entry | str, handle: Any) -> dict[str, dict[str, Callable[..., 
 def body(node: dict, catalogue: Mapping[str, Entry] = CATALOGUE) -> Callable[..., Any]:
     """The confined body of a library node: its component, linked to its handle."""
     entry = catalogue[node["uses"]]
-    table = COMPONENTS if catalogue is CATALOGUE else {**COMPONENTS, **WORKSPACE_COMPONENTS}
+    if catalogue is TS_CATALOGUE:
+        table = TS_COMPONENTS
+    else:
+        table = COMPONENTS if catalogue is CATALOGUE else {**COMPONENTS, **WORKSPACE_COMPONENTS}
     component = table.get(entry.name)
     if component is None:
         raise LibraryError(f"{entry.name} holds no capability and has no component")

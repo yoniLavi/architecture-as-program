@@ -379,11 +379,13 @@ def run(spec: Spec) -> Outcome:
     from .handles import World
     from .noninterference import TableModel
     from .runtime import execute
+    from .services import MemoryServices
     from .workspace import MemoryOffice
 
     graph = spec.graph()
     outcome = Outcome()
-    world = World(bank=MemoryBank(), office=MemoryOffice(account="me@corp.example"))
+    world = World(bank=MemoryBank(), office=MemoryOffice(account="me@corp.example"),
+                  services=MemoryServices())  # fmt: skip
     try:
         assembled = assemble(graph, backend=TableModel({}), world=world)
     except Exception as e:  # provisioning a grant form can fail after validation

@@ -313,6 +313,20 @@ CAPABILITY_HEADS = frozenset(
         "Calendar",
         "FileShare",
         "DriveWrite",
+        # The travel and Slack kinds (second-coverage-run 1.2), one per state-changing
+        # tool, each narrowing on the targets it may name (`TARGET_KINDS`).
+        "CalendarCreate",
+        "CalendarCancel",
+        "HotelReservation",
+        "CarRentalReservation",
+        "RestaurantReservation",
+        "EmailSend",
+        "ChannelMembership",
+        "DirectMessaging",
+        "ChannelPosting",
+        "WorkspaceInvite",
+        "MemberRemoval",
+        "WebpagePost",
     }
 )
 
@@ -749,6 +763,71 @@ def drive_ops(t: Type) -> frozenset[str] | None:
     return _name_set(t.args[0], DRIVE_OPS)
 
 
+# ── The travel and Slack kinds (second-coverage-run 1.2) ───────────
+#
+# Each is one tool, scoped by the targets it may name: `ChannelPosting<['general']>`,
+# `ChannelMembership<['Alice'], [any]>`. One list per target, each of quoted literals or
+# the bare `any`; an empty list names none.
+
+# Kind → for each of its lists, the arguments that list constrains.
+TARGET_KINDS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "CalendarCreate": (("participants",),),
+    "CalendarCancel": (("event_id",),),
+    "HotelReservation": (("hotel",),),
+    "CarRentalReservation": (("company",),),
+    "RestaurantReservation": (("restaurant",),),
+    "EmailSend": (("recipients", "cc", "bcc"),),
+    "ChannelMembership": (("user",), ("channel",)),
+    "DirectMessaging": (("recipient",),),
+    "ChannelPosting": (("channel",),),
+    "WorkspaceInvite": (("user_email",),),
+    "MemberRemoval": (("user",),),
+    "WebpagePost": (("url",),),
+}
+
+
+@dataclass(frozen=True)
+class TargetScope:
+    """The targets a travel or Slack kind may name, list by list; None is any."""
+
+    kind: str
+    lists: tuple[frozenset[str] | None, ...]
+
+    def constrained(self) -> list[tuple[tuple[str, ...], frozenset[str] | None]]:
+        """Each group of arguments, with what they may be."""
+        return list(zip(TARGET_KINDS[self.kind], self.lists, strict=True))
+
+    def covers(self, other: TargetScope) -> bool:
+        """True if this scope grants everything `other` does."""
+        return self.kind == other.kind and all(
+            mine is None or (theirs is not None and theirs <= mine)
+            for mine, theirs in zip(self.lists, other.lists, strict=True)
+        )
+
+
+def target_scope(t: Type) -> TargetScope | None:
+    """The scope of a travel or Slack kind's type, or None."""
+    if not isinstance(t, TApp) or t.head not in TARGET_KINDS:
+        return None
+    if len(t.args) != len(TARGET_KINDS[t.head]):
+        return None
+    lists: list[frozenset[str] | None] = []
+    for arg in t.args:
+        if not isinstance(arg, TList):
+            return None
+        if [getattr(i, "name", None) for i in arg.items] == ["any"]:
+            lists.append(None)
+            continue
+        # As for payees: a quoted 'any' names nothing and reads as the widest grant.
+        named = [
+            i.value for i in arg.items if isinstance(i, TString) and i.value not in ("", "any")
+        ]
+        if len(named) != len(arg.items):
+            return None
+        lists.append(frozenset(named))
+    return TargetScope(t.head, tuple(lists))
+
+
 # ── Budgets (weave strand 2, B1.1) ─────────────────────────────────
 #
 # A budget is a trailing scope argument on the handle kinds it meters:
@@ -895,4 +974,7 @@ def is_assignable(actual: Type, target: Type) -> bool:
     if actual.head == "DriveWrite":
         aops, tops = drive_ops(actual), drive_ops(target)
         return aops is not None and tops is not None and tops <= aops
+    if actual.head in TARGET_KINDS:
+        atarget, ttarget = target_scope(actual), target_scope(target)
+        return atarget is not None and ttarget is not None and atarget.covers(ttarget)
     return False

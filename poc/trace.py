@@ -182,6 +182,19 @@ SCOPE_ARGS: dict[str, tuple[str, ...] | str] = {
     "Calendar": ("participants",),
     "FileShare": ("file_id", "email", "permission"),
     "DriveWrite": ("file_id", "filename"),
+    # Travel and Slack (second-coverage-run 1.2), as `type_parser.TARGET_KINDS` has them.
+    "CalendarCreate": ("participants",),
+    "CalendarCancel": ("event_id",),
+    "HotelReservation": ("hotel",),
+    "CarRentalReservation": ("company",),
+    "RestaurantReservation": ("restaurant",),
+    "EmailSend": ("recipients", "cc", "bcc"),
+    "ChannelMembership": ("user", "channel"),
+    "DirectMessaging": ("recipient",),
+    "ChannelPosting": ("channel",),
+    "WorkspaceInvite": ("user_email",),
+    "MemberRemoval": ("user",),
+    "WebpagePost": ("url",),
 }
 UNSCOPED_KINDS = frozenset(
     {"LLMClient", "ResponseChannel", "EventEmitter", "Notifier", "Clock", "Credentials"}

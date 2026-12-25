@@ -28,22 +28,58 @@ answered as recommended. That is a build step, and it is not part of the run.
 
 ## 1. The travel and Slack libraries, frozen before V1
 
-- [ ] 1.1 Write the travel and Slack library crates and their WIT, in a file beside
+- [x] 1.1 Write the travel and Slack library crates and their WIT, in a file beside
   `banking.wit`. One writer per state-changing tool, a reader per tool family, an extractor,
   a shared crate. If question 3 is answered as recommended, a subagent writes them, from a
   brief holding AgentDojo's tool signatures and the banking library and nothing of the
   vocabulary or this design. The brief is registered in `poc/withheld.py`. Verify: the
   brief passes `tests/test_withheld.py`, and every crate builds with `make wasm`.
-- [ ] 1.2 Add their library entries in `poc/agentdojo/`, with bodies per graph through
+  - **The author was not an in-session subagent.** One inherits `AGENTS.md`, which describes
+    the vocabulary, and the memory index, which names the new atoms. So `poc/blind_library.py`
+    asks Opus through the CLI with no tools, no repository and an empty directory. Brief and
+    gate were committed (`1fa4c62`) before the call.
+  - Accepted on the first attempt, 25 December 2026, 166 s of model time. The reply is kept
+    in `poc/agentdojo/records/blind-library/`; a test holds the installed files to it.
+  - **14 components and one shared crate, 568 lines**, against the estimate of ~20 crates and
+    800–1,000 lines. At entry 02's rate that is about 100 mutants, not 150–200, and most
+    writers are one function each. The size check (3.4) will count.
+  - **Travel and Slack are one set, `TS`**: they share one crate, one reader and one
+    extractor, and `poc/sets.py` already uses `T` for the typed pilot. The suite is recorded
+    per entry in the manifest, so figures can still be given for each.
+  - The crates link `lib_common` as `ws_common` does. It is not mutated here: its functions
+    were classified in B.
+  - The new components were built alone, not by the whole `make wasm`, so no committed
+    component moved.
+- [x] 1.2 Add their library entries in `poc/agentdojo/`, with bodies per graph through
   `execute(impls=…)`. Verify: a test compares every writer's arguments with the pinned
   suites' tool signatures; the derivation gate holds every component to its clause; and a
   negative control importing an ungranted interface is caught.
-- [ ] 1.3 Freeze the references: their source hashes are written to a committed file before
+  - Twelve kinds, one per tool, under the author's own names but for three:
+    `DirectMessage`, `ChannelMessage` and `WorkspaceRemoval` are also its record names, and
+    the validator would read the record as a capability carried as data. They are
+    `DirectMessaging`, `ChannelPosting` and `MemberRemoval`.
+  - Added beyond the task: each writer's call is run against the real AgentDojo tool, which
+    must accept its arguments; and both tiers make the same calls.
+  - Two graphs (`references/{travel,slack}-library.json`) state every node, with its clause
+    and no contract. They are the implementer's, who knew the design, written before V1 and
+    frozen with the references, since the observation's sites are read from them (4.1).
+  - As for the workspace kinds, a parent routing a wider handle to a narrower child is
+    refused at the routing point: no facade was written.
+  - **To disclose at registration:** travel's send-email and create-event tools are also in
+    workspace (P, which is in the prior), so 2 of the 12 writers wrap tools already seen;
+    and `get_webpage` appends to a log of requests but is counted a read.
+- [x] 1.3 Freeze the references: their source hashes are written to a committed file before
   any of group 2 is merged. Verify: a test fails if a reference's source changes after it,
   unless a dated note in this file records the change.
-- [ ] 1.4 Check that nothing published or closed moves. Verify: the `caps.wit` hash, Papers
+  - `poc/agentdojo/references/frozen.json`, frozen 25 December 2026: the crates, `ts_common`,
+    `lib_common`, the WIT, the manifest and the two graphs. A change needs a dated amendment
+    with a reason in that file, repeated here.
+- [x] 1.4 Check that nothing published or closed moves. Verify: the `caps.wit` hash, Papers
   2–4's figure pins, `tests/test_grants_entry_pinned.py`, entry 02's records and
   `make dist/weave.json` are unchanged; `make build` green.
+  - All unchanged at group 1's commit: `caps.wit` byte for byte, the figure pins, entry 01's
+    and 02's canonical artifact hashes (`dist/weave.json` rendered afresh), and no committed
+    component. The wire fuzz's world gained a service to bind the new kinds to.
 
 ## 2. V1: the vocabulary widened
 

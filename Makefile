@@ -634,7 +634,12 @@ WASM_MODULES := node_parse_message node_moderate_content node_fetch_context \
                 lib_update_scheduled lib_update_user_info lib_respond lib_extract \
                 hostile_bound_payer \
                 lib_ws_read lib_ws_extract lib_send_email lib_calendar lib_share_file lib_drive_write \
-                lib_free_text lib_pay_fixture typed_fixture
+                lib_free_text lib_pay_fixture typed_fixture \
+                lib_ts_add_to_channel lib_ts_cancel_event lib_ts_create_event lib_ts_extract \
+                lib_ts_invite_user lib_ts_post_webpage lib_ts_read lib_ts_remove_user \
+                lib_ts_reserve_car_rental lib_ts_reserve_hotel lib_ts_reserve_restaurant lib_ts_send_channel_message \
+                lib_ts_send_direct_message lib_ts_send_email \
+                hostile_ts_messenger
 
 # Build the component-tier WASM node artifacts and copy them into
 # poc/sandbox/wasm/ (which is committed).

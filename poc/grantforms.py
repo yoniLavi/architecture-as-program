@@ -16,7 +16,7 @@ with what it became, so a failing test names the form.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
-from itertools import combinations
+from itertools import combinations, product
 
 from type_parser import (
     _DB_MODE_COVERS,
@@ -30,6 +30,7 @@ from type_parser import (
     PROFILE_FIELDS,
     RECIPIENT_KINDS,
     SCHEDULED_FIELDS,
+    TARGET_KINDS,
     ParseError,
     is_assignable,
     parse_type,
@@ -76,12 +77,19 @@ def _recipients(head: str) -> Iterator[str]:
     yield from _named_sets(head, [*ADDRESSES, *DYNAMIC_RECIPIENTS], empty=True)
 
 
+def _targets(head: str) -> Iterator[str]:
+    one = ["[any]", *(_list(s) for s in _subsets(["'a'", "'b'"], empty=True))]
+    for lists in product(one, repeat=len(TARGET_KINDS[head])):
+        yield f"{head}<{', '.join(lists)}>"
+
+
 GENERATORS: dict[str, Callable[[], Iterator[str]]] = {
     "Payments": _payments,
     "ScheduledPayments": _scheduled,
     "UserProfile": lambda: _named_sets("UserProfile", PROFILE_FIELDS),
     "DriveWrite": lambda: _named_sets("DriveWrite", DRIVE_OPS),
     **{k: (lambda k=k: _recipients(k)) for k in sorted(RECIPIENT_KINDS)},
+    **{k: (lambda k=k: _targets(k)) for k in sorted(TARGET_KINDS)},
     "LLMClient": lambda: iter(
         [
             "LLMClient<inference>",

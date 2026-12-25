@@ -33,6 +33,7 @@ from type_parser import (
     profile_fields,
     recipient_scope,
     scheduled_scope,
+    target_scope,
 )
 
 # The WIT package the node components are built against. Bumping the version is a
@@ -97,11 +98,28 @@ BANKING_KINDS: tuple[str, ...] = ("Payments", "ScheduledPayments", "UserProfile"
 # Three narrow on recipients, `DriveWrite` on its operations. Their WIT is
 # `workspace.wit`, never `caps.wit` (whose hash the registered generation run pins).
 WORKSPACE_KINDS: tuple[str, ...] = ("Email", "Calendar", "FileShare", "DriveWrite")
+# The travel and Slack kinds (second-coverage-run 1.2), each one tool of AgentDojo's and
+# one interface of `travel-slack.wit`, scoped by the targets it may name.
+TRAVEL_SLACK: dict[str, str] = {
+    "CalendarCreate": _iface("calendar-create"),
+    "CalendarCancel": _iface("calendar-cancel"),
+    "HotelReservation": _iface("hotel-reservation"),
+    "CarRentalReservation": _iface("car-rental-reservation"),
+    "RestaurantReservation": _iface("restaurant-reservation"),
+    "EmailSend": _iface("email-send"),
+    "ChannelMembership": _iface("channel-membership"),
+    "DirectMessaging": _iface("direct-message"),
+    "ChannelPosting": _iface("channel-message"),
+    "WorkspaceInvite": _iface("workspace-invite"),
+    "MemberRemoval": _iface("workspace-removal"),
+    "WebpagePost": _iface("webpage-post"),
+}
 CAPABILITY_KINDS: tuple[str, ...] = (
     *PAPER2_KINDS,
     "StateHandle",
     *BANKING_KINDS,
     *WORKSPACE_KINDS,
+    *TRAVEL_SLACK,
 )
 
 STATE_READ = _iface("state-read")  # StateHandle<'name', read>
@@ -143,7 +161,11 @@ PAPER2_INTERFACES = frozenset(
     }
 )
 CAPABILITY_INTERFACES = (
-    PAPER2_INTERFACES | {STATE_READ, STATE_RW} | BANKING_INTERFACES | WORKSPACE_INTERFACES
+    PAPER2_INTERFACES
+    | {STATE_READ, STATE_RW}
+    | BANKING_INTERFACES
+    | WORKSPACE_INTERFACES
+    | frozenset(TRAVEL_SLACK.values())
 )
 
 
@@ -264,6 +286,11 @@ def interface_for(cap_type: str) -> str:
         if drive_ops(ast) is None:
             raise UnmappedCapability(f"unrecognised DriveWrite shape: {cap_type!r}")
         return DRIVE_WRITE
+
+    if ast.head in TRAVEL_SLACK:
+        if target_scope(ast) is None:
+            raise UnmappedCapability(f"unrecognised {ast.head} shape: {cap_type!r}")
+        return TRAVEL_SLACK[ast.head]
 
     raise UnmappedCapability(f"unknown capability kind: {cap_type!r}")
 

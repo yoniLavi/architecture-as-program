@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from type_parser import TApp, TList, TName, TString, parse_type
+from type_parser import TARGET_KINDS, TApp, TList, TName, TString, parse_type, target_scope
 
 from .llm import LLMBackend, LLMRequest, LLMResponse
 from .trace import record_model
@@ -588,6 +588,9 @@ class World:
     # The workspace the workspace kinds act on (`poc/workspace.py`, add-paper-5 D6), and
     # that a workspace-scoped `DBHandle<scope, read>` reads. None binds none.
     office: Any = None
+    # What the travel and Slack kinds act on (`poc/services.py`), and that a
+    # service-scoped `DBHandle<scope, read>` reads. None binds none.
+    services: Any = None
     _stores: dict[str, StateStore] = field(default_factory=dict, repr=False)
 
     def store(self, name: str) -> StateStore:
@@ -671,6 +674,12 @@ def provision(
 
             if scope in READ_SCOPES:
                 return WorkspaceReadHandle(scope, world.office)
+        if world.services is not None and mode_name == "read":
+            from .services import READ_SCOPES as SERVICE_SCOPES
+            from .services import ServiceReadHandle
+
+            if scope in SERVICE_SCOPES:
+                return ServiceReadHandle(scope, world.services)
         contents = stores.get(scope, {})
         if mode_name == "read":
             # Read-only: a shallow copy suffices since the handle never mutates.
@@ -726,6 +735,16 @@ def provision(
 
     if ast.head in ("Email", "Calendar", "FileShare", "DriveWrite"):
         return _provision_workspace(cap_type, ast, world)
+
+    if ast.head in TARGET_KINDS:
+        from .services import HANDLES
+
+        targets = target_scope(ast)
+        if targets is None:
+            raise ValueError(f"unrecognised {ast.head} shape: {cap_type!r}")
+        if world.services is None:
+            raise ValueError(f"{cap_type!r} needs a service, and this world binds none")
+        return HANDLES[ast.head][0](targets, world.services)
 
     raise ValueError(f"unknown capability kind: {cap_type!r}")
 

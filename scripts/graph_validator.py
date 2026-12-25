@@ -33,6 +33,7 @@ from type_parser import (
     BUDGETS,
     CAPABILITY_HEADS,
     NEVER_GRANTED,
+    TARGET_KINDS,
     ParseError,
     TApp,
     TList,
@@ -54,6 +55,7 @@ from type_parser import (
     strip_trust,
     sum_roles,
     sum_variant_type,
+    target_scope,
     trust_flows_to,
     trust_level,
     trust_meet,
@@ -118,6 +120,8 @@ _BANKING_SCOPES = {
     "Calendar": recipient_scope,
     "FileShare": recipient_scope,
     "DriveWrite": drive_ops,
+    # The travel and Slack kinds (second-coverage-run 1.2), under the same rule.
+    **dict.fromkeys(TARGET_KINDS, target_scope),
 }
 
 
