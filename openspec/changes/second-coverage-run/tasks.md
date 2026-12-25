@@ -152,24 +152,40 @@ answered as recommended. That is a build step, and it is not part of the run.
 
 ## 3. The measure, versioned
 
-- [ ] 3.1 Version the enumerator: V0 exactly as entry 02 ran it, and V1 with the new forms
+- [x] 3.1 Version the enumerator: V0 exactly as entry 02 ran it, and V1 with the new forms
   over the same literals. Verify: entry 02's committed banking observations reclassified
   under V0 give every committed class, and V1 offered to V0 is refused.
+  - V0 is `poc/vocabulary.py`'s default; V1 is `poc/widened.py`. Entry 02's committed record
+    holds classes and not behaviour, so the check re-runs its builds: `python -m
+    poc.widened_run replay B` gave every committed class, side, family and atom kind of the
+    corrected record (25 December 2026, 52 s). The builds are not committed, so the suite
+    holds the weaker half: every banking node's candidates and strongest specification,
+    from the committed components, are the committed ones.
 - [ ] 3.2 The property test of monotonicity. Verify: over P's mutants and every fixture, no
   mutant is covered under V0 and not under V1. A planted V1 that drops a V0 form fails it.
-- [ ] 3.3 Split the families: values passed through become sent arguments only, and what a
+- [x] 3.3 Split the families: values passed through become sent arguments only, and what a
   service answered is a family of its own. Verify: a fixture mutant that differs only in a
   service's answer falls in that family, and entry 02's registered definition is still
   computed exactly under V0 for its records.
-- [ ] 3.4 The size check: a record of functions and defects per family, with no class, and
+  - The spec puts what a reader hands on under "what a service answered"; D3 kept entry 02's
+    order, which put it under content. The spec is followed: neither is in the contrast. A
+    typed node's own output, which no service answered, has a family of its own (F only).
+- [x] 3.4 The size check: a record of functions and defects per family, with no class, and
   classification refuses to start without it committed. Verify: the spec's scenarios; a
   test reads the record's keys and fails if any holds a class or a coverage.
-- [ ] 3.5 The hold-out: a registered seed splits each node's cases; the strongest statable
+  - The count on P: 12 functions with a silent defect, 6 of them in values passed through and
+    8 in free text.
+- [x] 3.5 The hold-out: a registered seed splits each node's cases; the strongest statable
   specification is fitted on one half and checked on the other. Verify: the spec's
   scenario, on a fixture built to fail hold-out.
-- [ ] 3.6 Fixtures for every outcome's other direction (design D4): writers that
+  - Defects are judged on the fitted half only: an atom the reference breaks elsewhere would
+    otherwise "cover" every defect there. A defect that shows in no fitted case is counted
+    apart.
+- [x] 3.6 Fixtures for every outcome's other direction (design D4): writers that
   transform what they send (D4, corrected), writers that copy it, free-text-only
   writers, defects in one branch of a sum, and a planted trusted-base fault. Verify: each gives the direction D4 names, with no model.
+  - `poc/coverage_fixtures.py`, nine fixtures through the run's own `count` and `classify`.
+    Copying writers take `both` from 0.37 to above 0.95; transforming ones, to under 0.05.
 
 ## 4. Observation for travel and Slack
 

@@ -409,6 +409,7 @@ def observe(case: TypedCase, path: Path) -> o.Observation:
         out = ADAPTERS[case.node](*case.args, *_handles(case, subject))
         # As the runtime checks it: a contract reads a variant's payload.
         obs.output = out.value if isinstance(out, Variant) else out
+        obs.variant = out.role if isinstance(out, Variant) else None
     return obs
 
 

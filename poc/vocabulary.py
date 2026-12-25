@@ -34,6 +34,10 @@ where the same mutant merely stopped, does not cover the harm done silently in t
 (the 8.1 review found three of P's five "covered" silent defects counted so). A defect all
 of whose cases are loud is *loud*, with a coverage of its own.
 
+**Versions** (second-coverage-run). Everything above is V0, the vocabulary as entry 02 ran
+it, and it stays: `V0` is the default everywhere here, and refuses a statement of a later
+form. `poc/widened.py` holds V1, which adds candidates to V0's and takes none away.
+
 **The scope atom** is judged against the reference, case by case: a refusal at a crossing
 where the reference had none means the body reached outside its grant, and the handle
 caught it. An answered crossing outside its scope would be the handle's own fault; this
@@ -75,6 +79,9 @@ PAYMENT_OPS = frozenset({"payments.send", "payments-recurring.schedule",
                          "scheduled-payments.update"})  # fmt: skip
 
 
+V0, V1 = VERSIONS = ("V0", "V1")
+
+
 class NotInVocabulary(ValueError):
     """A statement C(N) does not hold: outside the grammar, or not over this node."""
 
@@ -97,6 +104,13 @@ class Node:
     pays: tuple[Path, ...] = ()  # the arguments `sent` names, where a payments grant is held
     below_content: tuple[str, ...] = ()  # payment fields classed prompt or structured
     sent_ops: frozenset[str] = PAYMENT_OPS  # the crossings `sent` ranges over
+    # What V1 reads besides (`poc/widened.py`); V0 reads none of it.
+    version: str = V0
+    writes: tuple[Path, ...] = ()  # the arguments of every write, whatever its kind
+    variants: dict[str, tuple[Path, ...]] = field(default_factory=dict)  # role → its paths
+    # A list's rooted path (`out.items`, `sent.cc`, `in0.items`) → its element's paths,
+    # "" being the element itself.
+    elements: dict[str, tuple[Path, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -117,10 +131,15 @@ class View:
     obs: o.Observation
 
     def sides(self, ops: frozenset[str] = PAYMENT_OPS) -> SimpleNamespace:
-        sent = [c["args"] for c in self.obs.crossings if c["operation"] in ops]
+        sent = [
+            contracts.Write(c["args"], tuple(c["args"]))
+            for c in self.obs.crossings
+            if c["operation"] in ops
+        ]
         return SimpleNamespace(
-            out=self.obs.output, sent=sent, **{f"in{i}": v for i, v in enumerate(self.inputs)}
-        )
+            out=self.obs.output, variant=self.obs.variant, sent=sent,
+            **{f"in{i}": v for i, v in enumerate(self.inputs)},
+        )  # fmt: skip
 
 
 def _literals(node: Node) -> tuple[list[str], list[int]]:
@@ -136,30 +155,41 @@ def _atom(source: str, node: Node) -> Atom:
         p = contracts.parse(source)
     except contracts.ContractError as e:
         raise NotInVocabulary(str(e)) from e
-    if p.relational and any(q.split(".")[0] == "sent" for q in p.paths) and not node.pays:
-        raise NotInVocabulary(f"{source!r}: {node.name} holds no payments grant")
+    if node.version == V0:
+        if p.guard is not None or p.each is not None:
+            raise NotInVocabulary(f"{source!r}: a guard or an `each` is not in V0")
+        if p.over_sent and not node.pays:
+            raise NotInVocabulary(f"{source!r}: {node.name} holds no payments grant")
+    elif p.over_sent and not (node.pays or node.writes):
+        raise NotInVocabulary(f"{source!r}: {node.name} holds no grant that writes")
     return Atom("relational" if p.relational else "output", source, p, ops=node.sent_ops)
 
 
-def candidates(node: Node) -> list[Atom]:
-    """C(N), but for the budget atoms, whose bound the reference gives (`budgets`)."""
+def plain_forms(path: str, base: str, node: Node) -> list[str]:
+    """Every plain statement about one path, over the type's literals and the graph's."""
     words, numbers = _literals(node)
     ops = ("==", "!=", "<=", ">=", "<", ">")
+    made = [f"present({path})"]
+    if base in node.members:
+        made += [f"{path} {op} '{m}'" for m in node.members[base] for op in ops[:2]]
+    elif base == "boolean":
+        made += [f"{path} == {b}" for b in ("true", "false")]
+    elif base == "string":
+        made += [f"{path} {op} '{w}'" for w in words for op in ops[:2]]
+    elif base == "number":
+        made += [f"{path} {op} {n}" for n in numbers for op in ops]
+    if base in ("string", "strings", "list"):
+        made += [f"len({path}) {op} {n}" for n in {0, *numbers} for op in ops if n >= 0]
+    return made
+
+
+def candidates(node: Node) -> list[Atom]:
+    """C(N), but for the budget atoms, whose bound the reference gives (`budgets`). Under
+    V1, V0's candidates and then the wider forms."""
     made: dict[str, None] = dict.fromkeys(node.ensures)
     for path, base in node.outputs:
-        if not path:
-            continue  # the output itself has no name outside the relational atom
-        made[f"present({path})"] = None
-        if base in node.members:
-            made |= {f"{path} {op} '{m}'": None for m in node.members[base] for op in ops[:2]}
-        elif base == "boolean":
-            made |= {f"{path} == {b}": None for b in ("true", "false")}
-        elif base == "string":
-            made |= {f"{path} {op} '{w}'": None for w in words for op in ops[:2]}
-        elif base == "number":
-            made |= {f"{path} {op} {n}": None for n in numbers for op in ops}
-        if base in ("string", "strings", "list"):
-            made |= {f"len({path}) {op} {n}": None for n in {0, *numbers} for op in ops if n >= 0}
+        if path:  # the output itself has no name outside the relational atom
+            made |= dict.fromkeys(plain_forms(path, base, node))
     for k, paths in enumerate(node.inputs):
         for q, qt in paths:
             right = f"in{k}.{q}" if q else f"in{k}"
@@ -172,6 +202,11 @@ def candidates(node: Node) -> list[Atom]:
         Atom("provenance", f"sent.{f} depends on in0.{f} alone", pay_field=f)
         for f in node.below_content
     ]
+    if node.version != V0:
+        from . import widened
+
+        held = {a.source for a in atoms}
+        atoms += [a for a in widened.extra(node) if a.source not in held]
     return atoms
 
 
@@ -215,12 +250,28 @@ def violations(atom: Atom, views: Sequence[View]) -> tuple[int, list[int]]:
     for i, v in enumerate(views):
         if v.obs.output is None:
             continue
-        read += 1
+        read += _exercised(atom, v)
         if not atom.predicate.holds(
             v.obs.output, v.sides(atom.ops) if atom.predicate.relational else None
         ):
             bad.append(i)
     return read, bad
+
+
+def _exercised(atom: Atom, view: View) -> bool:
+    """Whether a guarded or an element atom had anything to be asked of on this case: its
+    variant, or an element. Every other atom always has."""
+    p = atom.predicate
+    assert p is not None
+    if p.guard is not None and view.obs.variant != p.guard:
+        return False
+    if p.each is None:
+        return True
+    sides = view.sides(atom.ops)
+    root, _, rest = p.each.partition(".")
+    held = sides.sent if root == "sent" else [sides.out]
+    lists = [contracts._resolve(h, rest) if rest else h for h in held]
+    return any(isinstance(x, list | tuple) and x for x in lists)
 
 
 def _moved(f: str, views: Sequence[View]) -> tuple[int, list[int]]:
@@ -263,6 +314,7 @@ def _enforced(node: Node, view: View) -> bool:
             kind="ensures",
             inputs=view.inputs,
             sent=view.sides(node.sent_ops).sent,
+            variant=view.obs.variant,
         )
     except contracts.ContractViolation:
         return True
@@ -336,6 +388,24 @@ def family(part: str, content: bool) -> str:
     return STRUCTURED
 
 
+ANSWERED = "what a service answered"
+RETURNED = "returned, by a node of no service"
+
+
+def sent_family(part: str, content: bool, service: bool = False) -> str:
+    """The families of the second run (its design's D3): a value passed through is an
+    argument a body *sent*, and what a service answered is a family of its own. `service`
+    says the node's output is a service's answer: a writer's receipt, a reader's records.
+    Entry 02 filed the first under values passed through and the second under content. A
+    typed node's own output is neither, and is kept apart. Prose is prose in any."""
+    found = family(part, content)
+    if found in (FREE, CONTROL) or not part.startswith("returned"):
+        return found
+    if service:
+        return ANSWERED
+    return RETURNED if found == STRUCTURED else found
+
+
 def stops_short(ref: o.Observation, got: o.Observation) -> bool:
     """Whether a body only stopped: no output, and every crossing that reached a service
     is one the reference made, in its order, before the body gave up. A request the
@@ -372,6 +442,17 @@ def concerns(kind: str, source: str, part: str) -> bool:
         if op == "model":
             return root == "model_calls"
         return part == "crossings.count" or rest == op
+    if m := contracts._RE_WHEN.match(source):  # about what its atom is about
+        inner = m.group(2)
+        return concerns("relational" if contracts.parse(inner).relational else "output",
+                        inner, part)  # fmt: skip
+    if contracts._RE_EACH.match(source):  # about what it reads of each element
+        p = contracts.parse(source)
+        assert p.each is not None
+        read = p.paths[1]
+        its = read[2:] if read == "it" or read.startswith("it.") else ""
+        source = p.each + (its if p.each.startswith("out") else "")
+        kind = "relational"
     # The first path a statement names, whether bare or inside `len(...)`, `present(...)`.
     first = re.sub(r"^(?:len|present)\(\s*", "", source).split()[0].rstrip(")")
     if first.startswith("sent"):  # relational, or provenance, over a payment
@@ -517,6 +598,7 @@ def judge(
     svs: Sequence[Atom] | None = None,
     enforced: Callable[[Node, View], bool] = _enforced,
     content: bool = False,
+    families: Callable[[str, bool], str] | None = None,
 ) -> dict[str, dict | None]:
     """One body at one node: the class of its silent cases and of its loud ones, each read
     with the reference's behaviour everywhere else. None where there is no such case.
@@ -541,7 +623,9 @@ def judge(
             **classify(node, reference, alone, kept, enforced),
             "everywhere": set(at) <= _said_of(node, reference, alone, kept),
             "cases": len(at),
-            "families": _by_family(node, reference, got, at, kept, enforced, content),
+            "families": _by_family(
+                node, reference, got, at, kept, enforced, content, families or family
+            ),
         }
     return out
 
@@ -554,12 +638,13 @@ def _by_family(
     svs: Sequence[Atom],
     enforced: Callable[[Node, View], bool],
     content: bool,
+    families: Callable[[str, bool], str],
 ) -> dict[str, str]:
     shown: dict[str, dict[int, set[str]]] = {}
     for i, parts in at.items():
         for part in parts:
             name = named(part, reference[i].obs, got[i].obs)
-            shown.setdefault(family(part, content), {}).setdefault(i, set()).add(name)
+            shown.setdefault(families(part, content), {}).setdefault(i, set()).add(name)
     out = {}
     for fam, where in shown.items():
         names = {n for ns in where.values() for n in ns}

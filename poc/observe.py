@@ -576,6 +576,7 @@ class Observation:
     fuel: int = 0
     # The node's output as a contract reads it: `returned`, lifted; None for no output.
     output: Any = None
+    variant: str | None = None  # the output's variant, where the node declares a sum
 
     def view(self, arguments: str) -> dict:
         """obs under one reading of a crossing's arguments."""
@@ -826,7 +827,7 @@ def _sha(path: Path) -> str:
 
 
 def _canonical(observed: list[Observation]) -> str:
-    kept = [{k: v for k, v in vars(o).items() if k != "output"} for o in observed]
+    kept = [{k: v for k, v in vars(o).items() if k not in ("output", "variant")} for o in observed]
     text = json.dumps(kept, sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()
 

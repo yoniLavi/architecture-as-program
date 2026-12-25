@@ -113,6 +113,7 @@ class Group:
     index: tuple[int, ...]  # its typed cases, by position among the subject's
     content: bool  # its output is read from a reply or a document, not passed through
     site: o.Site | None = None
+    service: bool = False  # its output is what a service answered
 
 
 # F's nodes whose output is read from what a host answered rather than from the input.
@@ -138,6 +139,7 @@ def groups(name: str, made: Sequence[Any]) -> list[Group]:
             tuple(i for i, c in enumerate(made) if c.typed and c.site == site),
             family in ("extract", "reader", o.FREE_TEXT.family),
             site,
+            service=family in ("reader", "writer", "respond"),
         ))  # fmt: skip
     return out
 
