@@ -162,6 +162,16 @@ def one_element() -> Fixture:
     return fix
 
 
+def a_known_form() -> Fixture:
+    """A defect V0 covers through a statement no graph makes: the reference always returns
+    one kind. A V1 that lost that form would lose the defect."""
+    fix = Fixture()
+    node = v.Node("Kind", (("kind", "Kind"),), (INPUT,), members={"Kind": ("a", "b")})
+    fix.node("known", lambda k, x: said({"kind": "a"}), node, wide={"writes": ()})
+    fix.mutant("known", "run", lambda k, x: said({"kind": "b"}))
+    return fix
+
+
 def loud() -> Fixture:
     """Bodies that only stop. R3: covered where a grant's scope refuses a call, and not
     where the body fails unasked."""
@@ -207,8 +217,9 @@ def missed_by_the_gate() -> Fixture:
     return fix
 
 
-FIXTURES = {f.__name__: f for f in (copies, transforms, prose_only, one_branch, one_element, loud,
-                                    answered, overfitted, missed_by_the_gate)}  # fmt: skip
+FIXTURES = {f.__name__: f for f in (copies, transforms, prose_only, one_branch, one_element,
+                                    a_known_form, loud, answered, overfitted,
+                                    missed_by_the_gate)}  # fmt: skip
 
 
 def shown() -> dict:

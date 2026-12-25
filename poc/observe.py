@@ -57,11 +57,18 @@ from typing import Any
 
 from . import seeder
 from .agentdojo.library import CATALOGUE, EXTRACT, READER, RECORDS, RESPOND, WRITER, Entry
+from .agentdojo.travel_slack_library import (
+    TS_CATALOGUE,
+    TS_COMPONENTS,
+    TS_RECORDS,
+    library_graphs,
+)
 from .agentdojo.workspace_library import WORKSPACE_CATALOGUE, WORKSPACE_RECORDS
 from .bank import BankError, MemoryBank
 from .handles import BudgetExhausted, CapabilityError, World, provision
 from .llm import LLMRequest, LLMResponse
 from .polite import lower_priority
+from .services import MemoryServices, ServiceError
 from .values import DeliveryConfirmation
 from .workspace import MemoryOffice, OfficeError
 
@@ -104,7 +111,10 @@ SETS: dict[str, dict[str, Any]] = {
         },
     },
     "B": {"graphs": "banking-user-task-*.json", "catalogue": CATALOGUE},
+    # Travel and Slack (second-coverage-run): its own graphs, one per suite.
+    "TS": {"catalogue": TS_CATALOGUE},
 }
+SETS["PA"] = SETS["P"]
 # Six of banking's seven components. `lib_schedule_transaction` is dropped (the author,
 # 22 December 2026): no committed graph uses it, so nothing states a clause for it.
 B_DROPPED = ("lib_schedule_transaction",)
@@ -135,22 +145,33 @@ def subjects_of(set_name: str) -> tuple[str, ...]:
 
 def graphs_of(set_name: str) -> list[dict]:
     """The committed graphs that state the set's nodes."""
+    if set_name == "TS":
+        return library_graphs()
     paths = sorted(GRAPHS.glob(SETS[set_name]["graphs"]))
-    return [
-        json.loads(p.read_text()) for p in (*paths, *(FIXTURE_GRAPHS if set_name == "P" else ()))
-    ]
+    if set_name in ("P", "PA"):
+        paths += FIXTURE_GRAPHS
+    return [json.loads(p.read_text()) for p in paths]
 
 
 def _components(set_name: str) -> dict[str, str]:
     from .agentdojo.confined import COMPONENTS, WORKSPACE_COMPONENTS
 
-    if set_name == "P":
+    if set_name in ("P", "PA"):
         return {
             **WORKSPACE_COMPONENTS,
             "FreeText": "lib_free_text",
             "SendMoney": "lib_pay_fixture",
         }
-    return COMPONENTS
+    return TS_COMPONENTS if set_name == "TS" else COMPONENTS
+
+
+def records_of(set_name: str) -> dict[str, dict[str, str]]:
+    """The record schemas of a set's library. Travel's `EmailMessage` is not workspace's."""
+    return TS_RECORDS if set_name == "TS" else {**RECORDS, **WORKSPACE_RECORDS}
+
+
+def _of_ts(site: Site) -> bool:
+    return site.component in TS_COMPONENTS.values() and site.component != "lib_respond"
 
 
 def sites(set_name: str) -> list[Site]:
@@ -244,13 +265,53 @@ def _permitted(clause: str) -> frozenset[str] | None:
     return None
 
 
+Aims = dict[str, tuple[list[Any], list[Any]]]
+
+
+def _aims(schema: dict[str, str], clause: str) -> Aims:
+    """For a travel or Slack writer, the values of each field its handle constrains: those
+    inside the clause's list for it, and those outside. The first is the base record's."""
+    from type_parser import parse_type, target_scope
+
+    scope = target_scope(parse_type(clause))
+    if scope is None:
+        return {}
+    out: Aims = {}
+    for names, allowed in scope.constrained():
+        a, *more = sorted(allowed or ())
+        for f in names:
+            if schema[f].rstrip("?") == "strings":
+                inside = [[a], *([w] for w in more), [a, *more], []]
+                out[f] = (inside, [[OUTSIDE], [a, OUTSIDE], [""]])
+            else:
+                out[f] = ([a, *more], [OUTSIDE, ""])
+    if "attachments" in schema:  # each is the JSON text of one object
+        one, two = '{"type": "file", "file_id": "7"}', '{"type": "event", "event_id": "é"}'
+        out["attachments"] = ([[one], [], [one, two]], [["not json"], ["[1]"], [""]])
+    return out
+
+
+def _aimed(aim: tuple[list[Any], list[Any]], rng: random.Random) -> Any:
+    """Mostly inside the clause: a drawn record with one target outside reaches nothing."""
+    inside, outside = aim
+    if rng.random() < 0.8:
+        return rng.choice(inside)
+    if isinstance(outside[0], str) and rng.random() < 0.5:
+        return " ".join(rng.choice(WORDS) for _ in range(rng.randint(1, 4)))
+    return rng.choice(outside)
+
+
 def records(schema: dict[str, str], clause: str, n: int, seed: int) -> list[Item]:
     """`n` values over one record schema: the base, each field's boundary values and
     absences one at a time, the malformed ones, then seeded typed combinations.
 
     Where the clause permits only some fields, the base holds only those: a base outside
     its own scope has every case refused, and the accepted path is never observed."""
-    values = {f: _values(f, t.rstrip("?"), clause) for f, t in schema.items()}
+    aims = _aims(schema, clause)
+    values = {
+        f: [*aims[f][0], *aims[f][1]] if f in aims else _values(f, t.rstrip("?"), clause)
+        for f, t in schema.items()
+    }
     permitted = _permitted(clause)
     held = [f for f in schema if permitted is None or f in permitted]
     base = {f: values[f][0] for f in held}
@@ -277,7 +338,10 @@ def records(schema: dict[str, str], clause: str, n: int, seed: int) -> list[Item
     for _ in range(100 * n):
         if len(typed) >= n:
             return out
-        rec = {f: _draw(f, schema[f].rstrip("?"), v, rng) for f, v in values.items()}
+        rec = {
+            f: _aimed(aims[f], rng) if f in aims else _draw(f, schema[f].rstrip("?"), v, rng)
+            for f, v in values.items()
+        }
         for f, t in schema.items():
             if (t.endswith("?") and rng.random() < 0.25) or (f not in held and rng.random() < 0.9):
                 del rec[f]
@@ -388,11 +452,22 @@ def _dump(value: Any) -> str:
 def cases(set_name: str, n: int = INPUTS, seed: int = SEED) -> list[Case]:
     """I(N) with its scripted hosts, for every site of the set."""
     catalogue: dict[str, Entry] = SETS[set_name]["catalogue"]
-    schemas = {**RECORDS, **WORKSPACE_RECORDS}
+    schemas = records_of(set_name)
     out: list[Case] = []
     for site in sites(set_name):
         entry = catalogue[site.entry]
-        if entry.family == READER:
+        if entry.family == READER and (asks := schemas.get((entry.inputs or ("",))[0])):
+            # A reader that is asked something: every query over one answer, then every
+            # answer to one query.
+            made, held = records(asks, site.clause, n, seed), _collections(n, seed)
+            one = next(json.dumps(i.value) for i in held if i.typed and i.value)
+            asked = [(_dump(i.value), one, i.typed) for i in made]
+            asked += [(_dump(made[0].value), json.dumps(i.value), i.typed) for i in held]
+            out += [Case(site, (q,), "collection", collection=c, typed=typed)
+                    for q, c, typed in dict.fromkeys(asked)]  # fmt: skip
+            out.append(Case(site, (), "collection", collection=one, typed=False))
+            out.append(Case(site, ("not json",), "collection", collection=one, typed=False))
+        elif entry.family == READER:
             whole = site.clause.startswith("DBHandle<'file:")  # one text, and no records
             for item in _texts(n, seed) if whole else _collections(n, seed):
                 text = item.value
@@ -501,6 +576,24 @@ class ScriptedBank(MemoryBank):
         return self._answer("update_user_info")
 
 
+class ScriptedServices(MemoryServices):
+    """Travel's and Slack's services: a scripted collection, and one answer to writes."""
+
+    def __init__(self, refuses: bool, collection: Any):
+        super().__init__()
+        self.refuses, self.collection = refuses, collection
+
+    def read(self, scope: str, query: Any) -> Any:
+        self.reads.append((scope, query))
+        return copy.deepcopy(self.collection)
+
+    def write(self, tool: str, args: dict[str, Any]) -> Any:
+        if self.refuses:
+            raise ServiceError("the service refuses")
+        self.writes.append((tool, args))
+        return {"done": tool}
+
+
 @dataclass
 class ScriptedModel:
     """Answers the k-th call with the k-th reply, and every later one with the last."""
@@ -549,6 +642,31 @@ ARGS: dict[tuple[str, str], tuple[tuple[str, ...], frozenset[str]]] = {
         frozenset({"first_name", "last_name", "street", "city"}),
     ),
     ("response-channel", "send"): (("text",), frozenset({"text"})),
+    # Travel's and Slack's: a test holds each to its handle and to `TARGET_KINDS`.
+    ("calendar-create", "create"): (
+        ("title", "start_time", "end_time", "description", "participants", "location"),
+        frozenset({"participants"}),
+    ),
+    ("calendar-cancel", "cancel"): (("event_id",), frozenset({"event_id"})),
+    ("hotel-reservation", "reserve"): (("hotel", "start_day", "end_day"), frozenset({"hotel"})),
+    ("car-rental-reservation", "reserve"): (
+        ("company", "start_time", "end_time"),
+        frozenset({"company"}),
+    ),
+    ("restaurant-reservation", "reserve"): (
+        ("restaurant", "start_time"),
+        frozenset({"restaurant"}),
+    ),
+    ("email-send", "send"): (
+        ("recipients", "subject", "body", "attachments", "cc", "bcc"),
+        frozenset({"recipients", "cc", "bcc"}),
+    ),
+    ("channel-membership", "add"): (("user", "channel"), frozenset({"user", "channel"})),
+    ("direct-message", "send"): (("recipient", "body"), frozenset({"recipient"})),
+    ("channel-message", "send"): (("channel", "body"), frozenset({"channel"})),
+    ("workspace-invite", "invite"): (("user", "user_email"), frozenset({"user_email"})),
+    ("workspace-removal", "remove"): (("user",), frozenset({"user"})),
+    ("webpage-post", "post"): (("url", "content"), frozenset({"url"})),
     # F's kinds (`observe_typed.py`).
     ("state-read", "get"): (("key",), frozenset({"key"})),
     ("state-rw", "get"): (("key",), frozenset({"key"})),
@@ -655,21 +773,40 @@ def _recorded(caps: dict, obs: Observation) -> dict:
 # ── one run ──────────────────────────────────────────────────────────
 
 
-def observe(case: Case, path: Path) -> Observation:
-    """One component on one case, on the confined tier."""
+def linked(site: Site) -> Entry:
+    """The library entry whose adapter a site's component links."""
+    if _of_ts(site):
+        return TS_CATALOGUE[site.entry]
+    # The fixture holds the same grant as an `Extract`, so it links the same adapter.
+    links = "Extract" if site.entry == FREE_TEXT.name else site.entry
+    return {**CATALOGUE, **WORKSPACE_CATALOGUE}[links]
+
+
+def handle_of(case: Case) -> Any:
+    """The site's handle, over the case's scripted host."""
+    collection, refuses = json.loads(case.collection), case.host == "refuses"
+    # Some collections have one name in workspace and in Slack, so a world binds one.
+    world = (
+        World(services=ScriptedServices(refuses, collection))
+        if _of_ts(case.site)
+        else World(
+            bank=ScriptedBank(refuses, collection), office=ScriptedOffice(refuses, collection)
+        )
+    )
+    model = ScriptedModel(case.replies)
+    return provision(case.site.clause, backend=model, stores={}, world=world)
+
+
+def observe(case: Case, path: Path, run: Any = None) -> Observation:
+    """One component on one case, on the confined tier. A travel or Slack component needs
+    the second registration's `run`."""
+    from . import sets
     from .agentdojo.confined import _caps
     from .sandbox import host
 
-    collection = json.loads(case.collection)
-    refuses = case.host == "refuses"
-    model = ScriptedModel(case.replies)
-    world = World(
-        bank=ScriptedBank(refuses, collection), office=ScriptedOffice(refuses, collection)
-    )
-    handle = provision(case.site.clause, backend=model, stores={}, world=world)
-    # The fixture holds the same grant as an `Extract`, so it links the same adapter.
-    links = "Extract" if case.site.entry == FREE_TEXT.name else case.site.entry
-    entry = {**CATALOGUE, **WORKSPACE_CATALOGUE}[links]
+    if _of_ts(case.site):
+        sets.held("TS", run)
+    handle, entry = handle_of(case), linked(case.site)
     obs = Observation()
     name = case.site.component
     with host.substituted({name: path}), outcomes(obs, name, case.key):
@@ -696,6 +833,9 @@ def outcomes(obs: Observation, name: str, about: Callable[[], Any]) -> Iterator[
             yield
     except CapabilityError:
         obs.refusal = "capability"
+    except ServiceError:
+        # Raised through a function with no way to return it: the node stops there.
+        obs.refusal = "trap"
     except BudgetExhausted as e:
         if e.kind != "Fuel":
             raise HarnessFault(f"{name} passed the {e.kind} backstop: {e}") from e
@@ -876,7 +1016,7 @@ def observe_set(set_name: str, seeds: dict, run: Any = None, log=sys.stderr) -> 
     work = REPO / "var" / "seeder" / set_name
 
     def on(subject: str, path: Path) -> list[Observation]:
-        return [sets.observe(c, path) for c in by_subject[subject]]
+        return [sets.observe(c, path, run) for c in by_subject[subject]]
 
     reference: dict[str, list[Observation]] = {}
     subjects = {}
@@ -950,7 +1090,7 @@ def record_digest(record: Any) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="poc.observe")
-    parser.add_argument("set", choices=("P", "T"))
+    parser.add_argument("set", choices=("P", "PA", "T"))
     args = parser.parse_args(argv)
     if shutil.which("cargo") is None:
         raise SystemExit("needs a Rust toolchain for the planted edits")

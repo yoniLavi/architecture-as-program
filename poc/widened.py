@@ -12,9 +12,9 @@ V0's candidates (`poc/vocabulary.py`), all of them, and:
 **The literals are V0's**: types, the graph's own contracts, and 0. Nothing is taken from the
 reference's behaviour but the call bound, as before. So a defect V0 covers, V1 covers.
 
-A guarded or element atom is kept only if the reference exercises it: some case returns the
-variant, or holds an element (`vocabulary._exercised`). Each atom's kind is its new form, so
-what each form reaches is reported apart.
+An atom of a new form is kept only if the reference exercises it: some case writes the
+field, returns the variant, or holds an element (`vocabulary._exercised`).
+Each atom's kind is its new form, so what each form reaches is reported apart.
 """
 
 from __future__ import annotations

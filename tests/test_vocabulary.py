@@ -258,12 +258,12 @@ def test_a_refusal_where_loud_does_not_cover_harm_done_where_silent():
 
 
 def _nodes_and_references() -> list[tuple[v.Node, list[v.View]]]:
-    """Every node of every set, with what its shipped reference does on its cases."""
+    """Every node of entry 02's sets, with what its shipped reference does on its cases."""
     from poc import sets
     from poc.observe_typed import shipped
 
     out = []
-    for name in sets.SETS:
+    for name in sets.FIRST:
         for subject, made in sets.cases(name).items():
             for g in sets.groups(name, made):
                 index = g.index[::5]

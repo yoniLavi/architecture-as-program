@@ -507,7 +507,7 @@ import sys
 opened = set()
 sys.addaudithook(lambda ev, a: opened.add(str(a[0])) if ev == "open" else None)
 from poc import observe_typed as t, seeder, sets, vocabulary as v
-for name, s in sets.SETS.items():
+for name, s in ((n, sets.SETS[n]) for n in sets.FIRST):
     for u in s.units():
         for p in (seeder.RUST / u).rglob("*.rs"):
             p.read_text()

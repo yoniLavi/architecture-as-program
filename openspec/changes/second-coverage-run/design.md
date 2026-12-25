@@ -57,6 +57,15 @@ strands, and any travel or Slack benchmark result.
   functions will carry a silent defect in each family is not known. D5 says what happens
   if it falls short.
 
+**Added 25 December 2026, before anything of TS was built as a mutant (the author).** The
+estimate above was wrong: the tool lists 57 mutants, and a one-expression writer gives it
+nothing but the whole body to replace, which the gate refuses. A second operator is applied
+to every argument of every writer's call (`poc/arguments.py`; `tasks.md` 4.5): empty it, and
+swap it with the next of its type. It gives 48 more. The cost is independence, since we
+wrote the rules knowing the vocabulary, so every figure is also given for the tool's
+mutants alone. And since the writers copy most values as given, R1 over both operators
+asks, more than before, how often they do (D4's correction).
+
 ### D2. The vocabulary, V0 and V1
 
 **V0** is entry 02's enumerator exactly. It stays reproducible, and a test holds entry

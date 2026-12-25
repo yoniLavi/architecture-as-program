@@ -123,6 +123,18 @@ def list_unit(unit: str, rust: Path = RUST) -> list[Mutant]:
     return out
 
 
+def list_set(set_name: str, unit: str, rust: Path = RUST) -> list[Mutant]:
+    """A set's mutants of one of its units, by each operator the set is seeded with."""
+    from . import arguments
+    from .sets import SETS
+
+    by = SETS[set_name].operators
+    return [
+        *(list_unit(unit, rust) if "tool" in by else ()),
+        *(arguments.mutants(unit, rust) if "arguments" in by else ()),
+    ]
+
+
 def listing_digest(mutants: list[Mutant]) -> str:
     """The identity of a listing: every mutant's id, which hashes its full name."""
     return hashlib.sha256("\n".join(sorted(m.id for m in mutants)).encode()).hexdigest()
@@ -331,7 +343,7 @@ def seed(
         if sorted(imports_of(shipped)) != b.imports:
             raise SeederFault(f"the reference {subj} imports differ from the shipped one")
 
-    mutants = [m for unit in plan for m in list_unit(unit, rust)]
+    mutants = [m for unit in plan for m in list_set(set_name, unit, rust)]
     if len({m.id for m in mutants}) != len(mutants):
         raise SeederFault("two mutants share an id")
     if run is not None and listing_digest(mutants) != run.registered["mutants"][set_name]:
@@ -385,8 +397,11 @@ def seed(
         if again[subj].sha256 != reference[subj].sha256:
             raise SeederFault(f"the reference {subj} did not rebuild byte for byte")
     say("the reference rebuilt byte for byte")
+    from .sets import SETS
+
     return {
         "set": set_name,
+        **({"operators": list(by)} if (by := SETS[set_name].operators) != ("tool",) else {}),
         "tool": {"name": "cargo-mutants", "version": version, "operators": "default"},
         "build": f"cargo build --release --target {TARGET}; wasm-tools component new",
         "reference": {s: {"sha256": b.sha256, "imports": b.imports} for s, b in reference.items()},
@@ -432,7 +447,7 @@ def summary(record: dict) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="poc.seeder")
-    parser.add_argument("set", choices=("P", "T"))
+    parser.add_argument("set", choices=("P", "PA", "T"))
     parser.add_argument("--unit", action="append", help="seed only these units")
     parser.add_argument("--out", help="write the record here (default: poc/seeds/<set>.json)")
     args = parser.parse_args(argv)

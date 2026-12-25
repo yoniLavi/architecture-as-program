@@ -68,10 +68,10 @@ class Refused(RuntimeError):
 # ── what a registration fixes ────────────────────────────────────────
 
 
-def tree_digest(root: Path) -> str:
+def tree_digest(root: Path, excepted: tuple[str, ...] = EXCEPTED) -> str:
     """Every tracked file the run could import, build, prove against or show a model."""
     h = hashlib.sha256()
-    for rel in repo_git.at(root).files(GUARDED, EXCEPTED):
+    for rel in repo_git.at(root).files(GUARDED, excepted):
         path = root / rel
         data = path.read_bytes() if path.is_file() else b"(absent)"
         h.update(f"{rel}\0{hashlib.sha256(data).hexdigest()}\n".encode())
@@ -116,8 +116,7 @@ def listings() -> dict[str, str]:
     """The identity of each registered set's mutants, by listing them only."""
     return {
         n: seeder.listing_digest([m for u in s.units() for m in seeder.list_unit(u)])
-        for n, s in sets.SETS.items()
-        if not s.pilot
+        for n, s in ((n, sets.SETS[n]) for n in sets.REGISTERED)
     }
 
 
@@ -289,10 +288,10 @@ def _models(given: Any) -> bool:
 # ── before the run ───────────────────────────────────────────────────
 
 
-def _named_by_an_entry(root: Path) -> bool:
+def named_by_an_entry(root: Path, registration: str = REGISTRATION) -> bool:
     for path in sorted((root / "notebook").glob("*/entry.json")):
         entry = json.loads(path.read_text())
-        if REGISTRATION in entry.get("registrations", ()) and not entry.get("closed"):
+        if registration in entry.get("registrations", ()) and not entry.get("closed"):
             return True
     return False
 
@@ -318,7 +317,7 @@ def ready(
         raise Refused(f"{REGISTRATION}: {'; '.join(wrong)}")
     if registered.get("approved") is not True:
         raise Refused(f"{REGISTRATION} is not approved by the author")
-    if not _named_by_an_entry(root):
+    if not named_by_an_entry(root):
         raise Refused(f"no open notebook entry names {REGISTRATION}")
     if drifted := _drift(registered.get("fixed", {}), current()):
         raise Refused(f"what would run is not what was registered: {', '.join(drifted[:10])}")
@@ -364,6 +363,9 @@ def _drift(then: Any, now: Any, where: str = "") -> list[str]:
 class Run:
     """A session of a registered run. Its head is fixed; every trial is held to it."""
 
+    RUNS = RUNS  # unannotated, so no fields: a run of another registration has its own
+    EXCEPTED = EXCEPTED
+
     root: Path
     registration_commit: str
     registered: dict
@@ -377,7 +379,7 @@ class Run:
         self.head = repo_git.at(self.root).head()
         self.cli = version("claude")
         self.store = _Guarded(
-            self.root / RUNS, {"registration_commit": self.registration_commit}, self
+            self.root / self.RUNS, {"registration_commit": self.registration_commit}, self
         )
         self.before_trial()
 
@@ -391,7 +393,7 @@ class Run:
         repo = repo_git.at(self.root)
         if (now := repo.head()) != self.head:
             raise Refused(f"HEAD moved during the run: {self.head[:10]} to {now[:10]}")
-        if changed := repo.status(GUARDED, EXCEPTED):
+        if changed := repo.status(GUARDED, self.EXCEPTED):
             raise Refused("the tree differs from HEAD: " + ", ".join(changed[:10]))
 
 

@@ -9,6 +9,8 @@ read a set from here, so the pilot runs the code the registered run does.
 - **B**, the banking library: primary. **F1** and **F2**, Paper 3's two graphs: F, always
   reported apart.
 
+- **TS**, the travel and Slack library, which only the second coverage run may observe.
+
 Only P and T are pilots. Any other set is refused without a `Run` (`poc/experiment.py`),
 which exists only behind a ready registration: on B and F the outcomes are deterministic,
 so computing one is the run.
@@ -38,6 +40,8 @@ class SubjectSet:
     shared: dict[str, tuple[str, ...]] = field(default_factory=dict)
     nodes: tuple[str, ...] = ()  # a typed set's nodes; empty for a library set
     pilot: bool = False
+    # What its mutants are made by: the pinned tool, and `poc/arguments.py`'s two rules.
+    operators: tuple[str, ...] = ("tool",)
 
     def units(self) -> dict[str, list[str]]:
         """Each mutated crate, and the subjects its mutants are built under."""
@@ -46,6 +50,11 @@ class SubjectSet:
 
 _P = ("lib_ws_read", "lib_ws_extract", "lib_send_email", "lib_share_file", "lib_drive_write",
       "lib_calendar")  # fmt: skip
+
+
+_PA = ("lib_send_email", "lib_share_file", "lib_drive_write", "lib_calendar",
+       "lib_pay_fixture")  # fmt: skip
+_TS = tuple(dict.fromkeys(c for e, c in o.TS_COMPONENTS.items() if e != "Respond"))
 
 
 def _typed(name: str, nodes: Sequence[str]) -> SubjectSet:
@@ -67,20 +76,36 @@ SETS: dict[str, SubjectSet] = {
         SubjectSet("B", o.B_SUBJECTS, {"lib_common": o.B_SUBJECTS}),
         _typed("F1", t.F["feed-triage"]),
         _typed("F2", t.F["customer-support"]),
+        # `lib_common`, which these link too, was mutated and classified in B.
+        SubjectSet("TS", _TS, {"ts_common": _TS}, operators=("tool", "arguments")),
+        # The pilot of the second operator: P's five writers, on P's cases.
+        SubjectSet("PA", _PA, pilot=True, operators=("arguments",)),
     )
 }
-REGISTERED = tuple(n for n, s in SETS.items() if not s.pilot)
+SECOND = ("TS",)  # the second coverage run's (`poc/coverage_run.py`)
+FIRST = tuple(n for n in SETS if n not in (*SECOND, "PA"))  # entry 02's, its pilots among them
+REGISTERED = tuple(n for n in FIRST if not SETS[n].pilot)
+
+
+def held(name: str, run: Run | None) -> None:
+    """Refuses a set that is not a pilot without a run of its own registration. The second
+    registration's run may read entry 02's sets, and not the other way."""
+    if SETS[name].pilot:
+        return
+    if name in SECOND:
+        from .coverage_run import Run
+    else:
+        from .experiment import Run
+
+    if not isinstance(run, Run):
+        raise o.HarnessFault(f"{name} is not compared before the registration is committed")
 
 
 def allow(name: str, run: Run | None) -> None:
     """Whether a body of this set may be compared with its reference now."""
-    if SETS[name].pilot:
-        return
-    from .experiment import Run
-
-    if not isinstance(run, Run):
-        raise o.HarnessFault(f"{name} is not compared before the registration is committed")
-    run.before_trial()
+    held(name, run)
+    if run is not None and not SETS[name].pilot:
+        run.before_trial()
 
 
 def cases(name: str) -> dict[str, list[Any]]:
@@ -96,8 +121,10 @@ def digest(by_subject: dict[str, list[Any]]) -> str:
     return o.digest(c for cs in by_subject.values() for c in cs)
 
 
-def observe(case: o.Case | t.TypedCase, path: Path) -> o.Observation:
-    return t.observe(case, path) if isinstance(case, t.TypedCase) else o.observe(case, path)
+def observe(case: o.Case | t.TypedCase, path: Path, run: Run | None = None) -> o.Observation:
+    if isinstance(case, t.TypedCase):
+        return t.observe(case, path)
+    return o.observe(case, path, run)
 
 
 def inputs_of(case: o.Case | t.TypedCase) -> tuple[Any, ...]:
@@ -116,6 +143,8 @@ class Group:
     service: bool = False  # its output is what a service answered
 
 
+# F's nodes that hand on what a service answered, with no model between.
+SERVICE_NODES = frozenset({"LoadSubscriptions", "FetchFeeds", "FetchContext"})
 # F's nodes whose output is read from what a host answered rather than from the input.
 CONTENT_NODES = frozenset({
     "LoadSubscriptions", "FetchFeeds", "ClassifyItem", "SummariseItem", "ComposeDigest",
@@ -129,18 +158,24 @@ def groups(name: str, made: Sequence[Any]) -> list[Group]:
 
     if made and isinstance(made[0], t.TypedCase):
         node = made[0].node
-        return [Group(node, v.typed_node(node), tuple(range(len(made))), node in CONTENT_NODES)]
+        return [Group(node, v.typed_node(node), tuple(range(len(made))), node in CONTENT_NODES,
+                      service=node in SERVICE_NODES)]  # fmt: skip
     out = []
     for site in dict.fromkeys(c.site for c in made):
         family = o.SETS[name]["catalogue"][site.entry].family
+        key = f"{site.entry} {site.clause} {json.loads(site.params)['node']}"
+        if name in SECOND and family == "extract":  # one in each suite's graph, alike but for
+            key += f" of {', '.join(json.loads(site.params)['fields'])}"  # what they extract
         out.append(Group(
-            f"{site.entry} {site.clause} {json.loads(site.params)['node']}",
+            key,
             v.library_node(site, name),
             tuple(i for i, c in enumerate(made) if c.typed and c.site == site),
             family in ("extract", "reader", o.FREE_TEXT.family),
             site,
             service=family in ("reader", "writer", "respond"),
         ))  # fmt: skip
+    if len({g.key for g in out}) != len(out):
+        raise o.HarnessFault(f"{name}: two nodes under one key")
     return out
 
 

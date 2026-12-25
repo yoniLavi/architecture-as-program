@@ -196,7 +196,7 @@ def test_an_edit_in_a_long_file_is_checked_by_applying_the_tool_s_diff():
 @pytest.mark.skipif(not seeder.TOOL.exists(), reason="the pinned cargo-mutants is not installed")
 def test_every_edit_of_every_set_applies_as_the_tool_s():
     """As text only: nothing is built, so nothing of B or F is learnt."""
-    for s in sets.SETS.values():
+    for name, s in sets.SETS.items():
         for unit in s.units():
-            for m in seeder.list_unit(unit):
+            for m in seeder.list_set(name, unit):
                 seeder.apply((seeder.RUST / m.file).read_text(), m)

@@ -27,6 +27,7 @@ called. Prints what differed, and exits 1 if anything did.
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
 import shutil
 import sys
@@ -37,7 +38,7 @@ from . import developer as dev
 from . import experiment as e
 from . import observe as o
 from . import observe_typed as t
-from . import reader, seeder, sets
+from . import reader, seeder, sets, widened, widened_run
 from . import vocabulary as v
 from .developer_standins import shipped
 from .experiment_pilot import PilotRun, _Turns
@@ -89,7 +90,7 @@ def wild(log=sys.stderr) -> list[str]:
     from .sandbox import host
 
     wrong: list[str] = []
-    real, turn = host.Sandbox.call, [0]
+    real, turn, held = host.Sandbox.call, [0], sets.held
 
     def call(self: Any, export: str, *args: Any) -> Any:
         k = turn[0]
@@ -109,10 +110,15 @@ def wild(log=sys.stderr) -> list[str]:
     host.Sandbox.call = call  # type: ignore[method-assign]
     try:
         for name, s in sets.SETS.items():
+            # Of travel and Slack no body is run, the references included: an odd body
+            # stands in for the reference too, so the guard may be put aside.
+            stand_in = name in sets.SECOND
+            sets.held = (lambda *_: None) if stand_in else held  # type: ignore[assignment]
             for subject, made in sets.cases(name).items():
                 path = t.shipped(subject)
                 for g in sets.groups(name, made):
-                    host.Sandbox.call = real  # type: ignore[method-assign]
+                    host.Sandbox.call = call if stand_in else real  # type: ignore[method-assign]
+                    turn[0] += 7
                     ref = [v.View(sets.inputs_of(made[i]), sets.observe(made[i], path))
                            for i in g.index[:40]]  # fmt: skip
                     host.Sandbox.call = call  # type: ignore[method-assign]
@@ -128,9 +134,20 @@ def wild(log=sys.stderr) -> list[str]:
                     else:
                         json.dumps([vars(x.obs) for x in got], default=str)
                         v.judge(g.node, ref, got, content=g.content)
+                        # And as the second coverage run classes it.
+                        wide = widened.widen(g.node, g.site, name)
+                        one = widened_run.Subject(g.key, g.node, wide, ref, g.content, g.service)
+                        about = {"id": "x", "unit": subject, "function": "f", "name": "odd"}
+                        odd = [(about, {subject: [(one, got)]})]
+                        quiet = io.StringIO()
+                        widened_run.count(odd, quiet)
+                        if any(r.obs.view("all") != g.obs.view("all")
+                               for r, g in zip(ref, got, strict=True)):  # fmt: skip
+                            widened_run.classify(odd, [one], quiet, lambda rows: {})
             print(f"wild {name}: {len(s.subjects)} subjects", file=log, flush=True)
     finally:
         host.Sandbox.call = real  # type: ignore[method-assign]
+        sets.held = held
     return wrong
 
 

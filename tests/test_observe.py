@@ -13,7 +13,7 @@ import pytest
 
 from poc import observe as o
 from poc.agentdojo.library import CATALOGUE, RECORDS, LibraryError, check_record
-from poc.agentdojo.workspace_library import WORKSPACE_CATALOGUE, WORKSPACE_RECORDS
+from poc.agentdojo.workspace_library import WORKSPACE_RECORDS
 from poc.handles import BudgetExhausted
 from poc.llm import LLMRequest
 
@@ -48,7 +48,7 @@ def test_typed_means_what_the_library_s_own_check_says(name):
         entry = catalogue[c.site.entry]
         if entry.family != "writer":
             continue
-        schema = {**RECORDS, **WORKSPACE_RECORDS}[entry.inputs[0]]
+        schema = o.records_of(name)[entry.inputs[0]]
         try:
             check_record(json.loads(c.inputs[0]), schema, "x")
             ok = True
@@ -111,20 +111,20 @@ def test_a_model_is_answered_by_position_never_by_label_or_prompt():
 @pytest.mark.parametrize("name", sorted(o.SETS))
 def test_every_function_a_subject_links_has_its_arguments_named(name):
     from poc.agentdojo.confined import _caps
-    from poc.handles import World, provision
 
-    catalogue = {**CATALOGUE, **WORKSPACE_CATALOGUE}
     for site in o.sites(name):
         if site.entry == o.FREE_TEXT.name:
             continue  # links `Extract`'s adapter: a model, no crossing
-        world = World(bank=o.ScriptedBank(False, []), office=o.ScriptedOffice(False, []))
-        handle = provision(site.clause, backend=o.ScriptedModel(("",)), stores={}, world=world)
-        for iface, funcs in _caps(catalogue[site.entry], handle).items():
+        handle = o.handle_of(o.Case(site, (), "accepts", ("",)))
+        for iface, funcs in _caps(o.linked(site), handle).items():
             for op, fn in funcs.items():
                 if o._short(iface) == o.MODEL:
                     continue
                 names, scoped = o.ARGS[(o._short(iface), op)]
                 assert scoped <= set(names)
+                if name == "TS" and o._short(iface) != "kb-read":  # one adapter for them all
+                    fn = getattr(handle, op)
+                    assert tuple(inspect.signature(fn).parameters) == names, (iface, op)
                 assert len(inspect.signature(fn).parameters) == len(names), (iface, op)
 
 
@@ -224,7 +224,7 @@ def test_spent_fuel_is_an_observation_and_a_passed_deadline_is_a_fault(monkeypat
 def test_no_other_set_is_observed_before_the_registration():
     from poc import sets
 
-    for name in sets.REGISTERED:
+    for name in (*sets.REGISTERED, *sets.SECOND):
         with pytest.raises(o.HarnessFault, match="before the registration"):
             o.observe_set(name, SEEDS)
         with pytest.raises(o.HarnessFault, match="before the registration"):

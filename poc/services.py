@@ -182,7 +182,11 @@ class ServiceReadHandle:
     _services: Services = field(repr=False)
 
     def read(self, key: str = "") -> list[str]:
-        value = self._services.read(self.scope, json.loads(key) if key else None)
+        try:
+            query = json.loads(key) if key else None
+        except ValueError as e:
+            raise ServiceError(f"{self.scope} was asked something that is no query: {e}") from e
+        value = self._services.read(self.scope, query)
         items = value if isinstance(value, list) else [value]
         return [json.dumps(v, sort_keys=True) if not isinstance(v, str) else v for v in items]
 

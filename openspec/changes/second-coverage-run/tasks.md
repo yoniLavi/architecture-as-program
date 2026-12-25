@@ -170,6 +170,8 @@ answered as recommended. That is a build step, and it is not part of the run.
   - The spec puts what a reader hands on under "what a service answered"; D3 kept entry 02's
     order, which put it under content. The spec is followed: neither is in the contrast. A
     typed node's own output, which no service answered, has a family of its own (F only).
+  - Prose a service answered is in that family too (review, 4.4): it had been free text, so
+    what no body wrote was in the contrast's other arm.
 - [x] 3.4 The size check: a record of functions and defects per family, with no class, and
   classification refuses to start without it committed. Verify: the spec's scenarios; a
   test reads the record's keys and fails if any holds a class or a coverage.
@@ -181,6 +183,8 @@ answered as recommended. That is a build step, and it is not part of the run.
   - Defects are judged on the fitted half only: an atom the reference breaks elsewhere would
     otherwise "cover" every defect there. A defect that shows in no fitted case is counted
     apart.
+  - After review (4.4): an atom the second half asks nothing of is counted apart, and not
+    as having held; a provenance atom is checked across both halves.
 - [x] 3.6 Fixtures for every outcome's other direction (design D4): writers that
   transform what they send (D4, corrected), writers that copy it, free-text-only
   writers, defects in one branch of a sum, and a planted trusted-base fault. Verify: each gives the direction D4 names, with no model.
@@ -189,16 +193,59 @@ answered as recommended. That is a build step, and it is not part of the run.
 
 ## 4. Observation for travel and Slack
 
-- [ ] 4.1 Input generators over the new records' fields (boundary values; recipients,
+- [x] 4.1 Input generators over the new records' fields (boundary values; recipients,
   channels and users from the graph's scopes and outside them), and scripted hosts per
   input as in entry 02. Verify: every writer gets at least one case that reaches its write.
-- [ ] 4.2 The seeder's attribution for the new shared crate, as for `lib_common`. Verify: a
+  - `observe.py`'s set `TS`: travel and Slack are one set, 25 sites. Each constrained field
+    takes its targets from the clause and from outside it; drawn records keep inside it four
+    times in five. A reader that is asked something is given 64 queries over one answer and
+    64 answers to one query. The reach is checked with the host-tier bodies: no TS component
+    was run.
+- [x] 4.2 The seeder's attribution for the new shared crate, as for `lib_common`. Verify: a
   shared-crate mutant is run under every caller, and its class is the highest over them.
-- [ ] 4.3 Pilot every step on P and the fixtures only; T and S are never observed before
+  - `ts_common` is a unit built under all 14 components. `lib_common`, which they link too,
+    is not mutated again: it was seeded and classified in B.
+- [x] 4.3 Pilot every step on P and the fixtures only; T and S are never observed before
   the registration is committed. Verify: the run guard refuses T or S without a committed
   registration, shown by a test.
-- [ ] 4.4 Two read-only subagents check groups 3 and 4. Verify: findings and actions
+  - Stricter than entry 02's guard, which held back only comparisons: `observe` refuses to
+    run one TS component on one case, a reference alone included, without a run of
+    `poc/coverage-registration.json` (`poc/coverage_run.py`). A run of entry 02's
+    registration does not do.
+- [x] 4.5 **Added 25 December 2026, the author's choice.** The tool's listing for TS, read
+  without building anything, holds 57 mutants. 28 replace a component's whole body, which
+  the pilot showed the gate refuses, and 11 of 12 writers have no other. So wrong values in
+  what is passed through could come from 7 functions at most, all in the shared crate. The
+  author chose to add a second operator over the alternatives (mutate `lib_common` again
+  under TS; run as approved). Verify: both rules reach every argument of every writer; the
+  tool's mutants alone are reported beside both; entry 02's sets keep the tool alone.
+  - `poc/arguments.py`: each argument emptied, and swapped with the next of its type. 48
+    mutants for TS, 105 in all. **We chose the rules knowing the vocabulary**, which entry
+    02's D6 (i) avoided: so the tool-alone figures are always given.
+  - Piloted on P's five writers as the set `PA`: 38 mutants, all built, all observable; 31
+    silent, over 5 functions in values passed through and 4 in free text.
+- [x] 4.4 Two read-only subagents check groups 3 and 4. Verify: findings and actions
   recorded here.
+  - Both reported 25 December 2026. **Acted on:**
+    - a mutant that asks a reader nonsense raised a harness fault and would have ended the
+      registered run: a query that is no query is now the service's refusal, and the body
+      stops there (`trap`);
+    - the size of the run (4.5);
+    - the summary left out the mutants with no defect, so P's 20 refused at the gate read 0;
+    - no summary counted what `sent`, element and guarded atoms cover, and a defect seen at
+      several nodes credited the first one's forms alone;
+    - `sent` atoms were kept for a reference that never writes the field;
+    - travel's and Slack's extractors shared a key, and one hid the other in the record;
+    - hold-out (3.5); prose in a service's answer (3.3);
+    - no set is classified until every count is this registration's and committed;
+    - tests that could not fail: monotonicity over fixtures, what the count holds, what an
+      atom is asked of;
+    - `coverage_run.py` said no TS component is run before the registration. The library's
+      own tests run each on two orders, and it now says so.
+  - **Accepted:** the guard on TS stops accident and not intent. A refusal of an empty
+    target counts as the scope's, as the handle has it, and R3's label is to say so. The
+    strict "on every case" figure sits near 0 for a sent value, since the case where the
+    service refuses has no output to read, so it is no registered outcome.
 
 ## 5. The registration, tested before it goes to the author
 

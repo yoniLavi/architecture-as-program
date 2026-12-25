@@ -4,6 +4,7 @@ vocabulary, the count before the classes, hold-out, and every outcome's other di
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
 import random
 
@@ -91,7 +92,16 @@ def test_no_fixture_defect_is_covered_under_v0_and_not_under_v1(name):
     assert _covered(made, v.V0) <= _covered(made, v.V1)
 
 
-def test_a_v1_that_dropped_a_form_of_v0_is_seen(monkeypatch):
+def test_the_property_fails_for_a_v1_that_lost_a_form_of_v0(monkeypatch):
+    """Its defect is covered by an output atom no graph states, under V0 alone now."""
+    whole = v.candidates
+    monkeypatch.setattr(v, "candidates", lambda n: [
+        a for a in whole(n) if n.version == v.V0 or a.kind != "output"])  # fmt: skip
+    _, made = fixtures.a_known_form().through(NONE)
+    assert not _covered(made, v.V0) <= _covered(made, v.V1)
+
+
+def test_a_v1_specification_that_dropped_a_form_of_v0_is_seen(monkeypatch):
     fix = fixtures.overfitted()  # its defect is covered by a V0 form on the fitted half
     for s in fix.subjects.values():
         assert {a.source for a in s.svs[v.V0]} <= {a.source for a in s.svs[v.V1]}
@@ -174,7 +184,8 @@ def test_a_wider_atom_is_about_what_it_reads(source, part, about):
     ("returned.value.price", True, True, v.ANSWERED),  # a reader's record
     ("returned.value.price", True, False, v.DERIVED),  # an extractor's
     ("returned.value.price", False, False, v.RETURNED),  # a typed node's own
-    ("returned.value.body", True, True, v.FREE),
+    ("returned.value[0].body", True, True, v.ANSWERED),  # prose, and no body wrote it
+    ("returned.value.body", True, False, v.FREE),
     ("returned.tag", False, True, v.CONTROL),
     ("crossings.count", False, True, v.CONTROL),
 ])  # fmt: skip
@@ -201,12 +212,16 @@ def _keys(x: object) -> set[str]:
     return {k for y in x for k in _keys(y)} if isinstance(x, list) else set()
 
 
-@pytest.mark.parametrize("name", ["P", "T"])
+@pytest.mark.parametrize("name", ["P", "PA", "T", None])
 def test_the_count_says_nothing_of_coverage(name):
-    record = json.loads((o.RECORDS_DIR / f"{name}-count.json").read_text())
+    """The committed records, and what `count` gives now: TS's will come from it."""
+    if name is None:
+        record, _ = fixtures.copies().through(NONE)
+    else:
+        record = json.loads((o.RECORDS_DIR / f"{name}-count.json").read_text())
     functions = {f for x in record["families"].values() for f in x["by_function"]}
     allowed = {"set", "reading", "holdout_seed", "observed_sha256", "silent", "loud", "families",
-               "functions", "defects", "by_function"}  # fmt: skip
+               "functions", "defects", "by_function", "tool_alone"}  # fmt: skip
     assert _keys(record) - functions - set(record["families"]) <= allowed
     assert not any(c in json.dumps(record) for c in v.PRECEDENCE)
 
@@ -234,6 +249,9 @@ class _Built:
     def mutants(self):
         raise AssertionError("a body was classified")
 
+    def others(self) -> list:
+        return []
+
     def origin(self) -> dict:
         return {}
 
@@ -250,7 +268,7 @@ def test_nothing_is_classified_before_the_count_is_committed(tmp_path):
             w.classify_set(built, path, tmp_path)
 
     refused("no committed count")
-    good = {"observed_sha256": o.record_digest(built.observed)}
+    good = {"observed_sha256": o.record_digest(built.observed), "silent": {}, "families": {}}
     path.write_text(json.dumps(good))
     refused("no committed count")  # there, and not committed
     commit_all(tmp_path, "count")
@@ -261,6 +279,9 @@ def test_nothing_is_classified_before_the_count_is_committed(tmp_path):
     path.write_text(json.dumps({"observed_sha256": "another"}))
     commit_all(tmp_path, "of other observations")
     refused("of other observations")
+    path.write_text(json.dumps({"observed_sha256": good["observed_sha256"]}))
+    commit_all(tmp_path, "a record that counts nothing")
+    refused("holds no count")
     assert repo_git.at(tmp_path).tracked("count.json")
 
 
@@ -271,6 +292,103 @@ def test_the_halves_are_fixed_by_the_seed_and_the_node():
     a, b = w.halves("N", 13)
     assert sorted((*a, *b)) == list(range(13)) and len(a) == 7
     assert w.halves("N", 13) == (a, b) != w.halves("M", 13) and w.halves("N", 13, 1) != (a, b)
+
+
+def _held(fix) -> dict:
+    _, made = fix.through(NONE)
+    return made["holdout"][v.V1]
+
+
+def test_an_atom_the_other_half_asks_nothing_of_has_not_passed():
+    """A variant returned on one fitted case alone: its atoms neither fail nor hold."""
+    fix = fixtures.Fixture()
+    fit, _ = w.halves("rare", fixtures.CASES)
+    node = v.Node("Rare", (("code", "string"),), (fixtures.INPUT,))
+    paths = {"A": (("id", "number"),), "B": (("code", "string"),)}
+
+    def body(k, x, code=None):
+        if k == fit[0]:
+            return fixtures.said({"code": code or x["to"]}, variant="B")
+        return fixtures.said({"id": k}, variant="A")
+
+    fix.node("rare", body, node, wide={"variants": paths, "writes": ()})
+    fix.mutant("rare", "run", lambda k, x: body(k, x, "other"))
+    got = _held(fix)
+    assert got["atoms"]["failed"] == 0 and got["by_kind"]["unread"]["guarded"] > 0
+    assert got["covered"] == 1 and got["covered_only_by_atoms_that_fail"] == []
+    assert got["covered_only_by_atoms_that_fail_or_were_not_read"] == ["0"]
+
+
+def test_a_provenance_atom_is_checked_across_the_halves_and_not_within_each():
+    fix = fixtures.Fixture()
+    fit, _ = w.halves("payer", fixtures.CASES)
+    node = v.Node("Payer", (("result", "any"),), (fixtures.INPUT,), pays=(("to", "string"),),
+                  below_content=("to",))  # fmt: skip
+    fix.node("payer", lambda k, x: fixtures.said(
+        {"result": 1}, sent={"to": "A" if k in fit else "B"}, op="payments.send"), node)  # fmt: skip
+    (s,) = fix.subjects.values()
+    s.reference = [v.View(({**x.inputs[0], "to": "same"},), x.obs) for x in s.reference]
+    assert "provenance" in {a.kind for a in s.failed[v.V0]}
+
+
+# ── what a new form was asked of, and what it is credited with ───────
+
+
+def test_an_atom_of_a_new_form_the_reference_never_exercises_is_not_kept():
+    fix = fixtures.Fixture()
+    fix.node("silent", lambda k, x: fixtures.said({"result": 1}), fixtures.WRITER)
+    fix.node("sends", lambda k, x: fixtures.said({"result": 1}, sent={"to": x["to"]}),
+             fixtures.WRITER)  # fmt: skip
+    kept = {n: {a.source for a in s.svs[v.V1] if a.kind == "sent"}
+            for n, s in fix.subjects.items()}  # fmt: skip
+    assert kept == {"silent": set(), "sends": {"sent.to == in0.to"}}
+    # In V0, as entry 02 ran it, such an atom is kept.
+    pays = dataclasses.replace(fixtures.WRITER, pays=fixtures.INPUT)
+    old = v.strongest(pays, fix.subjects["silent"].reference)
+    assert "sent.to == in0.to" in {a.source for a in old}
+
+
+def test_each_new_form_is_in_the_summary_whatever_order_the_nodes_come_in():
+    for make, kind in ((fixtures.copies, "sent"), (fixtures.one_branch, "guarded"),
+                       (fixtures.one_element, "element")):  # fmt: skip
+        _, made = make().through(NONE)
+        said = made["versions"][v.V1]["summary"]["silent"]
+        assert said["atom_kinds"][kind] == said["coverage"]["covered"] > 0
+    a, b = ({"class": v.STATABLE, "kinds": [k], "everywhere": True, "families": {}}
+            for k in ("sent", "element"))  # fmt: skip
+    for pair in ([a, b], [b, a]):
+        assert w._over(pair, every_kind=True)["kinds"] == ["element", "sent"]
+
+
+# ── the mutants with no defect, and the tool's alone ────────────────
+
+
+def test_the_mutants_with_no_defect_are_counted_beside_the_classes():
+    fix = fixtures.copies()
+    fix.bodies = fix.bodies[:3]
+    others = [{"id": c, "unit": "u", "function": "f", "name": c, "class": c}
+              for c in ("gate-refused", "gate-refused", "unobservable", "does-not-build")]  # fmt: skip
+    subjects = list(fix.subjects.values())
+    made = w.classify(fix.mutants(), subjects, io.StringIO(), NONE, others)
+    said = made["versions"][v.V1]["summary"]
+    assert said["gate_refused"] == 2 and said["together_with_gate_refused"]["of"] == 5
+    assert said["silent_with_unobservable"] == {"covered": 3, "of": 4, "share": 0.75}
+    assert "silent_if_sent_reached_every_writer" not in said
+
+
+def test_the_tool_s_mutants_are_given_alone_beside_both():
+    fix = fixtures.copies()
+    genres = {str(i): "argument" if i < 4 else "FnValue" for i in range(len(fix.bodies))}
+
+    def mutants():
+        return [({**m, "genre": genres[m["id"]]}, c) for m, c in fix.mutants()]
+
+    quiet = io.StringIO()
+    counted = w.count(mutants(), quiet)
+    made = w.classify(mutants(), list(fix.subjects.values()), quiet, NONE)["versions"][v.V1]
+    assert counted["silent"]["defects"] == 20 and counted["tool_alone"]["silent"]["defects"] == 16
+    assert made["summary"]["silent"]["coverage"]["of"] == 20
+    assert made["tool_alone"]["summary"]["silent"]["coverage"]["of"] == 16
 
 
 # ── every outcome's other direction ─────────────────────────────────

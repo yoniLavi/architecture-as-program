@@ -64,8 +64,8 @@ from typing import Any
 from . import contracts, feed_values
 from . import observe as o
 from . import values as support_values
-from .agentdojo.library import CATALOGUE, EXTRACT, READER, RECORDS, RESPOND, WRITER
-from .agentdojo.workspace_library import WORKSPACE_CATALOGUE, WORKSPACE_RECORDS
+from .agentdojo.library import CATALOGUE, EXTRACT, READER, RESPOND, WRITER
+from .agentdojo.workspace_library import WORKSPACE_CATALOGUE
 from .values import Untrusted
 
 MISSED, CAUGHT, STATABLE, NOT = (
@@ -258,11 +258,18 @@ def violations(atom: Atom, views: Sequence[View]) -> tuple[int, list[int]]:
     return read, bad
 
 
+WIDER = ("sent", "element", "guarded")  # V1's kinds of atom
+
+
 def _exercised(atom: Atom, view: View) -> bool:
-    """Whether a guarded or an element atom had anything to be asked of on this case: its
-    variant, or an element. Every other atom always has."""
+    """Whether an atom of V1 had anything to be asked of on this case: a write that has the
+    field, its variant, an element. V0's always have, as entry 02 ran them."""
     p = atom.predicate
     assert p is not None
+    if atom.kind not in WIDER:
+        return True
+    if p.over_sent and not contracts._writes_naming(view.sides(atom.ops), *p.paths):
+        return False
     if p.guard is not None and view.obs.variant != p.guard:
         return False
     if p.each is None:
@@ -397,9 +404,11 @@ def sent_family(part: str, content: bool, service: bool = False) -> str:
     argument a body *sent*, and what a service answered is a family of its own. `service`
     says the node's output is a service's answer: a writer's receipt, a reader's records.
     Entry 02 filed the first under values passed through and the second under content. A
-    typed node's own output is neither, and is kept apart. Prose is prose in any."""
+    typed node's own output is neither, and is kept apart. Prose a body sent is free text,
+    and so is prose a node of no service returns. Prose a service answered is what it
+    answered, or free text would hold what no body wrote."""
     found = family(part, content)
-    if found in (FREE, CONTROL) or not part.startswith("returned"):
+    if found == CONTROL or not part.startswith("returned"):
         return found
     if service:
         return ANSWERED
@@ -478,7 +487,7 @@ def library_node(site: o.Site, set_name: str) -> Node:
     inputs: tuple[tuple[Path, ...], ...] = tuple(((("", "any"),),) * site.data)
     pays: tuple[Path, ...] = ()
     outputs: tuple[Path, ...] = (("", "any"),)
-    schemas = {**RECORDS, **WORKSPACE_RECORDS}
+    schemas = o.records_of(set_name)
     if entry.family == WRITER:
         schema = {f: t.rstrip("?") for f, t in schemas[entry.inputs[0]].items()}
         inputs = (tuple(schema.items()),)
@@ -491,7 +500,10 @@ def library_node(site: o.Site, set_name: str) -> Node:
         outputs = (("session_id", "string"), ("delivered", "boolean"))
     elif entry.family == o.FREE_TEXT.family:
         outputs = (("text", "string"),)
-    elif entry.family != READER:
+    elif entry.family == READER:
+        if asks := schemas.get((entry.inputs or ("",))[0]):
+            inputs = (tuple((f, t.rstrip("?")) for f, t in asks.items()),)
+    else:
         raise o.HarnessFault(f"no signature for {site.entry}")
     stated: dict = {}
     below: tuple[str, ...] = ()
@@ -843,7 +855,8 @@ def summary(rows: Sequence[dict]) -> dict:
             "by_function": {k: coverage(cs) for k, cs in functions.items()},
             "by_subject": {k: coverage(cs) for k, cs in sorted(subjects.items())},
             "atom_kinds": {k: sum(k in r["kinds"] for r in mine)
-                           for k in ("output", "relational", "budget", "provenance")},
+                           for k in ("output", "relational", "budget", "provenance",
+                                     *(w for w in WIDER if any(w in r["kinds"] for r in mine)))},
             "adequacy_gap": gap([r["class"] for r in mine]),
             "adequacy_gap_by_subject": {k: gap(cs) for k, cs in sorted(subjects.items())},
             "coverage_on_every_case": coverage(
