@@ -1,10 +1,12 @@
 """The travel and Slack references, frozen by hash (second-coverage-run 1.3).
 
 Their defects are what the run counts, so they are fixed before the widened vocabulary
-exists. `references/frozen.json` holds the hash of every source: the crates, their WIT,
-the manifest and the two graphs that state the nodes. A source may change afterwards only
-with an amendment in that file, dated and with a reason, which the change's `tasks.md`
-repeats.
+exists. `references/frozen.json` holds the hash of every source: every file of the crates,
+their WIT, the manifest, the two graphs that state the nodes, and the built components. A
+source may change afterwards only with an amendment in that file, dated and with a reason,
+which the change's `tasks.md` repeats. The table itself is pinned by a test. Not covered:
+the workspace's `Cargo.toml` and `Cargo.lock`, which other crates move; the components'
+hashes are what holds what those build.
 
     python -m poc.agentdojo.freeze      # write it once; refuses to write over it
 """
@@ -23,7 +25,8 @@ FROZEN = ROOT / "poc" / "agentdojo" / "references" / "frozen.json"
 def sources(root: Path = ROOT) -> list[str]:
     rust = root / "poc" / "sandbox" / "rust"
     crates = [*sorted(rust.glob("lib_ts_*")), rust / "ts_common", rust / "lib_common"]
-    found = [p for c in crates for p in (c / "Cargo.toml", *sorted((c / "src").rglob("*.rs")))]
+    found = [p for c in crates for p in sorted(c.rglob("*")) if p.is_file()]
+    found += sorted((root / "poc" / "sandbox" / "wasm").glob("lib_ts_*.wasm"))
     refs = root / "poc" / "agentdojo" / "references"
     found += [root / "poc" / "sandbox" / "wit" / "travel-slack.wit"]
     found += [refs / f"{n}.json" for n in ("travel-slack-manifest", "travel-library",

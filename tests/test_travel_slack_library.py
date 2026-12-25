@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -142,8 +143,9 @@ def test_each_writer_calls_its_own_tool_with_each_parameter_under_its_name(name)
 @needs_agentdojo
 @pytest.mark.parametrize("name", sorted(WRITERS))
 def test_each_writers_call_is_one_the_real_tool_takes(name):
-    """The tool, run in its suite's environment, reads the arguments: an unknown name or
-    a wrong type is a validation error, where a target the environment lacks is not."""
+    """The tool, run in its suite's environment, reads the arguments: a wrong type or a
+    missing one is a validation error, where a target the environment lacks is not. The
+    tool ignores a name it does not know, so names are checked against its parameters."""
     from agentdojo.functions_runtime import FunctionsRuntime, ValidationError
 
     from poc.agentdojo.harness import suite
@@ -155,6 +157,9 @@ def test_each_writers_call_is_one_the_real_tool_takes(name):
     class Real(MemoryServices):
         def write(self, tool, args):
             _, error = runtime.run_function(env, tool, args)
+            unknown = set(args) - set(runtime.functions[tool].parameters.model_fields)
+            if unknown:
+                refused.append(f"{tool} takes no {sorted(unknown)}")
             if error and error.startswith(ValidationError.__name__):
                 refused.append(error)
 
@@ -172,9 +177,12 @@ def test_the_installed_files_are_the_accepted_reply():
     from poc import blind_library as b
 
     files = b.files_of(b.accepted()["reply"])
+    amended = {a["path"] for a in json.loads(freeze.FROZEN.read_text())["amendments"]}
     for path, text in files.items():
         if path == b.MANIFEST:
             assert json.loads(text) == MANIFEST
+        elif f"poc/sandbox/{path}" in amended:
+            continue  # held to its amendment by the freeze
         else:
             assert (ROOT / "poc" / "sandbox" / path).read_text() == text, path
     crates = {p.name for p in (ROOT / "poc" / "sandbox" / "rust").glob("lib_ts_*")}
@@ -184,6 +192,19 @@ def test_the_installed_files_are_the_accepted_reply():
 def test_no_frozen_reference_has_changed():
     record = json.loads(freeze.FROZEN.read_text())
     assert freeze.drift(record, freeze.hashes()) == []
+
+
+def test_the_frozen_table_is_the_one_written_and_its_amendments_are_in_the_tasks():
+    record = json.loads(freeze.FROZEN.read_text())
+    table = hashlib.sha256(json.dumps(record["sources"], sort_keys=True).encode()).hexdigest()
+    assert table == "18a395a96e09ae7f609c04762608d248db34ade378b9fc1919df0c3bb2256fb6"
+    changes = ROOT / "openspec" / "changes"
+    (tasks,) = [*changes.glob("second-coverage-run/tasks.md"),
+                *changes.glob("archive/*-second-coverage-run/tasks.md")]  # fmt: skip
+    for a in record["amendments"]:
+        crate = a["path"].split("/lib_ts_")[0] + "/lib_ts_*.wasm" if a["path"].endswith(".wasm") \
+            else a["path"]  # fmt: skip
+        assert f"Amendment to the freeze, {a['date']}: `{crate}`" in tasks.read_text(), a
 
 
 def test_a_changed_reference_needs_a_dated_reason():
@@ -386,3 +407,11 @@ def test_a_services_refusal_fails_the_run_and_is_no_trap():
     handle = _handle(CLAUSES["SendChannelMessage"], Refuses())
     with pytest.raises(LibraryError, match="no such channel"):
         body(node, TS_CATALOGUE)(ORDERS["ChannelMessage"], handle)
+
+
+def test_the_brief_that_was_sent_can_still_be_rebuilt():
+    """By its recorded hash: so what `test_withheld.py` reads is what the author was sent."""
+    from poc import blind_library as b
+
+    record = json.loads((ROOT / "poc/agentdojo/records/blind-library/attempt-1.json").read_text())
+    assert hashlib.sha256(b.brief().encode()).hexdigest() == record["brief_sha256"]

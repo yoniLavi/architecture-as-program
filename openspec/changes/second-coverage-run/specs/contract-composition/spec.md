@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: A contract can relate a node's output to its input
-The contract vocabulary SHALL have one relational atom form, path equality between two of a node's sides: its output (`out.f`), an input (`in0.g`), or each write its leaf body attempted (`sent.f`), in the evaluator and the parser on both tiers (`out.f == in0.g`). A precondition SHALL relate inputs only. A relation beyond path equality SHALL be refused at parse.
+The contract vocabulary SHALL have one relational atom form, path equality between two of a node's sides: its output (`out.f`), an input (`in0.g`), or each write its leaf body attempted (`sent.f`), in the evaluator and the parser on both tiers (`out.f == in0.g`). A precondition SHALL relate inputs only. Any other relation, except the membership of an element (below), SHALL be refused at parse.
 
 #### Scenario: A payment bound to the bill's value
 - **WHEN** a payment node's contract states `sent.recipient == in0.recipient`
@@ -15,11 +15,15 @@ The contract vocabulary SHALL have one relational atom form, path equality betwe
 ## ADDED Requirements
 
 ### Requirement: `sent` ranges over every declared write
-`sent` SHALL range over the write operations one table declares for the node's granted capability kinds, whatever the kind, and SHALL be refused at validation on a node whose grants declare no write operation.
+`sent` SHALL range over the write operations one table declares for the node's granted capability kinds, whatever the kind, and an atom SHALL be asked of each write whose operation declares the arguments it names. It SHALL be refused at validation on a node whose grants declare no write operation, or none with such an argument.
 
 #### Scenario: A message bound to its channel
 - **WHEN** a messaging node's contract states `sent.channel == in0.channel`
 - **THEN** at run time a body posting to another channel breaks the contract, blamed on the body, on both tiers
+
+#### Scenario: A node that pays and also emails
+- **WHEN** a node holding both grants states `sent.recipient == in0.recipient`, pays the right payee and then sends an email, whose operation has no `recipient`
+- **THEN** the contract holds; and if it pays another payee, it breaks
 
 #### Scenario: `sent` on a node that writes nothing
 - **WHEN** a contract states `sent.f == in0.f` on a node whose grants declare no write operation

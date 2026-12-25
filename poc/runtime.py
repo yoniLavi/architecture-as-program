@@ -31,6 +31,7 @@ tool-capable node received as input.
 
 from __future__ import annotations
 
+import copy
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -558,24 +559,30 @@ def _entry_node(graph: AssembledGraph) -> Node:
     return entries[0]
 
 
-def _writes_attempted(entry: NodeTrace) -> list[dict]:
-    """The named arguments of every write the node's leaf body attempted, whatever came of
-    it: every call logged against the node, at any depth, to an operation its grant's kind
-    declares a write (`type_parser.WRITE_OPERATIONS`). Depth matters on the host tier, where
-    a write made from a tool callback is logged inside the model call (depth 1) though the
-    confined tier logs it at depth 0. A facade's call to its inner handle may log the same
-    write twice, with the same arguments, which a universal equality cannot tell from once.
+def _writes_attempted(entry: NodeTrace) -> list[contracts.Write]:
+    """The named arguments of every write the node's leaf body attempted through its
+    handles, whatever came of it: every call logged against the node, at any depth, to an
+    operation its grant's kind declares a write (`type_parser.WRITE_OPERATIONS`). Depth
+    matters on the host tier, where a write made from a tool callback is logged inside the
+    model call (depth 1) though the confined tier logs it at depth 0. A facade's call to its
+    inner handle may log the same write twice, with the same arguments, which a universal
+    equality cannot tell from once.
+
     What an `ensures` reads as `sent` (weave 3.4, payments only until second-coverage-run
-    2.1). A sub-graph node has no leaf body, and `sent` is refused on one."""
+    2.1). A sub-graph node has no leaf body, and `sent` is refused on one. Two limits of the
+    host tier, neither the confined one's: a body that reaches past a handle's operations
+    logs nothing, as everywhere there; and an optional argument the body leaves out has no
+    value, so an atom that names it is false."""
     from . import codec
 
     sent = []
     for e in entry.effects:
-        if e.kind == "call" and e.grant and e.operation in write_operations(e.grant):
+        if e.kind == "call" and e.grant and e.operation in (ops := write_operations(e.grant)):
             try:
-                sent.append(codec.decode(e.args))
+                args = codec.decode(e.args)
             except codec.CodecError:
-                sent.append(e.args)
+                args = e.args
+            sent.append(contracts.Write(args, ops[e.operation]))
     return sent
 
 
@@ -738,6 +745,10 @@ def execute(
         )
         inputs = tuple(value) if is_join else (value,)  # type: ignore[arg-type]
         contracts.check(node.requires, subject, node=node_name, kind="requires", inputs=inputs)
+        if any(p.relational for p in node.ensures):
+            # The body is handed `value` itself. On the host tier it could change it in
+            # place, and the postcondition would then compare the output with that.
+            inputs = copy.deepcopy(inputs)
 
         # A node whose name resolves to a graph *is* that graph; it needs no
         # registered implementation. Resolution is checked first so composition is

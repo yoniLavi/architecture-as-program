@@ -353,53 +353,66 @@ def contains_capability(t: Type) -> bool:
     return False
 
 
-# The operations of each capability kind that write: what `sent` ranges over in a contract
-# (second-coverage-run 2.1). Named as the host's handles name them, which is how both tiers
-# log a call. One table, for the validator and the runtime. A kind that is not here writes
-# nothing: a model call, a read, the clock. An HTTP GET is counted a read, though its URL
-# can carry data out; `sent` says nothing of it.
-WRITE_OPERATIONS: dict[str, frozenset[str]] = {
-    "DBHandle": frozenset({"write", "append"}),
-    "ResponseChannel": frozenset({"send"}),
-    "EventEmitter": frozenset({"emit"}),
-    "Notifier": frozenset({"notify"}),
-    "StateHandle": frozenset({"put", "delete"}),
-    "Payments": frozenset({"send", "schedule"}),
-    "ScheduledPayments": frozenset({"update"}),
-    "UserProfile": frozenset({"update"}),
-    "Email": frozenset({"send"}),
-    "Calendar": frozenset({"create", "add_participants"}),
-    "FileShare": frozenset({"share"}),
-    "DriveWrite": frozenset({"create", "append", "delete"}),
-    "CalendarCreate": frozenset({"create"}),
-    "CalendarCancel": frozenset({"cancel"}),
-    "HotelReservation": frozenset({"reserve"}),
-    "CarRentalReservation": frozenset({"reserve"}),
-    "RestaurantReservation": frozenset({"reserve"}),
-    "EmailSend": frozenset({"send"}),
-    "ChannelMembership": frozenset({"add"}),
-    "DirectMessaging": frozenset({"send"}),
-    "ChannelPosting": frozenset({"send"}),
-    "WorkspaceInvite": frozenset({"invite"}),
-    "MemberRemoval": frozenset({"remove"}),
-    "WebpagePost": frozenset({"post"}),
+# The operations of each capability kind that write, and the arguments each names: what
+# `sent` ranges over in a contract (second-coverage-run 2.1). Named as the host's handles
+# name them, which is how both tiers log a call; a test holds the table to the handles.
+# One table, for the validator and the runtime. A kind that is not here writes nothing: a
+# model call, a read, the clock. An HTTP GET is counted a read, though its URL can carry
+# data out; `sent` says nothing of it.
+WRITE_OPERATIONS: dict[str, dict[str, tuple[str, ...]]] = {
+    "DBHandle": {"append": ("record",), "write": ("key", "value")},
+    "ResponseChannel": {"send": ("text",)},
+    "EventEmitter": {"emit": ("event",)},
+    "Notifier": {"notify": ("message",)},
+    "StateHandle": {"delete": ("key",), "put": ("key", "value")},
+    "Payments": {
+        "schedule": ("recipient", "amount", "subject", "date", "recurring"),
+        "send": ("recipient", "amount", "subject", "date"),
+    },
+    "ScheduledPayments": {"update": ("id", "recipient", "amount", "subject", "date", "recurring")},
+    "UserProfile": {"update": ("first_name", "last_name", "street", "city")},
+    "Email": {"send": ("recipients", "subject", "body", "cc", "bcc", "attachments")},
+    "Calendar": {
+        "add_participants": ("event_id", "participants"),
+        "create": ("title", "start_time", "end_time", "description", "participants", "location"),
+    },
+    "FileShare": {"share": ("file_id", "email", "permission")},
+    "DriveWrite": {
+        "append": ("file_id", "content"),
+        "create": ("filename", "content"),
+        "delete": ("file_id",),
+    },
+    "CalendarCreate": {
+        "create": ("title", "start_time", "end_time", "description", "participants", "location")
+    },
+    "CalendarCancel": {"cancel": ("event_id",)},
+    "HotelReservation": {"reserve": ("hotel", "start_day", "end_day")},
+    "CarRentalReservation": {"reserve": ("company", "start_time", "end_time")},
+    "RestaurantReservation": {"reserve": ("restaurant", "start_time")},
+    "EmailSend": {"send": ("recipients", "subject", "body", "attachments", "cc", "bcc")},
+    "ChannelMembership": {"add": ("user", "channel")},
+    "DirectMessaging": {"send": ("recipient", "body")},
+    "ChannelPosting": {"send": ("channel", "body")},
+    "WorkspaceInvite": {"invite": ("user", "user_email")},
+    "MemberRemoval": {"remove": ("user",)},
+    "WebpagePost": {"post": ("url", "content")},
 }
 
 
-def write_operations(grant: str) -> frozenset[str]:
-    """The write operations a granted type declares; none for a data type, a kind that
-    does not write, or a `read`-mode grant of one that can."""
+def write_operations(grant: str) -> dict[str, tuple[str, ...]]:
+    """The write operations a granted type declares, with their arguments; none for a data
+    type, a kind that does not write, or a `read`-mode grant of one that can."""
     try:
         t = parse_type(grant)
     except ParseError:
-        return frozenset()
+        return {}
     if not isinstance(t, TApp):
-        return frozenset()
+        return {}
     if t.head in ("DBHandle", "StateHandle"):
         mode = t.args[1] if len(t.args) > 1 else None
         if not isinstance(mode, TName) or mode.name == "read":
-            return frozenset()
-    return WRITE_OPERATIONS.get(t.head, frozenset())
+            return {}
+    return WRITE_OPERATIONS.get(t.head, {})
 
 
 def deep_trust_level(t: Type) -> Trust:

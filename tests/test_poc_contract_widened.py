@@ -139,21 +139,147 @@ def _handle_classes():
     }
 
 
-def test_the_table_names_every_operation_that_writes_and_no_other():
+# Handles that take what they change as `**changes`, and their fields.
+CHANGES = {
+    ("ScheduledPayments", "update"): ("recipient", "amount", "subject", "date", "recurring"),
+    ("UserProfile", "update"): ("first_name", "last_name", "street", "city"),
+}
+
+
+def test_the_table_names_every_operation_that_writes_and_its_arguments():
     """Held to the handles: a method that is neither declared a write nor a known read
-    fails, so a new operation cannot slip past `sent`."""
+    fails, so a new operation cannot slip past `sent`; nor can a renamed argument."""
     classes = _handle_classes()
     assert set(classes) == set(type_parser.WRITE_OPERATIONS)
     reads = {("DBHandle", "read"), ("StateHandle", "get")}
     for kind, handles in classes.items():
-        public = {
-            name
-            for cls in handles
-            for name, _ in inspect.getmembers(cls, inspect.isfunction)
-            if not name.startswith("_")
-        }
-        writes = type_parser.WRITE_OPERATIONS[kind]
-        assert {o for o in public if (kind, o) not in reads} == set(writes), kind
+        found = {}
+        for cls in handles:
+            for op, method in inspect.getmembers(cls, inspect.isfunction):
+                if op.startswith("_") or (kind, op) in reads:
+                    continue
+                ps = inspect.signature(method).parameters.values()
+                found[op] = tuple(p.name for p in ps if p.name not in ("self", "within")
+                                  and p.kind is not p.VAR_KEYWORD) + CHANGES.get((kind, op), ())  # fmt: skip
+        assert found == type_parser.WRITE_OPERATIONS[kind], kind
+
+
+WRITES = [(k, op) for k, ops in type_parser.WRITE_OPERATIONS.items() for op in ops]
+
+
+@pytest.mark.parametrize("kind, op", WRITES)
+def test_sent_sees_a_write_of_every_kind_even_a_refused_one(kind, op):
+    """Through the runtime's own log. The handle refuses every call, so what `sent` reads is
+    what the body attempted, and not what crossed."""
+    from poc.runtime import _writes_attempted
+    from poc.trace import NodeTrace, RecordingHandle, TraceCollector
+
+    fields = type_parser.WRITE_OPERATIONS[kind][op]
+
+    class Refusing:
+        pass
+
+    def refuse(self, **kw):
+        raise PermissionError("no")
+
+    setattr(Refusing, op, refuse)
+    collector, node = TraceCollector(), NodeTrace("N", "host", [])
+    collector.current = node
+    grant = {"DBHandle": "DBHandle<s, read-write>", "StateHandle": "StateHandle<'s', read-write>"}
+    handle = RecordingHandle(Refusing(), "i", "i", collector, grant.get(kind, f"{kind}<s>"))
+    with pytest.raises(PermissionError):
+        getattr(handle, op)(**dict.fromkeys(fields, "x"))
+    (write,) = _writes_attempted(node)
+    assert write.declares == fields
+    f = fields[0]
+    assert _holds(f"sent.{f} == in0.f", {}, inputs=({"f": "x"},), sent=[write])
+    assert not _holds(f"sent.{f} == in0.f", {}, inputs=({"f": "y"},), sent=[write])
+
+
+def test_a_write_is_asked_only_what_its_operation_declares():
+    """A payee equality is not asked of an email, which has no payee; a payment that names
+    none is asked, and fails."""
+    clause, inputs = "sent.recipient == in0.recipient", ({"recipient": "a"},)
+    pay = contracts.Write({"recipient": "a"}, ("recipient", "amount"))
+    email = contracts.Write({"recipients": ["z"]}, ("recipients", "subject"))
+    unnamed = contracts.Write({"amount": 1}, ("recipient", "amount"))
+    assert _holds(clause, {}, inputs=inputs, sent=[pay, email])
+    assert not _holds(clause, {}, inputs=inputs, sent=[pay, email, unnamed])
+    assert not _holds(clause, {}, inputs=({"recipient": "b"},), sent=[pay, email])
+
+
+@pytest.mark.parametrize("payee, holds", [("UK1", True), ("UK2", False)])
+def test_a_node_that_pays_and_also_emails(payee, holds):
+    from poc.bank import MemoryBank
+    from poc.workspace import MemoryOffice
+
+    grants = ["Payments<[any], uncapped>", "Email<[any]>"]
+    graph = _graph("Done", ["sent.recipient == in0.recipient"])
+    graph["nodes"][0]["inputs"] = graph["parameters"] = ["Note", *grants]
+    graph["capabilities"] = grants
+
+    def body(note, pay, email):
+        pay.send(payee, 1.0, "bill", "2022-04-01")
+        email.send(["bob@corp.example"], "paid", "done")
+        return {}
+
+    world = World(bank=MemoryBank(), office=MemoryOffice(account="me@corp.example"))
+    assembled = assemble(graph, backend=StubLLM(), world=world)
+    run = lambda: execute(assembled, {"recipient": "UK1"}, impls={"Post": body})  # noqa: E731
+    if holds:
+        assert run().terminals
+    else:
+        with pytest.raises(ContractViolation, match=r"sent\.recipient"):
+            run()
+
+
+def test_an_argument_no_granted_write_has_is_refused():
+    errors = validate_graph_dicts([_graph("Posted", ["sent.recipient == in0.recipient"])])
+    assert any("no write its grants declare has that argument" in e for e in errors), errors
+
+
+def test_an_input_the_node_lacks_is_refused_before_anything_runs():
+    for clause in ("each out.items: it in in1.items", "out.a == in1.a",
+                   "when out is Rejected: out.text == in2.text"):  # fmt: skip
+        errors = validate_graph_dicts([_graph(SUM, [clause])])
+        assert any("names in" in e for e in errors), errors
+
+
+def test_a_body_that_changes_its_input_in_place_is_still_caught():
+    """The host tier hands the body the value itself."""
+
+    def appends(note, channel):
+        note["items"].append({"id": 99, "score": 1})
+        return {"items": note["items"]}
+
+    def renames(note, channel):
+        note["channel"] = "random"
+        channel.send("random", "x")
+        return {}
+
+    for body, clause in ((appends, WITHIN[0]), (renames, SENT[0])):
+        assembled = assemble(_graph("Out", [clause]), backend=StubLLM(),
+                             world=World(services=MemoryServices()))  # fmt: skip
+        note = {"channel": "general", "items": [dict(i) for i in ITEMS]}
+        with pytest.raises(ContractViolation):
+            execute(assembled, note, impls={"Post": body})
+
+
+@pytest.mark.parametrize("clause", ["sent.channel == in0.channel",
+                                    "when out is Rejected: sent.channel == in0.channel",
+                                    "each sent.channel: it in in0.items"])  # fmt: skip
+def test_every_form_over_sent_says_so(clause):
+    """What the runtime refuses on a sub-graph node, and the validator with it."""
+    from graph_validator import _sent_fields
+
+    assert contracts.parse(clause).over_sent and _sent_fields({"ensures": [clause]}) == ["channel"]
+
+
+def test_a_variant_or_a_literal_called_sent_is_no_write():
+    from graph_validator import _sent_fields
+
+    for clause in ("when out is sent: text == 'a'", "text == 'it's sent'", "text == 'sent.x'"):
+        assert not contracts.parse(clause).over_sent and _sent_fields({"ensures": [clause]}) == []
 
 
 def test_every_kind_is_in_the_table_or_declared_to_write_nothing():
@@ -176,7 +302,7 @@ def test_every_kind_is_in_the_table_or_declared_to_write_nothing():
 )
 def test_sent_needs_a_grant_that_writes(grant, writes):
     assert bool(type_parser.write_operations(grant)) is writes
-    graph = _graph("Posted", ["sent.x == in0.x"], grant)
+    graph = _graph("Posted", ["sent.channel == in0.channel"], grant)
     if grant == "Note":
         graph["nodes"][0]["inputs"], graph["parameters"], graph["capabilities"] = (
             ["Note"],
@@ -189,7 +315,7 @@ def test_sent_needs_a_grant_that_writes(grant, writes):
 
 @pytest.mark.parametrize(
     "ensures", ["when out is Rejected: sent.channel == in0.channel",
-                "each sent.users: it in in0.users"]
+                "each sent.channel: it in in0.users"]
 )  # fmt: skip
 def test_a_guarded_or_ranged_sent_needs_the_grant_too(ensures):
     errors = validate_graph_dicts([_graph(SUM, [ensures], "LLMClient<inference>")])
@@ -258,6 +384,23 @@ def test_an_element_that_is_null_is_in_no_list():
     assert not _holds("each out.i: it in in0.i", {"i": [None]}, inputs=({"i": [None]},))
 
 
+# Each is wrong in one way only, so that its own refusal is what catches it.
+ONE_FAULT = [
+    ("when in0 is Urgent: text == 'a'", "output's variant only", "output's variant"),
+    ("when out is V: when out is W: text == 'a'", "another guard", "guard inside a guard"),
+    ("each out.a: each out.b: it.x >= 0", "no other `each`", "nests"),
+    ("each out.a: when out is V: it.x >= 0", "holds no guard", "nests"),
+    ("each in0.a: it.x >= 0", "a list on the output", "a list on the output"),
+]
+
+
+@pytest.mark.parametrize("clause, parser, validator", ONE_FAULT)
+def test_each_refusal_is_its_own(clause, parser, validator):
+    with pytest.raises(ContractError, match=parser):
+        contracts.parse(clause)
+    assert validator in (_contract_syntax_error({"ensures": [clause]}) or "")
+
+
 REFUSED = [
     "when in0 is Urgent: out.priority == 1",
     "when out.kind is V: text == 'a'",
@@ -306,7 +449,8 @@ def test_a_precondition_and_a_selector_take_neither(clause):
 
 @pytest.mark.parametrize(
     "clause", ["note == 'when out is V: x'", "note == 'each it in in0'", "when == 'a: b'",
-               "each in ['a: b']", "note != 'a == it.b'", "item == 1", "iter.it == 1"]
+               "each in ['a: b']", "note != 'a == it.b'", "item == 1", "iter.it == 1", "note in ['x == it.a']",
+               "note == 'x' == it.a'"]
 )  # fmt: skip
 def test_the_new_words_are_still_plain_text_and_plain_fields(clause):
     p = contracts.parse(clause)

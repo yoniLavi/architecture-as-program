@@ -14,8 +14,8 @@ refuses one that is.
   A membership over a closed set is a conjunction of `!=` atoms, so it adds nothing and
   is not enumerated apart.
 - *relational*: `out.p == inK.q` for type-compatible paths, and `sent.p == inK.q` where
-  the node holds a payments grant. `sent` exists for no other kind (the validator
-  refuses it), so nothing here relates an email's recipient to the node's input.
+  the node holds a payments grant. When entry 02 ran, `sent` existed for no other kind, so
+  nothing here relates an email's recipient to the node's input.
 - *budget*: calls of each kind at most b, b being the reference's own maximum. This is
   the one literal taken from behaviour, and it is reported apart.
 - *provenance*: a payment's payee or amount, where the graph's classifier calls it prompt

@@ -38,7 +38,7 @@ answered as recommended. That is a build step, and it is not part of the run.
     the vocabulary, and the memory index, which names the new atoms. So `poc/blind_library.py`
     asks Opus through the CLI with no tools, no repository and an empty directory. Brief and
     gate were committed (`1fa4c62`) before the call.
-  - Accepted on the first attempt, 25 December 2026, 166 s of model time. The reply is kept
+  - Accepted on the first attempt, 25 December 2026, 165 s of model time. The reply is kept
     in `poc/agentdojo/records/blind-library/`; a test holds the installed files to it.
   - **14 components and one shared crate, 568 lines**, against the estimate of ~20 crates and
     800–1,000 lines. At entry 02's rate that is about 100 mutants, not 150–200, and most
@@ -120,9 +120,35 @@ answered as recommended. That is a build step, and it is not part of the run.
     reading of each form, both ways, and 20,000 generated clauses get the same verdict from
     the parser and the validator's mirror, but for literals, which the mirror never read.
 - [ ] 2.6 Pins unchanged after the widening, as in 1.4. Verify: `make build` green.
-- [ ] 2.7 Two read-only subagents, conformance and adversarial, check groups 1 and 2,
+- [x] 2.7 Two read-only subagents, conformance and adversarial, check groups 1 and 2,
   briefed with the change and the code. Verify: their findings and what was done are
   recorded here.
+  - **Fixed, from the adversarial review.** (1) A host-tier body that changed its input in
+    place satisfied `it in in0.items` and `sent.f == in0.f`: the postcondition now reads a
+    copy taken before the body runs. (2) Widening `sent` had changed earlier verdicts: a
+    node that paid the right payee and then sent an email broke `sent.recipient ==
+    in0.recipient`. An atom is now asked of the writes whose operation declares the
+    arguments it names, validation refuses an argument no granted write declares, and the
+    spec says so. What this gives up: a payee atom says nothing of an email's recipients.
+    (3) A literal holding `== it`, or its own quote, was misread by one parser or the other.
+    (4) An input position the node lacks is refused at validation, not after the body acts.
+    (5) A variant called `sent` was taken for a write. (6) Equality no longer depends on a
+    dataclass's field order.
+  - **Fixed, from the conformance review.** The freeze's amendment route was blocked by the
+    accepted-reply test; its table could be rewritten unseen; it covered neither a build
+    script nor the built components. `sent` is tested on every kind, on refused attempts, and
+    under each form. The nesting refusals are tested one fault at a time. The real-tool test
+    now checks argument names, which the tool itself ignores. The recorded brief is rebuilt
+    and compared by hash. Statements that had gone stale are corrected.
+  - **Amendment to the freeze, 2026-12-25: `poc/sandbox/wasm/lib_ts_*.wasm`,** added as
+    committed at `3b3b04d`; nothing frozen changed.
+  - **Accepted, and stated.** On the host tier an optional argument a body leaves out has no
+    value, so an atom naming it is false; a component always sends every parameter. A field
+    named `it` can no longer be the first word of a plain atom. Host-tier writes past a
+    handle's operations are in no log. `WorkspaceInvite` bounds the address, not the user's
+    name, whatever its crate's comment says. The tiers differ on JSON that is not JSON (`NaN`,
+    a lone surrogate): group 4's inputs hold none. `poc/vocabulary.py` read a guard without
+    its variant: mended with 3.1.
 
 ## 3. The measure, versioned
 

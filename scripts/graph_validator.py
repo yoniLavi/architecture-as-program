@@ -163,15 +163,34 @@ def _has_budget(t: Type) -> bool:
     return False
 
 
-def _states_sent(node: dict) -> bool:
-    """Whether a node's `ensures` names `sent`: in the relational atom, bare or guarded, or
-    as the list an `each` ranges over."""
+def _sent_fields(node: dict) -> list[str]:
+    """Every field of `sent` a node's `ensures` names ("" for `sent` itself): in the
+    relational atom, bare or guarded, or as the list an `each` ranges over."""
     ensures = node.get("ensures")
     if not isinstance(ensures, list):
-        return False
-    return any(
-        isinstance(c, str) and _CONTRACT_SENT.search(_CONTRACT_QUOTED.sub("''", c)) for c in ensures
-    )
+        return []
+    found: list[str] = []
+    for c in ensures:
+        if isinstance(c, str):
+            text = _CONTRACT_QUOTED.sub("''", c.strip())
+            if m := _CONTRACT_WHEN.match(text):
+                text = m.group(2)  # a variant may be called `sent`
+            found += [m.group(1) or "" for m in _CONTRACT_SENT.finditer(text)]
+    return found
+
+
+def _input_positions(node: dict) -> list[int]:
+    """Every position `inN` a relational, guarded or element contract reads."""
+    found: list[int] = []
+    for key in ("requires", "ensures"):
+        clauses = node.get(key)
+        for c in clauses if isinstance(clauses, list) else ():
+            text = _CONTRACT_QUOTED.sub("''", c.strip()) if isinstance(c, str) else ""
+            if m := _CONTRACT_WHEN.match(text):
+                text = m.group(2)
+            if _CONTRACT_REL.match(text) or _CONTRACT_EACH.match(text):
+                found += [int(i) for i in re.findall(r"(?<![\w.])in(\d+)(?![\w])", text)]
+    return found
 
 
 def _budget_shape_error(budget: object) -> str | None:
@@ -244,10 +263,26 @@ def _validate_semantic(graph: dict, path: Path, errors: list[str]) -> dict[str, 
                 f"a kind that takes it ({_BUDGET_KINDS_TEXT})"
             )
             continue
-        if _states_sent(n) and not any(write_operations(t) for t in n["inputs"]):
+        sent, writes = _sent_fields(n), [write_operations(t) for t in n["inputs"]]
+        if sent and not any(writes):
             errors.append(
                 f"{path.name}: node {nname!r} states `sent` in its ensures but holds no "
                 f"grant that writes, so the atom would hold of no write"
+            )
+            continue
+        declared = {f for ops in writes for fields in ops.values() for f in fields}
+        if unknown := sorted({f for f in sent if f} - declared):
+            errors.append(
+                f"{path.name}: node {nname!r} states `sent.{unknown[0]}` in its ensures, and no "
+                f"write its grants declare has that argument, so the atom would hold of no write"
+            )
+            continue
+        n_data = sum(t not in graph["capabilities"] for t in n["inputs"])
+        beyond = sorted({i for i in _input_positions(n) if i >= n_data})
+        if beyond:
+            errors.append(
+                f"{path.name}: node {nname!r} has a contract that names in{beyond[0]}, but the "
+                f"node has {n_data} data input(s)"
             )
             continue
         budget_error = _budget_shape_error(n.get("budget"))
@@ -1213,7 +1248,7 @@ def _validate_cross_graph(
             expected = target["parameters"]
             target_caps = set(target["capabilities"])
 
-            if _states_sent(n):
+            if _sent_fields(n):
                 errors.append(
                     f"{path.name}: sub-graph node {ref!r} states `sent` in its ensures; its "
                     f"writes are its child's, so the atom would hold of none"
@@ -1327,8 +1362,8 @@ _CONTRACT_IT_RELATED = re.compile(
     rf"|{_CONTRACT_OTHER}\s*==\s*{_CONTRACT_IT})$"
 )
 _CONTRACT_STRAY_IT = re.compile(r"^(?:len\(\s*|present\(\s*)?it(?:\.|\s|\)|$)|==\s*it(?:\.|\s*$)")
-_CONTRACT_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
-_CONTRACT_SENT = re.compile(r"(?<![\w.])sent\b")
+_CONTRACT_QUOTED = re.compile(r"'.*'|\".*\"", re.DOTALL)  # greedy: it may hold its own quote
+_CONTRACT_SENT = re.compile(r"(?<![\w.])sent\b(?:\.([A-Za-z][A-Za-z0-9_]*))?")
 
 
 def _contract_atom_error(text: str) -> str | None:

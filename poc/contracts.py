@@ -40,9 +40,10 @@ A guard may hold an `each`. Nothing else nests: no guard in a guard or in an `ea
 `each` in an `each`. No relation between two lists' lengths, or between an element and its
 neighbours, is sayable.
 
-What that costs: whether one contract implies another was a table lookup over the plain
-atoms (though the relational atom's is deferred, weave D18). Under a guard or an `each` it
-is no longer a lookup, and **nothing here or in the validator checks it**. These forms are
+What that costs: whether one node's guarantee implies the next node's requirement could be
+a table lookup over the plain atoms (a spike built one; the relational atom's was deferred,
+weave D18). Under a guard or an `each` it could not. **Nothing here or in the validator
+checks implication, for any form.** These forms are
 evaluated at run time, on the node that states them, and carry no guarantee across an edge.
 """
 
@@ -168,6 +169,9 @@ _OTHER_SIDE = rf"(?:out(?:\.[A-Za-z][A-Za-z0-9_]*)*|{_IN_SIDE})"
 _RE_IT_REL = re.compile(rf"^(?:({_IT})\s*==\s*({_OTHER_SIDE})|({_OTHER_SIDE})\s*==\s*({_IT}))$")
 _RE_STRAY_IT = re.compile(r"^(?:len\(\s*|present\(\s*)?it(?:\.|\s|\)|$)|==\s*it(?:\.|\s*$)")
 
+# A quoted literal, blanked before a word is looked for: it may hold any word.
+_RE_QUOTED = re.compile(r"'.*'|\".*\"", re.DOTALL)  # greedy: a literal may hold its own quote
+
 _MISSING = object()
 
 
@@ -249,7 +253,7 @@ def parse(source: str) -> Predicate:
 
     if _RE_PREFIX.match(text):
         return _parse_guard(text) if text.startswith("when") else _parse_each(text)
-    if _RE_STRAY_IT.search(text) and not _quoted_tail(text):
+    if _RE_STRAY_IT.search(_RE_QUOTED.sub("''", text)):
         raise ContractError(f"{source!r}: `it` names an element only inside `each <list>: …`")
 
     return _parse_plain(text)
@@ -310,7 +314,7 @@ def _parse_plain(text: str) -> Predicate:
                 return _equal(_resolve(sides, left), _resolve(sides, right))
             # `sent` ranges over every write the body attempted: the atom holds of each
             # one, and so of none.
-            for call in getattr(sides, "sent", None) or ():
+            for call in _writes_naming(sides, left, right):
                 each = SimpleNamespace(**{**vars(sides), "sent": call})
                 if not _equal(_resolve(each, left), _resolve(each, right)):
                     return False
@@ -341,10 +345,26 @@ def _parse_plain(text: str) -> Predicate:
     )
 
 
-def _quoted_tail(text: str) -> bool:
-    """Whether `text` compares with a quoted literal, which may hold any word."""
-    m = _RE_CMP.match(text)
-    return m is not None and m.group(3).strip()[:1] in ("'", '"') and not _RE_STRAY_IT.match(text)
+class Write(dict):
+    """One attempted write: its named arguments, and the names its operation declares."""
+
+    def __init__(self, args: dict, declares: tuple[str, ...]) -> None:
+        super().__init__(args)
+        self.declares = declares
+
+
+def _writes_naming(sides: object, *paths: str) -> list:
+    """The writes whose operation declares every `sent` field the atom names. An email has
+    no `recipient`, so a payee equality is not asked of it; a payment that names no
+    recipient has the field and lacks the value, so there the equality is false. The
+    validator refuses a field that no granted write declares, which would be asked of
+    nothing."""
+    fields = [p.split(".")[1] for p in paths if p.startswith("sent.")]
+    return [
+        w
+        for w in getattr(sides, "sent", None) or ()
+        if not isinstance(w, Write) or all(f in w.declares for f in fields)
+    ]
 
 
 def _parse_guard(text: str) -> Predicate:
@@ -417,7 +437,7 @@ def _parse_each(text: str) -> Predicate:
     def check_each(sides: object) -> bool:
         if listed.split(".")[0] == "sent":
             scopes = [SimpleNamespace(**{**vars(sides), "sent": call})
-                      for call in getattr(sides, "sent", None) or ()]  # fmt: skip
+                      for call in _writes_naming(sides, listed)]  # fmt: skip
         else:
             scopes = [sides]  # type: ignore[list-item]
         for scope in scopes:
@@ -457,7 +477,8 @@ def _normal(v: object) -> object:
     if isinstance(v, list | tuple):
         return ("seq", tuple(_normal(x) for x in v))
     if dataclasses.is_dataclass(v) and not isinstance(v, type):
-        return ("map", tuple((f.name, _normal(getattr(v, f.name))) for f in dataclasses.fields(v)))
+        pairs = ((f.name, _normal(getattr(v, f.name))) for f in dataclasses.fields(v))
+        return ("map", tuple(sorted(pairs, key=lambda p: p[0])))  # as a dict's keys are
     return v
 
 
@@ -525,13 +546,14 @@ def check(predicates: tuple[Predicate, ...], value: object, *, node: str, kind: 
 # ── The generative mode: a contract, used a second time ─────────────────────
 #
 # A precondition in this vocabulary is not only checkable, it is *enumerable*:
-# each of the four forms says where its own boundary is. `len(q) <= 512` names
+# each of the four plain forms says where its own boundary is. `len(q) <= 512` names
 # 511, 512 and 513; `intent in [a, b]` names a, b and something that is neither;
 # `n > 0` names -1, 0 and 1. So the inputs worth trying can be read off the
 # predicate instead of guessed at, which is the payoff the closed vocabulary was
 # kept closed for (see the module docstring: the reason borrowed from
-# `icontract-hypothesis`). A contract language with quantifiers or arithmetic
-# would need a solver to do this; this one needs a page of code and `random`.
+# `icontract-hypothesis`). A contract language with arithmetic or open quantifiers
+# would need a solver to do this; this one needs a page of code and `random`. (The guard
+# and the `each` read an output, so they generate no input and are refused here.)
 #
 # The generator is deliberately stdlib-only and seeded, like everything in the
 # checker: a run reproduces exactly, and the pre-commit path gains no dependency.
