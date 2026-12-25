@@ -282,10 +282,46 @@ def _reader_views() -> list[View]:
     return out
 
 
+def _blind_library_views() -> list[View]:
+    """The author of the travel and Slack references (second-coverage-run 1.1), whose code
+    the experiment seeds with defects. What it must not be shown is not an answer but a
+    purpose: the statement vocabulary, how defects are classified, the experiment and this
+    change's design. The change's folder is found by name, since archiving moves it."""
+    from . import blind_library
+
+    changes = REPO / "openspec" / "changes"
+    # `**` because an archived change sits one level down, under a dated name
+    ours = sorted(p for p in changes.glob("**/*second-coverage-run/**/*.md"))
+    weave = changes / "archive" / "2026-12-24-weave-specified-system"
+    code = ("contracts", "vocabulary", "observe", "seeder", "belief", "experiment", "sets")
+
+    def answers() -> dict[str, str]:
+        out = {str(p.relative_to(changes)): p.read_text() for p in ours}
+        for name in ("experiment.md", "registration-draft.md", "design.md"):
+            out[f"weave {name}"] = (weave / name).read_text()
+        out |= {f"poc/{n}.py": (REPO / "poc" / f"{n}.py").read_text() for n in code}
+        out["notebook entry 02"] = (REPO / "notebook" / "02-weave" / "entry.typ").read_text()
+        return out
+
+    return [
+        View(
+            "blind-library:travel-slack",
+            lambda: f"{blind_library.SYSTEM}\n{blind_library.prompt()}",
+            answers,
+        )
+    ]
+
+
 def views() -> list[View]:
     """Every registered agent view. A new agent's prompt builder is added here, and
     `BUILDERS` below names it."""
-    return [*_developer_views(), *_architect_views(), *_generation_views(), *_reader_views()]
+    return [
+        *_developer_views(),
+        *_architect_views(),
+        *_generation_views(),
+        *_reader_views(),
+        *_blind_library_views(),
+    ]
 
 
 # Every function in `poc/` that builds text an agent is shown, and the view that holds
@@ -321,6 +357,8 @@ BUILDERS: dict[str, str] = {
         "exempt: a built task (held by its view) plus the model's attempt and its failure"
     ),
     "poc/reader.py:prompt": "view reader:",
+    "poc/blind_library.py:brief": "view blind-library:",
+    "poc/blind_library.py:prompt": "view blind-library:",
     "poc/developer_agent.py:prompt": "view developer:",
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
