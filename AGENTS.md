@@ -168,9 +168,9 @@ Archived 24 December 2026; what was planned and not built is in `openspec/change
 - **The proof gate runs at nice 19 without macOS's background band** (the author): the band made one check take 9m33s against 1m27s.
 - `make dist/weave.json`'s rule renders the entry's data from committed records (`poc/experiment_render.py`), as part of `make build`. The entry is closed, so its data may not move without a dated addendum.
 
-### The second coverage run (`openspec/changes/second-coverage-run`)
+### The second coverage run (`openspec/changes/archive/2026-12-26-second-coverage-run`)
 
-Entry 02's question asked again, on AgentDojo's travel and Slack tools, with a wider vocabulary; recorded in notebook entry 03 (`notebook/03-coverage/`). No model is called.
+Entry 02's question asked again, on AgentDojo's travel and Slack tools, with a wider vocabulary; closed in notebook entry 03 (`notebook/03-coverage/`) and archived 26 December 2026. No model is called.
 
 - **Quote the corrected figures, with the tool's alone beside them.** Something can be said of 23 of 35 silent defects under the widened vocabulary (V1) and 2 of 35 under entry 02's (V0); of the mutation tool's own, 5 of 9 and 2 of 9. As registered it was 23 of 37: two mutants that only fail were counted as silent, found in review (`poc/coverage_corrected.py`). Most of the rise is `sent.f == in0.f` on argument mutants **we** wrote (`poc/arguments.py`), and no silent defect is caught today, because these graphs state no contract. In *every* case a defect shows, it is 1 of 35 under both versions.
 - **The contrast between passed values and free text did not survive V1**: a copied message is stated by the same form as a copied payee. Say nothing of prose a body composes.

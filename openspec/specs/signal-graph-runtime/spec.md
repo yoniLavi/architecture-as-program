@@ -648,9 +648,9 @@ principal outside the scope bound at entry unless it passed through a node decla
 ### Requirement: Nodes may carry checkable pre- and postconditions
 A node SHALL be able to declare preconditions over its inputs and postconditions over its outputs,
 expressed as conjunctions of predicates over field paths of its already-declared types. The predicate
-vocabulary SHALL be closed — comparisons, membership in a declared variant set, and field presence — with no
-quantification, recursion, or embedded code, so that a contract remains checkable without a solver and
-without a new dependency.
+vocabulary SHALL be closed: comparisons, membership, presence, and the bounded forms of
+`contract-composition`. It SHALL hold no open quantification, recursion, or embedded code, so that a
+contract stays checkable without a solver or a new dependency.
 
 #### Scenario: A precondition violation blames upstream
 - **WHEN** a node receives an input violating its declared precondition

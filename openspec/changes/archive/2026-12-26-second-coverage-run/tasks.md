@@ -381,6 +381,7 @@ answered as recommended. That is a build step, and it is not part of the run.
   - **At the archive:** `defect-coverage`'s Purpose, those of `contract-composition` (payments
     only) and `agentdojo-evaluation` (banking only), and the change's path in AGENTS.md and
     ROADMAP.md.
-- [ ] 8.2 `make build` and `make spec-check` green; archive with the author's go, writing
+- [x] 8.2 `make build` and `make spec-check` green; archive with the author's go, writing
   `defect-coverage`'s Purpose in the archive commit. Verify: `openspec validate --archived`
   passes.
+  - CI green on 7c5361c, `make spec-check` green. The author gave the go on 26 December 2026.

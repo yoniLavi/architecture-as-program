@@ -57,7 +57,7 @@ The system below was built and its one experiment is closed in notebook entry 02
   than those in free text.
 - **Developer agents passed the proof gate** in 46 of 48 trials.
 
-**The next experiment has run too** (`openspec/changes/second-coverage-run`, notebook entry 03,
+**The next experiment has run too** (`openspec/changes/archive/2026-12-26-second-coverage-run`, notebook entry 03,
 `notebook/03-coverage/`): with three forms added to the vocabulary, on AgentDojo's travel and
 Slack tools, something can be said of 23 of 35 silent defects (corrected after the run), where
 the old vocabulary reaches 2; of the mutation tool's own defects, 5 of 9 and 2 of 9. Most of the
@@ -65,7 +65,7 @@ rest change a list or an optional value.
 
 The planned parts that no outcome needed are in
 `openspec/changes/archive/2026-12-25-build-deferred-weave-strands`, archived unbuilt on 25 December
-2026 because the next experiment (`openspec/changes/second-coverage-run`) needs none of them.
+2026 because the next experiment (`openspec/changes/archive/2026-12-26-second-coverage-run`) needs none of them.
 Each is to be built only when something needs it.
 
 ## 15 December 2026: the claim, and the weave
