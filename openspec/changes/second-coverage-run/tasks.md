@@ -85,9 +85,9 @@ answered as recommended. That is a build step, and it is not part of the run.
 - [ ] 3.5 The hold-out: a registered seed splits each node's cases; the strongest statable
   specification is fitted on one half and checked on the other. Verify: the spec's
   scenario, on a fixture built to fail hold-out.
-- [ ] 3.6 Fixtures for every outcome's other direction (design D4): writers that pass
-  values through untouched, free-text-only writers, defects in one branch of a sum, and a
-  planted trusted-base fault. Verify: each gives the direction D4 names, with no model.
+- [ ] 3.6 Fixtures for every outcome's other direction (design D4): writers that
+  transform what they send (D4, corrected), writers that copy it, free-text-only
+  writers, defects in one branch of a sum, and a planted trusted-base fault. Verify: each gives the direction D4 names, with no model.
 
 ## 4. Observation for travel and Slack
 

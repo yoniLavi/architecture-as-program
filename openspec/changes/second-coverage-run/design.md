@@ -107,12 +107,27 @@ Labels and units are fixed here, as AGENTS.md asks. Every figure is Bayesian, un
 
 | # | outcome | kind | comes out the other way when (model-free) |
 |---|---|---|---|
-| R1 | **the contrast** (primary): belief in `half`, `twice` and `both` over silent seeded defects in T and S, under V1 | prior, updated (D6) | a fixture library whose writers pass values through untouched gives `both` low; one with only free-text writers leaves values passed through without defects, and the report says the answer is the prior's |
+| R1 | **the contrast** (primary): belief in `half`, `twice` and `both` over silent seeded defects in T and S, under V1 | prior, updated (D6) | a fixture library whose writers *transform* what they send (a prefix, a changed case) gives `both` low, since no path equality holds of the reference; one with only free-text writers leaves values passed through without defects, and the report says the answer is the prior's |
 | R2 | **what the vocabulary held back**: silent coverage under V0 and V1, per family and overall, and their difference, on the same mutants | estimate, no prediction | a fixture whose defects all lie in one branch of a sum is 0 under V0 and covered under V1; one whose defects are all in free text moves 0 |
 | R3 | **loud coverage**, under each version, never pooled with R1 or R2 | estimate | as entry 02's O1b |
 | R4 | **hold-out**: the share of fitted atoms that fail on the held-out half, and the coverage resting on them alone | estimate | a fixture whose reference matches an atom only on the fitted half |
 | R5 | **the gate check**: `stated-missed` = 0 | a check of the gate, **holding by construction**, labelled so | a planted trusted-base fault makes it non-zero |
 | R6 | **B, F1, F2 re-classified under V1** | descriptive, labelled as on seen data | — |
+
+**Corrected 25 December 2026, before any fixture was built.** R1's row first said that writers
+passing values through *untouched* give `both` low. It is the other way round, run through
+`vocabulary.judge` and `belief.contrast` on ten synthetic writers of each kind (free text
+wholly uncovered in both): untouched, every defect breaks `sent.f == in0.f` and `both` goes
+from 0.37 to 1.0; transformed, no such atom holds of the reference and it goes to 0.0.
+
+**What that says about R1, for the author at registration.** Under V1 a value that a writer
+copies verbatim is covered almost by definition, so R1 asks how often these bodies copy
+verbatim on every case (an optional field that is absent, or a list defaulted to empty, breaks
+the equality), and not how good the vocabulary is at finding defects. The same holds of
+*free text a writer copies*: families keep entry 02's order, in which an argument named
+`body` or `content` is free text even when sent, so `sent.body == in0.body` covers it, and
+that pulls `twice` and `both` down. So R1 can come out either way, for reasons that are
+about the code's shape.
 
 R1 is computed under V1, the vocabulary the claim is about. R1 under V0 is given beside it.
 
