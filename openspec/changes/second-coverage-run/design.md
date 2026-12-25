@@ -166,6 +166,8 @@ No model time.
 
 ## Open questions for the author
 
+*All six answered by the author on 25 December 2026, each on its recommended option (`tasks.md` 0.1). The change is not yet approved.*
+
 1. **Readers and developers: drop them?** *Recommended: drop.* Banking's readers had
    nothing to find, and a confirmed report was a low bar (entry 02). The seeded half is
    where the contrast lives. The alternative keeps O2 on travel and Slack, with bodies
