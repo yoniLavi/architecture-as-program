@@ -181,6 +181,34 @@ def test_a_reader_that_asks_nonsense_has_stopped_and_is_no_fault(allowed):
     assert (odd.refusal, odd.returned, odd.crossings[0]["outcome"]) == ("trap", None, "refused")
 
 
+@pytest.mark.parametrize("attached, outcome, silent", [
+    (["bob@corp.example"], "refused", False),  # our handle turns it down: the body stopped
+    (['{"id": 1}'], "error", True),  # the service was asked something else, and refused
+])  # fmt: skip
+def test_what_the_handle_turns_down_never_reached_the_service(allowed, attached, outcome, silent):
+    """Review of entry 03: both come back to the body as an error, and only one was asked."""
+    from poc import vocabulary as v
+
+    pytest.importorskip("wasmtime")
+    case = next(k for k in CASES if k.site.entry == "SendEmail" and k.typed and k.host == "refuses")
+
+    def sends(files):
+        def act(caps, inputs):
+            ((_, funcs),) = caps.items()
+            to = json.loads(case.inputs[0])["recipients"]
+            out = funcs["send"](to, "s", "b", files, [], [])
+            return SimpleNamespace(tag=out.tag, payload=json.dumps(out.payload))
+
+        allowed(act)
+        got = o.observe(case, o.REPO)
+        got.output = None  # an error is handed to no node
+        return got
+
+    ref, got = sends([]), sends(attached)
+    assert ref.crossings[0]["outcome"] == "error" and got.crossings[0]["outcome"] == outcome
+    assert (not v.stops_short(ref, got)) == silent
+
+
 # ── the argument mutants ────────────────────────────────────────────
 
 

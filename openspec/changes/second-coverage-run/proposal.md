@@ -92,7 +92,7 @@ the vocabulary's fault.
 ## Impact
 
 - `poc/contracts.py`, `scripts/graph_validator.py` (the syntax mirror), `poc/vocabulary.py`
-  (versioned enumerator), `poc/architect/fieldwriters.py`, `poc/observe.py` (travel and Slack inputs and
+  (versioned enumerator), `scripts/type_parser.py` (which operations write), `poc/observe.py` (travel and Slack inputs and
   hosts), `poc/seeder.py`, `poc/experiment.py`, `poc/belief.py` (reused, unchanged if
   possible).
 - New crates under `poc/sandbox/rust/` (travel and Slack library nodes and a shared crate),

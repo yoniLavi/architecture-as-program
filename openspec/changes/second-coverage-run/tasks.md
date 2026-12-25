@@ -161,8 +161,9 @@ answered as recommended. That is a build step, and it is not part of the run.
     corrected record (25 December 2026, 52 s). The builds are not committed, so the suite
     holds the weaker half: every banking node's candidates and strongest specification,
     from the committed components, are the committed ones.
-- [ ] 3.2 The property test of monotonicity. Verify: over P's mutants and every fixture, no
+- [x] 3.2 The property test of monotonicity. Verify: over P's mutants and every fixture, no
   mutant is covered under V0 and not under V1. A planted V1 that drops a V0 form fails it.
+  - `tests/test_widened_run.py`, planted regressions included. Ticked late, at 7.2.
 - [x] 3.3 Split the families: values passed through become sent arguments only, and what a
   service answered is a family of its own. Verify: a fixture mutant that differs only in a
   service's answer falls in that family, and entry 02's registered definition is still
@@ -312,13 +313,22 @@ answered as recommended. That is a build step, and it is not part of the run.
 
 ## 6. The run
 
-- [ ] 6.1 Seed and observe T and S, with progress output (done/total, elapsed) to a log.
+- [x] 6.1 Seed and observe T and S, with progress output (done/total, elapsed) to a log.
   Verify: the estimate is checked against the log within the first tenth of the mutants and
   restated if off.
-- [ ] 6.2 Commit the size-check record. Verify: committed before 6.3 starts (git history).
-- [ ] 6.3 Classify under V0 and V1, with hold-out, and compute the beliefs. Also reclassify
+  - 25 December 2026, 44 minutes: seeding 38 (23 estimated), observing 5. 77 of 105 built, 28
+    refused at the gate. **The estimate was not restated within the first tenth**: it was
+    found wrong only as the run went on.
+- [x] 6.2 Commit the size-check record. Verify: committed before 6.3 starts (git history).
+  - 0bac7d9, before any set was classified. 10 functions with a silent defect in values sent
+    and 7 in free text; of the tool's alone, 4 and 2. Below the 8 wanted, so the count goes
+    beside the power table, as agreed.
+- [x] 6.3 Classify under V0 and V1, with hold-out, and compute the beliefs. Also reclassify
   B, F1 and F2 under V1, labelled as on seen data. Verify: records carry their own digest
   and the registration's.
+  - Classified in 42 minutes and reported in 10, under registration b281bd5. **R2 as registered:
+    23 of 37 silent defects under V1, 2 of 37 under V0; the tool's alone 5 of 9 and 2 of 9.**
+    B under V0 gives entry 02's corrected 8 of 30 again.
 
 ## 7. Notebook entry 03
 
@@ -328,6 +338,25 @@ answered as recommended. That is a build step, and it is not part of the run.
   the registration.
 - [ ] 7.2 Two read-only subagents review the entry before it closes. Verify: findings dealt
   with, then the entry is closed.
+  - **A fault of the harness, found by the adversarial review (H1).** `EmailSendHandle` turns
+    down an attachment that is no JSON before the service is asked, and tells the body of it as
+    an error, and `poc/observe.py` recorded that as having reached the service. Two mutants that
+    only fail (34ef62e0a8c0, 9d4fbc7d9773) were counted as silent. Every silent mutant of TS, PA
+    and P was run again: these two and no others (PA's share with no file id does reach its
+    office, which refuses). The author's choice, 25 December 2026: **report the registered figures
+    and corrected ones, and trust the corrected**, as for entry 02. Mended, with a test; the
+    correction is `poc/coverage_corrected.py` and `poc/coverage-corrected/`: 23 of 35 silent
+    and 24 of 40 loud, where 23 of 37 and 22 of 38 were registered. Nothing else moves.
+  - **Fixed in the entry:** the power table; the tool's alone for families, R1 and the strict
+    count; both priors for every claim, and an asterisk where the answer is the prior's (it was,
+    for `twice` under V0, and was not said); R5 and R6 in full; the strict count labelled as no
+    registered outcome, near zero by design, and the same under V0; why an optional value is not
+    covered (our equality, not the body); the left-over groups named; banking added as
+    registered; the pilots' disagreement; the freeze against V1's forms; the pattern the library
+    was written to; pass and fail wording; what holds by construction beside its result; limits
+    that were registered and missing; entry 02's 0.85.
+  - **Kept:** V1's classes can be made again only after seeding again (the builds are not
+    committed); the entry's Records says so.
 
 ## 8. Close
 

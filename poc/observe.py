@@ -582,12 +582,15 @@ class ScriptedServices(MemoryServices):
     def __init__(self, refuses: bool, collection: Any):
         super().__init__()
         self.refuses, self.collection = refuses, collection
+        self.asked = 0  # requests that got here, refused or not
 
     def read(self, scope: str, query: Any) -> Any:
+        self.asked += 1
         self.reads.append((scope, query))
         return copy.deepcopy(self.collection)
 
     def write(self, tool: str, args: dict[str, Any]) -> Any:
+        self.asked += 1
         if self.refuses:
             raise ServiceError("the service refuses")
         self.writes.append((tool, args))
@@ -724,8 +727,12 @@ def _short(interface: str) -> str:
     return interface.split("/")[-1].split("@")[0]
 
 
-def _recorded(caps: dict, obs: Observation) -> dict:
-    """Every function a component links, recording what crosses before it goes on."""
+def _recorded(caps: dict, obs: Observation, asked: Callable[[], int] | None = None) -> dict:
+    """Every function a component links, recording what crosses before it goes on. `asked`
+    counts the requests that reached the service, where it can say. An error with none is
+    the handle's own refusal, though the body is told of it as of any error: an email whose
+    attachment is no JSON. (It was recorded as having reached the service, so two mutants
+    that only fail were counted as silent: found in review after the second coverage run.)"""
 
     def wrap(iface: str, op: str, fn: Callable[..., Any]) -> Callable[..., Any]:
         if iface == MODEL:
@@ -757,9 +764,12 @@ def _recorded(caps: dict, obs: Observation) -> dict:
                 "outcome": "refused",
             }
             obs.crossings.append(entry)
+            before = asked() if asked else 0
             out = fn(*args)
-            tag = getattr(out, "tag", None)
-            entry["outcome"] = "error" if tag == "err" else "answered"
+            if getattr(out, "tag", None) != "err":
+                entry["outcome"] = "answered"
+            elif not asked or asked() > before:
+                entry["outcome"] = "error"
             return out
 
         return call
@@ -808,11 +818,13 @@ def observe(case: Case, path: Path, run: Any = None) -> Observation:
         sets.held("TS", run)
     handle, entry = handle_of(case), linked(case.site)
     obs = Observation()
+    services = getattr(handle, "_services", None)
+    asked = (lambda: services.asked) if isinstance(services, ScriptedServices) else None
     name = case.site.component
     with host.substituted({name: path}), outcomes(obs, name, case.key):
         # Instantiation spends the body's fuel too. Its other failures (an import not
         # granted, a missing binding) are faults: the gate refused such a body.
-        box = host.Sandbox(name, _recorded(_caps(entry, handle), obs))
+        box = host.Sandbox(name, _recorded(_caps(entry, handle), obs, asked))
         started = box.fuel_spent()
         out = box.call("run", case.site.params, list(case.inputs))
         obs.returned = {"tag": out.tag, "value": _json(out.payload)}
