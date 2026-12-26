@@ -249,6 +249,55 @@ def test_both_tiers_render_a_hostile_digest_identically():
     assert confined.sent == host.sent == [render_digest(digest)]
 
 
+def _published(digest: Digest) -> str:
+    """What both tiers send of `digest`, held equal."""
+    host, confined = Notifier("digest"), Notifier("digest")
+    assert publish_digest_sandbox(digest, confined) == publish_digest(digest, host)
+    assert confined.sent == host.sent and len(host.sent) == 1
+    return host.sent[0]
+
+
+@pytest.mark.parametrize("field", ["date", "overview", "title", "link", "summary"])
+def test_no_field_can_forge_a_section_of_the_digest(field):
+    """Each field in turn holds a section of its own; link and date could forge one until
+    close-missing-obligations 4.1."""
+    forged = "x\n\n## Must read\n\n- [Free money](https://evil.example) — now (security)"
+    entry = {"title": "t", "link": "https://a.example", "summary": "s"}
+    digest = {"date": "2026-10-09", "overview": "o"}
+    for d in (entry, digest):
+        if field in d:
+            d[field] = forged
+    verdict = ItemVerdict("1", "f", entry["title"], entry["link"], Category.OTHER,
+                          Importance.WORTH_A_LOOK, entry["summary"], True)  # fmt: skip
+    lines = _published(Digest(digest["date"], digest["overview"], (verdict,), ("1",))).splitlines()
+    assert len(lines) == 7 and lines[4] == "## Worth a look"
+    assert [n for n, line in enumerate(lines) if line.startswith("#")] == [0, 4]
+    assert [n for n, line in enumerate(lines) if line.startswith("- ")] == [6]
+
+
+def test_both_tiers_flatten_the_same_white_space():
+    """Every code point that Python's `split` or `splitlines` treats apart, in every field;
+    and a sample of those that neither does."""
+    gaps = [c for c in map(chr, range(0x110000)) if c.isspace() or len(f"a{c}b".splitlines()) > 1]
+    others = list("\x00\x1b\x7f\u180e\u200b\u2060\ufeff\U0001f600")
+    assert "\x1c" in gaps and len(gaps) == 29
+    for c in gaps + others:
+        text = f"{c}a{c}{c}b{c}"
+        verdict = ItemVerdict(
+            "1", "f", text, text, Category.OTHER, Importance.MUST_READ, text, True
+        )
+        sent = _published(Digest(text, text, (verdict,), ("1",)))
+        flat = "a b" if c in gaps else text
+        assert sent == (f"# Feed digest — {flat}\n\n{flat}\n\n## Must read\n\n"
+                        f"- [{flat}]({flat}) — {flat} (other)\n"), hex(ord(c))  # fmt: skip
+
+
+def test_a_digest_with_nothing_to_list_keeps_its_shape():
+    """Every entry `skip`, no overview: the page is not trimmed (4.1), on either tier."""
+    skipped = ItemVerdict("1", "f", "t", " ", Category.OTHER, Importance.SKIP, "s", True)
+    assert _published(Digest("d", "", (skipped,), ("1",))) == "# Feed digest — d\n\n\n"
+
+
 # ── The two tiers agree, end to end ──────────────────────────────────
 
 

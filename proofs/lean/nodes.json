@@ -592,6 +592,52 @@
         "in0": "items.val"
       },
       "supplement": []
+    },
+    "PublishDigest": {
+      "def": "publish_digest_spec",
+      "binders": "{H : Type} (inst : Notice H) (host : H) (composed : Digest)",
+      "hosts": {
+        "Notifier": {
+          "inst": "inst",
+          "scope": {
+            "form": "instance"
+          }
+        }
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h m, ∃ res, inst.notify h m = ok res)",
+          "prose": "the notifier's calls return"
+        },
+        {
+          "lean": "(Statements.page composed.date.val composed.overview.val composed.entries.val).length\n      ≤ Std.Usize.max",
+          "prose": "the page's length fits in a machine word (running out of memory is not modelled)"
+        }
+      ],
+      "run": "publish_digest (Statements.noticing inst) (host, []) composed",
+      "paths": {
+        "in0.date": "composed.date.val",
+        "out.date": "out.1.date.val",
+        "in0.considered": "composed.considered.val",
+        "out.considered": "out.1.considered.val",
+        "out.published": "out.1.published"
+      },
+      "supplement": [
+        {
+          "lean": "out.2.2 = (if composed.entries.val = [] then [] else\n        [Statements.page composed.date.val composed.overview.val composed.entries.val])",
+          "prose": "it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line and its square brackets made round; an entry of importance `skip` is not listed",
+          "sends": true
+        },
+        {
+          "lean": "(∀ text ∈ out.2.2, Statements.breaks text = 3 +\n        Statements.part_breaks (composed.entries.val.countP (Statements.listed true)) +\n        Statements.part_breaks (composed.entries.val.countP (Statements.listed false)))",
+          "prose": "no field adds a line: how many line breaks the text has depends only on how many entries each section lists",
+          "sends": true
+        },
+        {
+          "lean": "(out.1.published = true ↔ composed.entries.val ≠ [])",
+          "prose": "it reports `published` exactly when there were entries, which is when it notified (what the notifier answered is not read)"
+        }
+      ]
     }
   }
 }

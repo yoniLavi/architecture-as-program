@@ -22,4 +22,4 @@ def test_every_planted_mutation_comes_out_as_recorded():
     r = subprocess.run([sys.executable, "-I", str(ROOT / "proofs/mutations.py")],
                        capture_output=True, text=True, timeout=1800)  # fmt: skip
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "23 of 23 as expected" in r.stdout
+    assert "27 of 27 as expected" in r.stdout

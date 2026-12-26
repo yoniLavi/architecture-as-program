@@ -208,4 +208,92 @@ def ticket (question : List Std.U32) : List Nat :=
   [69, 83, 67, 45, 48 + n / 10000 % 10, 48 + n / 1000 % 10, 48 + n / 100 % 10,
    48 + n / 10 % 10, 48 + n % 10]
 
+/-! ### PublishDigest: the page it sends, written out -/
+
+/-- The notifier, wrapped: each message is logged whole, and then answered by `inst`. -/
+def noticing {H : Type} (inst : Notice H) : Notice (H × List (List Std.U32)) where
+  notify := fun st message => do
+    let (b, h') ← inst.notify st.1 message
+    ok (b, (h', st.2 ++ [message.val]))
+
+/-- White space, as Python's `split` has it. -/
+def is_gap (c : Nat) : Bool :=
+  (0x09 ≤ c && c ≤ 0x0D) || (0x1C ≤ c && c ≤ 0x20) || c == 0x85 || c == 0xA0 ||
+  c == 0x1680 || (0x2000 ≤ c && c ≤ 0x200A) || c == 0x2028 || c == 0x2029 ||
+  c == 0x202F || c == 0x205F || c == 0x3000
+
+/-- What ends a line, for any reader: Python's `splitlines` has the longest list. -/
+def is_break (c : Nat) : Bool :=
+  (0x0A ≤ c && c ≤ 0x0D) || (0x1C ≤ c && c ≤ 0x1E) || c == 0x85 || c == 0x2028 || c == 0x2029
+
+/-- Square brackets become round ones. -/
+def round (c : Std.U32) : Std.U32 :=
+  if c = 0x5B#u32 then 0x28#u32 else if c = 0x5D#u32 then 0x29#u32 else c
+
+/-- One code point more of a field: white space is held back, and becomes one space if
+anything stands before it and after it. -/
+def flat_step (s : List Std.U32 × Bool) (c : Std.U32) : List Std.U32 × Bool :=
+  if is_gap c.val then (s.1, s.2 || !s.1.isEmpty)
+  else (s.1 ++ (if s.2 then [0x20#u32] else []) ++ [round c], false)
+
+/-- A field on one line: its words with one space between them, brackets made round. -/
+def flat (text : List Std.U32) : List Std.U32 := (text.foldl flat_step ([], false)).1
+
+def category_name : Category → List Std.U32
+  | .Release => [0x72#u32, 0x65#u32, 0x6c#u32, 0x65#u32, 0x61#u32, 0x73#u32, 0x65#u32]
+  | .Security => [0x73#u32, 0x65#u32, 0x63#u32, 0x75#u32, 0x72#u32, 0x69#u32, 0x74#u32, 0x79#u32]
+  | .Research => [0x72#u32, 0x65#u32, 0x73#u32, 0x65#u32, 0x61#u32, 0x72#u32, 0x63#u32, 0x68#u32]
+  | .Tooling => [0x74#u32, 0x6f#u32, 0x6f#u32, 0x6c#u32, 0x69#u32, 0x6e#u32, 0x67#u32]
+  | .Discussion => [0x64#u32, 0x69#u32, 0x73#u32, 0x63#u32, 0x75#u32, 0x73#u32, 0x73#u32, 0x69#u32, 0x6f#u32, 0x6e#u32]
+  | .Other => [0x6f#u32, 0x74#u32, 0x68#u32, 0x65#u32, 0x72#u32]
+
+/-- "(untitled)", for a title with no words. -/
+def title (text : List Std.U32) : List Std.U32 :=
+  if flat text = [] then [0x28#u32, 0x75#u32, 0x6e#u32, 0x74#u32, 0x69#u32, 0x74#u32, 0x6c#u32, 0x65#u32,
+   0x64#u32, 0x29#u32]
+  else flat text
+
+/-- `- [title](link) — summary (category)`, or the title alone where there is no link. -/
+def entry (e : Verdict) : List Std.U32 :=
+  [0x2d#u32, 0x20#u32] ++
+  (if flat e.link.val = [] then title e.title.val
+   else [0x5b#u32] ++ title e.title.val ++ [0x5d#u32, 0x28#u32] ++ flat e.link.val ++ [0x29#u32]) ++
+  [0x20#u32, 0x2014#u32, 0x20#u32] ++ flat e.summary.val ++ [0x20#u32, 0x28#u32] ++
+  category_name e.category ++ [0x29#u32, 0xa#u32]
+
+/-- Whether an entry goes under "Must read" (`must`), or under "Worth a look". -/
+def listed (must : Bool) (e : Verdict) : Bool :=
+  match e.importance with
+  | .MustRead => must
+  | .WorthALook => !must
+  | .Skip => false
+
+/-- "## Must read" or "## Worth a look", a blank line before it and one after. -/
+def heading (must : Bool) : List Std.U32 :=
+  if must then
+  [0xa#u32, 0x23#u32, 0x23#u32, 0x20#u32, 0x4d#u32, 0x75#u32, 0x73#u32, 0x74#u32,
+   0x20#u32, 0x72#u32, 0x65#u32, 0x61#u32, 0x64#u32, 0xa#u32, 0xa#u32]
+  else
+  [0xa#u32, 0x23#u32, 0x23#u32, 0x20#u32, 0x57#u32, 0x6f#u32, 0x72#u32, 0x74#u32,
+   0x68#u32, 0x20#u32, 0x61#u32, 0x20#u32, 0x6c#u32, 0x6f#u32, 0x6f#u32, 0x6b#u32,
+   0xa#u32, 0xa#u32]
+
+/-- One section: its heading and its entries, or nothing if it has none. -/
+def part (must : Bool) (es : List Verdict) : List Std.U32 :=
+  if es.filter (listed must) = [] then []
+  else heading must ++ (es.filter (listed must)).flatMap entry
+
+/-- The page: "# Feed digest — " and the date, the overview, and the two sections. -/
+def page (date overview : List Std.U32) (es : List Verdict) : List Std.U32 :=
+  [0x23#u32, 0x20#u32, 0x46#u32, 0x65#u32, 0x65#u32, 0x64#u32, 0x20#u32, 0x64#u32,
+   0x69#u32, 0x67#u32, 0x65#u32, 0x73#u32, 0x74#u32, 0x20#u32, 0x2014#u32, 0x20#u32] ++
+  flat date ++ [0x0A#u32, 0x0A#u32] ++ flat overview ++ [0x0A#u32] ++
+  part true es ++ part false es
+
+/-- How many line breaks a text holds. -/
+def breaks (text : List Std.U32) : Nat := text.countP (fun c => is_break c.val)
+
+/-- How many a section of `n` entries has: three with its heading, one for each entry. -/
+def part_breaks (n : Nat) : Nat := if n = 0 then 0 else 3 + n
+
 end Statements

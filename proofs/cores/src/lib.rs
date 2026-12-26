@@ -836,3 +836,150 @@ pub fn limit_batch(items: &Vec<FeedItem>) -> Vec<FeedItem> {
     }
     taken
 }
+
+// ── PublishDigest: node_publish_digest ──────────────────────────────
+//
+// Shipped: `notifier::notify(&render(&composed))` if there are entries, and nothing if
+// there are none. Every field is flattened to one line, link and date included.
+
+pub trait Notice {
+    /// `notifier.notify`: its answer is not read.
+    fn notify(&mut self, message: &Vec<u32>) -> bool;
+}
+
+/// White space as Python's `split` has it: Rust's `char::is_whitespace`, and 1C to 1F.
+pub fn is_gap(c: u32) -> bool {
+    (c >= 0x09 && c <= 0x0D)
+        || (c >= 0x1C && c <= 0x20)
+        || c == 0x85
+        || c == 0xA0
+        || c == 0x1680
+        || (c >= 0x2000 && c <= 0x200A)
+        || c == 0x2028
+        || c == 0x2029
+        || c == 0x202F
+        || c == 0x205F
+        || c == 0x3000
+}
+
+/// `[` and `]` as round brackets, so no field closes the link it sits in.
+pub fn round_bracket(c: u32) -> u32 {
+    if c == 0x5B {
+        0x28
+    } else if c == 0x5D {
+        0x29
+    } else {
+        c
+    }
+}
+
+/// A field as it may appear inside a line of Markdown: its words, one space between.
+pub fn flat(text: &Vec<u32>) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    let mut pending = false;
+    let mut i = 0;
+    while i < text.len() {
+        let c = text[i];
+        if is_gap(c) {
+            if out.len() > 0 {
+                pending = true;
+            }
+        } else {
+            if pending {
+                out.push(0x20);
+                pending = false;
+            }
+            out.push(round_bracket(c));
+        }
+        i += 1;
+    }
+    out
+}
+
+pub fn push_title(out: &mut Vec<u32>, title: &Vec<u32>) {
+    let title = flat(title);
+    if title.len() == 0 {
+        push_word(out, &[0x28, 0x75, 0x6e, 0x74, 0x69, 0x74, 0x6c, 0x65, 0x64, 0x29]);
+    } else {
+        push_all(out, &title);
+    }
+}
+
+/// `- [title](link) — summary (category)`, or the title alone where there is no link.
+pub fn push_entry(out: &mut Vec<u32>, e: &Verdict) {
+    push_word(out, &[0x2d, 0x20]);
+    let link = flat(&e.link);
+    if link.len() == 0 {
+        push_title(out, &e.title);
+    } else {
+        push_word(out, &[0x5b]);
+        push_title(out, &e.title);
+        push_word(out, &[0x5d, 0x28]);
+        push_all(out, &link);
+        push_word(out, &[0x29]);
+    }
+    push_word(out, &[0x20, 0x2014, 0x20]);
+    let summary = flat(&e.summary);
+    push_all(out, &summary);
+    push_word(out, &[0x20, 0x28]);
+    push_category(out, e.category);
+    push_word(out, &[0x29, 0xa]);
+}
+
+/// Whether an entry is listed under "Must read" (`must`), or under "Worth a look".
+pub fn listed(importance: Importance, must: bool) -> bool {
+    match importance {
+        Importance::MustRead => must,
+        Importance::WorthALook => !must,
+        Importance::Skip => false,
+    }
+}
+
+pub fn push_heading(out: &mut Vec<u32>, must: bool) {
+    if must {
+        push_word(out, &[0xa, 0x23, 0x23, 0x20, 0x4d, 0x75, 0x73, 0x74, 0x20, 0x72, 0x65, 0x61, 0x64, 0xa, 0xa]);
+    } else {
+        push_word(out, &[0xa, 0x23, 0x23, 0x20, 0x57, 0x6f, 0x72, 0x74, 0x68, 0x20, 0x61, 0x20, 0x6c, 0x6f, 0x6f, 0x6b, 0xa, 0xa]);
+    }
+}
+
+/// The entries of one importance, under their heading; nothing if there are none.
+pub fn push_section(out: &mut Vec<u32>, entries: &Vec<Verdict>, must: bool) {
+    let mut begun = false;
+    let mut i = 0;
+    while i < entries.len() {
+        if listed(entries[i].importance, must) {
+            if !begun {
+                push_heading(out, must);
+                begun = true;
+            }
+            push_entry(out, &entries[i]);
+        }
+        i += 1;
+    }
+}
+
+pub fn render(digest: &Digest) -> Vec<u32> {
+    let mut out: Vec<u32> = Vec::new();
+    push_word(&mut out, &[0x23, 0x20, 0x46, 0x65, 0x65, 0x64, 0x20, 0x64, 0x69, 0x67, 0x65, 0x73, 0x74, 0x20, 0x2014, 0x20]);
+    let date = flat(&digest.date);
+    push_all(&mut out, &date);
+    push_word(&mut out, &[0xa, 0xa]);
+    let overview = flat(&digest.overview);
+    push_all(&mut out, &overview);
+    push_word(&mut out, &[0xa]);
+    push_section(&mut out, &digest.entries, true);
+    push_section(&mut out, &digest.entries, false);
+    out
+}
+
+pub fn publish_digest<H: Notice>(host: &mut H, composed: Digest) -> Published {
+    let published = if composed.entries.len() == 0 {
+        false
+    } else {
+        let message = render(&composed);
+        host.notify(&message);
+        true
+    };
+    Published { date: composed.date, considered: composed.considered, published }
+}

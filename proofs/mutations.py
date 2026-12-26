@@ -241,6 +241,40 @@ MUTATIONS = (
         "        if ranks[i] >= depth && taken.len()",
         "limit_batch_agrees",
     ),
+    # close-missing-obligations 4.6.
+    Mutation(
+        "link-not-flattened",
+        "4.6",
+        CORES,
+        "    let link = flat(&e.link);",
+        "    let link = e.link.clone();",
+        "publish_digest_agrees",
+    ),
+    Mutation(
+        "bracket-kept",
+        "4.6",
+        CORES,
+        "    if c == 0x5B {\n        0x28",
+        "    if c == 0x5B {\n        0x5B",
+        "publish_digest_agrees",
+    ),
+    Mutation(
+        "a-separator-not-white",
+        "4.6",
+        CORES,
+        "(c >= 0x1C && c <= 0x20)",
+        "(c >= 0x1D && c <= 0x20)",
+        "publish_digest_agrees",
+    ),
+    Mutation(
+        "notified-twice",
+        "4.6",
+        CORES,
+        "        let message = render(&composed);\n        host.notify(&message);\n",
+        "        let message = render(&composed);\n        host.notify(&message);\n"
+        "        host.notify(&message);\n",
+        "publish_digest_agrees",
+    ),
 )
 
 

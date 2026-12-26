@@ -390,7 +390,7 @@ CASES = {
 
 SENDERS = ("SendMoney", "ScheduleTransaction", "UpdateScheduledTransaction", "UpdateUserInfo",
            "SendReply", "RecordSeen", "FetchFeeds", "HandleLLMError", "NotifyUser",
-           "EscalateToHuman")  # fmt: skip
+           "EscalateToHuman", "PublishDigest")  # fmt: skip
 
 
 @pytest.mark.parametrize("name", SENDERS)

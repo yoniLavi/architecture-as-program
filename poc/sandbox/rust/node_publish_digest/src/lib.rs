@@ -7,8 +7,8 @@
 //! `notifier.notify`. Where a notification goes — a dated file on this machine —
 //! is the host's binding, not something this body can see or choose.
 //!
-//! The digest is rendered to Markdown here. Every field is flattened to one line
-//! first, and square brackets are replaced, so an item's text cannot start a
+//! The digest is rendered to Markdown here. Every field, link and date included, is
+//! flattened to one line first, and square brackets are replaced, so an item's text cannot start a
 //! heading or a list of its own or close the link it sits in. That keeps the
 //! digest's *structure* the node's; what the lines *say* is still derived from
 //! untrusted text, and nothing here makes it true.
@@ -32,10 +32,16 @@ fn category_name(category: Category) -> &'static str {
     }
 }
 
+/// White space as Python's `split` has it, so the two tiers flatten alike.
+fn is_gap(c: char) -> bool {
+    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
+}
+
 /// A field as it may appear inside a Markdown line: one line, and unable to
 /// close the link it sits in.
 fn plain(text: &str) -> String {
-    text.split_whitespace()
+    text.split(is_gap)
+        .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
         .replace('[', "(")
@@ -44,7 +50,7 @@ fn plain(text: &str) -> String {
 
 fn render(digest: &Digest) -> String {
     let mut lines: Vec<String> = vec![
-        format!("# Feed digest — {}", digest.date),
+        format!("# Feed digest — {}", plain(&digest.date)),
         String::new(),
         plain(&digest.overview),
         String::new(),
@@ -69,10 +75,11 @@ fn render(digest: &Digest) -> String {
             if title.is_empty() {
                 title = "(untitled)".to_string();
             }
-            let head = if entry.link.is_empty() {
+            let link = plain(&entry.link);
+            let head = if link.is_empty() {
                 title
             } else {
-                format!("[{title}]({})", entry.link)
+                format!("[{title}]({link})")
             };
             lines.push(format!(
                 "- {head} — {} ({})",
@@ -82,7 +89,7 @@ fn render(digest: &Digest) -> String {
         }
         lines.push(String::new());
     }
-    format!("{}\n", lines.join("\n").trim_end())
+    lines.join("\n")
 }
 
 struct Node;

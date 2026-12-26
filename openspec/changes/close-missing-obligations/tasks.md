@@ -42,7 +42,8 @@
 
 ## 4. The outward nodes (P1)
 
-- [ ] 4.1 Mend `PublishDigest`'s link, date and white space in both bodies, and `EscalateToHuman`'s ticket number. Verify: the forged section, by link and by date, is a failing test first; the two bodies agree on every white-space code point; the number is the same in two processes.
+- [x] 4.1 Mend `PublishDigest`'s link, date and white space in both bodies, and `EscalateToHuman`'s ticket number. Verify: the forged section, by link and by date, is a failing test first; the two bodies agree on every white-space code point; the number is the same in two processes.
+  *Done 27 December 2026:* before the fix, date and link could each forge a section, and overview, title and summary could not. Both bodies also stopped trimming the page's end, which shows only when there is no overview and nothing is listed.
 - [ ] 4.2 The statements of the seven, and what the generator needs to render them. Verify: an agent that has not seen the bodies reads each against the node's purpose, and what it finds is recorded here; a statement silent on what is sent
   is refused.
 - [x] 4.3 `SendReply`, `RecordSeen`, `FetchFeeds`: cores, differential tests, proofs. Verify: `make proofs` accepts; planted mutations fail (`make mutations`).
@@ -52,7 +53,8 @@
   *Done 26 December 2026:* each component is the proved core in its shell. `make proofs` rebuilds it and compares bytes, and its hash is in the accepted record, so a component that is not its core's build stops the build. No new type was needed: the worlds are in `wit/outward.wit`. The ticket's number is now a digest of the question (4.1's part).
 - [x] 4.5 `LimitBatch`. Verify: as 4.4.
   *Done 26 December 2026:* at most 20, and each item one it was given. The statement does not say which, in what order, or that none is given twice; those rest on the differential test, and a planted body that takes the first 20 in order is caught by it alone.
-- [ ] 4.6 `PublishDigest`. Verify: accepted, or exempt with what was tried and where it stopped.
+- [x] 4.6 `PublishDigest`. Verify: accepted, or exempt with what was tried and where it stopped.
+  *Done 27 December 2026:* accepted, so no exemption. The statement gives the page sent, whole, and says that its line breaks depend only on how many entries each section lists. The shipped component stays, and a differential test links it to the core.
 
 ## 5. Asking for it, and seeing it (P4, the report)
 

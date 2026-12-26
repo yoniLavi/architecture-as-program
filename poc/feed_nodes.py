@@ -226,9 +226,9 @@ def _plain(text: str) -> str:
 
 
 def render_digest(digest: Digest) -> str:
-    """The digest as Markdown. Every field is flattened to one line first, so an
-    item's text cannot start a heading or a list of its own."""
-    lines = [f"# Feed digest — {digest.date}", "", _plain(digest.overview), ""]
+    """The digest as Markdown. Every field is flattened to one line first, link and
+    date included, so none can start a heading or a list of its own."""
+    lines = [f"# Feed digest — {_plain(digest.date)}", "", _plain(digest.overview), ""]
     sections = (
         ("Must read", Importance.MUST_READ),
         ("Worth a look", Importance.WORTH_A_LOOK),
@@ -240,10 +240,11 @@ def render_digest(digest: Digest) -> str:
         lines += [f"## {heading}", ""]
         for e in chosen:
             title = _plain(e.title) or "(untitled)"
-            head = f"[{title}]({e.link})" if e.link else title
+            link = _plain(e.link)
+            head = f"[{title}]({link})" if link else title
             lines.append(f"- {head} — {_plain(e.summary)} ({e.category.value})")
         lines.append("")
-    return "\n".join(lines).rstrip() + "\n"
+    return "\n".join(lines)
 
 
 def publish_digest(digest: Digest, notifier: Notifier) -> PublishedDigest:

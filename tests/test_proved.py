@@ -55,7 +55,7 @@ def test_every_proved_node_is_recorded_with_its_theorem():
         "SendMoney", "ComposeDigest", "DropSeen", "SummariseItem", "GenerateResponse",
         "ScheduleTransaction", "UpdateScheduledTransaction", "UpdateUserInfo", "Extract",
         "SendReply", "RecordSeen", "FetchFeeds", "HandleLLMError", "NotifyUser",
-        "EscalateToHuman", "LimitBatch",
+        "EscalateToHuman", "LimitBatch", "PublishDigest",
     }  # fmt: skip
 
 

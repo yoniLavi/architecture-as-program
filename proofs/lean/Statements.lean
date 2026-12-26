@@ -311,4 +311,30 @@ def limit_batch_spec : Prop :=
       out.val.length ≤ 20 ∧
       (∀ x ∈ out.val, x ∈ items.val) ⦄
 
+/-- **PublishDigest.**
+- Assumed (stated at the gate): the notifier's calls return.
+- Assumed (stated at the gate): the page's length fits in a machine word (running out of memory is not modelled).
+- Allows (from the graph): for every Notifier host, whatever it answers; which instance it is (`'digest'`) is the shell's to route, and is not stated.
+- Ensures (from the graph): its output's `published` is present (this holds by the core's types, so it says nothing more).
+- Ensures (from the graph): its output's `date` equals input 0's `date`.
+- Ensures (from the graph): its output's `considered` equals input 0's `considered`.
+- Ensures (added at the gate): it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line and its square brackets made round; an entry of importance `skip` is not listed.
+- Ensures (added at the gate): no field adds a line: how many line breaks the text has depends only on how many entries each section lists.
+- Ensures (added at the gate): it reports `published` exactly when there were entries, which is when it notified (what the notifier answered is not read). -/
+def publish_digest_spec : Prop :=
+  ∀ {H : Type} (inst : Notice H) (host : H) (composed : Digest),
+    (∀ h m, ∃ res, inst.notify h m = ok res) →
+    (Statements.page composed.date.val composed.overview.val composed.entries.val).length
+      ≤ Std.Usize.max →
+    publish_digest (Statements.noticing inst) (host, []) composed ⦃ out =>
+      True ∧
+      out.1.date.val = composed.date.val ∧
+      out.1.considered.val = composed.considered.val ∧
+      out.2.2 = (if composed.entries.val = [] then [] else
+        [Statements.page composed.date.val composed.overview.val composed.entries.val]) ∧
+      (∀ text ∈ out.2.2, Statements.breaks text = 3 +
+        Statements.part_breaks (composed.entries.val.countP (Statements.listed true)) +
+        Statements.part_breaks (composed.entries.val.countP (Statements.listed false))) ∧
+      (out.1.published = true ↔ composed.entries.val ≠ []) ⦄
+
 end Statements

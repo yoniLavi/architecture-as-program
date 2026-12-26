@@ -22,3 +22,4 @@ example : Statements.handle_llm_error_spec = Reference.handle_llm_error_spec := 
 example : Statements.notify_user_spec = Reference.notify_user_spec := rfl
 example : Statements.escalate_to_human_spec = Reference.escalate_to_human_spec := rfl
 example : Statements.limit_batch_spec = Reference.limit_batch_spec := rfl
+example : Statements.publish_digest_spec = Reference.publish_digest_spec := rfl

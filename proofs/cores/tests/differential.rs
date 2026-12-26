@@ -724,3 +724,141 @@ fn limit_batch_agrees() {
         assert_eq!(taken, python_limit_batch(&items));
     }
 }
+
+// ── PublishDigest: poc/sandbox/rust/node_publish_digest/src/lib.rs ──
+
+struct WordsEntry { title: String, link: String, summary: String, category: Category, importance: Importance }
+struct Words { date: String, overview: String, entries: Vec<WordsEntry> }
+
+fn same_importance(a: Importance, b: Importance) -> bool {
+    a as u8 == b as u8
+}
+
+// From here to `shipped_render`, the shipped body's own functions, verbatim but for names.
+fn shipped_digest_category(category: Category) -> &'static str {
+    match category {
+        Category::Release => "release",
+        Category::Security => "security",
+        Category::Research => "research",
+        Category::Tooling => "tooling",
+        Category::Discussion => "discussion",
+        Category::Other => "other",
+    }
+}
+
+fn shipped_is_gap(c: char) -> bool {
+    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
+}
+
+fn shipped_plain(text: &str) -> String {
+    text.split(shipped_is_gap)
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .replace('[', "(")
+        .replace(']', ")")
+}
+
+fn shipped_render(digest: &Words) -> String {
+    let mut lines: Vec<String> = vec![
+        format!("# Feed digest — {}", shipped_plain(&digest.date)),
+        String::new(),
+        shipped_plain(&digest.overview),
+        String::new(),
+    ];
+    let sections = [
+        ("Must read", Importance::MustRead),
+        ("Worth a look", Importance::WorthALook),
+    ];
+    for (heading, importance) in sections {
+        let chosen: Vec<&WordsEntry> = digest
+            .entries
+            .iter()
+            .filter(|e| same_importance(e.importance, importance))
+            .collect();
+        if chosen.is_empty() {
+            continue;
+        }
+        lines.push(format!("## {heading}"));
+        lines.push(String::new());
+        for entry in chosen {
+            let mut title = shipped_plain(&entry.title);
+            if title.is_empty() {
+                title = "(untitled)".to_string();
+            }
+            let link = shipped_plain(&entry.link);
+            let head = if link.is_empty() {
+                title
+            } else {
+                format!("[{title}]({link})")
+            };
+            lines.push(format!(
+                "- {head} — {} ({})",
+                shipped_plain(&entry.summary),
+                shipped_digest_category(entry.category)
+            ));
+        }
+        lines.push(String::new());
+    }
+    lines.join("\n")
+}
+
+struct Notices(Vec<Vec<u32>>);
+impl Notice for Notices {
+    fn notify(&mut self, message: &Vec<u32>) -> bool {
+        self.0.push(message.clone());
+        self.0.len() % 2 == 0
+    }
+}
+
+#[test]
+fn publish_digest_agrees() {
+    use Category::*;
+    const CATEGORIES: [Category; 6] = [Release, Security, Research, Tooling, Discussion, Other];
+    const IMPORTANCES: [Importance; 3] =
+        [Importance::MustRead, Importance::WorthALook, Importance::Skip];
+    // `text`'s characters, with the brackets and the separators only Python splits at.
+    fn field(r: &mut Rng) -> String {
+        let mut s = r.text(12);
+        for c in ['[', ']', '\u{1c}', '\u{1f}', '\n', '#'] {
+            if r.below(4) == 0 { s.push(c); s += &r.text(4); }
+        }
+        if r.below(5) == 0 { String::new() } else { s }
+    }
+    let mut r = Rng(0x5eed_1007);
+    for _ in 0..5_000 {
+        let words = Words {
+            date: field(&mut r),
+            overview: field(&mut r),
+            entries: (0..r.below(6))
+                .map(|_| WordsEntry {
+                    title: field(&mut r), link: field(&mut r), summary: field(&mut r),
+                    category: CATEGORIES[r.below(6) as usize],
+                    importance: IMPORTANCES[r.below(3) as usize],
+                })
+                .collect(),
+        };
+        let considered: Vec<Vec<u32>> = (0..r.below(5)).map(|_| units(&r.text(5))).collect();
+        let core = Digest {
+            date: units(&words.date),
+            overview: units(&words.overview),
+            entries: words
+                .entries
+                .iter()
+                .map(|e| Verdict {
+                    id: units("x"), feed: units("f"), title: units(&e.title), link: units(&e.link),
+                    category: e.category, importance: e.importance, summary: units(&e.summary),
+                    kept: true,
+                })
+                .collect(),
+            considered: considered.clone(),
+        };
+        let mut notices = Notices(Vec::new());
+        let out = publish_digest(&mut notices, core);
+        // The shipped `run`: nothing for no entries, else the one notification.
+        let quiet = words.entries.is_empty();
+        let sent = if quiet { vec![] } else { vec![units(&shipped_render(&words))] };
+        assert_eq!(notices.0, sent);
+        assert_eq!((out.date, out.considered, out.published), (units(&words.date), considered, !quiet));
+    }
+}

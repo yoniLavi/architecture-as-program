@@ -1838,4 +1838,451 @@ def limit_batch
   let ranks1 ← ranks items
   limit_batch_loop items ranks1 (alloc.vec.Vec.new FeedItem) 0#usize
 
+/-- Trait declaration: [cores::Notice]
+    Source: 'src/lib.rs', lines 845:0-848:1
+    Visibility: public -/
+structure Notice (Self : Type _) where
+  notify : Self → alloc.vec.Vec Std.U32 → Result (Bool × Self)
+
+/-- [cores::is_gap]:
+    Source: 'src/lib.rs', lines 851:0-863:1
+    Visibility: public -/
+def is_gap (c : Std.U32) : Result Bool := do
+  if c >= 9#u32
+  then
+    if c <= 13#u32
+    then ok true
+    else
+      if c >= 28#u32
+      then
+        if c <= 32#u32
+        then ok true
+        else
+          if c = 133#u32
+          then ok true
+          else
+            if c = 160#u32
+            then ok true
+            else
+              if c = 5760#u32
+              then ok true
+              else
+                if c >= 8192#u32
+                then
+                  if c <= 8202#u32
+                  then ok true
+                  else
+                    if c = 8232#u32
+                    then ok true
+                    else
+                      if c = 8233#u32
+                      then ok true
+                      else
+                        if c = 8239#u32
+                        then ok true
+                        else
+                          if c = 8287#u32
+                          then ok true
+                          else ok (c = 12288#u32)
+                else
+                  if c = 8232#u32
+                  then ok true
+                  else
+                    if c = 8233#u32
+                    then ok true
+                    else
+                      if c = 8239#u32
+                      then ok true
+                      else if c = 8287#u32
+                           then ok true
+                           else ok (c = 12288#u32)
+      else
+        if c = 133#u32
+        then ok true
+        else
+          if c = 160#u32
+          then ok true
+          else
+            if c = 5760#u32
+            then ok true
+            else
+              if c >= 8192#u32
+              then
+                if c <= 8202#u32
+                then ok true
+                else
+                  if c = 8232#u32
+                  then ok true
+                  else
+                    if c = 8233#u32
+                    then ok true
+                    else
+                      if c = 8239#u32
+                      then ok true
+                      else if c = 8287#u32
+                           then ok true
+                           else ok (c = 12288#u32)
+              else
+                if c = 8232#u32
+                then ok true
+                else
+                  if c = 8233#u32
+                  then ok true
+                  else
+                    if c = 8239#u32
+                    then ok true
+                    else if c = 8287#u32
+                         then ok true
+                         else ok (c = 12288#u32)
+  else
+    if c >= 28#u32
+    then
+      if c <= 32#u32
+      then ok true
+      else
+        if c = 133#u32
+        then ok true
+        else
+          if c = 160#u32
+          then ok true
+          else
+            if c = 5760#u32
+            then ok true
+            else
+              if c >= 8192#u32
+              then
+                if c <= 8202#u32
+                then ok true
+                else
+                  if c = 8232#u32
+                  then ok true
+                  else
+                    if c = 8233#u32
+                    then ok true
+                    else
+                      if c = 8239#u32
+                      then ok true
+                      else if c = 8287#u32
+                           then ok true
+                           else ok (c = 12288#u32)
+              else
+                if c = 8232#u32
+                then ok true
+                else
+                  if c = 8233#u32
+                  then ok true
+                  else
+                    if c = 8239#u32
+                    then ok true
+                    else if c = 8287#u32
+                         then ok true
+                         else ok (c = 12288#u32)
+    else
+      if c = 133#u32
+      then ok true
+      else
+        if c = 160#u32
+        then ok true
+        else
+          if c = 5760#u32
+          then ok true
+          else
+            if c >= 8192#u32
+            then
+              if c <= 8202#u32
+              then ok true
+              else
+                if c = 8232#u32
+                then ok true
+                else
+                  if c = 8233#u32
+                  then ok true
+                  else
+                    if c = 8239#u32
+                    then ok true
+                    else if c = 8287#u32
+                         then ok true
+                         else ok (c = 12288#u32)
+            else
+              if c = 8232#u32
+              then ok true
+              else
+                if c = 8233#u32
+                then ok true
+                else
+                  if c = 8239#u32
+                  then ok true
+                  else if c = 8287#u32
+                       then ok true
+                       else ok (c = 12288#u32)
+
+/-- [cores::round_bracket]:
+    Source: 'src/lib.rs', lines 866:0-874:1
+    Visibility: public -/
+def round_bracket (c : Std.U32) : Result Std.U32 := do
+  if c = 91#u32
+  then ok 40#u32
+  else if c = 93#u32
+       then ok 41#u32
+       else ok c
+
+/-- [cores::flat]: loop body 0:
+    Source: 'src/lib.rs', lines 881:4-895:5
+    Visibility: public -/
+@[rust_loop_body]
+def flat_loop.body
+  (text : alloc.vec.Vec Std.U32) (out : alloc.vec.Vec Std.U32) (pending : Bool)
+  (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Bool × Std.Usize)
+    (alloc.vec.Vec Std.U32))
+  := do
+  let i1 := alloc.vec.Vec.len text
+  if i < i1
+  then
+    let c ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) text
+        i
+    let b ← is_gap c
+    let (out1, pending1) ←
+      if b
+      then
+        do
+        let i2 := alloc.vec.Vec.len out
+        let b1 ← if i2 > 0#usize
+                   then ok true
+                   else ok pending
+        ok (out, b1)
+      else
+        do
+        let (out2, pending2) ←
+          if pending
+          then do
+               let out3 ← alloc.vec.Vec.push out 32#u32
+               ok (out3, false)
+          else ok (out, pending)
+        let i2 ← round_bracket c
+        let out3 ← alloc.vec.Vec.push out2 i2
+        ok (out3, pending2)
+    let i2 ← i + 1#usize
+    ok (cont (out1, pending1, i2))
+  else ok (done out)
+
+/-- [cores::flat]: loop 0:
+    Source: 'src/lib.rs', lines 881:4-895:5
+    Visibility: public -/
+@[rust_loop]
+def flat_loop
+  (text : alloc.vec.Vec Std.U32) (out : alloc.vec.Vec Std.U32) (pending : Bool)
+  (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (out1, pending1, i1) => flat_loop.body text out1 pending1 i1)
+    (out, pending, i)
+
+/-- [cores::flat]:
+    Source: 'src/lib.rs', lines 877:0-897:1
+    Visibility: public -/
+@[reducible]
+def flat (text : alloc.vec.Vec Std.U32) : Result (alloc.vec.Vec Std.U32) := do
+  flat_loop text (alloc.vec.Vec.new Std.U32) false 0#usize
+
+/-- [cores::push_title]:
+    Source: 'src/lib.rs', lines 899:0-906:1
+    Visibility: public -/
+def push_title
+  (out : alloc.vec.Vec Std.U32) (title : alloc.vec.Vec Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let title1 ← flat title
+  let i := alloc.vec.Vec.len title1
+  if i = 0#usize
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 10#usize [
+          40#u32, 117#u32, 110#u32, 116#u32, 105#u32, 116#u32, 108#u32,
+          101#u32, 100#u32, 41#u32
+          ]))
+    push_word out s
+  else push_all out title1
+
+/-- [cores::push_entry]:
+    Source: 'src/lib.rs', lines 909:0-927:1
+    Visibility: public -/
+def push_entry
+  (out : alloc.vec.Vec Std.U32) (e : Verdict) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  let s ← lift (Array.to_slice (Array.make 2#usize [ 45#u32, 32#u32 ]))
+  let out1 ← push_word out s
+  let link ← flat e.link
+  let i := alloc.vec.Vec.len link
+  let out2 ←
+    if i = 0#usize
+    then push_title out1 e.title
+    else
+      do
+      let s1 ← lift (Array.to_slice (Array.make 1#usize [ 91#u32 ]))
+      let out3 ← push_word out1 s1
+      let out4 ← push_title out3 e.title
+      let s2 ← lift (Array.to_slice (Array.make 2#usize [ 93#u32, 40#u32 ]))
+      let out5 ← push_word out4 s2
+      let out6 ← push_all out5 link
+      let s3 ← lift (Array.to_slice (Array.make 1#usize [ 41#u32 ]))
+      push_word out6 s3
+  let s1 ←
+    lift (Array.to_slice (Array.make 3#usize [ 32#u32, 8212#u32, 32#u32 ]))
+  let out3 ← push_word out2 s1
+  let summary ← flat e.summary
+  let out4 ← push_all out3 summary
+  let s2 ← lift (Array.to_slice (Array.make 2#usize [ 32#u32, 40#u32 ]))
+  let out5 ← push_word out4 s2
+  let out6 ← push_category out5 e.category
+  let s3 ← lift (Array.to_slice (Array.make 2#usize [ 41#u32, 10#u32 ]))
+  push_word out6 s3
+
+/-- [cores::listed]:
+    Source: 'src/lib.rs', lines 930:0-936:1
+    Visibility: public -/
+def listed (importance : Importance) (must : Bool) : Result Bool := do
+  match importance with
+  | Importance.MustRead => ok must
+  | Importance.WorthALook => ok (¬ must)
+  | Importance.Skip => ok false
+
+/-- [cores::push_heading]:
+    Source: 'src/lib.rs', lines 938:0-944:1
+    Visibility: public -/
+def push_heading
+  (out : alloc.vec.Vec Std.U32) (must : Bool) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  if must
+  then
+    let s ←
+      lift (Array.to_slice
+        (Array.make 15#usize [
+          10#u32, 35#u32, 35#u32, 32#u32, 77#u32, 117#u32, 115#u32, 116#u32,
+          32#u32, 114#u32, 101#u32, 97#u32, 100#u32, 10#u32, 10#u32
+          ]))
+    push_word out s
+  else
+    let s ←
+      lift (Array.to_slice
+        (Array.make 18#usize [
+          10#u32, 35#u32, 35#u32, 32#u32, 87#u32, 111#u32, 114#u32, 116#u32,
+          104#u32, 32#u32, 97#u32, 32#u32, 108#u32, 111#u32, 111#u32, 107#u32,
+          10#u32, 10#u32
+          ]))
+    push_word out s
+
+/-- [cores::push_section]: loop body 0:
+    Source: 'src/lib.rs', lines 950:4-959:5
+    Visibility: public -/
+@[rust_loop_body]
+def push_section_loop.body
+  (entries : alloc.vec.Vec Verdict) (must : Bool) (out : alloc.vec.Vec Std.U32)
+  (begun : Bool) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Bool × Std.Usize)
+    (alloc.vec.Vec Std.U32))
+  := do
+  let i1 := alloc.vec.Vec.len entries
+  if i < i1
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Verdict)
+        entries i
+    let b ← listed v.importance must
+    let (out1, begun1) ←
+      if b
+      then
+        do
+        let (out2, begun2) ←
+          if begun
+          then ok (out, begun)
+          else do
+               let out3 ← push_heading out must
+               ok (out3, true)
+        let out3 ← push_entry out2 v
+        ok (out3, begun2)
+      else ok (out, begun)
+    let i2 ← i + 1#usize
+    ok (cont (out1, begun1, i2))
+  else ok (done out)
+
+/-- [cores::push_section]: loop 0:
+    Source: 'src/lib.rs', lines 950:4-959:5
+    Visibility: public -/
+@[rust_loop]
+def push_section_loop
+  (out : alloc.vec.Vec Std.U32) (entries : alloc.vec.Vec Verdict) (must : Bool)
+  (begun : Bool) (i : Std.Usize) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (out1, begun1, i1) => push_section_loop.body entries must out1 begun1
+      i1)
+    (out, begun, i)
+
+/-- [cores::push_section]:
+    Source: 'src/lib.rs', lines 947:0-960:1
+    Visibility: public -/
+@[reducible]
+def push_section
+  (out : alloc.vec.Vec Std.U32) (entries : alloc.vec.Vec Verdict) (must : Bool)
+  :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  push_section_loop out entries must false 0#usize
+
+/-- [cores::render]:
+    Source: 'src/lib.rs', lines 962:0-974:1
+    Visibility: public -/
+def render (digest : Digest) : Result (alloc.vec.Vec Std.U32) := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 16#usize [
+        35#u32, 32#u32, 70#u32, 101#u32, 101#u32, 100#u32, 32#u32, 100#u32,
+        105#u32, 103#u32, 101#u32, 115#u32, 116#u32, 32#u32, 8212#u32, 32#u32
+        ]))
+  let out ← push_word (alloc.vec.Vec.new Std.U32) s
+  let date ← flat digest.date
+  let out1 ← push_all out date
+  let a := Array.repeat 2#usize 10#u32
+  let s1 ← lift (Array.to_slice a)
+  let out2 ← push_word out1 s1
+  let overview ← flat digest.overview
+  let out3 ← push_all out2 overview
+  let s2 ← lift (Array.to_slice (Array.make 1#usize [ 10#u32 ]))
+  let out4 ← push_word out3 s2
+  let out5 ← push_section out4 digest.entries true
+  push_section out5 digest.entries false
+
+/-- [cores::publish_digest]:
+    Source: 'src/lib.rs', lines 976:0-985:1
+    Visibility: public -/
+def publish_digest
+  {H : Type _} (NoticeInst : Notice H) (host : H) (composed : Digest) :
+  Result (Published × H)
+  := do
+  let i := alloc.vec.Vec.len composed.entries
+  if i = 0#usize
+  then
+    ok
+      ({
+         date := composed.date,
+         considered := composed.considered,
+         published := false
+       }, host)
+  else
+    let message ← render composed
+    let (_, host1) ← NoticeInst.notify host message
+    ok
+      ({
+         date := composed.date,
+         considered := composed.considered,
+         published := true
+       }, host1)
+
 end cores

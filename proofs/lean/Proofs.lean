@@ -19,3 +19,4 @@ import Proofs.FetchFeeds
 import Proofs.Messages
 import Proofs.EscalateToHuman
 import Proofs.LimitBatch
+import Proofs.PublishDigest

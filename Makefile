@@ -560,7 +560,8 @@ PROVED = Proofs.send_money_holds=Statements.send_money_spec \
 	Proofs.handle_llm_error_holds=Statements.handle_llm_error_spec \
 	Proofs.notify_user_holds=Statements.notify_user_spec \
 	Proofs.escalate_to_human_holds=Statements.escalate_to_human_spec \
-	Proofs.limit_batch_holds=Statements.limit_batch_spec
+	Proofs.limit_batch_holds=Statements.limit_batch_spec \
+	Proofs.publish_digest_holds=Statements.publish_digest_spec
 WASM_PROVED := handle_llm_error notify_user escalate_to_human limit_batch
 # At the lowest priority, cargo at two jobs (the author, 20 December 2026: be nice to
 # the machine).

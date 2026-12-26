@@ -229,4 +229,22 @@ def limit_batch_spec : Prop :=
       out.val.length ≤ 20 ∧
       (∀ x ∈ out.val, x ∈ items.val) ⦄
 
+/-- PublishDigest: the graph's three `ensures`, then the gate's: the one message, and when;
+its line breaks; and what `published` says. -/
+def publish_digest_spec : Prop :=
+  ∀ {H : Type} (inst : Notice H) (host : H) (composed : Digest),
+    (∀ h m, ∃ res, inst.notify h m = ok res) →
+    (Statements.page composed.date.val composed.overview.val composed.entries.val).length
+      ≤ Std.Usize.max →
+    publish_digest (Statements.noticing inst) (host, []) composed ⦃ out =>
+      True ∧
+      out.1.date.val = composed.date.val ∧
+      out.1.considered.val = composed.considered.val ∧
+      out.2.2 = (if composed.entries.val = [] then [] else
+        [Statements.page composed.date.val composed.overview.val composed.entries.val]) ∧
+      (∀ text ∈ out.2.2, Statements.breaks text = 3 +
+        Statements.part_breaks (composed.entries.val.countP (Statements.listed true)) +
+        Statements.part_breaks (composed.entries.val.countP (Statements.listed false))) ∧
+      (out.1.published = true ↔ composed.entries.val ≠ []) ⦄
+
 end Reference
