@@ -1,5 +1,7 @@
 # Tasks
 
+**On hold** until `close-missing-obligations` is archived.
+
 ## 0. Approval
 
 - [x] 0.1 The author answers the design's open questions. Done 26 December 2026: the five, and two that the first answer raised, are

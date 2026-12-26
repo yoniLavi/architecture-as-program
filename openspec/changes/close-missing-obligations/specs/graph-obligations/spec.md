@@ -1,0 +1,103 @@
+## ADDED Requirements
+
+### Requirement: Every node that acts outside is proved or listed
+In each graph under obligation, every leaf node holding a capability that writes, sends or fetches SHALL state what it asks of that capability, and SHALL have an accepted proof of that statement or an entry in a committed list of exemptions with a reason. `make build` SHALL fail on a node with neither.
+
+#### Scenario: A new sender with no proof
+- **WHEN** a node holding a `ResponseChannel` is added to a graph under obligation, with no proof and no exemption
+- **THEN** the build fails, naming the node and the capability
+
+#### Scenario: A statement that is silent on what is sent
+- **WHEN** no clause of an outward node's proved statement reads the log of calls to its capability
+- **THEN** the build fails, as for a node with no proof
+
+#### Scenario: Which graphs are under obligation
+- **WHEN** a graph is not in the committed list of graphs under obligation
+- **THEN** nothing is asked of it, and no report claims anything about it
+
+### Requirement: Obligations are read with the graph and not from it
+The contracts, properties and outside inputs of a graph under obligation SHALL be held in one file beside it and merged with it for the check, for a proof's statement and for the service's driver. The canonical graph file SHALL be unchanged by them.
+
+#### Scenario: Published evidence
+- **WHEN** an obligation is added
+- **THEN** the harnesses of Papers 2 and 3 read the graph as before, and none of their pinned figures or hashes moves
+
+#### Scenario: A contract stated in both files
+- **WHEN** the graph and its obligations both state contracts of one node
+- **THEN** both hold, and a contradiction between them is refused
+
+### Requirement: A property can require that a node runs only after another
+An obligation SHALL be able to state that a node runs only after a named output port has delivered a value, and the check SHALL refuse the graph if some path lets the node run without it. The check SHALL follow joins, merges and exclusive branches as the runtime does.
+
+#### Scenario: Moderation bypassed
+- **WHEN** customer support states that `SendReply` runs only after `ModerateContent.ok`, and an edit gives `SendReply` a path that avoids it
+- **THEN** the check refuses the graph, naming the path
+
+#### Scenario: A node that nothing feeds
+- **WHEN** the property is stated of an entry node, or of a node whose capability inputs alone have no edge
+- **THEN** an input with no edge never makes it hold
+
+#### Scenario: A join
+- **WHEN** a node joins two inputs and only one of them comes through the named port
+- **THEN** the property holds, because the node waits for both
+
+#### Scenario: A merge
+- **WHEN** a merging node takes two exclusive edges and one of them avoids the named port
+- **THEN** the check refuses the graph
+
+#### Scenario: What the property does not say
+- **WHEN** the property holds of a node whose port a model's answer chose
+- **THEN** its report says that the port was passed, and not that the model was right
+
+### Requirement: A property can require that a need is guaranteed
+An obligation SHALL be able to name a node's precondition as guaranteed. The check SHALL refuse the graph unless the node states that precondition and the contracts upstream imply it on every edge that can deliver.
+
+#### Scenario: The limiting step dropped
+- **WHEN** feed triage names the need of at most 20 items at `TriageItem` as guaranteed, and an edit drops `LimitBatch`
+- **THEN** the check refuses the graph, naming the need and the edge
+
+#### Scenario: The need itself dropped
+- **WHEN** the node no longer states the named precondition, or states a looser one
+- **THEN** the check refuses the graph
+
+#### Scenario: Guaranteed by a promise that is not proved
+- **WHEN** the promise that guarantees a need is kept by a run-time check and not by a proof
+- **THEN** the need is reported as enforced in the run, and not as proved
+
+### Requirement: A change not known to be harmless stops
+`make build` SHALL compare each graph under obligation, its obligations and its record shapes with those last accepted, and SHALL fail on any difference until a committed acceptance names it with a reason. Only differences on a fixed list of harmless kinds SHALL pass without one.
+
+#### Scenario: What is harmless
+- **WHEN** a promise implies the accepted one, a precondition is loosened that no property names, a grant is removed or narrowed, a trust mark or a property is added, a discharger is removed, or an exempt node is now proved
+- **THEN** the build does not stop for acceptance, though a proof that the edit makes stale must still be redone
+
+#### Scenario: An edge moved
+- **WHEN** `ParseFeeds` is wired straight to `LimitBatch`, and no node, contract or grant changes
+- **THEN** the build fails until the change is accepted
+
+#### Scenario: The scope of the check
+- **WHEN** a graph is taken off the list of graphs under obligation, or an exemption is added or edited
+- **THEN** the build fails until the change is accepted
+
+#### Scenario: A proof of the weaker statement
+- **WHEN** a promise is loosened and the looser statement is proved
+- **THEN** the build still fails until the loosening is accepted
+
+#### Scenario: What acceptance shows
+- **WHEN** a difference has been accepted
+- **THEN** the record holds what changed and the reason, and claims no more than that it was committed
+
+### Requirement: Each obligation says how it is held
+A generated report SHALL give, for each graph under obligation, every obligation with exactly one of: proved, checked on the graph, enforced in the run, or not held. It SHALL say for a proof what it assumes, which tier it speaks of and what links the proved code to the code that runs.
+
+#### Scenario: The weakest link names the whole
+- **WHEN** an obligation rests on several facts
+- **THEN** it is reported as held in the weakest way that any of them is
+
+#### Scenario: An exempt node
+- **WHEN** a node is exempt from proof
+- **THEN** its line gives the reason, and how its obligation is held otherwise, which may be not at all
+
+#### Scenario: The graph check is not called a proof
+- **WHEN** an obligation is decided by a check of the graph
+- **THEN** the report says checked on the graph, and says that the check itself is tested and not proved

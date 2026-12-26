@@ -237,7 +237,8 @@ least one catch, one miss and one false alarm, or the registration waits.
 ## What a proof should have prevented
 
 *The author, 26 December 2026, after answering the questions below:* bad situations should be prevented by proofs, so where are
-proof requirements missing? This may change what the experiment is for, and **that is not decided**. Read and tried on the code that day.
+proof requirements missing? The gaps are closed first, by
+`close-missing-obligations`, and this experiment is then revised. Read and tried on the code that day.
 
 **Proved today, in these two graphs:** `ComposeDigest`, `DropSeen`, `SummariseItem` and `GenerateResponse`, 4 of 22 leaf nodes. The other
 five proved cores are in the banking library. Every statement is about one node; none is about a graph.
@@ -250,7 +251,7 @@ five proved cores are in the banking library. Every statement is about one node;
 | P4 | **A statement is not weakened unnoticed.** An edited contract makes the old proof stale, but a proof of the weaker one is then accepted | An architect that loosens what it cannot meet | A check that the new statement implies the old, and a stop for the author where it does not |
 | P5 | **What comes from outside is marked untrusted.** Trust is declared; only feed triage has its own check | The unmarked source in customer support | A rule of the validator, by capability kind and for the graph's own input. Not a proof |
 | P6 | **A grant is no wider than is used.** The proofs take the grant as given | A scope wider than the body needs | A proof that the effects stay within a narrower scope, for scopes that are literal |
-| P7 | **A contract names a field that exists.** The graph does not say what is in a record, and `len(items) <= 20` is accepted on a list with no such field | A contract that means nothing | Record shapes in the graph |
+| P7 | **A contract names a field that exists.** The graph does not say what is in a record, and `len(items) <= 20` is accepted on a list with no such field. It fails only in the run, with the blame on the wrong party | A contract that means nothing | Record shapes in the graph |
 
 **What no proof can settle.** That a statement says what the request meant, and that a grant which is *used* is justified: Paper 4's unseen
 widenings were all used. And a model's own judgement: `ModerateContent` lets a message through on any answer but two, so

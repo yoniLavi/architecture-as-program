@@ -1,12 +1,12 @@
 # Measure the review of a change
 
-**Status: proposed 26 December 2026, not approved.** The author asked for this proposal after Paper 1
+**Status: on hold since 26 December 2026, not approved.** The author chose to close the missing proof requirements first
+(`close-missing-obligations`). This is revised to stand on that change and then comes back.
+
+**As proposed 26 December 2026.** The author asked for this proposal after Paper 1
 was reread against everything built since. Its claims about existing code were checked against the code the same
 day, and the design corrected (design, "What the code can and cannot do"). Nothing is implemented before task 0.1, and the measured run
 needs the author's approval of its registration as well (task 5.6).
-
-**Open since the author's remark of the same day** that bad situations should be prevented by proofs: whether the change
-first closes missing proof requirements (design, "What a proof should have prevented") and only then measures review.
 
 ## Why
 
