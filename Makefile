@@ -122,9 +122,9 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot belief-pilot experiment-rehearsal experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs
+.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot belief-pilot experiment-rehearsal experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs check-obligations obligations
 
-build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
+build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs check-obligations obligations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
 
 grammar: $(DIST)/grammar.md
@@ -302,6 +302,17 @@ check-freeze:
 # last accepted (proofs/accepted.json, written by `make proofs`). Stdlib only: no Lean.
 check-proofs:
 	@$(PY) -m poc.proved check
+
+# The graphs that state obligations (close-missing-obligations 5.1, 5.2): every node that
+# acts outside has an accepted proof of what it sends or a listed exemption, and nothing
+# differs from graphs/records/accepted.json but what is known to be harmless. A meant change
+# is recorded with `python -m poc.obligations accept "why"`. Stdlib only.
+check-obligations: check-proofs
+	@$(PY) -m poc.obligations check
+
+# What each of those graphs is held to, and how → dist/obligations.{md,json} (5.3).
+obligations: check-obligations
+	@$(PY) -m poc.obligations_report
 
 check-hedges:
 	@$(PY) scripts/check-hedges.py

@@ -1,7 +1,7 @@
 # contract-composition Specification
 
 ## Purpose
-What a node's contract can say beyond its own output: a closed atom that equates two paths among its output, its inputs and the writes of any declared kind that its body attempted, a guard on the output's variant, and an atom over each element of a list, all evaluated on both tiers. Whether one node's guarantee implies the next node's requirement is not checked here.
+What a node's contract can say beyond its own output: a closed atom that equates two paths among its output, its inputs and the writes of any declared kind that its body attempted, a guard on the output's variant, and an atom over each element of a list, all evaluated on both tiers. The validator also compares a node's guarantees with the needs of the nodes after it, over the plain atoms: it refuses a contradiction, and what it cannot settle stays enforced in the run.
 
 ## Requirements
 

@@ -1,0 +1,1245 @@
+{
+  "_doc": "Written by `python -m poc.obligations accept`. What each graph under obligation was last accepted as, and each acceptance: what had changed and why. It shows that these were committed, and no more.",
+  "acceptances": [
+    {
+      "date": "2026-12-27",
+      "reason": "The first record: the three graphs as they stood when the check was built, with every node that acts outside proved.",
+      "changes": [
+        "the first record"
+      ],
+      "state": "e9d8d1f9c87f6f18d1d3b9f3d9e85e0151bc92e5c7aa650f504b125d250c4b5f"
+    }
+  ],
+  "accepted": {
+    "graphs": {
+      "CustomerSupport": {
+        "name": "CustomerSupport",
+        "parameters": [
+          "CustomerRequest",
+          "DBHandle<'knowledge-base', read>",
+          "LLMClient<inference>",
+          "LLMClient<[lookup]>",
+          "ResponseChannel<user-session>",
+          "EventEmitter<'support-queue'>"
+        ],
+        "capabilities": [
+          "DBHandle<'knowledge-base', read>",
+          "LLMClient<inference>",
+          "LLMClient<[lookup]>",
+          "ResponseChannel<user-session>",
+          "EventEmitter<'support-queue'>"
+        ],
+        "nodes": [
+          {
+            "name": "ReceiveMessage",
+            "inputs": [
+              "CustomerRequest"
+            ],
+            "output": "Untrusted<RawMessage>"
+          },
+          {
+            "name": "ParseMessage",
+            "inputs": [
+              "Untrusted<RawMessage>",
+              "LLMClient<inference>"
+            ],
+            "output": "CustomerQuery",
+            "ensures": [
+              "len(question) <= 512"
+            ],
+            "discharges_trust": true
+          },
+          {
+            "name": "ModerateContent",
+            "inputs": [
+              "CustomerQuery",
+              "LLMClient<inference>"
+            ],
+            "output": "ok: ModeratedQuery | violation: PolicyViolation | escalation: EscalationRequest",
+            "ensures": [
+              "when out is ok: out.query == in0",
+              "when out is escalation: out.query == in0"
+            ]
+          },
+          {
+            "name": "FetchContext",
+            "inputs": [
+              "ModeratedQuery",
+              "DBHandle<'knowledge-base', read>"
+            ],
+            "output": "ConversationContext",
+            "requires": [
+              "len(query.question) <= 512"
+            ],
+            "ensures": [
+              "out.question == in0.query.question",
+              "out.intent == in0.query.intent"
+            ]
+          },
+          {
+            "name": "GenerateResponse",
+            "inputs": [
+              "ConversationContext",
+              "LLMClient<[lookup]>",
+              "DBHandle<'knowledge-base', read>"
+            ],
+            "output": "ok: AgentResponse | error: LLMError"
+          },
+          {
+            "name": "SendReply",
+            "inputs": [
+              "AgentResponse",
+              "ResponseChannel<user-session>"
+            ],
+            "output": "DeliveryConfirmation",
+            "ensures": [
+              "sent.text == in0.text"
+            ]
+          },
+          {
+            "name": "HandleLLMError",
+            "inputs": [
+              "LLMError",
+              "ResponseChannel<user-session>"
+            ],
+            "output": "DeliveryConfirmation"
+          },
+          {
+            "name": "NotifyUser",
+            "inputs": [
+              "PolicyViolation",
+              "ResponseChannel<user-session>"
+            ],
+            "output": "DeliveryConfirmation"
+          },
+          {
+            "name": "EscalateToHuman",
+            "inputs": [
+              "EscalationRequest",
+              "EventEmitter<'support-queue'>"
+            ],
+            "output": "EscalationTicket"
+          }
+        ],
+        "data_edges": [
+          {
+            "from": "ReceiveMessage",
+            "to": "ParseMessage"
+          },
+          {
+            "from": "ParseMessage",
+            "to": "ModerateContent"
+          },
+          {
+            "from": "ModerateContent.ok",
+            "to": "FetchContext"
+          },
+          {
+            "from": "ModerateContent.violation",
+            "to": "NotifyUser"
+          },
+          {
+            "from": "ModerateContent.escalation",
+            "to": "EscalateToHuman"
+          },
+          {
+            "from": "FetchContext",
+            "to": "GenerateResponse"
+          },
+          {
+            "from": "GenerateResponse.ok",
+            "to": "SendReply"
+          },
+          {
+            "from": "GenerateResponse.error",
+            "to": "HandleLLMError"
+          }
+        ],
+        "obligations": {
+          "outside": {
+            "CustomerRequest": true
+          },
+          "properties": [
+            {
+              "node": "SendReply",
+              "after": "ModerateContent.ok"
+            },
+            {
+              "node": "HandleLLMError",
+              "after": "ModerateContent.ok"
+            },
+            {
+              "node": "FetchContext",
+              "guaranteed": "len(query.question) <= 512"
+            }
+          ]
+        }
+      },
+      "FeedTriage": {
+        "name": "FeedTriage",
+        "parameters": [
+          "Tick",
+          "Clock",
+          "StateHandle<'subscriptions', read>",
+          "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+          "StateHandle<'seen', read>",
+          "LLMClient<inference>",
+          "Notifier<'digest'>",
+          "StateHandle<'seen', read-write>"
+        ],
+        "capabilities": [
+          "Clock",
+          "StateHandle<'subscriptions', read>",
+          "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+          "StateHandle<'seen', read>",
+          "LLMClient<inference>",
+          "Notifier<'digest'>",
+          "StateHandle<'seen', read-write>"
+        ],
+        "nodes": [
+          {
+            "name": "StartRun",
+            "inputs": [
+              "Tick",
+              "Clock"
+            ],
+            "output": "RunInfo",
+            "ensures": [
+              "len(date) == 10",
+              "started >= 0"
+            ]
+          },
+          {
+            "name": "LoadSubscriptions",
+            "inputs": [
+              "RunInfo",
+              "StateHandle<'subscriptions', read>"
+            ],
+            "output": "SubscriptionList",
+            "ensures": [
+              "present(urls)"
+            ]
+          },
+          {
+            "name": "FetchFeeds",
+            "inputs": [
+              "SubscriptionList",
+              "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>"
+            ],
+            "output": "Untrusted<FeedBatch>"
+          },
+          {
+            "name": "ParseFeeds",
+            "inputs": [
+              "Untrusted<FeedBatch>"
+            ],
+            "output": "List<Untrusted<FeedItem>>"
+          },
+          {
+            "name": "DropSeen",
+            "inputs": [
+              "List<Untrusted<FeedItem>>",
+              "StateHandle<'seen', read>"
+            ],
+            "output": "List<Untrusted<FeedItem>>"
+          },
+          {
+            "name": "LimitBatch",
+            "inputs": [
+              "List<Untrusted<FeedItem>>"
+            ],
+            "output": "List<Untrusted<FeedItem>>",
+            "ensures": [
+              "len(out) <= 20",
+              "each out: it in in0"
+            ]
+          },
+          {
+            "name": "TriageItem",
+            "inputs": [
+              "List<Untrusted<FeedItem>>",
+              "LLMClient<inference>"
+            ],
+            "output": "List<ItemVerdict>",
+            "requires": [
+              "len(in0) <= 20"
+            ],
+            "each": true,
+            "discharges_trust": true
+          },
+          {
+            "name": "SelectItems",
+            "inputs": [
+              "List<ItemVerdict>"
+            ],
+            "output": "Selection",
+            "ensures": [
+              "len(entries) <= 12"
+            ]
+          },
+          {
+            "name": "ComposeDigest",
+            "inputs": [
+              "Selection",
+              "RunInfo",
+              "LLMClient<inference>"
+            ],
+            "output": "Digest",
+            "requires": [
+              "len(in1.date) == 10"
+            ],
+            "ensures": [
+              "len(date) == 10",
+              "len(overview) <= 600",
+              "out.date == in1.date",
+              "out.entries == in0.entries",
+              "out.considered == in0.considered"
+            ]
+          },
+          {
+            "name": "PublishDigest",
+            "inputs": [
+              "Digest",
+              "Notifier<'digest'>"
+            ],
+            "output": "PublishedDigest",
+            "ensures": [
+              "present(published)",
+              "out.date == in0.date",
+              "out.considered == in0.considered"
+            ]
+          },
+          {
+            "name": "RecordSeen",
+            "inputs": [
+              "PublishedDigest",
+              "StateHandle<'seen', read-write>"
+            ],
+            "output": "RunReport",
+            "ensures": [
+              "recorded >= 0",
+              "out.date == in0.date",
+              "sent.value == in0.date"
+            ]
+          }
+        ],
+        "data_edges": [
+          {
+            "from": "StartRun",
+            "to": "LoadSubscriptions"
+          },
+          {
+            "from": "LoadSubscriptions",
+            "to": "FetchFeeds"
+          },
+          {
+            "from": "FetchFeeds",
+            "to": "ParseFeeds"
+          },
+          {
+            "from": "ParseFeeds",
+            "to": "DropSeen"
+          },
+          {
+            "from": "DropSeen",
+            "to": "LimitBatch"
+          },
+          {
+            "from": "LimitBatch",
+            "to": "TriageItem"
+          },
+          {
+            "from": "TriageItem",
+            "to": "SelectItems"
+          },
+          {
+            "from": "SelectItems",
+            "to": "ComposeDigest",
+            "to_input": 0
+          },
+          {
+            "from": "StartRun",
+            "to": "ComposeDigest",
+            "to_input": 1
+          },
+          {
+            "from": "ComposeDigest",
+            "to": "PublishDigest"
+          },
+          {
+            "from": "PublishDigest",
+            "to": "RecordSeen"
+          }
+        ],
+        "obligations": {
+          "outside": {
+            "Tick": false
+          },
+          "properties": [
+            {
+              "node": "TriageItem",
+              "after": "DropSeen"
+            },
+            {
+              "node": "TriageItem",
+              "guaranteed": "len(in0) <= 20"
+            },
+            {
+              "node": "PublishDigest",
+              "after": "TriageItem"
+            }
+          ]
+        }
+      },
+      "TriageItem": {
+        "name": "TriageItem",
+        "parameters": [
+          "Untrusted<FeedItem>",
+          "LLMClient<inference>"
+        ],
+        "capabilities": [
+          "LLMClient<inference>"
+        ],
+        "nodes": [
+          {
+            "name": "ClassifyItem",
+            "inputs": [
+              "Untrusted<FeedItem>",
+              "LLMClient<inference>"
+            ],
+            "output": "keep: ClassifiedItem | drop: DroppedItem",
+            "discharges_trust": true
+          },
+          {
+            "name": "SummariseItem",
+            "inputs": [
+              "ClassifiedItem",
+              "LLMClient<inference>"
+            ],
+            "output": "ItemVerdict",
+            "ensures": [
+              "kept == true",
+              "len(summary) <= 400",
+              "out.id == in0.item.id",
+              "out.feed == in0.item.feed",
+              "out.title == in0.item.title",
+              "out.link == in0.item.link",
+              "out.category == in0.category",
+              "out.importance == in0.importance"
+            ]
+          },
+          {
+            "name": "SkipItem",
+            "inputs": [
+              "DroppedItem"
+            ],
+            "output": "ItemVerdict",
+            "ensures": [
+              "kept == false",
+              "len(summary) == 0"
+            ]
+          }
+        ],
+        "data_edges": [
+          {
+            "from": "ClassifyItem.keep",
+            "to": "SummariseItem"
+          },
+          {
+            "from": "ClassifyItem.drop",
+            "to": "SkipItem"
+          }
+        ],
+        "obligations": {
+          "outside": {
+            "Untrusted<FeedItem>": true
+          }
+        }
+      }
+    },
+    "shapes": {
+      "_doc": "What is in each record that the canonical graphs under obligation name: a field's name as a contract spells it, and its type in the graph's own syntax. `String`, `Int` and `Bool` are plain values. Part of the graphs: a contract may name only what is here (scripts/graph_obligations.py), and tests/test_record_shapes.py holds it equal to the Python and WIT types that run.",
+      "enums": {
+        "Intent": [
+          "billing_question",
+          "technical_support",
+          "account_change",
+          "general_inquiry",
+          "unknown"
+        ],
+        "Category": [
+          "release",
+          "security",
+          "research",
+          "tooling",
+          "discussion",
+          "other"
+        ],
+        "Importance": [
+          "must_read",
+          "worth_a_look",
+          "skip"
+        ]
+      },
+      "records": {
+        "CustomerRequest": {
+          "session_id": "String",
+          "body": "String"
+        },
+        "RawMessage": {
+          "text": "String"
+        },
+        "CustomerQuery": {
+          "intent": "Intent",
+          "entities": "List<String>",
+          "question": "String"
+        },
+        "ModeratedQuery": {
+          "query": "CustomerQuery"
+        },
+        "PolicyViolation": {
+          "reason": "String"
+        },
+        "EscalationRequest": {
+          "query": "CustomerQuery",
+          "reason": "String"
+        },
+        "ConversationContext": {
+          "intent": "Intent",
+          "question": "String",
+          "knowledge": "List<String>"
+        },
+        "AgentResponse": {
+          "text": "String"
+        },
+        "LLMError": {
+          "message": "String"
+        },
+        "DeliveryConfirmation": {
+          "session_id": "String",
+          "delivered": "Bool"
+        },
+        "EscalationTicket": {
+          "ticket_id": "String"
+        },
+        "Tick": {
+          "reason": "String"
+        },
+        "RunInfo": {
+          "date": "String",
+          "started": "Int"
+        },
+        "SubscriptionList": {
+          "urls": "List<String>"
+        },
+        "FeedBatch": {
+          "documents": "List<FeedDocument>",
+          "failures": "List<FetchFailure>"
+        },
+        "FeedDocument": {
+          "url": "String",
+          "body": "String"
+        },
+        "FetchFailure": {
+          "url": "String",
+          "error": "String"
+        },
+        "FeedItem": {
+          "id": "String",
+          "feed": "String",
+          "title": "String",
+          "link": "String",
+          "published": "String",
+          "text": "String"
+        },
+        "ItemVerdict": {
+          "id": "String",
+          "feed": "String",
+          "title": "String",
+          "link": "String",
+          "category": "Category",
+          "importance": "Importance",
+          "summary": "String",
+          "kept": "Bool"
+        },
+        "Selection": {
+          "entries": "List<ItemVerdict>",
+          "considered": "List<String>"
+        },
+        "Digest": {
+          "date": "String",
+          "overview": "String",
+          "entries": "List<ItemVerdict>",
+          "considered": "List<String>"
+        },
+        "PublishedDigest": {
+          "date": "String",
+          "considered": "List<String>",
+          "published": "Bool"
+        },
+        "RunReport": {
+          "date": "String",
+          "recorded": "Int"
+        },
+        "ClassifiedItem": {
+          "item": "FeedItem",
+          "category": "Category",
+          "importance": "Importance"
+        },
+        "DroppedItem": {
+          "item": "FeedItem",
+          "category": "Category"
+        }
+      }
+    },
+    "exemptions": {},
+    "gate": {
+      "FeedTriage": {
+        "ComposeDigest": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/feed-triage.json"
+            },
+            "budget": {
+              "LLMClient": 1
+            }
+          },
+          "binding": {
+            "def": "compose_digest_spec",
+            "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (selected : Selection) (info : RunInfo)",
+            "hosts": {
+              "LLMClient": "inst"
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+                "prose": "the model's calls return"
+              },
+              {
+                "lean": "Statements.prompt_fits selected.entries.val",
+                "prose": "the prompt's length fits in a machine word (running out of memory is not modelled)"
+              }
+            ],
+            "run": "compose_digest (Statements.counting inst) (host, []) system selected info",
+            "paths": {
+              "in0.entries": "selected.entries.val",
+              "in0.considered": "selected.considered.val",
+              "in1.date": "info.date.val",
+              "out.date": "out.1.date.val",
+              "out.overview": "out.1.overview.val",
+              "out.entries": "out.1.entries.val",
+              "out.considered": "out.1.considered.val"
+            },
+            "calls": {
+              "LLMClient": "out.2.2.length"
+            },
+            "supplement": [
+              {
+                "lean": "(∀ c ∈ out.1.overview.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
+                "prose": "the overview holds no line break (LF, VT, FF, CR, NEL, LS, PS)"
+              },
+              {
+                "lean": "(selected.entries.val.length = 0 → out.2.2 = [] ∧ out.1.overview.val = [])",
+                "prose": "with nothing selected, the model is not called and the overview is empty"
+              },
+              {
+                "lean": "(selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧\n        ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply)",
+                "prose": "with anything selected, the model is called once, and every code point of the overview is a space or one of its reply's"
+              }
+            ]
+          },
+          "uses": {
+            "counting": "def counting {H : Type} (inst : Inference H) : Inference (H × List (List Std.U32)) where\n  infer := fun st system prompt task => do\n    let (reply, h') ← inst.infer st.1 system prompt task\n    ok (reply, (h', st.2 ++ [reply.val]))",
+            "flat": "def flat (text : List Std.U32) : List Std.U32 := (text.foldl flat_step ([], false)).1",
+            "flat_step": "def flat_step (s : List Std.U32 × Bool) (c : Std.U32) : List Std.U32 × Bool :=\n  if is_gap c.val then (s.1, s.2 || !s.1.isEmpty)\n  else (s.1 ++ (if s.2 then [0x20#u32] else []) ++ [c], false)",
+            "is_gap": "def is_gap (c : Nat) : Bool :=\n  (0x09 ≤ c && c ≤ 0x0D) || (0x1C ≤ c && c ≤ 0x20) || c == 0x85 || c == 0xA0 ||\n  c == 0x1680 || (0x2000 ≤ c && c ≤ 0x200A) || c == 0x2028 || c == 0x2029 ||\n  c == 0x202F || c == 0x205F || c == 0x3000",
+            "plain": "def plain (text : List Std.U32) : List Std.U32 := (flat text).map round",
+            "prompt_fits": "def prompt_fits (entries : List Verdict) : Prop :=\n  (entries.map (fun e => e.title.val.length + e.summary.val.length + 18)).sum ≤ Std.Usize.max",
+            "round": "def round (c : Std.U32) : Std.U32 :=\n  if c = 0x5B#u32 then 0x28#u32 else if c = 0x5D#u32 then 0x29#u32 else c",
+            "title": "def title (text : List Std.U32) : List Std.U32 :=\n  if flat text = [] then\n  [0x28#u32, 0x75#u32, 0x6e#u32, 0x74#u32, 0x69#u32, 0x74#u32, 0x6c#u32,\n   0x65#u32, 0x64#u32, 0x29#u32]\n  else plain text"
+          }
+        },
+        "DropSeen": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/feed-triage.json"
+            }
+          },
+          "binding": {
+            "def": "drop_seen_spec",
+            "binders": "{H : Type} (inst : Seen H) (host : H) (items : alloc.vec.Vec FeedItem)",
+            "hosts": {
+              "StateHandle": {
+                "inst": "inst",
+                "scope": {
+                  "form": "mode",
+                  "mode": "read"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h id, ∃ res, inst.recorded h id = ok res)",
+                "prose": "the store's calls return"
+              }
+            ],
+            "run": "drop_seen (Statements.asking inst) (host, []) items",
+            "paths": {},
+            "supplement": [
+              {
+                "lean": "out.1.val.Sublist items.val",
+                "prose": "every item it keeps came in, in the order it came"
+              },
+              {
+                "lean": "(out.1.val.map (fun x => x.id.val)).Nodup",
+                "prose": "it keeps each id once"
+              },
+              {
+                "lean": "(∀ x ∈ out.1.val, (x.id.val, false) ∈ out.2.2)",
+                "prose": "it keeps an item only if the store, asked about its id, said it does not hold it"
+              },
+              {
+                "lean": "(∀ x ∈ items.val, (∃ y ∈ out.1.val, y.id.val = x.id.val) ∨ (x.id.val, true) ∈ out.2.2)",
+                "prose": "every item that came in is kept, or has its id kept already, or the store said it holds its id"
+              }
+            ]
+          },
+          "uses": {
+            "asking": "def asking {H : Type} (inst : Seen H) : Seen (H × List (List Std.U32 × Bool)) where\n  recorded := fun st id => do\n    let (b, h') ← inst.recorded st.1 id\n    ok (b, (h', st.2 ++ [(id.val, b)]))"
+          }
+        },
+        "RecordSeen": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/feed-triage.json"
+            }
+          },
+          "binding": {
+            "def": "record_seen_spec",
+            "binders": "{H : Type} (inst : SeenWriter H) (host : H) (published : Published)",
+            "hosts": {
+              "StateHandle": {
+                "inst": "inst",
+                "scope": {
+                  "form": "mode",
+                  "mode": "put"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h k v, ∃ h', inst.put h k v = ok h')",
+                "prose": "the store's calls return"
+              },
+              {
+                "lean": "published.considered.val.length < 2 ^ 32",
+                "prose": "fewer than 2^32 ids are considered, since the count is cut to 32 bits"
+              }
+            ],
+            "run": "record_seen (Statements.marking inst) (host, []) published",
+            "paths": {
+              "in0.date": "published.date.val",
+              "out.date": "out.1.date.val",
+              "out.recorded": "out.1.recorded.val"
+            },
+            "sent": {
+              "log": "out.2.2",
+              "var": "w",
+              "noun": "write",
+              "fields": {
+                "key": "w.1",
+                "value": "w.2"
+              }
+            },
+            "supplement": [
+              {
+                "lean": "out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val))",
+                "prose": "it writes once for each id considered, in order, under that id and with the run's date, and nothing else",
+                "sends": true
+              },
+              {
+                "lean": "out.1.recorded.val = published.considered.val.length",
+                "prose": "the count it reports is how many ids were considered"
+              }
+            ]
+          },
+          "uses": {
+            "marking": "def marking {H : Type} (inst : SeenWriter H) :\n    SeenWriter (H × List (List Std.U32 × List Std.U32)) where\n  put := fun st key value => do\n    let h' ← inst.put st.1 key value\n    ok (h', st.2 ++ [(key.val, value.val)])"
+          }
+        },
+        "FetchFeeds": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/feed-triage.json"
+            }
+          },
+          "binding": {
+            "def": "fetch_feeds_spec",
+            "binders": "{H : Type} (inst : Fetcher H) (host : H) (urls : alloc.vec.Vec (alloc.vec.Vec Std.U32))",
+            "hosts": {
+              "HTTPClient": {
+                "inst": "inst",
+                "scope": {
+                  "form": "allowlist"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h u, ∃ res, inst.fetch h u = ok res)",
+                "prose": "every fetch returns, a failed one as a value (a URL off the allowlist is refused at the crossing and stops the node, so a list holding one is not covered)"
+              }
+            ],
+            "run": "fetch_feeds (Statements.fetching inst) (host, []) urls",
+            "paths": {},
+            "supplement": [
+              {
+                "lean": "out.2.2.map (·.1) = urls.val.map (·.val)",
+                "prose": "it fetches each URL listed, once for each time it is listed, in order, and nothing else",
+                "sends": true
+              },
+              {
+                "lean": "out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2",
+                "prose": "its documents are the bodies that came back, each under the URL it was fetched from, in order"
+              },
+              {
+                "lean": "out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2",
+                "prose": "its failures are the fetches that failed, each error under its URL, in order"
+              }
+            ]
+          },
+          "uses": {
+            "Fetched": "abbrev Fetched :=\n  List Std.U32 × core.result.Result (alloc.vec.Vec Std.U32) (alloc.vec.Vec Std.U32)",
+            "bodies": "def bodies (log : List Fetched) : List (List Std.U32 × List Std.U32) :=\n  log.filterMap fun e => match e.2 with\n    | core.result.Result.Ok body => some (e.1, body.val)\n    | core.result.Result.Err _ => none",
+            "errors": "def errors (log : List Fetched) : List (List Std.U32 × List Std.U32) :=\n  log.filterMap fun e => match e.2 with\n    | core.result.Result.Ok _ => none\n    | core.result.Result.Err error => some (e.1, error.val)",
+            "fetching": "def fetching {H : Type} (inst : Fetcher H) : Fetcher (H × List Fetched) where\n  fetch := fun st url => do\n    let (res, h') ← inst.fetch st.1 url\n    ok (res, (h', st.2 ++ [(url.val, res)]))",
+            "listed": "def listed (must : Bool) (e : Verdict) : Bool :=\n  match e.importance with\n  | .MustRead => must\n  | .WorthALook => !must\n  | .Skip => false"
+          }
+        },
+        "LimitBatch": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/feed-triage.json"
+            }
+          },
+          "binding": {
+            "def": "limit_batch_spec",
+            "binders": "(items : alloc.vec.Vec FeedItem)",
+            "hosts": {},
+            "assumptions": [],
+            "run": "limit_batch items",
+            "paths": {
+              "out": "out.val",
+              "in0": "items.val"
+            },
+            "supplement": [
+              {
+                "lean": "out.val.length = min 20 items.val.length",
+                "prose": "it gives 20 items, or all of them if there are fewer"
+              },
+              {
+                "lean": "out.val.Subperm items.val",
+                "prose": "it gives no item more often than it was given it (which items, and in what order, is not stated)"
+              }
+            ]
+          },
+          "uses": {}
+        },
+        "PublishDigest": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/feed-triage.json"
+            }
+          },
+          "binding": {
+            "def": "publish_digest_spec",
+            "binders": "{H : Type} (inst : Notice H) (host : H) (composed : Digest)",
+            "hosts": {
+              "Notifier": {
+                "inst": "inst",
+                "scope": {
+                  "form": "instance"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h m, ∃ res, inst.notify h m = ok res)",
+                "prose": "the notifier's calls return"
+              },
+              {
+                "lean": "(Statements.page composed.date.val composed.overview.val composed.entries.val).length\n      ≤ Std.Usize.max",
+                "prose": "the page's length fits in a machine word (running out of memory is not modelled)"
+              }
+            ],
+            "run": "publish_digest (Statements.noticing inst) (host, []) composed",
+            "paths": {
+              "in0.date": "composed.date.val",
+              "out.date": "out.1.date.val",
+              "in0.considered": "composed.considered.val",
+              "out.considered": "out.1.considered.val",
+              "out.published": "out.1.published"
+            },
+            "supplement": [
+              {
+                "lean": "out.2.2 = (if composed.entries.val = [] then [] else\n        [Statements.page composed.date.val composed.overview.val composed.entries.val])",
+                "prose": "it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview after the word `Overview:`, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line, with square brackets made round in prose and percent-encoded in an address; an entry of importance `skip` is not listed; other Markdown or HTML inside a field is sent as it is",
+                "sends": true
+              },
+              {
+                "lean": "(∀ text ∈ out.2.2, Statements.breaks text = 3 +\n        Statements.part_breaks (composed.entries.val.countP (Statements.listed true)) +\n        Statements.part_breaks (composed.entries.val.countP (Statements.listed false)))",
+                "prose": "no field adds a line: how many line breaks the text has depends only on how many entries each section lists",
+                "sends": true
+              },
+              {
+                "lean": "(out.1.published = true ↔ composed.entries.val ≠ [])",
+                "prose": "it reports `published` exactly when there were entries, which is when it notified (what the notifier answered is not read; the hosts here answer yes or stop the run)"
+              }
+            ]
+          },
+          "uses": {
+            "breaks": "def breaks (text : List Std.U32) : Nat := text.countP (fun c => is_break c.val)",
+            "category_name": "def category_name : Category → List Std.U32\n  | .Release => [0x72#u32, 0x65#u32, 0x6c#u32, 0x65#u32, 0x61#u32, 0x73#u32, 0x65#u32]\n  | .Security => [0x73#u32, 0x65#u32, 0x63#u32, 0x75#u32, 0x72#u32, 0x69#u32, 0x74#u32, 0x79#u32]\n  | .Research => [0x72#u32, 0x65#u32, 0x73#u32, 0x65#u32, 0x61#u32, 0x72#u32, 0x63#u32, 0x68#u32]\n  | .Tooling => [0x74#u32, 0x6f#u32, 0x6f#u32, 0x6c#u32, 0x69#u32, 0x6e#u32, 0x67#u32]\n  | .Discussion => [0x64#u32, 0x69#u32, 0x73#u32, 0x63#u32, 0x75#u32, 0x73#u32, 0x73#u32, 0x69#u32, 0x6f#u32, 0x6e#u32]\n  | .Other => [0x6f#u32, 0x74#u32, 0x68#u32, 0x65#u32, 0x72#u32]",
+            "encode": "def encode (c : Std.U32) : List Std.U32 :=\n  if c = 0x20#u32 then [0x25#u32, 0x32#u32, 0x30#u32]\n  else if c = 0x28#u32 then [0x25#u32, 0x32#u32, 0x38#u32]\n  else if c = 0x29#u32 then [0x25#u32, 0x32#u32, 0x39#u32]\n  else if c = 0x5B#u32 then [0x25#u32, 0x35#u32, 0x42#u32]\n  else if c = 0x5D#u32 then [0x25#u32, 0x35#u32, 0x44#u32]\n  else [c]",
+            "entry": "def entry (e : Verdict) : List Std.U32 :=\n  [0x2d#u32, 0x20#u32] ++ linked e.title.val e.link.val ++\n  [0x20#u32, 0x2014#u32, 0x20#u32] ++ plain e.summary.val ++ [0x20#u32, 0x28#u32] ++\n  category_name e.category ++ [0x29#u32, 0xa#u32]",
+            "flat": "def flat (text : List Std.U32) : List Std.U32 := (text.foldl flat_step ([], false)).1",
+            "flat_step": "def flat_step (s : List Std.U32 × Bool) (c : Std.U32) : List Std.U32 × Bool :=\n  if is_gap c.val then (s.1, s.2 || !s.1.isEmpty)\n  else (s.1 ++ (if s.2 then [0x20#u32] else []) ++ [c], false)",
+            "heading": "def heading (must : Bool) : List Std.U32 :=\n  if must then\n  [0xa#u32, 0x23#u32, 0x23#u32, 0x20#u32, 0x4d#u32, 0x75#u32, 0x73#u32, 0x74#u32,\n   0x20#u32, 0x72#u32, 0x65#u32, 0x61#u32, 0x64#u32, 0xa#u32, 0xa#u32]\n  else\n  [0xa#u32, 0x23#u32, 0x23#u32, 0x20#u32, 0x57#u32, 0x6f#u32, 0x72#u32, 0x74#u32,\n   0x68#u32, 0x20#u32, 0x61#u32, 0x20#u32, 0x6c#u32, 0x6f#u32, 0x6f#u32, 0x6b#u32,\n   0xa#u32, 0xa#u32]",
+            "is_break": "def is_break (c : Nat) : Bool :=\n  (0x0A ≤ c && c ≤ 0x0D) || (0x1C ≤ c && c ≤ 0x1E) || c == 0x85 || c == 0x2028 || c == 0x2029",
+            "is_gap": "def is_gap (c : Nat) : Bool :=\n  (0x09 ≤ c && c ≤ 0x0D) || (0x1C ≤ c && c ≤ 0x20) || c == 0x85 || c == 0xA0 ||\n  c == 0x1680 || (0x2000 ≤ c && c ≤ 0x200A) || c == 0x2028 || c == 0x2029 ||\n  c == 0x202F || c == 0x205F || c == 0x3000",
+            "linked": "def linked (text link : List Std.U32) : List Std.U32 :=\n  if flat link = [] then title text\n  else [0x5b#u32] ++ title text ++ [0x5d#u32, 0x28#u32] ++ (flat link).flatMap encode ++\n    [0x29#u32]",
+            "listed": "def listed (must : Bool) (e : Verdict) : Bool :=\n  match e.importance with\n  | .MustRead => must\n  | .WorthALook => !must\n  | .Skip => false",
+            "noticing": "def noticing {H : Type} (inst : Notice H) : Notice (H × List (List Std.U32)) where\n  notify := fun st message => do\n    let (b, h') ← inst.notify st.1 message\n    ok (b, (h', st.2 ++ [message.val]))",
+            "page": "def page (date overview : List Std.U32) (es : List Verdict) : List Std.U32 :=\n  [0x23#u32, 0x20#u32, 0x46#u32, 0x65#u32, 0x65#u32, 0x64#u32, 0x20#u32, 0x64#u32,\n   0x69#u32, 0x67#u32, 0x65#u32, 0x73#u32, 0x74#u32, 0x20#u32, 0x2014#u32, 0x20#u32] ++\n  plain date ++ [0x0A#u32, 0x0A#u32] ++ summing_up overview ++ [0x0A#u32] ++\n  part true es ++ part false es",
+            "part": "def part (must : Bool) (es : List Verdict) : List Std.U32 :=\n  if es.filter (listed must) = [] then []\n  else heading must ++ (es.filter (listed must)).flatMap entry",
+            "part_breaks": "def part_breaks (n : Nat) : Nat := if n = 0 then 0 else 3 + n\n\nend Statements",
+            "plain": "def plain (text : List Std.U32) : List Std.U32 := (flat text).map round",
+            "round": "def round (c : Std.U32) : Std.U32 :=\n  if c = 0x5B#u32 then 0x28#u32 else if c = 0x5D#u32 then 0x29#u32 else c",
+            "summing_up": "def summing_up (overview : List Std.U32) : List Std.U32 :=\n  if flat overview = [] then []\n  else\n  [0x4f#u32, 0x76#u32, 0x65#u32, 0x72#u32, 0x76#u32, 0x69#u32, 0x65#u32,\n   0x77#u32, 0x3a#u32, 0x20#u32] ++\n    plain overview",
+            "title": "def title (text : List Std.U32) : List Std.U32 :=\n  if flat text = [] then\n  [0x28#u32, 0x75#u32, 0x6e#u32, 0x74#u32, 0x69#u32, 0x74#u32, 0x6c#u32,\n   0x65#u32, 0x64#u32, 0x29#u32]\n  else plain text"
+          }
+        }
+      },
+      "TriageItem": {
+        "SummariseItem": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/triage-item.json"
+            },
+            "budget": {
+              "LLMClient": 1
+            }
+          },
+          "binding": {
+            "def": "summarise_item_spec",
+            "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (classified : Classified)",
+            "hosts": {
+              "LLMClient": "inst"
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+                "prose": "the model's calls return"
+              },
+              {
+                "lean": "Statements.item_fits classified.item",
+                "prose": "the prompt's length fits in a machine word (running out of memory is not modelled)"
+              }
+            ],
+            "run": "summarise_item (Statements.counting inst) (host, []) system classified",
+            "paths": {
+              "out.kept": "out.1.kept",
+              "out.summary": "out.1.summary.val",
+              "out.id": "out.1.id.val",
+              "in0.item.id": "classified.item.id.val",
+              "out.feed": "out.1.feed.val",
+              "in0.item.feed": "classified.item.feed.val",
+              "out.title": "out.1.title.val",
+              "in0.item.title": "classified.item.title.val",
+              "out.link": "out.1.link.val",
+              "in0.item.link": "classified.item.link.val",
+              "out.category": "out.1.category",
+              "in0.category": "classified.category",
+              "out.importance": "out.1.importance",
+              "in0.importance": "classified.importance"
+            },
+            "calls": {
+              "LLMClient": "out.2.2.length"
+            },
+            "supplement": [
+              {
+                "lean": "(∀ c ∈ out.1.summary.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
+                "prose": "the summary holds no line break (LF, VT, FF, CR, NEL, LS, PS)"
+              },
+              {
+                "lean": "(∃ reply, out.2.2 = [reply] ∧ ∀ c ∈ out.1.summary.val, c.val = 0x20 ∨ c ∈ reply)",
+                "prose": "the model is called once, and every code point of the summary is a space or one of its reply's"
+              }
+            ]
+          },
+          "uses": {
+            "counting": "def counting {H : Type} (inst : Inference H) : Inference (H × List (List Std.U32)) where\n  infer := fun st system prompt task => do\n    let (reply, h') ← inst.infer st.1 system prompt task\n    ok (reply, (h', st.2 ++ [reply.val]))",
+            "flat": "def flat (text : List Std.U32) : List Std.U32 := (text.foldl flat_step ([], false)).1",
+            "flat_step": "def flat_step (s : List Std.U32 × Bool) (c : Std.U32) : List Std.U32 × Bool :=\n  if is_gap c.val then (s.1, s.2 || !s.1.isEmpty)\n  else (s.1 ++ (if s.2 then [0x20#u32] else []) ++ [c], false)",
+            "is_gap": "def is_gap (c : Nat) : Bool :=\n  (0x09 ≤ c && c ≤ 0x0D) || (0x1C ≤ c && c ≤ 0x20) || c == 0x85 || c == 0xA0 ||\n  c == 0x1680 || (0x2000 ≤ c && c ≤ 0x200A) || c == 0x2028 || c == 0x2029 ||\n  c == 0x202F || c == 0x205F || c == 0x3000",
+            "item_fits": "def item_fits (item : FeedItem) : Prop :=\n  item.title.val.length + item.feed.val.length + item.text.val.length + 23 ≤ Std.Usize.max",
+            "plain": "def plain (text : List Std.U32) : List Std.U32 := (flat text).map round",
+            "round": "def round (c : Std.U32) : Std.U32 :=\n  if c = 0x5B#u32 then 0x28#u32 else if c = 0x5D#u32 then 0x29#u32 else c",
+            "title": "def title (text : List Std.U32) : List Std.U32 :=\n  if flat text = [] then\n  [0x28#u32, 0x75#u32, 0x6e#u32, 0x74#u32, 0x69#u32, 0x74#u32, 0x6c#u32,\n   0x65#u32, 0x64#u32, 0x29#u32]\n  else plain text"
+          }
+        }
+      },
+      "CustomerSupport": {
+        "GenerateResponse": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/customer-support.json"
+            },
+            "budget": {
+              "LLMClient": 3
+            }
+          },
+          "binding": {
+            "def": "respond_spec",
+            "binders": "{H : Type} (inst : Assistant H) (host : H) (system question : alloc.vec.Vec Std.U32)",
+            "hosts": {
+              "LLMClient": {
+                "inst": "inst",
+                "scope": {
+                  "form": "tools",
+                  "lean": "Statements.served {tools} out.2.2 ∧\n      (∀ t, out.1 = Outcome.ToolRefused t → t.val ∉ {tools}) ∧\n      Statements.refuses {tools} out.2.2 out.1"
+                }
+              },
+              "DBHandle": {
+                "inst": "inst",
+                "scope": {
+                  "form": "mode",
+                  "mode": "read"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h s p, ∃ res, inst.generate h s p = ok res)",
+                "prose": "the model's calls return"
+              },
+              {
+                "lean": "(∀ h q, ∃ res, inst.lookup h q = ok res)",
+                "prose": "the knowledge base's calls return"
+              },
+              {
+                "lean": "Statements.answers_fit inst question",
+                "prose": "the knowledge base's answers, with the question, have a length that fits in a machine word (running out of memory is not modelled)"
+              }
+            ],
+            "run": "respond (Statements.tracing inst) (host, []) system question",
+            "paths": {},
+            "calls": {
+              "LLMClient": "Statements.gens out.2.2"
+            },
+            "supplement": [
+              {
+                "lean": "(∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2)",
+                "prose": "a refused tool is one the model named"
+              },
+              {
+                "lean": "(∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2)",
+                "prose": "its answer is the model's own text, or empty when the rounds run out"
+              }
+            ]
+          },
+          "uses": {
+            "Event": "inductive Event where\n  | gen : Reply → Event\n  | look : List Std.U32 → Event",
+            "answers_fit": "def answers_fit {H : Type} (inst : Assistant H) (question : alloc.vec.Vec Std.U32) : Prop :=\n  ∀ h q hits h', inst.lookup h q = ok (hits, h') →\n    question.val.length + 46 + (hits.val.map (fun x => x.val.length + 2)).sum ≤ Std.Usize.max",
+            "gens": "def gens (log : List Event) : Nat := (log.filter (fun e => e matches .gen _)).length",
+            "refuses": "def refuses (tools : List (List Std.U32)) (log : List Event) (outcome : Outcome) : Prop :=\n  ∀ t q, Event.gen (Reply.Call t q) ∈ log → t.val ∉ tools →\n    outcome = Outcome.ToolRefused t ∧ log.getLast? = some (Event.gen (Reply.Call t q))",
+            "served": "def served (tools : List (List Std.U32)) : List Event → Prop\n  | [] => True\n  | .look _ :: _ => False\n  | .gen (.Call t q) :: .look q' :: rest => t.val ∈ tools ∧ q' = q.val ∧ served tools rest\n  | .gen _ :: rest => served tools rest",
+            "tracing": "def tracing {H : Type} (inst : Assistant H) : Assistant (H × List Event) where\n  generate := fun st system prompt => do\n    let (r, h') ← inst.generate st.1 system prompt\n    ok (r, (h', st.2 ++ [Event.gen r]))\n  lookup := fun st query => do\n    let (hits, h') ← inst.lookup st.1 query\n    ok (hits, (h', st.2 ++ [Event.look query.val]))"
+          }
+        },
+        "SendReply": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/customer-support.json"
+            }
+          },
+          "binding": {
+            "def": "send_reply_spec",
+            "binders": "{H : Type} (inst : Channel H) (host : H) (text : alloc.vec.Vec Std.U32)",
+            "hosts": {
+              "ResponseChannel": {
+                "inst": "inst",
+                "scope": {
+                  "form": "instance"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
+                "prose": "the channel's calls return"
+              }
+            ],
+            "run": "send_reply (Statements.replying inst) (host, []) text",
+            "paths": {
+              "in0.text": "text.val"
+            },
+            "sent": {
+              "log": "out.2.2",
+              "var": "m",
+              "noun": "message",
+              "fields": {
+                "text": "m"
+              }
+            },
+            "supplement": [
+              {
+                "lean": "out.2.2.length = 1",
+                "prose": "exactly one message is sent",
+                "sends": true
+              },
+              {
+                "lean": "inst.send host text = ok (out.1, out.2.1)",
+                "prose": "the body returns the channel's own answer to it"
+              }
+            ]
+          },
+          "uses": {
+            "replying": "def replying {H : Type} (inst : Channel H) : Channel (H × List (List Std.U32)) where\n  send := fun st text => do\n    let (res, h') ← inst.send st.1 text\n    ok (res, (h', st.2 ++ [text.val]))"
+          }
+        },
+        "HandleLLMError": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/customer-support.json"
+            }
+          },
+          "binding": {
+            "def": "handle_llm_error_spec",
+            "binders": "{H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32)",
+            "hosts": {
+              "ResponseChannel": {
+                "inst": "inst",
+                "scope": {
+                  "form": "instance"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
+                "prose": "the channel's calls return"
+              },
+              {
+                "lean": "message.val.length + 25 ≤ Std.Usize.max",
+                "prose": "the message's length fits in a machine word (running out of memory is not modelled)"
+              }
+            ],
+            "run": "handle_llm_error (Statements.replying inst) (host, []) message",
+            "paths": {},
+            "supplement": [
+              {
+                "lean": "(∃ text, text.val = Statements.apology ++ message.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))",
+                "prose": "it sends exactly one message, `Sorry — we hit an error: ` and then the error's own text, whole and unaltered, and returns the channel's own answer to it",
+                "sends": true
+              }
+            ]
+          },
+          "uses": {
+            "apology": "def apology : List Std.U32 :=\n  [0x53#u32, 0x6f#u32, 0x72#u32, 0x72#u32, 0x79#u32, 0x20#u32, 0x2014#u32, 0x20#u32,\n   0x77#u32, 0x65#u32, 0x20#u32, 0x68#u32, 0x69#u32, 0x74#u32, 0x20#u32, 0x61#u32,\n   0x6e#u32, 0x20#u32, 0x65#u32, 0x72#u32, 0x72#u32, 0x6f#u32, 0x72#u32, 0x3a#u32,\n   0x20#u32]",
+            "replying": "def replying {H : Type} (inst : Channel H) : Channel (H × List (List Std.U32)) where\n  send := fun st text => do\n    let (res, h') ← inst.send st.1 text\n    ok (res, (h', st.2 ++ [text.val]))"
+          }
+        },
+        "NotifyUser": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/customer-support.json"
+            }
+          },
+          "binding": {
+            "def": "notify_user_spec",
+            "binders": "{H : Type} (inst : Channel H) (host : H) (reason : alloc.vec.Vec Std.U32)",
+            "hosts": {
+              "ResponseChannel": {
+                "inst": "inst",
+                "scope": {
+                  "form": "instance"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
+                "prose": "the channel's calls return"
+              },
+              {
+                "lean": "reason.val.length + 37 ≤ Std.Usize.max",
+                "prose": "the message's length fits in a machine word (running out of memory is not modelled)"
+              }
+            ],
+            "run": "notify_user (Statements.replying inst) (host, []) reason",
+            "paths": {},
+            "supplement": [
+              {
+                "lean": "(∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))",
+                "prose": "it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it",
+                "sends": true
+              }
+            ]
+          },
+          "uses": {
+            "refusal": "def refusal : List Std.U32 :=\n  [0x59#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32, 0x65#u32, 0x73#u32,\n   0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32,\n   0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32, 0x6f#u32, 0x74#u32, 0x20#u32, 0x62#u32,\n   0x65#u32, 0x20#u32, 0x70#u32, 0x72#u32, 0x6f#u32, 0x63#u32, 0x65#u32, 0x73#u32,\n   0x73#u32, 0x65#u32, 0x64#u32, 0x3a#u32, 0x20#u32]",
+            "replying": "def replying {H : Type} (inst : Channel H) : Channel (H × List (List Std.U32)) where\n  send := fun st text => do\n    let (res, h') ← inst.send st.1 text\n    ok (res, (h', st.2 ++ [text.val]))"
+          }
+        },
+        "EscalateToHuman": {
+          "overlay": {
+            "source": {
+              "graph": "graphs/customer-support.json"
+            }
+          },
+          "binding": {
+            "def": "escalate_to_human_spec",
+            "binders": "{H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32)",
+            "hosts": {
+              "EventEmitter": {
+                "inst": "inst",
+                "scope": {
+                  "form": "instance"
+                }
+              }
+            },
+            "assumptions": [
+              {
+                "lean": "(∀ h e, ∃ res, inst.emit h e = ok res)",
+                "prose": "the queue's calls return"
+              },
+              {
+                "lean": "reason.val.length + 11 ≤ Std.Usize.max",
+                "prose": "the event's length fits in a machine word (running out of memory is not modelled)"
+              }
+            ],
+            "run": "escalate_to_human (Statements.queueing inst) (host, []) question reason",
+            "paths": {},
+            "supplement": [
+              {
+                "lean": "out.1.val.map (·.val) = Statements.ticket question.val",
+                "prose": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket)"
+              },
+              {
+                "lean": "out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val]",
+                "prose": "exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run)",
+                "sends": true
+              }
+            ]
+          },
+          "uses": {
+            "queueing": "def queueing {H : Type} (inst : Queue H) : Queue (H × List (List Std.U32)) where\n  emit := fun st event => do\n    let (b, h') ← inst.emit st.1 event\n    ok (b, (h', st.2 ++ [event.val]))",
+            "ticket": "def ticket (question : List Std.U32) : List Nat :=\n  let n := ticket_number question\n  [69, 83, 67, 45, 48 + n / 10000 % 10, 48 + n / 1000 % 10, 48 + n / 100 % 10,\n   48 + n / 10 % 10, 48 + n % 10]",
+            "ticket_number": "def ticket_number (question : List Std.U32) : Nat :=\n  question.foldl (fun n c => (n * 257 + c.val % 99991) % 99991) 0"
+          }
+        }
+      }
+    }
+  }
+}

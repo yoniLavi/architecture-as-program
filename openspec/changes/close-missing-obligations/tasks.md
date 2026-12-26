@@ -66,10 +66,14 @@
 
 ## 5. Asking for it, and seeing it (P4, the report)
 
-- [ ] 5.1 `make build` fails on an outward node with neither proof nor exemption. Verify: a sender added to each graph, in a test.
-- [ ] 5.2 The accepted record and the comparison, one test for each line of D7's table and for each kind of stop. Verify: a proof of a loosened statement still stops the build.
-- [ ] 5.3 The report, from the receipts, each obligation held in one way. Verify: for each way a test shows a case; the weakest fact names the whole; no line calls a graph check a proof.
-- [ ] 5.4 The corpus of D10. Verify: each case is refused by its pinned check and that check's own message, and those that must pass and those that nothing refuses are pinned as accepted.
+- [x] 5.1 `make build` fails on an outward node with neither proof nor exemption. Verify: a sender added to each graph, in a test.
+  *Done 27 December 2026* (`poc/obligations.py`): nothing is exempt. A node that runs a child graph is judged by the child's nodes only if the child is itself under obligation.
+- [x] 5.2 The accepted record and the comparison, one test for each line of D7's table and for each kind of stop. Verify: a proof of a loosened statement still stops the build.
+  *Done 27 December 2026.* The first draft had the grant comparison the wrong way round, so a wider allowlist passed as narrower; the planted mistakes caught it. The record also holds each Lean definition a statement uses, so a definition cannot be loosened behind an unchanged statement. Harmless differences are not recorded until the next acceptance.
+- [x] 5.3 The report, from the receipts, each obligation held in one way. Verify: for each way a test shows a case; the weakest fact names the whole; no line calls a graph check a proof.
+  *Done 27 December 2026* (`dist/obligations.md`): 52 obligations: 29 proved, 8 checked on the graph, 14 enforced in the run, 1 not held (that `Tick` is not from outside). Each proof's own statement, assumptions and link are printed.
+- [x] 5.4 The corpus of D10. Verify: each case is refused by its pinned check and that check's own message, and those that must pass and those that nothing refuses are pinned as accepted.
+  *Done 27 December 2026:* 32 cases, each pinned to its check and that check's words. Three harmless ones are on proved nodes, for want of an unproved one that has the thing to loosen; there the proof goes stale, which is said in the case. A model that judges badly is a test of its own, since it is no edit.
 
 ## 6. Close
 

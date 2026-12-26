@@ -40,11 +40,12 @@ A guard may hold an `each`. Nothing else nests: no guard in a guard or in an `ea
 `each` in an `each`. No relation between two lists' lengths, or between an element and its
 neighbours, is sayable.
 
-What that costs: whether one node's guarantee implies the next node's requirement could be
-a table lookup over the plain atoms (a spike built one; the relational atom's was deferred,
-weave D18). Under a guard or an `each` it could not. **Nothing here or in the validator
-checks implication, for any form.** These forms are
-evaluated at run time, on the node that states them, and carry no guarantee across an edge.
+Everything here is evaluated at run time, on the node that states it. Whether one node's
+guarantee implies the next node's requirement is decided apart, by the validator
+(`scripts/contract_composition.py`, close-missing-obligations): over the plain atoms, with
+path equalities handing them on and a guard read by variant. It refuses a contradiction, and
+lists what it cannot settle, which stays enforced here. An `each` carries nothing across an
+edge.
 """
 
 from __future__ import annotations

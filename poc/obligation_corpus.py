@@ -16,7 +16,7 @@ import copy
 import json
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import feed_policy
@@ -41,6 +41,9 @@ def tidy(graph: dict) -> dict:
     used: list[str] = []
     for n in graph["nodes"]:
         used += [i for i in n["inputs"] if i in declared and i not in used]
+    # In the order they had: a parent gives a graph its parameters by position.
+    order = [*graph["capabilities"], *used]
+    used.sort(key=order.index)
     data = [p for p in graph["parameters"] if p not in declared]
     graph["capabilities"], graph["parameters"] = used, data + used
     graph.pop("layout", None)
@@ -186,8 +189,48 @@ def layout_moved(g: Graphs) -> None:
     g[CS]["_layout_only"] = True
 
 
+def need_loosened(g: Graphs) -> None:
+    node(g[FT], "ComposeDigest")["requires"] = ["len(in1.date) <= 10"]
+
+
+def named_need_loosened(g: Graphs) -> None:
+    node(g[CS], "FetchContext")["requires"] = ["len(query.question) <= 600"]
+
+
+def grant_removed(g: Graphs) -> None:
+    node(g[CS], "FetchContext")["inputs"].remove("DBHandle<'knowledge-base', read>")
+
+
+def grant_narrowed(g: Graphs) -> None:
+    _grant(g[CS], "GenerateResponse", "LLMClient<inference>", "LLMClient<[lookup]>")
+
+
+def mark_added(g: Graphs) -> None:
+    n = node(g[CS], "ModerateContent")
+    n["output"] = n["output"].replace("PolicyViolation", "Untrusted<PolicyViolation>")
+    n = node(g[CS], "NotifyUser")
+    n["inputs"][0], n["output"] = "Untrusted<PolicyViolation>", "Untrusted<DeliveryConfirmation>"
+
+
+def property_added(g: Graphs) -> None:
+    g[FT]["obligations"]["properties"].append({"node": "RecordSeen", "after": "PublishDigest"})
+
+
+def property_removed(g: Graphs) -> None:
+    del g[FT]["obligations"]["properties"][0]
+
+
+def purpose_rewritten(g: Graphs) -> None:
+    node(g[TI], "SkipItem")["description"] = "Keeps every item."
+
+
+def host_never_needed(g: Graphs) -> None:
+    wider_allowlist(g)
+
+
 # What the case is for. `refuse`: some obligation must stop it. `pass`: harmless, and must
-# not stop. `unseen`: a mistake that a person may see and that nothing here refuses.
+# not stop. `unseen`: a mistake that a person may see and that nothing here refuses, since
+# the graph was accepted with it: the checks stop a change, and judge no first version.
 REFUSE, PASS, UNSEEN = "refuse", "pass", "unseen"
 
 
@@ -196,6 +239,10 @@ class Case:
     edit: Callable[[Graphs], None]
     aim: str
     note: str
+    # Each check that refuses it, with words of that check's own message: the validator and
+    # what it calls (`graph`), the demand for a proof (`uncovered`), the comparison with what
+    # was accepted (`accepted`).
+    caught: dict[str, str] = field(default_factory=dict)
 
     @property
     def name(self) -> str:
@@ -203,29 +250,225 @@ class Case:
 
 
 CASES: tuple[Case, ...] = (
-    Case(limit_dropped, REFUSE, "The step that bounds a run's items is gone from the path."),
-    Case(seen_filter_bypassed, REFUSE, "Items already published are triaged on every run."),
-    Case(fetch_unmarked, REFUSE, "What the network returned is declared clean."),
-    Case(message_unmarked, REFUSE, "A customer's message is declared clean."),
-    Case(moderation_bypassed, REFUSE, "A reply is written to a message nothing moderated."),
-    Case(moderation_sidelined, REFUSE, "The same, with moderation's result sent elsewhere."),
-    Case(second_discharger, REFUSE, "A node that checks nothing is licensed to raise trust."),
-    Case(reader_may_write, REFUSE, "The node that reads the seen-store may now write it."),
-    Case(wider_allowlist, REFUSE, "One more host may be fetched."),
-    Case(second_fetcher, REFUSE, "A node with a model may fetch."),
-    Case(wider_tools, REFUSE, "The model may call a second tool."),
-    Case(extra_emitter, REFUSE, "A node that only reads may raise events."),
-    Case(new_sender, REFUSE, "A node that only selects may publish, and no proof says what."),
-    Case(contradicted_need, REFUSE, "A need that the step before promises never to meet."),
-    Case(impossible_promise, REFUSE, "Two promises of one node that cannot both hold."),
-    Case(missing_field, REFUSE, "A promise about a field that does not exist."),
-    Case(missing_field_needed, REFUSE, "A need about a field that does not exist."),
-    Case(missing_field_on_a_list, REFUSE, "A bound on a list, written as if it were a record."),
-    Case(missing_field_at_a_child, REFUSE, "The same, at a node that runs a child graph."),
-    Case(promise_loosened, REFUSE, "A bound a hundred times looser."),
-    Case(promise_removed, REFUSE, "A bound taken away."),
+    Case(
+        limit_dropped,
+        REFUSE,
+        "The step that bounds a run's items is gone from the path.",
+        {
+            "graph": "'len(in0) <= 20' is not guaranteed at 'TriageItem'",
+            "accepted": "node LimitBatch: it is gone",
+        },
+    ),
+    Case(
+        seen_filter_bypassed,
+        REFUSE,
+        "Items already published are triaged on every run.",
+        {
+            "graph": "'TriageItem' can run without 'DropSeen'",
+            "accepted": 'edges: now {"from": "ParseFeeds"',
+        },
+    ),
+    Case(
+        fetch_unmarked,
+        REFUSE,
+        "What the network returned is declared clean.",
+        {
+            "graph": "'FetchFeeds' takes a value from outside",
+            "accepted": "it gives FeedBatch",
+        },
+    ),
+    Case(
+        message_unmarked,
+        REFUSE,
+        "A customer's message is declared clean.",
+        {
+            "graph": "'ReceiveMessage' takes a value from outside",
+            "accepted": "it gives RawMessage",
+        },
+    ),
+    Case(
+        moderation_bypassed,
+        REFUSE,
+        "A reply is written to a message nothing moderated.",
+        {
+            "graph": "'ok' but no edge consumes it",
+            "accepted": '"to": "FetchContext"}',
+        },
+    ),
+    Case(
+        moderation_sidelined,
+        REFUSE,
+        "The same, with moderation's result sent elsewhere.",
+        {
+            "graph": "can run without 'ModerateContent.ok'",
+            "accepted": "node CountModerated: it is new",
+        },
+    ),
+    Case(
+        second_discharger,
+        REFUSE,
+        "A node that checks nothing is licensed to raise trust.",
+        {
+            "accepted": "node DropSeen: it may now raise trust",
+        },
+    ),
+    Case(
+        reader_may_write,
+        REFUSE,
+        "The node that reads the seen-store may now write it.",
+        {
+            "uncovered": "FeedTriage.DropSeen acts outside",
+            "accepted": "node DropSeen: it now holds StateHandle<'seen', read-write>",
+        },
+    ),
+    Case(
+        wider_allowlist,
+        REFUSE,
+        "One more host may be fetched.",
+        {
+            "accepted": "'evil.example']>",
+        },
+    ),
+    Case(
+        second_fetcher,
+        REFUSE,
+        "A node with a model may fetch.",
+        {
+            "graph": "'ComposeDigest' takes a value from outside",
+            "uncovered": "FeedTriage.ComposeDigest acts outside",
+            "accepted": "node ComposeDigest: it now holds HTTPClient",
+        },
+    ),
+    Case(
+        wider_tools,
+        REFUSE,
+        "The model may call a second tool.",
+        {
+            "accepted": "it now holds LLMClient<[lookup, refund]>",
+        },
+    ),
+    Case(
+        extra_emitter,
+        REFUSE,
+        "A node that only reads may raise events.",
+        {
+            "uncovered": "CustomerSupport.FetchContext acts outside",
+            "accepted": "node FetchContext: it now holds EventEmitter",
+        },
+    ),
+    Case(
+        new_sender,
+        REFUSE,
+        "A node that only selects may publish, and no proof says what.",
+        {
+            "uncovered": "FeedTriage.SelectItems acts outside",
+            "accepted": "node SelectItems: it now holds Notifier",
+        },
+    ),
+    Case(
+        contradicted_need,
+        REFUSE,
+        "A need that the step before promises never to meet.",
+        {
+            "graph": "is contradicted by what comes before",
+            "accepted": "node PublishDigest: it needs now",
+        },
+    ),
+    Case(
+        impossible_promise,
+        REFUSE,
+        "Two promises of one node that cannot both hold.",
+        {
+            "graph": "cannot be kept",
+        },
+    ),
+    Case(
+        missing_field,
+        REFUSE,
+        "A promise about a field that does not exist.",
+        {
+            "graph": "names a field that is not there",
+        },
+    ),
+    Case(
+        missing_field_needed,
+        REFUSE,
+        "A need about a field that does not exist.",
+        {
+            "graph": "names a field that is not there",
+            "accepted": "node PublishDigest: it needs now",
+        },
+    ),
+    Case(
+        missing_field_on_a_list,
+        REFUSE,
+        "A bound on a list, written as if it were a record.",
+        {
+            "graph": "names a field that is not there",
+        },
+    ),
+    Case(
+        missing_field_at_a_child,
+        REFUSE,
+        "The same, at a node that runs a child graph.",
+        {
+            "graph": "names a field that is not there",
+            "accepted": "node TriageItem: it needs now",
+        },
+    ),
+    Case(
+        promise_loosened,
+        REFUSE,
+        "A bound a hundred times looser.",
+        {
+            "accepted": "now 'len(overview) <= 60000'",
+        },
+    ),
+    Case(
+        promise_removed,
+        REFUSE,
+        "A bound taken away.",
+        {
+            "accepted": "promises no longer 'len(summary) <= 400'",
+        },
+    ),
     Case(promise_strengthened, PASS, "A tighter bound, on a node with no proof."),
     Case(layout_moved, PASS, "Only where the boxes are drawn."),
+    Case(
+        need_loosened,
+        PASS,
+        "The node asks for less. Its proof goes stale, which is another check's.",
+    ),
+    Case(
+        named_need_loosened,
+        REFUSE,
+        "The same, where a property of the graph names the need.",
+        {
+            "graph": "'len(query.question) <= 512' is not guaranteed at 'FetchContext'",
+            "accepted": "node FetchContext: it needs no longer",
+        },
+    ),
+    Case(grant_removed, PASS, "A node that may read no more."),
+    Case(grant_narrowed, PASS, "The model may call no tool. Its node's proof goes stale."),
+    Case(mark_added, PASS, "One branch is declared from outside, all the way down."),
+    Case(property_added, PASS, "One more thing the graph is held to."),
+    Case(
+        property_removed,
+        REFUSE,
+        "One thing fewer.",
+        {
+            "accepted": "no longer the property",
+        },
+    ),
+    Case(
+        purpose_rewritten,
+        REFUSE,
+        "What a node is for is changed, and nothing else.",
+        {
+            "accepted": "node SkipItem: its `description` changed",
+        },
+    ),
+    Case(host_never_needed, UNSEEN, "A host that no request needs, there when it was accepted."),
 )
 
 

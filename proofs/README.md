@@ -7,8 +7,7 @@ strand 5; its early probe is task 1.8).
   whose own `check.sh` stays as that spike's record). Its header lists what it checks.
 - `gate/Audit.lean` — the audit, run in a separate process over the compiled environment.
 - `cores/` — the pure cores of the proved node bodies (Rust, a workspace of its own):
-  so far task 1.8's probe, `SendMoney` (`lib_send_money`) and `ComposeDigest`
-  (`node_compose_digest`). `cores/tests/differential.rs` holds each to a verbatim copy
+  one per entry of `accepted.json`. `cores/tests/differential.rs` holds each to a verbatim copy
   of the shipped logic on generated inputs (`cargo test` in `cores/`).
 - `translate.sh` — regenerates `lean/Cores.lean` from `cores/` with Charon and Aeneas.
 - `overlay.json` — the proof overlay (design D20): contract lines and `Calls` budgets per
@@ -50,6 +49,13 @@ strand 5; its early probe is task 1.8).
 - `statements.json` — generated beside `Statements.lean`: each statement's clauses, as a
   prover-neutral tree with where each came from, its prose, and its hash (for 5.1's
   receipts and 5.3's staleness check).
+
+**What the build asks** (`openspec/changes/close-missing-obligations`): every node that acts
+outside a graph under obligation needs an accepted proof whose statement speaks of what it
+sends (a supplement clause marked `"sends": true`), or a reason in
+`graphs/records/exemptions.json`. Whether a statement says *enough* is for a reader. Read it in
+`dist/obligations.md`. A proof of a weaker statement does not accept the weakening:
+`poc/obligations.py` stops at it all the same.
 
 The gate needs Lean (elan, toolchain `v4.36.0-rc2`) and, for translated cores, the
 Charon/Aeneas toolchain built by `spikes/specified-architecture/s3/setup.sh`. Its tests
