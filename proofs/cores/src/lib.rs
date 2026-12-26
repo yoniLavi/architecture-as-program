@@ -763,8 +763,9 @@ pub fn escalate_to_human<H: Queue>(
 
 // ── LimitBatch: node_limit_batch ────────────────────────────────────
 //
-// Shipped: this core, in its shell (`proofs/shells/limit_batch`). At most `MAX_PER_RUN`
-// items, one from each feed in turn, feeds in the order they first appear.
+// Shipped: this core, in its shell (`proofs/shells/limit_batch`). `MAX_PER_RUN` items,
+// or all if there are fewer: one from each feed in turn, feeds in the order they first
+// appear. It picks one index at a time, never one it has picked.
 
 pub const MAX_PER_RUN: usize = 20;
 
@@ -781,58 +782,70 @@ pub fn earlier_of_feed(items: &Vec<FeedItem>, at: usize) -> usize {
     n
 }
 
-pub fn ranks(items: &Vec<FeedItem>) -> Vec<usize> {
-    let mut out: Vec<usize> = Vec::new();
+/// Where the first item of `at`'s feed is.
+pub fn first_of_feed(items: &Vec<FeedItem>, at: usize) -> usize {
+    let mut i = 0;
+    while i < at {
+        if same(&items[i].feed, &items[at].feed) {
+            return i;
+        }
+        i += 1;
+    }
+    at
+}
+
+/// Each item's turn: how many of its feed go before it, and where its feed first appears.
+pub fn turns(items: &Vec<FeedItem>) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
     let mut i = 0;
     while i < items.len() {
-        out.push(earlier_of_feed(items, i));
+        out.push((earlier_of_feed(items, i), first_of_feed(items, i)));
         i += 1;
     }
     out
 }
 
-/// The item of `feed` that has `depth` of its feed before it, if there is room.
-pub fn take_from(
-    items: &Vec<FeedItem>,
-    ranks: &Vec<usize>,
-    depth: usize,
-    feed: &Vec<u32>,
-    taken: &mut Vec<FeedItem>,
-) {
+pub fn sooner(a: (usize, usize), b: (usize, usize)) -> bool {
+    a.0 < b.0 || (a.0 == b.0 && a.1 < b.1)
+}
+
+pub fn holds(picked: &Vec<usize>, at: usize) -> bool {
+    let mut found = false;
     let mut i = 0;
-    while i < items.len() {
-        if ranks[i] == depth && taken.len() < MAX_PER_RUN {
-            if same(&items[i].feed, feed) {
-                taken.push(items[i].clone());
+    while i < picked.len() {
+        if picked[i] == at {
+            found = true;
+        }
+        i += 1;
+    }
+    found
+}
+
+/// The index not yet picked whose turn is soonest; `turns.len()` if all are picked.
+pub fn next_pick(turns: &Vec<(usize, usize)>, picked: &Vec<usize>) -> usize {
+    let mut best = turns.len();
+    let mut i = 0;
+    while i < turns.len() {
+        if !holds(picked, i) {
+            if best == turns.len() {
+                best = i;
+            } else if sooner(turns[i], turns[best]) {
+                best = i;
             }
         }
         i += 1;
     }
-}
-
-/// One item from each feed, feeds in the order of their first items.
-pub fn take_round(
-    items: &Vec<FeedItem>,
-    ranks: &Vec<usize>,
-    depth: usize,
-    taken: &mut Vec<FeedItem>,
-) {
-    let mut i = 0;
-    while i < items.len() {
-        if ranks[i] == 0 {
-            take_from(items, ranks, depth, &items[i].feed, taken);
-        }
-        i += 1;
-    }
+    best
 }
 
 pub fn limit_batch(items: &Vec<FeedItem>) -> Vec<FeedItem> {
-    let ranks = ranks(items);
+    let turns = turns(items);
+    let mut picked: Vec<usize> = Vec::new();
     let mut taken: Vec<FeedItem> = Vec::new();
-    let mut depth = 0;
-    while depth < items.len() && taken.len() < MAX_PER_RUN {
-        take_round(items, &ranks, depth, &mut taken);
-        depth += 1;
+    while taken.len() < MAX_PER_RUN && taken.len() < items.len() {
+        let at = next_pick(&turns, &picked);
+        picked.push(at);
+        taken.push(items[at].clone());
     }
     taken
 }
@@ -873,7 +886,7 @@ pub fn round_bracket(c: u32) -> u32 {
     }
 }
 
-/// A field as it may appear inside a line of Markdown: its words, one space between.
+/// A field on one line: its words, one space between.
 pub fn flat(text: &Vec<u32>) -> Vec<u32> {
     let mut out: Vec<u32> = Vec::new();
     let mut pending = false;
@@ -889,11 +902,43 @@ pub fn flat(text: &Vec<u32>) -> Vec<u32> {
                 out.push(0x20);
                 pending = false;
             }
-            out.push(round_bracket(c));
+            out.push(c);
         }
         i += 1;
     }
     out
+}
+
+/// Prose inside a line of Markdown.
+pub fn push_plain(out: &mut Vec<u32>, words: &Vec<u32>) {
+    let mut i = 0;
+    while i < words.len() {
+        out.push(round_bracket(words[i]));
+        i += 1;
+    }
+}
+
+/// A link's address, with what would end or break it in Markdown percent-encoded, so it
+/// leads where it did.
+pub fn push_address(out: &mut Vec<u32>, words: &Vec<u32>) {
+    let mut i = 0;
+    while i < words.len() {
+        let c = words[i];
+        if c == 0x20 {
+            push_word(out, &[0x25, 0x32, 0x30]);
+        } else if c == 0x28 {
+            push_word(out, &[0x25, 0x32, 0x38]);
+        } else if c == 0x29 {
+            push_word(out, &[0x25, 0x32, 0x39]);
+        } else if c == 0x5B {
+            push_word(out, &[0x25, 0x35, 0x42]);
+        } else if c == 0x5D {
+            push_word(out, &[0x25, 0x35, 0x44]);
+        } else {
+            push_word(out, &[c]);
+        }
+        i += 1;
+    }
 }
 
 pub fn push_title(out: &mut Vec<u32>, title: &Vec<u32>) {
@@ -901,7 +946,7 @@ pub fn push_title(out: &mut Vec<u32>, title: &Vec<u32>) {
     if title.len() == 0 {
         push_word(out, &[0x28, 0x75, 0x6e, 0x74, 0x69, 0x74, 0x6c, 0x65, 0x64, 0x29]);
     } else {
-        push_all(out, &title);
+        push_plain(out, &title);
     }
 }
 
@@ -915,12 +960,12 @@ pub fn push_entry(out: &mut Vec<u32>, e: &Verdict) {
         push_word(out, &[0x5b]);
         push_title(out, &e.title);
         push_word(out, &[0x5d, 0x28]);
-        push_all(out, &link);
+        push_address(out, &link);
         push_word(out, &[0x29]);
     }
     push_word(out, &[0x20, 0x2014, 0x20]);
     let summary = flat(&e.summary);
-    push_all(out, &summary);
+    push_plain(out, &summary);
     push_word(out, &[0x20, 0x28]);
     push_category(out, e.category);
     push_word(out, &[0x29, 0xa]);
@@ -963,10 +1008,13 @@ pub fn render(digest: &Digest) -> Vec<u32> {
     let mut out: Vec<u32> = Vec::new();
     push_word(&mut out, &[0x23, 0x20, 0x46, 0x65, 0x65, 0x64, 0x20, 0x64, 0x69, 0x67, 0x65, 0x73, 0x74, 0x20, 0x2014, 0x20]);
     let date = flat(&digest.date);
-    push_all(&mut out, &date);
+    push_plain(&mut out, &date);
     push_word(&mut out, &[0xa, 0xa]);
     let overview = flat(&digest.overview);
-    push_all(&mut out, &overview);
+    if overview.len() > 0 {
+        push_word(&mut out, &[0x4f, 0x76, 0x65, 0x72, 0x76, 0x69, 0x65, 0x77, 0x3a, 0x20]);
+        push_plain(&mut out, &overview);
+    }
     push_word(&mut out, &[0xa]);
     push_section(&mut out, &digest.entries, true);
     push_section(&mut out, &digest.entries, false);

@@ -44,15 +44,23 @@
 
 - [x] 4.1 Mend `PublishDigest`'s link, date and white space in both bodies, and `EscalateToHuman`'s ticket number. Verify: the forged section, by link and by date, is a failing test first; the two bodies agree on every white-space code point; the number is the same in two processes.
   *Done 27 December 2026:* before the fix, date and link could each forge a section, and overview, title and summary could not. Both bodies also stopped trimming the page's end, which shows only when there is no overview and nothing is listed.
-- [ ] 4.2 The statements of the seven, and what the generator needs to render them. Verify: an agent that has not seen the bodies reads each against the node's purpose, and what it finds is recorded here; a statement silent on what is sent
+- [x] 4.2 The statements of the seven, and what the generator needs to render them. Verify: an agent that has not seen the bodies reads each against the node's purpose, and what it finds is recorded here; a statement silent on what is sent
   is refused.
+  *Done 27 December 2026.* The agent read all eight (these seven and `LimitBatch`), had not seen the bodies, and ran nothing. What it found:
+  - **`LimitBatch` could give nothing, or one item twenty times.** Its statement now also says: 20 items, or all if there are fewer, and none more often than given. The core was rewritten to be provable so, with the same results in the differential test. Which items, and fairness between feeds, are still tested and not proved.
+  - **`PublishDigest` changed where a link leads**: `?tag[]=x` was sent as `?tag()=x`, and a `)` could end the link early. In a link these are now percent-encoded, in both bodies and in the statement.
+  - **An overview could pose as a heading or an entry**, since it had a line to itself. It is now sent after `Overview: `. The attacker's words still arrive, and the residual case stays pinned as succeeding.
+  - **The queue's and the notifier's answers are not read**, so a `no` would still give a ticket, or mark items seen. Every host here answers yes or stops the run. The statements now say that the answer is not read. *Not changed:* that is a field on a record, so a design change.
+  - **What a person receives may be too little or too much.** The escalation names a ticket and a reason, and not the question; an internal error or a moderation reason goes to the customer whole. The proofs hold the nodes to exactly that. *Not changed, and put to the author.*
+  - *Not taken:* links other than http and https (the parser and the page's renderer both refuse them, with tests); other Markdown and HTML in a field (the statement now says it is sent as it is; the renderer escapes it).
+  - Nothing found for `SendReply`, `RecordSeen` alone, or `FetchFeeds`.
 - [x] 4.3 `SendReply`, `RecordSeen`, `FetchFeeds`: cores, differential tests, proofs. Verify: `make proofs` accepts; planted mutations fail (`make mutations`).
   *Done 26 December 2026:* the gate accepts all twelve; five mutations planted, five killed. A developer's brief hid only the sections of nodes on its own list, so these cores showed whole in it; every section is hidden now.
 - [x] 4.4 `HandleLLMError`, `NotifyUser`, `EscalateToHuman`: components built as shells, with types in their own WIT file, then proofs. Verify: `caps.wit` and Paper 2's components unchanged by hash; the new ones are in a registry of their own; imports equal the clause's; both tiers agree
   on the same inputs.
   *Done 26 December 2026:* each component is the proved core in its shell. `make proofs` rebuilds it and compares bytes, and its hash is in the accepted record, so a component that is not its core's build stops the build. No new type was needed: the worlds are in `wit/outward.wit`. The ticket's number is now a digest of the question (4.1's part).
 - [x] 4.5 `LimitBatch`. Verify: as 4.4.
-  *Done 26 December 2026:* at most 20, and each item one it was given. The statement does not say which, in what order, or that none is given twice; those rest on the differential test, and a planted body that takes the first 20 in order is caught by it alone.
+  *Done 26 December 2026:* at most 20, and each item one it was given. The statement does not say which, in what order, or that none is given twice; those rest on the differential test, and a planted body that takes the first 20 in order is caught by it alone. *(Strengthened the next day, 4.2: it now says how many, and none more often than given.)*
 - [x] 4.6 `PublishDigest`. Verify: accepted, or exempt with what was tried and where it stopped.
   *Done 27 December 2026:* accepted, so no exemption. The statement gives the page sent, whole, and says that its line breaks depend only on how many entries each section lists. The shipped component stays, and a differential test links it to the core.
 

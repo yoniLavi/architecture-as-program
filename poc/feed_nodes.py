@@ -18,6 +18,7 @@ not enforcement, like everything else there. `poc/feeds` is written accordingly.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 from .feed_values import (
@@ -220,15 +221,25 @@ def compose_digest(selection: Selection, run: RunInfo, llm: InferenceLLM) -> Dig
 
 
 def _plain(text: str) -> str:
-    """A field as it may appear inside a Markdown line: one line, and unable to
+    """Prose as it may appear inside a Markdown line: one line, and unable to
     close the link it sits in."""
     return " ".join(text.split()).replace("[", "(").replace("]", ")")
 
 
+def _address(link: str) -> str:
+    """A link's address on one line, with what would end or break it in Markdown
+    percent-encoded, so that it leads where it did."""
+    line = " ".join(link.split())
+    return re.sub(r"[ ()\[\]]", lambda m: f"%{ord(m[0]):02X}", line)
+
+
 def render_digest(digest: Digest) -> str:
     """The digest as Markdown. Every field is flattened to one line first, link and
-    date included, so none can start a heading or a list of its own."""
-    lines = [f"# Feed digest — {_plain(digest.date)}", "", _plain(digest.overview), ""]
+    date included, and the overview is labelled, so none can start a heading or a
+    list of its own."""
+    overview = _plain(digest.overview)
+    lines = [f"# Feed digest — {_plain(digest.date)}", ""]
+    lines += [f"Overview: {overview}" if overview else "", ""]
     sections = (
         ("Must read", Importance.MUST_READ),
         ("Worth a look", Importance.WORTH_A_LOOK),
@@ -240,7 +251,7 @@ def render_digest(digest: Digest) -> str:
         lines += [f"## {heading}", ""]
         for e in chosen:
             title = _plain(e.title) or "(untitled)"
-            link = _plain(e.link)
+            link = _address(e.link)
             head = f"[{title}]({link})" if link else title
             lines.append(f"- {head} — {_plain(e.summary)} ({e.category.value})")
         lines.append("")

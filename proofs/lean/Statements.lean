@@ -293,7 +293,7 @@ def notify_user_spec : Prop :=
 - Assumed (stated at the gate): the event's length fits in a machine word (running out of memory is not modelled).
 - Allows (from the graph): for every EventEmitter host, whatever it answers; which instance it is (`'support-queue'`) is the shell's to route, and is not stated.
 - Ensures (added at the gate): the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket).
-- Ensures (added at the gate): exactly one event is emitted: that ticket, a colon and a space, and the reason it was given. -/
+- Ensures (added at the gate): exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run). -/
 def escalate_to_human_spec : Prop :=
   ∀ {H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32),
     (∀ h e, ∃ res, inst.emit h e = ok res) →
@@ -304,12 +304,16 @@ def escalate_to_human_spec : Prop :=
 
 /-- **LimitBatch.**
 - Ensures (from the graph): its output is at most 20 items long.
-- Ensures (from the graph): each item of its output is one of input 0's (it does not say which, in what order, or how often). -/
+- Ensures (from the graph): each item of its output is one of input 0's (it does not say which, in what order, or how often).
+- Ensures (added at the gate): it gives 20 items, or all of them if there are fewer.
+- Ensures (added at the gate): it gives no item more often than it was given it (which items, and in what order, is not stated). -/
 def limit_batch_spec : Prop :=
   ∀ (items : alloc.vec.Vec FeedItem),
     limit_batch items ⦃ out =>
       out.val.length ≤ 20 ∧
-      (∀ x ∈ out.val, x ∈ items.val) ⦄
+      (∀ x ∈ out.val, x ∈ items.val) ∧
+      out.val.length = min 20 items.val.length ∧
+      out.val.Subperm items.val ⦄
 
 /-- **PublishDigest.**
 - Assumed (stated at the gate): the notifier's calls return.
@@ -318,9 +322,9 @@ def limit_batch_spec : Prop :=
 - Ensures (from the graph): its output's `published` is present (this holds by the core's types, so it says nothing more).
 - Ensures (from the graph): its output's `date` equals input 0's `date`.
 - Ensures (from the graph): its output's `considered` equals input 0's `considered`.
-- Ensures (added at the gate): it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line and its square brackets made round; an entry of importance `skip` is not listed.
+- Ensures (added at the gate): it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview after the word `Overview:`, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line, with square brackets made round in prose and percent-encoded in an address; an entry of importance `skip` is not listed; other Markdown or HTML inside a field is sent as it is.
 - Ensures (added at the gate): no field adds a line: how many line breaks the text has depends only on how many entries each section lists.
-- Ensures (added at the gate): it reports `published` exactly when there were entries, which is when it notified (what the notifier answered is not read). -/
+- Ensures (added at the gate): it reports `published` exactly when there were entries, which is when it notified (what the notifier answered is not read; the hosts here answer yes or stop the run). -/
 def publish_digest_spec : Prop :=
   ∀ {H : Type} (inst : Notice H) (host : H) (composed : Digest),
     (∀ h m, ∃ res, inst.notify h m = ok res) →

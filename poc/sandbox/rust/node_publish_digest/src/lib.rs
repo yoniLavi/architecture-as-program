@@ -8,9 +8,9 @@
 //! is the host's binding, not something this body can see or choose.
 //!
 //! The digest is rendered to Markdown here. Every field, link and date included, is
-//! flattened to one line first, and square brackets are replaced, so an item's text cannot start a
-//! heading or a list of its own or close the link it sits in. That keeps the
-//! digest's *structure* the node's; what the lines *say* is still derived from
+//! flattened to one line first, the overview is labelled, and brackets are replaced
+//! (percent-encoded in a link), so no text can start a heading or a list of its own or
+//! close the link it sits in. That keeps the digest's *structure* the node's; what the lines *say* is still derived from
 //! untrusted text, and nothing here makes it true.
 
 wit_bindgen::generate!({
@@ -37,22 +37,39 @@ fn is_gap(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
-/// A field as it may appear inside a Markdown line: one line, and unable to
-/// close the link it sits in.
-fn plain(text: &str) -> String {
+/// A field on one line: its words, one space between.
+fn flat(text: &str) -> String {
     text.split(is_gap)
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
-        .replace('[', "(")
-        .replace(']', ")")
+}
+
+/// Prose inside a Markdown line: unable to close the link it sits in.
+fn plain(text: &str) -> String {
+    flat(text).replace('[', "(").replace(']', ")")
+}
+
+/// A link's address, with what would end or break it in Markdown percent-encoded,
+/// so that it leads where it did.
+fn address(link: &str) -> String {
+    flat(link)
+        .replace(' ', "%20")
+        .replace('(', "%28")
+        .replace(')', "%29")
+        .replace('[', "%5B")
+        .replace(']', "%5D")
 }
 
 fn render(digest: &Digest) -> String {
+    let mut overview = plain(&digest.overview);
+    if !overview.is_empty() {
+        overview.insert_str(0, "Overview: ");
+    }
     let mut lines: Vec<String> = vec![
         format!("# Feed digest — {}", plain(&digest.date)),
         String::new(),
-        plain(&digest.overview),
+        overview,
         String::new(),
     ];
     let sections = [
@@ -75,7 +92,7 @@ fn render(digest: &Digest) -> String {
             if title.is_empty() {
                 title = "(untitled)".to_string();
             }
-            let link = plain(&entry.link);
+            let link = address(&entry.link);
             let head = if link.is_empty() {
                 title
             } else {

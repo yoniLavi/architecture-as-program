@@ -750,20 +750,35 @@ fn shipped_is_gap(c: char) -> bool {
     c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
 }
 
-fn shipped_plain(text: &str) -> String {
+fn shipped_flat(text: &str) -> String {
     text.split(shipped_is_gap)
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
-        .replace('[', "(")
-        .replace(']', ")")
+}
+
+fn shipped_plain(text: &str) -> String {
+    shipped_flat(text).replace('[', "(").replace(']', ")")
+}
+
+fn shipped_address(link: &str) -> String {
+    shipped_flat(link)
+        .replace(' ', "%20")
+        .replace('(', "%28")
+        .replace(')', "%29")
+        .replace('[', "%5B")
+        .replace(']', "%5D")
 }
 
 fn shipped_render(digest: &Words) -> String {
+    let mut overview = shipped_plain(&digest.overview);
+    if !overview.is_empty() {
+        overview.insert_str(0, "Overview: ");
+    }
     let mut lines: Vec<String> = vec![
         format!("# Feed digest — {}", shipped_plain(&digest.date)),
         String::new(),
-        shipped_plain(&digest.overview),
+        overview,
         String::new(),
     ];
     let sections = [
@@ -786,7 +801,7 @@ fn shipped_render(digest: &Words) -> String {
             if title.is_empty() {
                 title = "(untitled)".to_string();
             }
-            let link = shipped_plain(&entry.link);
+            let link = shipped_address(&entry.link);
             let head = if link.is_empty() {
                 title
             } else {
@@ -820,7 +835,7 @@ fn publish_digest_agrees() {
     // `text`'s characters, with the brackets and the separators only Python splits at.
     fn field(r: &mut Rng) -> String {
         let mut s = r.text(12);
-        for c in ['[', ']', '\u{1c}', '\u{1f}', '\n', '#'] {
+        for c in ['[', ']', '(', ')', '\u{1c}', '\u{1f}', '\n', '#'] {
             if r.below(4) == 0 { s.push(c); s += &r.text(4); }
         }
         if r.below(5) == 0 { String::new() } else { s }

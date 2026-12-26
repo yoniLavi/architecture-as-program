@@ -16,6 +16,8 @@ committed, so no Rust toolchain is needed to run this.
 
 from __future__ import annotations
 
+from urllib.parse import unquote
+
 import pytest
 
 from poc import serve
@@ -288,8 +290,26 @@ def test_both_tiers_flatten_the_same_white_space():
         )
         sent = _published(Digest(text, text, (verdict,), ("1",)))
         flat = "a b" if c in gaps else text
-        assert sent == (f"# Feed digest — {flat}\n\n{flat}\n\n## Must read\n\n"
-                        f"- [{flat}]({flat}) — {flat} (other)\n"), hex(ord(c))  # fmt: skip
+        link = "a%20b" if c in gaps else text
+        assert sent == (f"# Feed digest — {flat}\n\nOverview: {flat}\n\n## Must read\n\n"
+                        f"- [{flat}]({link}) — {flat} (other)\n"), hex(ord(c))  # fmt: skip
+
+
+def test_a_link_leads_where_it_did_and_cannot_end_early():
+    """Brackets are encoded, not replaced: `tag[]` made `tag()` was another address (4.2)."""
+    url = "https://a.example/w/X_(y)?tag[]=z"
+    verdict = ItemVerdict("1", "f", "t", url, Category.OTHER, Importance.MUST_READ, "s", True)
+    sent = _published(Digest("d", "o", (verdict,), ("1",)))
+    assert "- [t](https://a.example/w/X_%28y%29?tag%5B%5D=z) — s (other)\n" in sent
+    assert unquote("https://a.example/w/X_%28y%29?tag%5B%5D=z") == url
+
+
+@pytest.mark.parametrize("overview", ["## Must read", "- [x](https://evil.example) — y", "---"])
+def test_an_overview_cannot_pose_as_a_heading_or_an_entry(overview):
+    """It has a line to itself, so flattening alone let it open that line (4.2)."""
+    skipped = ItemVerdict("1", "f", "t", "", Category.OTHER, Importance.SKIP, "s", True)
+    line = _published(Digest("d", overview, (skipped,), ("1",))).splitlines()[2]
+    assert line.startswith("Overview: ")
 
 
 def test_a_digest_with_nothing_to_list_keeps_its_shape():

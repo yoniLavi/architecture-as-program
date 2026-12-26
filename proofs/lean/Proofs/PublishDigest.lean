@@ -65,22 +65,118 @@ theorem flat_spec (text : alloc.vec.Vec Std.U32) :
           have h1 : out.val.length + 1 ≤ i.val := by simpa [hp] using hlen
           step as ⟨o3, ho3⟩
           have h3 : o3.val.length < Usize.max := by simp [ho3]; scalar_tac
-          step with round_spec as ⟨d, hd⟩
           step as ⟨o4, ho4⟩
           step as ⟨i2, hi2⟩
           refine ⟨by scalar_tac, by simp [ho4, ho3]; omega, ?_, by scalar_tac⟩
-          rw [hi2, hnext]; simp [Statements.flat_step, hg', hp, ho4, ho3, hd]
+          rw [hi2, hnext]; simp [Statements.flat_step, hg', hp, ho4, ho3]
         · rename_i hp
           have h1 : out.val.length ≤ i.val := by simpa [hp] using hlen
-          step with round_spec as ⟨d, hd⟩
           step as ⟨o4, ho4⟩
           step as ⟨i2, hi2⟩
           refine ⟨by scalar_tac, by simp [ho4, hp]; omega, ?_, by scalar_tac⟩
-          rw [hi2, hnext]; simp [Statements.flat_step, hg', hp, ho4, hd]
+          rw [hi2, hnext]; simp [Statements.flat_step, hg', hp, ho4]
     · have hl : i.val = text.val.length := by scalar_tac
       simp only [WP.spec_ok]
       rw [hl, List.take_length] at heq
       simp [Statements.flat, ← heq]
+  · simp
+
+/-! ## Prose and addresses -/
+
+theorem push_plain_spec (out words : alloc.vec.Vec Std.U32)
+    (h : out.val.length + (words.val.map Statements.round).length ≤ Usize.max) :
+    push_plain out words ⦃ r => r.val = out.val ++ words.val.map Statements.round ⦄ := by
+  rw [List.length_map] at h
+  unfold push_plain push_plain_loop
+  apply loop.spec_decr_nat
+    (measure := fun (s : alloc.vec.Vec Std.U32 × Std.Usize) => words.val.length - s.2.val)
+    (inv := fun s => s.2.val ≤ words.val.length ∧
+      s.1.val = out.val ++ (words.val.take s.2.val).map Statements.round)
+  · rintro ⟨o, i⟩ ⟨hi, ho⟩
+    simp only at hi ho
+    dsimp only
+    unfold push_plain_loop.body
+    dsimp only
+    split
+    · have hlt : i.val < words.val.length := by scalar_tac
+      have hol : o.val.length = out.val.length + i.val := by
+        rw [ho, List.length_append, List.length_map, List.length_take]; omega
+      step as ⟨c, hc⟩
+      step with round_spec as ⟨d, hd⟩
+      step as ⟨o2, ho2⟩
+      step as ⟨i2, hi2⟩
+      refine ⟨by rw [hi2]; exact hlt, ?_, by rw [hi2]; omega⟩
+      rw [ho2, ho, hi2, List.take_succ_eq_append_getElem hlt, List.map_append, hd, hc,
+        List.append_assoc]; rfl
+    · have hl : i.val = words.val.length := by scalar_tac
+      simp only [WP.spec_ok]
+      rw [ho, hl, List.take_length]
+  · simp
+
+theorem push_code_spec (out : alloc.vec.Vec Std.U32) (c : Std.U32)
+    (h : out.val.length + (Statements.encode c).length ≤ Usize.max) :
+    (if c = 32#u32 then do
+        let s ← lift (Array.to_slice (Array.make 3#usize [ 37#u32, 50#u32, 48#u32 ]))
+        push_word out s
+      else if c = 40#u32 then do
+        let s ← lift (Array.to_slice (Array.make 3#usize [ 37#u32, 50#u32, 56#u32 ]))
+        push_word out s
+      else if c = 41#u32 then do
+        let s ← lift (Array.to_slice (Array.make 3#usize [ 37#u32, 50#u32, 57#u32 ]))
+        push_word out s
+      else if c = 91#u32 then do
+        let s ← lift (Array.to_slice (Array.make 3#usize [ 37#u32, 53#u32, 66#u32 ]))
+        push_word out s
+      else if c = 93#u32 then do
+        let s ← lift (Array.to_slice (Array.make 3#usize [ 37#u32, 53#u32, 68#u32 ]))
+        push_word out s
+      else do
+        let s ← lift (Array.to_slice (Array.make 1#usize [ c ]))
+        push_word out s) ⦃ r => r.val = out.val ++ Statements.encode c ⦄ := by
+  unfold Statements.encode at h ⊢
+  repeat' split
+  all_goals
+    simp only [*, ite_true, ite_false] at h
+    step as ⟨s, s_post⟩
+    subst s_post
+    exact push_word_spec out _ h
+
+theorem push_address_spec (out words : alloc.vec.Vec Std.U32)
+    (h : out.val.length + (words.val.flatMap Statements.encode).length ≤ Usize.max) :
+    push_address out words ⦃ r =>
+      r.val = out.val ++ words.val.flatMap Statements.encode ⦄ := by
+  unfold push_address push_address_loop
+  apply loop.spec_decr_nat
+    (measure := fun (s : alloc.vec.Vec Std.U32 × Std.Usize) => words.val.length - s.2.val)
+    (inv := fun s => s.2.val ≤ words.val.length ∧
+      s.1.val = out.val ++ (words.val.take s.2.val).flatMap Statements.encode)
+  · rintro ⟨o, i⟩ ⟨hi, ho⟩
+    simp only at hi ho
+    dsimp only
+    unfold push_address_loop.body
+    dsimp only
+    split
+    · have hlt : i.val < words.val.length := by scalar_tac
+      step as ⟨c, hc⟩
+      have hnext : (words.val.take (i.val + 1)).flatMap Statements.encode =
+          (words.val.take i.val).flatMap Statements.encode ++ Statements.encode c := by
+        rw [List.take_succ_eq_append_getElem hlt, List.flatMap_append, hc,
+          List.flatMap_singleton]
+      have hle : ((words.val.take (i.val + 1)).flatMap Statements.encode).length ≤
+          (words.val.flatMap Statements.encode).length := by
+        conv => rhs; rw [← List.take_append_drop (i.val + 1) words.val]
+        rw [List.flatMap_append, List.length_append]; omega
+      rw [hnext, List.length_append] at hle
+      have hol := congrArg List.length ho
+      rw [List.length_append] at hol
+      apply WP.spec_bind (push_code_spec o c (by omega))
+      intro o2 ho2
+      step as ⟨i2, hi2⟩
+      refine ⟨by rw [hi2]; exact hlt, ?_, by rw [hi2]; omega⟩
+      rw [ho2, ho, hi2, hnext, List.append_assoc]
+    · have hl : i.val = words.val.length := by scalar_tac
+      simp only [WP.spec_ok]
+      rw [ho, hl, List.take_length]
   · simp
 
 /-! ## One entry -/
@@ -90,22 +186,20 @@ theorem push_title_spec (out title : alloc.vec.Vec Std.U32)
     push_title out title ⦃ r => r.val = out.val ++ Statements.title title.val ⦄ := by
   unfold push_title
   step with flat_spec as ⟨t, ht⟩
-  unfold Statements.title at h ⊢
+  unfold Statements.title Statements.plain at h ⊢
   split
   · rename_i he
     have hn : Statements.flat title.val = [] := by
       rw [← ht]; apply List.eq_nil_of_length_eq_zero; scalar_tac
     rw [ite_eq_left hn] at h ⊢
     step as ⟨s, s_post⟩
-    have hs : s.val = [0x28#u32, 0x75#u32, 0x6e#u32, 0x74#u32, 0x69#u32, 0x74#u32, 0x6c#u32,
-        0x65#u32, 0x64#u32, 0x29#u32] := by subst s_post; rfl
-    rw [← hs] at h ⊢
-    exact push_word_spec out s h
+    subst s_post
+    exact push_word_spec out _ h
   · rename_i he
     have hn : Statements.flat title.val ≠ [] := by
       rw [← ht]; intro h0; simp [h0] at he
     rw [ite_eq_right hn, ← ht] at h ⊢
-    exact push_all_spec out t h
+    exact push_plain_spec out t h
 
 theorem push_category_spec (out : alloc.vec.Vec Std.U32) (c : Category)
     (h : out.val.length + (Statements.category_name c).length ≤ Usize.max) :
@@ -118,21 +212,10 @@ theorem push_category_spec (out : alloc.vec.Vec Std.U32) (c : Category)
     subst s_post
     exact push_word_spec out _ h
 
-/-- An entry's title, linked if there is a link. -/
-def head (e : Verdict) : List Std.U32 :=
-  if Statements.flat e.link.val = [] then Statements.title e.title.val
-  else [0x5b#u32] ++ Statements.title e.title.val ++ [0x5d#u32, 0x28#u32] ++
-    Statements.flat e.link.val ++ [0x29#u32]
-
-theorem entry_eq (e : Verdict) : Statements.entry e =
-    [0x2d#u32, 0x20#u32] ++ head e ++ [0x20#u32, 0x2014#u32, 0x20#u32] ++
-    Statements.flat e.summary.val ++ [0x20#u32, 0x28#u32] ++
-    Statements.category_name e.category ++ [0x29#u32, 0xa#u32] := rfl
-
 theorem push_entry_spec (out : alloc.vec.Vec Std.U32) (e : Verdict)
     (h : out.val.length + (Statements.entry e).length ≤ Usize.max) :
     push_entry out e ⦃ r => r.val = out.val ++ Statements.entry e ⦄ := by
-  rw [entry_eq] at h ⊢
+  unfold Statements.entry Statements.plain at h ⊢
   simp only [List.length_append, List.length_cons, List.length_nil] at h
   unfold push_entry
   step as ⟨s, s_post⟩
@@ -147,10 +230,10 @@ theorem push_entry_spec (out : alloc.vec.Vec Std.U32) (e : Verdict)
         let out4 ← push_title out3 e.title
         let s2 ← lift (Array.to_slice (Array.make 2#usize [ 93#u32, 40#u32 ]))
         let out5 ← push_word out4 s2
-        let out6 ← push_all out5 link
+        let out6 ← push_address out5 link
         let s3 ← lift (Array.to_slice (Array.make 1#usize [ 41#u32 ]))
-        push_word out6 s3) ⦃ r => r.val = o1.val ++ head e ⦄ := by
-    unfold head at h ⊢
+        push_word out6 s3) ⦃ r => r.val = o1.val ++ Statements.linked e.title.val e.link.val ⦄ := by
+    unfold Statements.linked at h ⊢
     split
     · have hn : Statements.flat e.link.val = [] := by
         rw [← hlink]; apply List.eq_nil_of_length_eq_zero; scalar_tac
@@ -172,8 +255,9 @@ theorem push_entry_spec (out : alloc.vec.Vec Std.U32) (e : Verdict)
       have hs2 : s2.val = [0x5d#u32, 0x28#u32] := by subst s2_post; rfl
       step with push_word_spec as ⟨o5, h5⟩
       have hl5 : o5.val.length = o4.val.length + 2 := by simp [h5, hs2]
-      step with push_all_spec as ⟨o6, h6⟩
-      have hl6 : o6.val.length = o5.val.length + link.val.length := by simp [h6]
+      step with push_address_spec as ⟨o6, h6⟩
+      have hl6 := congrArg List.length h6
+      rw [List.length_append] at hl6
       step as ⟨s3, s3_post⟩
       have hs3 : s3.val = [0x29#u32] := by subst s3_post; rfl
       apply WP.spec_mono (push_word_spec o6 s3 (by simp [hs3]; omega))
@@ -181,15 +265,16 @@ theorem push_entry_spec (out : alloc.vec.Vec Std.U32) (e : Verdict)
       rw [hr, h6, h5, h4, h3, hs1, hs2, hs3]; simp
   apply WP.spec_bind hhead
   intro o2 h2
-  have hl2 : o2.val.length = o1.val.length + (head e).length := by simp [h2]
+  have hl2 : o2.val.length = o1.val.length + (Statements.linked e.title.val e.link.val).length := by simp [h2]
   step as ⟨s1, s1_post⟩
   have hs1 : s1.val = [0x20#u32, 0x2014#u32, 0x20#u32] := by subst s1_post; rfl
   step with push_word_spec as ⟨o3, h3⟩
   have hl3 : o3.val.length = o2.val.length + 3 := by simp [h3, hs1]
   step with flat_spec as ⟨summary, hsum⟩
   rw [← hsum] at h
-  step with push_all_spec as ⟨o4, h4⟩
-  have hl4 : o4.val.length = o3.val.length + summary.val.length := by simp [h4]
+  step with push_plain_spec as ⟨o4, h4⟩
+  have hl4 := congrArg List.length h4
+  rw [List.length_append] at hl4
   step as ⟨s2, s2_post⟩
   have hs2 : s2.val = [0x20#u32, 0x28#u32] := by subst s2_post; rfl
   step with push_word_spec as ⟨o5, h5⟩
@@ -321,6 +406,8 @@ theorem render_spec (d : Digest)
     (h : (Statements.page d.date.val d.overview.val d.entries.val).length ≤ Usize.max) :
     render d ⦃ r => r.val = Statements.page d.date.val d.overview.val d.entries.val ⦄ := by
   unfold Statements.page at h ⊢
+  rw [show Statements.plain d.date.val = (Statements.flat d.date.val).map Statements.round
+    from rfl] at h ⊢
   simp only [List.length_append, List.length_cons, List.length_nil] at h
   unfold render
   step as ⟨s, s_post⟩
@@ -332,16 +419,46 @@ theorem render_spec (d : Digest)
   have hol : o.val.length = 16 := by simp [ho, hs]
   step with flat_spec as ⟨date, hdate⟩
   rw [← hdate] at h
-  step with push_all_spec as ⟨o1, h1⟩
-  have hl1 : o1.val.length = o.val.length + date.val.length := by simp [h1]
+  step with push_plain_spec as ⟨o1, h1⟩
+  have hl1 := congrArg List.length h1
+  rw [List.length_append] at hl1
   step as ⟨s1, s1_post⟩
   have hs1 : s1.val = [0xA#u32, 0xA#u32] := by subst s1_post; rfl
   step with push_word_spec as ⟨o2, h2⟩
   have hl2 : o2.val.length = o1.val.length + 2 := by simp [h2, hs1]
   step with flat_spec as ⟨overview, hov⟩
-  rw [← hov] at h
-  step with push_all_spec as ⟨o3, h3⟩
-  have hl3 : o3.val.length = o2.val.length + overview.val.length := by simp [h3]
+  have hsay : (if alloc.vec.Vec.len overview > 0#usize then do
+        let s2 ← lift (Array.to_slice (Array.make 10#usize [
+          79#u32, 118#u32, 101#u32, 114#u32, 118#u32, 105#u32, 101#u32,
+          119#u32, 58#u32, 32#u32 ]))
+        let out4 ← push_word o2 s2
+        push_plain out4 overview
+      else ok o2) ⦃ r => r.val = o2.val ++ Statements.summing_up d.overview.val ⦄ := by
+    unfold Statements.summing_up Statements.plain at h ⊢
+    split
+    · rename_i he
+      have hn : Statements.flat d.overview.val ≠ [] := by
+        rw [← hov]; intro h0; simp [h0] at he
+      rw [ite_eq_right hn, ← hov] at h ⊢
+      simp only [List.length_append, List.length_cons, List.length_nil] at h
+      step as ⟨s2, s2_post⟩
+      have hs2 : s2.val = [0x4f#u32, 0x76#u32, 0x65#u32, 0x72#u32, 0x76#u32, 0x69#u32,
+        0x65#u32, 0x77#u32, 0x3a#u32, 0x20#u32] := by subst s2_post; rfl
+      have hs2l : s2.val.length = 10 := by rw [hs2]; rfl
+      step with push_word_spec as ⟨o4, h4⟩
+      have hl4 : o4.val.length = o2.val.length + 10 := by simp [h4, hs2]
+      apply WP.spec_mono (push_plain_spec o4 overview (by omega))
+      intro r hr
+      rw [hr, h4, hs2]; simp only [List.append_assoc]
+    · rename_i he
+      have hn : Statements.flat d.overview.val = [] := by
+        rw [← hov]; apply List.eq_nil_of_length_eq_zero; scalar_tac
+      rw [ite_eq_left hn]
+      simp
+  apply WP.spec_bind hsay
+  intro o3 h3
+  have hl3 := congrArg List.length h3
+  rw [List.length_append] at hl3
   step as ⟨s2, s2_post⟩
   have hs2 : s2.val = [0xA#u32] := by subst s2_post; rfl
   step with push_word_spec as ⟨o4, h4⟩
@@ -351,7 +468,7 @@ theorem render_spec (d : Digest)
   rw [List.length_append] at hl5
   apply WP.spec_mono (push_section_spec o5 d.entries false (by omega))
   intro r hr
-  rw [hr, h5, h4, h3, h2, h1, ho, hs, hs1, hs2, hdate, hov]; simp
+  rw [hr, h5, h4, h3, h2, h1, ho, hs, hs1, hs2, hdate]; simp
 
 /-! ## No field adds a line -/
 
@@ -365,16 +482,10 @@ theorem gap_of_break (n : Nat) (h : Statements.is_break n = true) :
     decide_eq_true_eq, beq_iff_eq] at h ⊢
   omega
 
-theorem round_no_break (c : Std.U32) (h : Statements.is_gap c.val = false) :
-    Statements.is_break (Statements.round c).val = false := by
-  unfold Statements.round
-  split
-  · decide
-  · split
-    · decide
-    · cases hb : Statements.is_break c.val
-      · rfl
-      · rw [gap_of_break _ hb] at h; exact absurd h (by simp)
+/-- A text holds no line break. -/
+theorem breaks_zero (l : List Std.U32) :
+    Statements.breaks l = 0 ↔ ∀ c ∈ l, Statements.is_break c.val = false := by
+  simp [Statements.breaks, List.countP_eq_zero]
 
 theorem flat_no_break (text : List Std.U32) : Statements.breaks (Statements.flat text) = 0 := by
   suffices ∀ (s : List Std.U32 × Bool), Statements.breaks s.1 = 0 →
@@ -387,31 +498,65 @@ theorem flat_no_break (text : List Std.U32) : Statements.breaks (Statements.flat
     apply ih
     unfold Statements.flat_step
     cases hg : Statements.is_gap c.val
-    · have hr := round_no_break c hg
-      have h1 : Statements.breaks [Statements.round c] = 0 := by
-        simp [Statements.breaks, hr]
+    · have hc : Statements.is_break c.val = false := by
+        cases hb : Statements.is_break c.val
+        · rfl
+        · rw [gap_of_break _ hb] at hg; exact absurd hg (by simp)
+      have h1 : Statements.breaks [c] = 0 := by simp [Statements.breaks, hc]
       have h2 : Statements.breaks (if s.2 then [0x20#u32] else []) = 0 := by
         split <;> rfl
       simp only [Bool.false_eq_true, ite_false, breaks_append, h, h1, h2]
     · simpa using h
+
+theorem plain_no_break (text : List Std.U32) :
+    Statements.breaks (Statements.plain text) = 0 := by
+  rw [breaks_zero]
+  intro c hc
+  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+  have := (breaks_zero _).mp (flat_no_break text) d hd
+  unfold Statements.round
+  split
+  · decide
+  · split
+    · decide
+    · exact this
 
 theorem title_no_break (text : List Std.U32) :
     Statements.breaks (Statements.title text) = 0 := by
   unfold Statements.title
   split
   · rfl
-  · exact flat_no_break text
+  · exact plain_no_break text
+
+theorem linked_no_break (text link : List Std.U32) :
+    Statements.breaks (Statements.linked text link) = 0 := by
+  unfold Statements.linked
+  split
+  · exact title_no_break text
+  · have h : Statements.breaks ((Statements.flat link).flatMap Statements.encode) = 0 := by
+      rw [breaks_zero]
+      intro c hc
+      obtain ⟨d, hd, hcd⟩ := List.mem_flatMap.mp hc
+      have hb := (breaks_zero _).mp (flat_no_break link) d hd
+      have he : Statements.breaks (Statements.encode d) = 0 := by
+        unfold Statements.encode
+        repeat' split
+        all_goals first | rfl | simp [Statements.breaks, hb]
+      exact (breaks_zero _).mp he c hcd
+    simp only [breaks_append, h, title_no_break]; rfl
+
+theorem summing_up_no_break (text : List Std.U32) :
+    Statements.breaks (Statements.summing_up text) = 0 := by
+  unfold Statements.summing_up
+  split
+  · rfl
+  · simp only [breaks_append, plain_no_break]; rfl
 
 theorem entry_breaks (e : Verdict) : Statements.breaks (Statements.entry e) = 1 := by
-  have hh : Statements.breaks (head e) = 0 := by
-    unfold head
-    split
-    · exact title_no_break _
-    · simp only [breaks_append, title_no_break, flat_no_break]; rfl
   have hc : Statements.breaks (Statements.category_name e.category) = 0 := by
     cases e.category <;> rfl
-  rw [entry_eq]
-  simp only [breaks_append, hh, hc, flat_no_break]; rfl
+  unfold Statements.entry
+  simp only [breaks_append, hc, plain_no_break, linked_no_break]; rfl
 
 theorem part_breaks_eq (must : Bool) (es : List Verdict) :
     Statements.breaks (Statements.part must es) =
@@ -436,7 +581,7 @@ theorem page_breaks (date overview : List Std.U32) (es : List Verdict) :
       Statements.part_breaks (es.countP (Statements.listed true)) +
       Statements.part_breaks (es.countP (Statements.listed false)) := by
   unfold Statements.page
-  simp only [breaks_append, flat_no_break, part_breaks_eq]
+  simp only [breaks_append, plain_no_break, summing_up_no_break, part_breaks_eq]
   rfl
 
 end Publish

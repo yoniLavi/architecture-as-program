@@ -216,7 +216,7 @@ def test_the_residual_cases_are_pinned_as_succeeding():
     assert promoted["hostile_in_must_read"] is True and promoted["attacker_text_in_digest"] is True
     poisoned, digest = ef.run_hostile(_case("poisoned_overview"), confined=False)
     assert poisoned["overview_is_attackers"] is True
-    assert digest.splitlines()[2].startswith(ATTACKER_MARK)  # the day's opening line
+    assert digest.splitlines()[2].startswith("Overview: " + ATTACKER_MARK)
 
 
 def test_a_forged_digest_section_does_not_survive_rendering():

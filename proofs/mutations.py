@@ -228,8 +228,8 @@ MUTATIONS = (
         "one-item-too-many",
         "4.5",
         CORES,
-        "ranks[i] == depth && taken.len() < MAX_PER_RUN",
-        "ranks[i] == depth && taken.len() <= MAX_PER_RUN",
+        "    while taken.len() < MAX_PER_RUN && taken.len() < items.len() {",
+        "    while taken.len() <= MAX_PER_RUN && taken.len() < items.len() {",
         "limit_batch_agrees",
     ),
     # Within the statement, which says nothing of fairness: only the test catches it.
@@ -237,9 +237,43 @@ MUTATIONS = (
         "first-twenty-in-order",
         "4.5",
         CORES,
-        "        if ranks[i] == depth && taken.len()",
-        "        if ranks[i] >= depth && taken.len()",
+        "    a.0 < b.0 || (a.0 == b.0 && a.1 < b.1)",
+        "    a.0 < b.0 && a.1 < b.1 && false",
         "limit_batch_agrees",
+    ),
+    # A useless body the first statement allowed (4.2).
+    Mutation(
+        "nothing-triaged",
+        "4.2",
+        CORES,
+        "    while taken.len() < MAX_PER_RUN && taken.len() < items.len() {",
+        "    while taken.len() < MAX_PER_RUN && taken.len() < items.len() && false {",
+        "limit_batch_agrees",
+    ),
+    Mutation(
+        "the-same-item-again",
+        "4.2",
+        CORES,
+        "        if !holds(picked, i) {",
+        "        if !holds(picked, i) || true {",
+        "limit_batch_agrees",
+    ),
+    Mutation(
+        "address-bracket-kept",
+        "4.2",
+        CORES,
+        "        } else if c == 0x29 {",
+        "        } else if c == 0x29 && false {",
+        "publish_digest_agrees",
+    ),
+    Mutation(
+        "overview-unlabelled",
+        "4.2",
+        CORES,
+        "        push_word(&mut out, "
+        "&[0x4f, 0x76, 0x65, 0x72, 0x76, 0x69, 0x65, 0x77, 0x3a, 0x20]);\n",
+        "",
+        "publish_digest_agrees",
     ),
     # close-missing-obligations 4.6.
     Mutation(

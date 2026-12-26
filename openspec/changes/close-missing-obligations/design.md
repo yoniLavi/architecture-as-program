@@ -137,7 +137,7 @@ This file's diff is also the list of what a person must review in a change. That
   digest of the question, which a proof can speak of. Two questions may still share a number, as now, and the statement does not say otherwise.
 - **`LimitBatch`** is an eighth. It acts on nothing outside, but promises at most 20 items (D3), and is Python today. It is written in Rust with the behaviour it has, which
   takes items round-robin across feeds so that a busy feed cannot starve the rest. What is proved: at most 20 items, and each of them one it was given.
-  *(Corrected 26 December 2026, while building: this said "the first 20 items it was given, in order", which the body has never done. The body stays; the statement is what was wrong. The fairness between feeds is tested, not proved.)*
+  *(Corrected 26 December 2026, while building: this said "the first 20 items it was given, in order", which the body has never done. The body stays; the statement is what was wrong. The fairness between feeds is tested, not proved. Since 27 December the statement also says how many, and that none is given more often than it came.)*
 - **What links the proof to what runs.** The four new components are built as shells around the proved core, so what is proved is what runs. They go in a registry of their own, since a Paper 2 test holds
   the first registry equal to that paper's rows. The other four have shipped
   components, one of them Paper 2's evidence. They keep them, and the differential test links the two, over the inputs it tries.

@@ -234,9 +234,9 @@ def round (c : Std.U32) : Std.U32 :=
 anything stands before it and after it. -/
 def flat_step (s : List Std.U32 × Bool) (c : Std.U32) : List Std.U32 × Bool :=
   if is_gap c.val then (s.1, s.2 || !s.1.isEmpty)
-  else (s.1 ++ (if s.2 then [0x20#u32] else []) ++ [round c], false)
+  else (s.1 ++ (if s.2 then [0x20#u32] else []) ++ [c], false)
 
-/-- A field on one line: its words with one space between them, brackets made round. -/
+/-- A field on one line: its words, one space between them. -/
 def flat (text : List Std.U32) : List Std.U32 := (text.foldl flat_step ([], false)).1
 
 def category_name : Category → List Std.U32
@@ -247,19 +247,45 @@ def category_name : Category → List Std.U32
   | .Discussion => [0x64#u32, 0x69#u32, 0x73#u32, 0x63#u32, 0x75#u32, 0x73#u32, 0x73#u32, 0x69#u32, 0x6f#u32, 0x6e#u32]
   | .Other => [0x6f#u32, 0x74#u32, 0x68#u32, 0x65#u32, 0x72#u32]
 
+/-- Prose inside a line: one line, square brackets made round. -/
+def plain (text : List Std.U32) : List Std.U32 := (flat text).map round
+
+/-- One code point of an address: a space or a bracket is percent-encoded. -/
+def encode (c : Std.U32) : List Std.U32 :=
+  if c = 0x20#u32 then [0x25#u32, 0x32#u32, 0x30#u32]
+  else if c = 0x28#u32 then [0x25#u32, 0x32#u32, 0x38#u32]
+  else if c = 0x29#u32 then [0x25#u32, 0x32#u32, 0x39#u32]
+  else if c = 0x5B#u32 then [0x25#u32, 0x35#u32, 0x42#u32]
+  else if c = 0x5D#u32 then [0x25#u32, 0x35#u32, 0x44#u32]
+  else [c]
+
 /-- "(untitled)", for a title with no words. -/
 def title (text : List Std.U32) : List Std.U32 :=
-  if flat text = [] then [0x28#u32, 0x75#u32, 0x6e#u32, 0x74#u32, 0x69#u32, 0x74#u32, 0x6c#u32, 0x65#u32,
-   0x64#u32, 0x29#u32]
-  else flat text
+  if flat text = [] then
+  [0x28#u32, 0x75#u32, 0x6e#u32, 0x74#u32, 0x69#u32, 0x74#u32, 0x6c#u32,
+   0x65#u32, 0x64#u32, 0x29#u32]
+  else plain text
 
-/-- `- [title](link) — summary (category)`, or the title alone where there is no link. -/
+/-- `[title](address)`, or the title alone where there is no link. -/
+def linked (text link : List Std.U32) : List Std.U32 :=
+  if flat link = [] then title text
+  else [0x5b#u32] ++ title text ++ [0x5d#u32, 0x28#u32] ++ (flat link).flatMap encode ++
+    [0x29#u32]
+
+/-- The entry's title, linked if it has a link: `- [title](address) — summary (category)`. -/
 def entry (e : Verdict) : List Std.U32 :=
-  [0x2d#u32, 0x20#u32] ++
-  (if flat e.link.val = [] then title e.title.val
-   else [0x5b#u32] ++ title e.title.val ++ [0x5d#u32, 0x28#u32] ++ flat e.link.val ++ [0x29#u32]) ++
-  [0x20#u32, 0x2014#u32, 0x20#u32] ++ flat e.summary.val ++ [0x20#u32, 0x28#u32] ++
+  [0x2d#u32, 0x20#u32] ++ linked e.title.val e.link.val ++
+  [0x20#u32, 0x2014#u32, 0x20#u32] ++ plain e.summary.val ++ [0x20#u32, 0x28#u32] ++
   category_name e.category ++ [0x29#u32, 0xa#u32]
+
+/-- "Overview: " and the overview, or nothing if it has no words. The label keeps what it
+says from opening the line. -/
+def summing_up (overview : List Std.U32) : List Std.U32 :=
+  if flat overview = [] then []
+  else
+  [0x4f#u32, 0x76#u32, 0x65#u32, 0x72#u32, 0x76#u32, 0x69#u32, 0x65#u32,
+   0x77#u32, 0x3a#u32, 0x20#u32] ++
+    plain overview
 
 /-- Whether an entry goes under "Must read" (`must`), or under "Worth a look". -/
 def listed (must : Bool) (e : Verdict) : Bool :=
@@ -287,7 +313,7 @@ def part (must : Bool) (es : List Verdict) : List Std.U32 :=
 def page (date overview : List Std.U32) (es : List Verdict) : List Std.U32 :=
   [0x23#u32, 0x20#u32, 0x46#u32, 0x65#u32, 0x65#u32, 0x64#u32, 0x20#u32, 0x64#u32,
    0x69#u32, 0x67#u32, 0x65#u32, 0x73#u32, 0x74#u32, 0x20#u32, 0x2014#u32, 0x20#u32] ++
-  flat date ++ [0x0A#u32, 0x0A#u32] ++ flat overview ++ [0x0A#u32] ++
+  plain date ++ [0x0A#u32, 0x0A#u32] ++ summing_up overview ++ [0x0A#u32] ++
   part true es ++ part false es
 
 /-- How many line breaks a text holds. -/

@@ -222,12 +222,15 @@ def escalate_to_human_spec : Prop :=
       out.1.val.map (·.val) = Statements.ticket question.val ∧
       out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val] ⦄
 
-/-- LimitBatch: the graph's two `ensures`, and nothing added. -/
+/-- LimitBatch: the graph's two `ensures`, then the gate's: as many as there may be, and
+none more often than given. -/
 def limit_batch_spec : Prop :=
   ∀ (items : alloc.vec.Vec FeedItem),
     limit_batch items ⦃ out =>
       out.val.length ≤ 20 ∧
-      (∀ x ∈ out.val, x ∈ items.val) ⦄
+      (∀ x ∈ out.val, x ∈ items.val) ∧
+      out.val.length = min 20 items.val.length ∧
+      out.val.Subperm items.val ⦄
 
 /-- PublishDigest: the graph's three `ensures`, then the gate's: the one message, and when;
 its line breaks; and what `published` says. -/

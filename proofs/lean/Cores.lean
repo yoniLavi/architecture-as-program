@@ -1585,12 +1585,12 @@ def escalate_to_human
   ok (id, host1)
 
 /-- [cores::MAX_PER_RUN]
-    Source: 'src/lib.rs', lines 769:0-769:34
+    Source: 'src/lib.rs', lines 770:0-770:34
     Visibility: public -/
 @[global_simps, irreducible] def MAX_PER_RUN : Std.Usize := 20#usize
 
 /-- [cores::earlier_of_feed]: loop body 0:
-    Source: 'src/lib.rs', lines 775:4-780:5
+    Source: 'src/lib.rs', lines 776:4-781:5
     Visibility: public -/
 @[rust_loop_body]
 def earlier_of_feed_loop.body
@@ -1615,7 +1615,7 @@ def earlier_of_feed_loop.body
   else ok (done n)
 
 /-- [cores::earlier_of_feed]: loop 0:
-    Source: 'src/lib.rs', lines 775:4-780:5
+    Source: 'src/lib.rs', lines 776:4-781:5
     Visibility: public -/
 @[rust_loop]
 def earlier_of_feed_loop
@@ -1628,7 +1628,7 @@ def earlier_of_feed_loop
     (n, i)
 
 /-- [cores::earlier_of_feed]:
-    Source: 'src/lib.rs', lines 772:0-782:1
+    Source: 'src/lib.rs', lines 773:0-783:1
     Visibility: public -/
 @[reducible]
 def earlier_of_feed
@@ -1637,215 +1637,273 @@ def earlier_of_feed
   := do
   earlier_of_feed_loop items «at» 0#usize 0#usize
 
-/-- [cores::ranks]: loop body 0:
-    Source: 'src/lib.rs', lines 787:4-790:5
+/-- [cores::first_of_feed]: loop body 0:
+    Source: 'src/lib.rs', lines 788:4-795:1
     Visibility: public -/
 @[rust_loop_body]
-def ranks_loop.body
-  (items : alloc.vec.Vec FeedItem) (out : alloc.vec.Vec Std.Usize)
-  (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec Std.Usize) × Std.Usize) (alloc.vec.Vec
-    Std.Usize))
+def first_of_feed_loop.body
+  (items : alloc.vec.Vec FeedItem) («at» : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow Std.Usize Std.Usize)
+  := do
+  if i < «at»
+  then
+    let fi ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice FeedItem)
+        items i
+    let fi1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice FeedItem)
+        items «at»
+    let b ← same fi.feed fi1.feed
+    if b
+    then ok (done i)
+    else let i1 ← i + 1#usize
+         ok (cont i1)
+  else ok (done «at»)
+
+/-- [cores::first_of_feed]: loop 0:
+    Source: 'src/lib.rs', lines 788:4-795:1
+    Visibility: public -/
+@[rust_loop]
+def first_of_feed_loop
+  (items : alloc.vec.Vec FeedItem) («at» : Std.Usize) (i : Std.Usize) :
+  Result Std.Usize
+  := do
+  loop
+    (fun i1 => first_of_feed_loop.body items «at» i1)
+    i
+
+/-- [cores::first_of_feed]:
+    Source: 'src/lib.rs', lines 786:0-795:1
+    Visibility: public -/
+@[reducible]
+def first_of_feed
+  (items : alloc.vec.Vec FeedItem) («at» : Std.Usize) :
+  Result Std.Usize
+  := do
+  first_of_feed_loop items «at» 0#usize
+
+/-- [cores::turns]: loop body 0:
+    Source: 'src/lib.rs', lines 801:4-804:5
+    Visibility: public -/
+@[rust_loop_body]
+def turns_loop.body
+  (items : alloc.vec.Vec FeedItem)
+  (out : alloc.vec.Vec (Std.Usize × Std.Usize)) (i : Std.Usize) :
+  Result (ControlFlow ((alloc.vec.Vec (Std.Usize × Std.Usize)) × Std.Usize)
+    (alloc.vec.Vec (Std.Usize × Std.Usize)))
   := do
   let i1 := alloc.vec.Vec.len items
   if i < i1
   then
     let i2 ← earlier_of_feed items i
-    let out1 ← alloc.vec.Vec.push out i2
-    let i3 ← i + 1#usize
-    ok (cont (out1, i3))
+    let i3 ← first_of_feed items i
+    let out1 ← alloc.vec.Vec.push out (i2, i3)
+    let i4 ← i + 1#usize
+    ok (cont (out1, i4))
   else ok (done out)
 
-/-- [cores::ranks]: loop 0:
-    Source: 'src/lib.rs', lines 787:4-790:5
+/-- [cores::turns]: loop 0:
+    Source: 'src/lib.rs', lines 801:4-804:5
     Visibility: public -/
 @[rust_loop]
-def ranks_loop
-  (items : alloc.vec.Vec FeedItem) (out : alloc.vec.Vec Std.Usize)
-  (i : Std.Usize) :
-  Result (alloc.vec.Vec Std.Usize)
+def turns_loop
+  (items : alloc.vec.Vec FeedItem)
+  (out : alloc.vec.Vec (Std.Usize × Std.Usize)) (i : Std.Usize) :
+  Result (alloc.vec.Vec (Std.Usize × Std.Usize))
   := do
   loop
-    (fun (out1, i1) => ranks_loop.body items out1 i1)
+    (fun (out1, i1) => turns_loop.body items out1 i1)
     (out, i)
 
-/-- [cores::ranks]:
-    Source: 'src/lib.rs', lines 784:0-792:1
+/-- [cores::turns]:
+    Source: 'src/lib.rs', lines 798:0-806:1
     Visibility: public -/
 @[reducible]
-def ranks
-  (items : alloc.vec.Vec FeedItem) : Result (alloc.vec.Vec Std.Usize) := do
-  ranks_loop items (alloc.vec.Vec.new Std.Usize) 0#usize
+def turns
+  (items : alloc.vec.Vec FeedItem) :
+  Result (alloc.vec.Vec (Std.Usize × Std.Usize))
+  := do
+  turns_loop items (alloc.vec.Vec.new (Std.Usize × Std.Usize)) 0#usize
 
-/-- [cores::take_from]: loop body 0:
-    Source: 'src/lib.rs', lines 1:0-810:5
+/-- [cores::sooner]:
+    Source: 'src/lib.rs', lines 808:0-810:1
+    Visibility: public -/
+def sooner
+  (a : (Std.Usize × Std.Usize)) (b : (Std.Usize × Std.Usize)) :
+  Result Bool
+  := do
+  let (i, i1) := a
+  let (i2, i3) := b
+  if i < i2
+  then ok true
+  else if i = i2
+       then ok (i1 < i3)
+       else ok false
+
+/-- [cores::holds]: loop body 0:
+    Source: 'src/lib.rs', lines 815:4-820:5
     Visibility: public -/
 @[rust_loop_body]
-def take_from_loop.body
-  (items : alloc.vec.Vec FeedItem) (ranks1 : alloc.vec.Vec Std.Usize)
-  (depth : Std.Usize) (feed : alloc.vec.Vec Std.U32)
-  (taken : alloc.vec.Vec FeedItem) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec FeedItem) × Std.Usize) (alloc.vec.Vec
-    FeedItem))
+def holds_loop.body
+  (picked : alloc.vec.Vec Std.Usize) («at» : Std.Usize) (found : Bool)
+  (i : Std.Usize) :
+  Result (ControlFlow (Bool × Std.Usize) Bool)
   := do
-  let i1 := alloc.vec.Vec.len items
+  let i1 := alloc.vec.Vec.len picked
   if i < i1
   then
     let i2 ←
       alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
-        ranks1 i
-    let taken1 ←
-      if i2 = depth
-      then
-        let i3 := alloc.vec.Vec.len taken
-        if i3 < MAX_PER_RUN
-        then
+        picked i
+    let found1 ← if i2 = «at»
+                   then ok true
+                   else ok found
+    let i3 ← i + 1#usize
+    ok (cont (found1, i3))
+  else ok (done found)
+
+/-- [cores::holds]: loop 0:
+    Source: 'src/lib.rs', lines 815:4-820:5
+    Visibility: public -/
+@[rust_loop]
+def holds_loop
+  (picked : alloc.vec.Vec Std.Usize) («at» : Std.Usize) (found : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  loop
+    (fun (found1, i1) => holds_loop.body picked «at» found1 i1)
+    (found, i)
+
+/-- [cores::holds]:
+    Source: 'src/lib.rs', lines 812:0-822:1
+    Visibility: public -/
+@[reducible]
+def holds
+  (picked : alloc.vec.Vec Std.Usize) («at» : Std.Usize) : Result Bool := do
+  holds_loop picked «at» false 0#usize
+
+/-- [cores::next_pick]: loop body 0:
+    Source: 'src/lib.rs', lines 828:4-837:5
+    Visibility: public -/
+@[rust_loop_body]
+def next_pick_loop.body
+  (turns1 : alloc.vec.Vec (Std.Usize × Std.Usize))
+  (picked : alloc.vec.Vec Std.Usize) (best : Std.Usize) (i : Std.Usize) :
+  Result (ControlFlow (Std.Usize × Std.Usize) Std.Usize)
+  := do
+  let i1 := alloc.vec.Vec.len turns1
+  if i < i1
+  then
+    let b ← holds picked i
+    let best1 ←
+      if b
+      then ok best
+      else
+        let i2 := alloc.vec.Vec.len turns1
+        if best = i2
+        then ok i
+        else
           do
-          let fi ←
+          let p ←
             alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-              FeedItem) items i
-          let b ← same fi.feed feed
-          if b
-          then
-            let fi1 ← FeedItem.Insts.CoreCloneClone.clone fi
-            alloc.vec.Vec.push taken fi1
-          else ok taken
-        else ok taken
-      else ok taken
-    let i3 ← i + 1#usize
-    ok (cont (taken1, i3))
-  else ok (done taken)
+              (Std.Usize × Std.Usize)) turns1 i
+          let p1 ←
+            alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+              (Std.Usize × Std.Usize)) turns1 best
+          let b1 ← sooner p p1
+          if b1
+          then ok i
+          else ok best
+    let i2 ← i + 1#usize
+    ok (cont (best1, i2))
+  else ok (done best)
 
-/-- [cores::take_from]: loop 0:
-    Source: 'src/lib.rs', lines 1:0-810:5
+/-- [cores::next_pick]: loop 0:
+    Source: 'src/lib.rs', lines 828:4-837:5
     Visibility: public -/
 @[rust_loop]
-def take_from_loop
-  (items : alloc.vec.Vec FeedItem) (ranks1 : alloc.vec.Vec Std.Usize)
-  (depth : Std.Usize) (feed : alloc.vec.Vec Std.U32)
-  (taken : alloc.vec.Vec FeedItem) (i : Std.Usize) :
-  Result (alloc.vec.Vec FeedItem)
+def next_pick_loop
+  (turns1 : alloc.vec.Vec (Std.Usize × Std.Usize))
+  (picked : alloc.vec.Vec Std.Usize) (best : Std.Usize) (i : Std.Usize) :
+  Result Std.Usize
   := do
   loop
-    (fun (taken1, i1) => take_from_loop.body items ranks1 depth feed taken1 i1)
-    (taken, i)
+    (fun (best1, i1) => next_pick_loop.body turns1 picked best1 i1)
+    (best, i)
 
-/-- [cores::take_from]:
-    Source: 'src/lib.rs', lines 795:0-811:1
+/-- [cores::next_pick]:
+    Source: 'src/lib.rs', lines 825:0-839:1
     Visibility: public -/
-@[reducible]
-def take_from
-  (items : alloc.vec.Vec FeedItem) (ranks1 : alloc.vec.Vec Std.Usize)
-  (depth : Std.Usize) (feed : alloc.vec.Vec Std.U32)
-  (taken : alloc.vec.Vec FeedItem) :
-  Result (alloc.vec.Vec FeedItem)
+def next_pick
+  (turns1 : alloc.vec.Vec (Std.Usize × Std.Usize))
+  (picked : alloc.vec.Vec Std.Usize) :
+  Result Std.Usize
   := do
-  take_from_loop items ranks1 depth feed taken 0#usize
-
-/-- [cores::take_round]: loop body 0:
-    Source: 'src/lib.rs', lines 821:4-826:5
-    Visibility: public -/
-@[rust_loop_body]
-def take_round_loop.body
-  (items : alloc.vec.Vec FeedItem) (ranks1 : alloc.vec.Vec Std.Usize)
-  (depth : Std.Usize) (taken : alloc.vec.Vec FeedItem) (i : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec FeedItem) × Std.Usize) (alloc.vec.Vec
-    FeedItem))
-  := do
-  let i1 := alloc.vec.Vec.len items
-  if i < i1
-  then
-    let i2 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
-        ranks1 i
-    let taken1 ←
-      if i2 = 0#usize
-      then
-        do
-        let fi ←
-          alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice FeedItem)
-            items i
-        take_from items ranks1 depth fi.feed taken
-      else ok taken
-    let i3 ← i + 1#usize
-    ok (cont (taken1, i3))
-  else ok (done taken)
-
-/-- [cores::take_round]: loop 0:
-    Source: 'src/lib.rs', lines 821:4-826:5
-    Visibility: public -/
-@[rust_loop]
-def take_round_loop
-  (items : alloc.vec.Vec FeedItem) (ranks1 : alloc.vec.Vec Std.Usize)
-  (depth : Std.Usize) (taken : alloc.vec.Vec FeedItem) (i : Std.Usize) :
-  Result (alloc.vec.Vec FeedItem)
-  := do
-  loop
-    (fun (taken1, i1) => take_round_loop.body items ranks1 depth taken1 i1)
-    (taken, i)
-
-/-- [cores::take_round]:
-    Source: 'src/lib.rs', lines 814:0-827:1
-    Visibility: public -/
-@[reducible]
-def take_round
-  (items : alloc.vec.Vec FeedItem) (ranks1 : alloc.vec.Vec Std.Usize)
-  (depth : Std.Usize) (taken : alloc.vec.Vec FeedItem) :
-  Result (alloc.vec.Vec FeedItem)
-  := do
-  take_round_loop items ranks1 depth taken 0#usize
+  let best := alloc.vec.Vec.len turns1
+  next_pick_loop turns1 picked best 0#usize
 
 /-- [cores::limit_batch]: loop body 0:
-    Source: 'src/lib.rs', lines 1:0-836:5
+    Source: 'src/lib.rs', lines 1:0-849:5
     Visibility: public -/
 @[rust_loop_body]
 def limit_batch_loop.body
-  (items : alloc.vec.Vec FeedItem) (ranks1 : alloc.vec.Vec Std.Usize)
-  (taken : alloc.vec.Vec FeedItem) (depth : Std.Usize) :
-  Result (ControlFlow ((alloc.vec.Vec FeedItem) × Std.Usize) (alloc.vec.Vec
-    FeedItem))
+  (items : alloc.vec.Vec FeedItem)
+  (turns1 : alloc.vec.Vec (Std.Usize × Std.Usize))
+  (picked : alloc.vec.Vec Std.Usize) (taken : alloc.vec.Vec FeedItem) :
+  Result (ControlFlow ((alloc.vec.Vec Std.Usize) × (alloc.vec.Vec FeedItem))
+    (alloc.vec.Vec FeedItem))
   := do
-  let i := alloc.vec.Vec.len items
-  if depth < i
+  let i := alloc.vec.Vec.len taken
+  if i < MAX_PER_RUN
   then
     let i1 := alloc.vec.Vec.len taken
-    if i1 < MAX_PER_RUN
+    let i2 := alloc.vec.Vec.len items
+    if i1 < i2
     then
-      let taken1 ← take_round items ranks1 depth taken
-      let depth1 ← depth + 1#usize
-      ok (cont (taken1, depth1))
+      let «at» ← next_pick turns1 picked
+      let picked1 ← alloc.vec.Vec.push picked «at»
+      let fi ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice FeedItem)
+          items «at»
+      let fi1 ← FeedItem.Insts.CoreCloneClone.clone fi
+      let taken1 ← alloc.vec.Vec.push taken fi1
+      ok (cont (picked1, taken1))
     else ok (done taken)
   else ok (done taken)
 
 /-- [cores::limit_batch]: loop 0:
-    Source: 'src/lib.rs', lines 1:0-836:5
+    Source: 'src/lib.rs', lines 1:0-849:5
     Visibility: public -/
 @[rust_loop]
 def limit_batch_loop
-  (items : alloc.vec.Vec FeedItem) (ranks1 : alloc.vec.Vec Std.Usize)
-  (taken : alloc.vec.Vec FeedItem) (depth : Std.Usize) :
+  (items : alloc.vec.Vec FeedItem)
+  (turns1 : alloc.vec.Vec (Std.Usize × Std.Usize))
+  (picked : alloc.vec.Vec Std.Usize) (taken : alloc.vec.Vec FeedItem) :
   Result (alloc.vec.Vec FeedItem)
   := do
   loop
-    (fun (taken1, depth1) => limit_batch_loop.body items ranks1 taken1 depth1)
-    (taken, depth)
+    (fun (picked1, taken1) => limit_batch_loop.body items turns1 picked1
+      taken1)
+    (picked, taken)
 
 /-- [cores::limit_batch]:
-    Source: 'src/lib.rs', lines 829:0-838:1
+    Source: 'src/lib.rs', lines 841:0-851:1
     Visibility: public -/
 def limit_batch
   (items : alloc.vec.Vec FeedItem) : Result (alloc.vec.Vec FeedItem) := do
-  let ranks1 ← ranks items
-  limit_batch_loop items ranks1 (alloc.vec.Vec.new FeedItem) 0#usize
+  let turns1 ← turns items
+  limit_batch_loop items turns1 (alloc.vec.Vec.new Std.Usize)
+    (alloc.vec.Vec.new FeedItem)
 
 /-- Trait declaration: [cores::Notice]
-    Source: 'src/lib.rs', lines 845:0-848:1
+    Source: 'src/lib.rs', lines 858:0-861:1
     Visibility: public -/
 structure Notice (Self : Type _) where
   notify : Self → alloc.vec.Vec Std.U32 → Result (Bool × Self)
 
 /-- [cores::is_gap]:
-    Source: 'src/lib.rs', lines 851:0-863:1
+    Source: 'src/lib.rs', lines 864:0-876:1
     Visibility: public -/
 def is_gap (c : Std.U32) : Result Bool := do
   if c >= 9#u32
@@ -2017,7 +2075,7 @@ def is_gap (c : Std.U32) : Result Bool := do
                        else ok (c = 12288#u32)
 
 /-- [cores::round_bracket]:
-    Source: 'src/lib.rs', lines 866:0-874:1
+    Source: 'src/lib.rs', lines 879:0-887:1
     Visibility: public -/
 def round_bracket (c : Std.U32) : Result Std.U32 := do
   if c = 91#u32
@@ -2027,7 +2085,7 @@ def round_bracket (c : Std.U32) : Result Std.U32 := do
        else ok c
 
 /-- [cores::flat]: loop body 0:
-    Source: 'src/lib.rs', lines 881:4-895:5
+    Source: 'src/lib.rs', lines 894:4-908:5
     Visibility: public -/
 @[rust_loop_body]
 def flat_loop.body
@@ -2060,15 +2118,14 @@ def flat_loop.body
                let out3 ← alloc.vec.Vec.push out 32#u32
                ok (out3, false)
           else ok (out, pending)
-        let i2 ← round_bracket c
-        let out3 ← alloc.vec.Vec.push out2 i2
+        let out3 ← alloc.vec.Vec.push out2 c
         ok (out3, pending2)
     let i2 ← i + 1#usize
     ok (cont (out1, pending1, i2))
   else ok (done out)
 
 /-- [cores::flat]: loop 0:
-    Source: 'src/lib.rs', lines 881:4-895:5
+    Source: 'src/lib.rs', lines 894:4-908:5
     Visibility: public -/
 @[rust_loop]
 def flat_loop
@@ -2081,14 +2138,145 @@ def flat_loop
     (out, pending, i)
 
 /-- [cores::flat]:
-    Source: 'src/lib.rs', lines 877:0-897:1
+    Source: 'src/lib.rs', lines 890:0-910:1
     Visibility: public -/
 @[reducible]
 def flat (text : alloc.vec.Vec Std.U32) : Result (alloc.vec.Vec Std.U32) := do
   flat_loop text (alloc.vec.Vec.new Std.U32) false 0#usize
 
+/-- [cores::push_plain]: loop body 0:
+    Source: 'src/lib.rs', lines 915:4-918:5
+    Visibility: public -/
+@[rust_loop_body]
+def push_plain_loop.body
+  (words : alloc.vec.Vec Std.U32) (out : alloc.vec.Vec Std.U32) (i : Std.Usize)
+  :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  let i1 := alloc.vec.Vec.len words
+  if i < i1
+  then
+    let i2 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) words
+        i
+    let i3 ← round_bracket i2
+    let out1 ← alloc.vec.Vec.push out i3
+    let i4 ← i + 1#usize
+    ok (cont (out1, i4))
+  else ok (done out)
+
+/-- [cores::push_plain]: loop 0:
+    Source: 'src/lib.rs', lines 915:4-918:5
+    Visibility: public -/
+@[rust_loop]
+def push_plain_loop
+  (out : alloc.vec.Vec Std.U32) (words : alloc.vec.Vec Std.U32) (i : Std.Usize)
+  :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (out1, i1) => push_plain_loop.body words out1 i1)
+    (out, i)
+
+/-- [cores::push_plain]:
+    Source: 'src/lib.rs', lines 913:0-919:1
+    Visibility: public -/
+@[reducible]
+def push_plain
+  (out : alloc.vec.Vec Std.U32) (words : alloc.vec.Vec Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  push_plain_loop out words 0#usize
+
+/-- [cores::push_address]: loop body 0:
+    Source: 'src/lib.rs', lines 925:4-941:5
+    Visibility: public -/
+@[rust_loop_body]
+def push_address_loop.body
+  (words : alloc.vec.Vec Std.U32) (out : alloc.vec.Vec Std.U32) (i : Std.Usize)
+  :
+  Result (ControlFlow ((alloc.vec.Vec Std.U32) × Std.Usize) (alloc.vec.Vec
+    Std.U32))
+  := do
+  let i1 := alloc.vec.Vec.len words
+  if i < i1
+  then
+    let c ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U32) words
+        i
+    let out1 ←
+      if c = 32#u32
+      then
+        do
+        let s ←
+          lift (Array.to_slice (Array.make 3#usize [ 37#u32, 50#u32, 48#u32 ]))
+        push_word out s
+      else
+        if c = 40#u32
+        then
+          do
+          let s ←
+            lift (Array.to_slice
+              (Array.make 3#usize [ 37#u32, 50#u32, 56#u32 ]))
+          push_word out s
+        else
+          if c = 41#u32
+          then
+            do
+            let s ←
+              lift (Array.to_slice
+                (Array.make 3#usize [ 37#u32, 50#u32, 57#u32 ]))
+            push_word out s
+          else
+            if c = 91#u32
+            then
+              do
+              let s ←
+                lift (Array.to_slice
+                  (Array.make 3#usize [ 37#u32, 53#u32, 66#u32 ]))
+              push_word out s
+            else
+              if c = 93#u32
+              then
+                do
+                let s ←
+                  lift (Array.to_slice
+                    (Array.make 3#usize [ 37#u32, 53#u32, 68#u32 ]))
+                push_word out s
+              else
+                do
+                let s ← lift (Array.to_slice (Array.make 1#usize [ c ]))
+                push_word out s
+    let i2 ← i + 1#usize
+    ok (cont (out1, i2))
+  else ok (done out)
+
+/-- [cores::push_address]: loop 0:
+    Source: 'src/lib.rs', lines 925:4-941:5
+    Visibility: public -/
+@[rust_loop]
+def push_address_loop
+  (out : alloc.vec.Vec Std.U32) (words : alloc.vec.Vec Std.U32) (i : Std.Usize)
+  :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  loop
+    (fun (out1, i1) => push_address_loop.body words out1 i1)
+    (out, i)
+
+/-- [cores::push_address]:
+    Source: 'src/lib.rs', lines 923:0-942:1
+    Visibility: public -/
+@[reducible]
+def push_address
+  (out : alloc.vec.Vec Std.U32) (words : alloc.vec.Vec Std.U32) :
+  Result (alloc.vec.Vec Std.U32)
+  := do
+  push_address_loop out words 0#usize
+
 /-- [cores::push_title]:
-    Source: 'src/lib.rs', lines 899:0-906:1
+    Source: 'src/lib.rs', lines 944:0-951:1
     Visibility: public -/
 def push_title
   (out : alloc.vec.Vec Std.U32) (title : alloc.vec.Vec Std.U32) :
@@ -2105,10 +2293,10 @@ def push_title
           101#u32, 100#u32, 41#u32
           ]))
     push_word out s
-  else push_all out title1
+  else push_plain out title1
 
 /-- [cores::push_entry]:
-    Source: 'src/lib.rs', lines 909:0-927:1
+    Source: 'src/lib.rs', lines 954:0-972:1
     Visibility: public -/
 def push_entry
   (out : alloc.vec.Vec Std.U32) (e : Verdict) :
@@ -2128,14 +2316,14 @@ def push_entry
       let out4 ← push_title out3 e.title
       let s2 ← lift (Array.to_slice (Array.make 2#usize [ 93#u32, 40#u32 ]))
       let out5 ← push_word out4 s2
-      let out6 ← push_all out5 link
+      let out6 ← push_address out5 link
       let s3 ← lift (Array.to_slice (Array.make 1#usize [ 41#u32 ]))
       push_word out6 s3
   let s1 ←
     lift (Array.to_slice (Array.make 3#usize [ 32#u32, 8212#u32, 32#u32 ]))
   let out3 ← push_word out2 s1
   let summary ← flat e.summary
-  let out4 ← push_all out3 summary
+  let out4 ← push_plain out3 summary
   let s2 ← lift (Array.to_slice (Array.make 2#usize [ 32#u32, 40#u32 ]))
   let out5 ← push_word out4 s2
   let out6 ← push_category out5 e.category
@@ -2143,7 +2331,7 @@ def push_entry
   push_word out6 s3
 
 /-- [cores::listed]:
-    Source: 'src/lib.rs', lines 930:0-936:1
+    Source: 'src/lib.rs', lines 975:0-981:1
     Visibility: public -/
 def listed (importance : Importance) (must : Bool) : Result Bool := do
   match importance with
@@ -2152,7 +2340,7 @@ def listed (importance : Importance) (must : Bool) : Result Bool := do
   | Importance.Skip => ok false
 
 /-- [cores::push_heading]:
-    Source: 'src/lib.rs', lines 938:0-944:1
+    Source: 'src/lib.rs', lines 983:0-989:1
     Visibility: public -/
 def push_heading
   (out : alloc.vec.Vec Std.U32) (must : Bool) :
@@ -2178,7 +2366,7 @@ def push_heading
     push_word out s
 
 /-- [cores::push_section]: loop body 0:
-    Source: 'src/lib.rs', lines 950:4-959:5
+    Source: 'src/lib.rs', lines 995:4-1004:5
     Visibility: public -/
 @[rust_loop_body]
 def push_section_loop.body
@@ -2212,7 +2400,7 @@ def push_section_loop.body
   else ok (done out)
 
 /-- [cores::push_section]: loop 0:
-    Source: 'src/lib.rs', lines 950:4-959:5
+    Source: 'src/lib.rs', lines 995:4-1004:5
     Visibility: public -/
 @[rust_loop]
 def push_section_loop
@@ -2226,7 +2414,7 @@ def push_section_loop
     (out, begun, i)
 
 /-- [cores::push_section]:
-    Source: 'src/lib.rs', lines 947:0-960:1
+    Source: 'src/lib.rs', lines 992:0-1005:1
     Visibility: public -/
 @[reducible]
 def push_section
@@ -2237,7 +2425,7 @@ def push_section
   push_section_loop out entries must false 0#usize
 
 /-- [cores::render]:
-    Source: 'src/lib.rs', lines 962:0-974:1
+    Source: 'src/lib.rs', lines 1007:0-1022:1
     Visibility: public -/
 def render (digest : Digest) : Result (alloc.vec.Vec Std.U32) := do
   let s ←
@@ -2248,19 +2436,32 @@ def render (digest : Digest) : Result (alloc.vec.Vec Std.U32) := do
         ]))
   let out ← push_word (alloc.vec.Vec.new Std.U32) s
   let date ← flat digest.date
-  let out1 ← push_all out date
+  let out1 ← push_plain out date
   let a := Array.repeat 2#usize 10#u32
   let s1 ← lift (Array.to_slice a)
   let out2 ← push_word out1 s1
   let overview ← flat digest.overview
-  let out3 ← push_all out2 overview
+  let i := alloc.vec.Vec.len overview
+  let out3 ←
+    if i > 0#usize
+    then
+      do
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 10#usize [
+            79#u32, 118#u32, 101#u32, 114#u32, 118#u32, 105#u32, 101#u32,
+            119#u32, 58#u32, 32#u32
+            ]))
+      let out4 ← push_word out2 s2
+      push_plain out4 overview
+    else ok out2
   let s2 ← lift (Array.to_slice (Array.make 1#usize [ 10#u32 ]))
   let out4 ← push_word out3 s2
   let out5 ← push_section out4 digest.entries true
   push_section out5 digest.entries false
 
 /-- [cores::publish_digest]:
-    Source: 'src/lib.rs', lines 976:0-985:1
+    Source: 'src/lib.rs', lines 1024:0-1033:1
     Visibility: public -/
 def publish_digest
   {H : Type _} (NoticeInst : Notice H) (host : H) (composed : Digest) :
