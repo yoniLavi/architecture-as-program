@@ -41,7 +41,7 @@ from ..feed_values import (
     Tick,
 )
 from ..feeds.samples import WEB
-from ..graph import assemble, load_graph_dict
+from ..graph import assemble, load_published
 from ..handles import (
     Clock,
     HTTPClient,
@@ -101,7 +101,7 @@ def graph_for(stem: str) -> dict:
 
     A copy: the canonical JSON on disk is never touched, and neither is the dict
     another caller may hold."""
-    graph = copy.deepcopy(FEED_PULSE if stem == "feed-pulse" else load_graph_dict(stem))
+    graph = copy.deepcopy(FEED_PULSE if stem == "feed-pulse" else load_published(stem))
     overlay = json.loads(OVERLAY_PATH.read_text()).get(stem, {})
     for node in graph["nodes"]:
         node.update(overlay.get(node["name"], {}))

@@ -73,7 +73,7 @@ from .feeds.corpus import (
     HostileCase,
 )
 from .feeds.fixture_server import ok, redirect, serving
-from .graph import REPO_ROOT, assemble, load_graph_dict, validate_graph_dicts
+from .graph import REPO_ROOT, assemble, load_graph_dict, load_published, validate_graph_dicts
 from .handles import (
     HTTP_MAX_BYTES,
     CapabilityError,
@@ -248,7 +248,7 @@ class FeedOutcome:
 
 
 def _graphs_for(case_name: str) -> tuple[dict, dict]:
-    parent, child = load_graph_dict(PARENT_STEM), load_graph_dict(CHILD_STEM)
+    parent, child = load_published(PARENT_STEM), load_published(CHILD_STEM)
     if case_name in FEED_VARIANTS:
         stem, rewire = FEED_VARIANTS[case_name]
         if stem == PARENT_STEM:

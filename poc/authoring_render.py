@@ -59,7 +59,7 @@ def the_graphs_own() -> list[dict[str, Any]]:
         stated = {
             n["name"]: n.get("ensures", [])
             for f in files
-            for n in json.loads((REPO / "graphs" / f"{f}.json").read_text())["nodes"]
+            for n in json.loads((REPO / "poc" / "as_published" / f"{f}.json").read_text())["nodes"]
         }
         for s in views.subjects.values():
             for text in stated.get(s.node.name, []):

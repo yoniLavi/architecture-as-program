@@ -22,6 +22,7 @@ from .handles import Revoker, Rotator, World, manage, provision
 from .llm import LLMBackend
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+PUBLISHED_GRAPHS_DIR = Path(__file__).resolve().parent / "as_published"
 GRAPHS_DIR = REPO_ROOT / "graphs"
 
 
@@ -279,6 +280,14 @@ def load_graph_dict(name_or_path: str | Path) -> dict:
     if not path.exists():
         path = GRAPHS_DIR / f"{name_or_path}.json"
     return json.loads(path.read_text())
+
+
+def load_published(name: str) -> dict:
+    """A canonical graph as the papers were published with it, from `poc/as_published/`.
+
+    What published papers and closed entries read, so that a contract added to a live
+    graph moves none of their figures (see the README there)."""
+    return json.loads((PUBLISHED_GRAPHS_DIR / f"{name}.json").read_text())
 
 
 def graphs_by_name() -> dict[str, dict]:

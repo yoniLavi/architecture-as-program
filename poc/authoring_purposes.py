@@ -205,7 +205,9 @@ def prompt() -> str:
     parts = []
     for name, files in (("feed-triage", ("feed-triage", "triage-item")),
                         ("customer-support", ("customer-support",))):  # fmt: skip
-        graphs = [json.loads((o.REPO / "graphs" / f"{f}.json").read_text()) for f in files]
+        graphs = [
+            json.loads((o.REPO / "poc" / "as_published" / f"{f}.json").read_text()) for f in files
+        ]
         wired = "\n\n".join(f"graph {g['name']}\n{_wiring(g)}" for g in graphs)
         parts.append(f"# {name}\n\n{SERVICES[name]}\n\n```\n{wired}\n```\n\nTypes:\n\n"
                      f"```\n{types(named(wired))}\n```\n")  # fmt: skip

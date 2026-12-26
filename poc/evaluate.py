@@ -44,6 +44,7 @@ from .graph import (
     AssemblyError,
     assemble,
     load_graph_dict,
+    load_published,
     validate_graph_dict,
     validate_graph_dicts,
 )
@@ -435,15 +436,15 @@ def run_corpus(corpus: tuple[Case, ...] = CORPUS) -> list[Outcome]:
     outcomes: list[Outcome] = []
     for case in corpus:
         if case.kind == "canonical":
-            graph = load_graph_dict(case.name)
+            graph = load_published(case.name)
         else:
-            graph = UNSAFE_VARIANTS[case.name](load_graph_dict(case.base))
+            graph = UNSAFE_VARIANTS[case.name](load_published(case.base))
 
         # A composition case names the child graph in `with_graphs`, so the
         # cross-graph analysis has it in the batch; an intra-graph case validates
         # alone, exactly as before.
         if case.with_graphs:
-            others = [load_graph_dict(g) for g in case.with_graphs]
+            others = [load_published(g) for g in case.with_graphs]
             errors = validate_graph_dicts([graph, *others])
         else:
             errors = validate_graph_dict(graph)

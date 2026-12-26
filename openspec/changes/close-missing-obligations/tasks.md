@@ -2,11 +2,13 @@
 
 ## 0. Approval
 
-- [ ] 0.1 The author approves the proposal and answers the design's open questions (four answered 26 December 2026; one is left). Verify: recorded here, with the date.
+- [x] 0.1 The author approves the proposal and answers the design's open questions. **Approved 26 December 2026**, with the five answers recorded in the design. The revised plan (D9) was not reviewed a second time; the author was
+  told so and chose to start.
 
 ## 1. Before anything rests on it
 
-- [ ] 1.1 Pin the faults of D10 as they behave today: each accepted by the validator, or refused and by what. Verify: a committed table, made by running them.
+- [x] 1.1 Pin the faults of D10 as they behave today: each accepted by the validator, or refused and by what. Verify: a committed table, made by running them.
+  *Done 26 December 2026:* `poc/obligation_corpus.py`, `poc/obligation-corpus/before.json`. Of 21 planted mistakes, 18 pass both the validator and the service's own check today.
 - [ ] 1.2 The stored copy of the four graphs, the loaders of closed work pointed at it, and the two tests that keep it honest (D9). Verify: with trial contracts in the live graphs, only proofs and statements fail in the whole suite; a changed
   edge, type or grant in a live graph fails the second test.
 - [ ] 1.3 The obligations block in the schema, and the overlay's lines moved into the graphs. Verify: the diagrams and pseudocode are unchanged; no pin of Papers 2 and 3 moves; the two stale proofs are accepted again.

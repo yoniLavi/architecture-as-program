@@ -39,6 +39,7 @@ from .graph import (
     AssemblyError,
     assemble,
     load_graph_dict,
+    load_published,
     validate_graph_dict,
     validate_graph_dicts,
 )
@@ -152,7 +153,7 @@ def _case_graph(case: Case) -> dict:
     the same `UNSAFE_VARIANTS` the harness runs, never stored separately."""
     if case.kind == "canonical":
         return load_graph_dict(case.name)
-    return UNSAFE_VARIANTS[case.name](load_graph_dict(case.base))
+    return UNSAFE_VARIANTS[case.name](load_published(case.base))
 
 
 def case_graph(name: str) -> tuple[int, dict]:
@@ -167,7 +168,7 @@ def _validate_case(case: Case, graph: dict) -> list[str]:
     cross-graph case names — so a rejection here lands in the same pinned reason
     class as in `dist/evaluation.md`."""
     if case.with_graphs:
-        others = [load_graph_dict(g) for g in case.with_graphs]
+        others = [load_published(g) for g in case.with_graphs]
         return validate_graph_dicts([graph, *others])
     return validate_graph_dict(graph)
 

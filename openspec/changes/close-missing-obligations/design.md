@@ -197,8 +197,4 @@ state their obligations.
 2. `LimitBatch` is written in Rust and proved.
 3. An outward node whose proof does not come out is exempt, with the reason in the report.
 4. Properties of a graph are decided by a check on it, fuzzed against runs, and called checked.
-
-## Open question for the author
-
-- **Which graphs are held to this?** Recommended: customer support, feed triage and its child. The contradiction check applies to every graph, and refuses none of the 895 committed. The alternative adds the banking library's graphs, whose
-  writers are proved already, at the cost of touching closed experiments.
+5. The graphs held to this are customer support, feed triage and its child. The contradiction check applies to every graph.

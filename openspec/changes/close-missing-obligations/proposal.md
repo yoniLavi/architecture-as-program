@@ -1,6 +1,6 @@
 # Close the missing obligations
 
-**Status: proposed 26 December 2026, not approved.** Nothing is implemented before task 0.1. It comes before
+**Status: proposed and approved by the author, 26 December 2026.** It comes before
 `measure-change-review`, which is on hold until this is done.
 
 ## Why
