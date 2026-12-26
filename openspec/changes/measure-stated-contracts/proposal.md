@@ -1,9 +1,9 @@
 # Measure the contracts a model states
 
-**Status: proposed 26 December 2026, not approved.** The author asked for this proposal after
+**Status: proposed and approved 26 December 2026.** The author asked for this proposal after
 rereading Paper 1 against the closed second coverage run. It was reviewed with the author the same
-day and redesigned (`design.md`, "What the review changed"). Nothing is built or run until the
-author approves it (task 0.1).
+day and redesigned (`design.md`, "What the review changed"). The measured run needs
+the author's approval of its registration as well (task 4.7).
 
 ## Why
 

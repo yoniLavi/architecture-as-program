@@ -2,14 +2,15 @@
 
 ## 0. Approval
 
-- [ ] 0.1 The author approves the proposal and answers the design's five open questions. Verify:
+- [x] 0.1 The author approves the proposal and answers the design's five open questions. Verify:
   the answers are recorded here, with the date.
-  - **Answered 26 December 2026; approval not yet given.** (1) Redesign, then run, where the
+  - **Answered 26 December 2026.** (1) Redesign, then run, where the
     review had recommended going straight to change review. (2) Feed triage and customer support
     primary, travel, Slack and banking secondary and apart. (3) AgentDojo's purpose text, and a blind
     agent's where there is none, approved by the author. (4) Opus 5.6 and Sonnet 5.6, each alone.
     (5) The share of false statements leads, with defects caught beside it.
-  - The artifacts were rewritten to match. The author has not yet read the rewritten design.
+  - The artifacts were rewritten to match (c81aadf), and **the author approved the redesigned change on
+    26 December 2026**. That covers the harness and the pilot; the measured run waits on 4.7.
 
 ## 1. The brief and the arms
 
