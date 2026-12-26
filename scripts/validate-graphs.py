@@ -8,6 +8,7 @@ Usage:
 Exits non-zero if any graph has errors.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -16,7 +17,20 @@ _HERE = Path(__file__).resolve().parent
 # when this wrapper is invoked directly.
 sys.path.insert(0, str(_HERE))
 
+import contract_composition as cc  # noqa: E402
 from graph_validator import validate_files  # noqa: E402
+
+
+def unsettled(files: list[Path]) -> list[str]:
+    """The needs that no contract before them settles, for a reader. No error: the runtime
+    checks each as it arrives. A need at a graph's own input has nothing before it."""
+    graphs = {g["name"]: g for g in (json.loads(f.read_text()) for f in files)}
+    return [
+        f"{name}: {f.node} needs {f.contract!r} from {f.source}: {f.verdict}"
+        for name, graph in graphs.items()
+        for f in cc.check(graph, graphs)
+        if f.source is not None and f.verdict in (cc.OPEN, cc.UNDECIDED)
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -41,6 +55,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(f"Validated {len(files)} graph file(s).")
+    if left := unsettled(files):
+        print("Needs that no contract before them settles, checked when the graph runs:")
+        for line in left:
+            print(f"  {line}")
     return 0
 
 

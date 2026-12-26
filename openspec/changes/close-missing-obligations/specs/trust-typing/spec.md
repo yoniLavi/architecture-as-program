@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: What comes from outside is marked untrusted
-For a graph that states obligations, validation SHALL refuse a node that takes a value from outside and has any output variant not marked `Untrusted<_>`. A value comes from outside if the node holds a capability that fetches from the network, or takes a data input that the obligations declare to be from outside. A graph that states none SHALL be judged as before.
+For a graph that states obligations, validation SHALL refuse a node that takes a value from outside and has any output variant not marked `Untrusted<_>`. A value comes from outside if the node holds a capability that fetches from the network, or takes an unmarked data input that the obligations declare to be from outside. A graph that states none SHALL be judged as before.
 
 #### Scenario: A fetch that comes back clean
 - **WHEN** a node holding an `HTTPClient` in a graph under obligation declares an unmarked output

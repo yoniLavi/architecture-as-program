@@ -9,25 +9,36 @@
 
 - [x] 1.1 Pin the faults of D10 as they behave today: each accepted by the validator, or refused and by what. Verify: a committed table, made by running them.
   *Done 26 December 2026:* `poc/obligation_corpus.py`, `poc/obligation-corpus/before.json`. Of 21 planted mistakes, 18 pass both the validator and the service's own check today.
-- [ ] 1.2 The stored copy of the four graphs, the loaders of closed work pointed at it, and the two tests that keep it honest (D9). Verify: with trial contracts in the live graphs, only proofs and statements fail in the whole suite; a changed
+- [x] 1.2 The stored copy of the four graphs, the loaders of closed work pointed at it, and the two tests that keep it honest (D9). Verify: with trial contracts in the live graphs, only proofs and statements fail in the whole suite; a changed
   edge, type or grant in a live graph fails the second test.
-- [ ] 1.3 The obligations block in the schema, and the overlay's lines moved into the graphs. Verify: the diagrams and pseudocode are unchanged; no pin of Papers 2 and 3 moves; the two stale proofs are accepted again.
+  *Done 26 December 2026:* `poc/as_published/`, `tests/test_as_published.py`. Paper 2's corpus, Paper 3's and the tools of entries 02 to 04 read the copy.
+- [x] 1.3 The obligations block in the schema, and the overlay's lines moved into the graphs. Verify: the diagrams and pseudocode are unchanged; no pin of Papers 2 and 3 moves; the two stale proofs are accepted again.
+  *Done 26 December 2026:* figures compared byte for byte with those of the published copy; the gate accepted.
 
 ## 2. Contracts that mean something (P7, P2)
 
-- [ ] 2.1 The record shapes and their tests against WIT and Python (D5). Verify: removing a field from any of the three fails the test.
-- [ ] 2.2 The validator refuses, in a graph that states obligations, a path that the shapes do not hold, under a guard, an `each`, a join's `in1`, and `sent`. Verify: the four forms tried in the proposal are refused; the validator's verdicts on every committed graph are unchanged.
+- [x] 2.1 The record shapes and their tests against WIT and Python (D5). Verify: removing a field from any of the three fails the test.
+  *Done 26 December 2026:* `graphs/records/records.json`, `tests/test_record_shapes.py`. Two differences from WIT are written in the test: `CustomerRequest` and `EscalationTicket` are not there, and WIT says `session` for `session_id`.
+- [x] 2.2 The validator refuses, in a graph that states obligations, a path that the shapes do not hold, under a guard, an `each`, a join's `in1`, and `sent`. Verify: the four forms tried in the proposal are refused; the validator's verdicts on every committed graph are unchanged.
+  *Done 26 December 2026:* `scripts/graph_obligations.py`. Of 893 committed graphs that are the same before and after, none moved between accepted and refused. What is inside an argument of a write is refused, as it has no type here.
 - [ ] 2.3 `len(out)` and `len(in0)` on lists, in both parsers and the evaluator (D4). Verify: both tiers; refused on a record; the generated inputs of `contracts.strategy` honour it.
-- [ ] 2.4 The comparison along edges, with its fuzz over every verdict (D2). Verify: contradicted and unsatisfiable are refused, open is listed; every committed graph gives the verdict it gave when measured.
-- [ ] 2.5 Facts that travel through an equality, by variant and by join position. Verify: the wrapped question is implied; the same need on another variant is not; the fuzz runs chains of three nodes, merges, and a clean value on an untrusted input.
+  *Built 26 December 2026, on the host tier only: no confined node returns a bare list until `LimitBatch` (4.5), so this stays open until then.* A join's `len(in0)` is older than this form, and is judged as before on a graph with no obligations: the first version broke that, and the suite found it.
+- [x] 2.4 The comparison along edges, with its fuzz over every verdict (D2). Verify: contradicted and unsatisfiable are refused, open is listed; every committed graph gives the verdict it gave when measured.
+  *Done 26 December 2026:* the validator refuses; `scripts/validate-graphs.py` lists what is left open. The live graphs leave nothing open.
+- [x] 2.5 Facts that travel through an equality, by variant and by join position. Verify: the wrapped question is implied; the same need on another variant is not; the fuzz runs chains of three nodes, merges, and a clean value on an untrusted input.
+  *Done 26 December 2026:* as 2.4.
 
 ## 3. The graph as a whole (P5, P3)
 
-- [ ] 3.1 Inputs declared to be from outside, and the rule by capability kind (D6). Verify: both graphs' unmarked source is refused by this rule's own message, and so is a sum with one marked variant; the feed corpus and Paper 3's pin are untouched.
-- [ ] 3.2 `after` and `guaranteed` (D3). Verify: joins, merges, per-item nodes and nested graphs each have a case that holds and one that does not; an entry node, and a node whose capability has no edge, do not hold;
+- [x] 3.1 Inputs declared to be from outside, and the rule by capability kind (D6). Verify: both graphs' unmarked source is refused by this rule's own message, and so is a sum with one marked variant; the feed corpus and Paper 3's pin are untouched.
+  *Done 26 December 2026:* an input already marked `Untrusted<_>` is left to the lattice (design D6, spec).
+- [x] 3.2 `after` and `guaranteed` (D3). Verify: joins, merges, per-item nodes and nested graphs each have a case that holds and one that does not; an entry node, and a node whose capability has no edge, do not hold;
   a guarantee whose need is dropped, loosened or on an entry node is refused.
-- [ ] 3.3 Fuzz both against the runtime. Verify: on random small graphs, no run reaches a node that `after` said it could not, and planting a wrong rule in the check is found.
-- [ ] 3.4 Write the contracts and properties of the three graphs (D3, D9). Verify: each property holds of the graph as it is and fails when its cause is removed; the live graphs differ from the stored copy in contracts and obligations only.
+  *Done 26 December 2026:* `tests/test_graph_obligations.py`.
+- [x] 3.3 Fuzz both against the runtime. Verify: on random small graphs, no run reaches a node that `after` said it could not, and planting a wrong rule in the check is found.
+  *Done 26 December 2026:* `tests/test_obligations_against_runs.py`: 400 graphs for `after` with three wrong rules found, 800 for implied needs.
+- [x] 3.4 Write the contracts and properties of the three graphs (D3, D9). Verify: each property holds of the graph as it is and fails when its cause is removed; the live graphs differ from the stored copy in contracts and obligations only.
+  *Done 26 December 2026:* `FetchContext`'s need is also stated as guaranteed, which the design did not list. Of 20 planted mistakes meant to be refused, 13 now are; 7 wait for the accepted record (5.2).
 
 ## 4. The outward nodes (P1)
 

@@ -71,7 +71,11 @@
       "inputs": [
         "List<Untrusted<FeedItem>>"
       ],
-      "output": "List<Untrusted<FeedItem>>"
+      "output": "List<Untrusted<FeedItem>>",
+      "ensures": [
+        "len(out) <= 20",
+        "each out: it in in0"
+      ]
     },
     {
       "name": "TriageItem",
@@ -80,6 +84,9 @@
         "LLMClient<inference>"
       ],
       "output": "List<ItemVerdict>",
+      "requires": [
+        "len(in0) <= 20"
+      ],
       "each": true,
       "discharges_trust": true
     },
@@ -106,7 +113,10 @@
       ],
       "ensures": [
         "len(date) == 10",
-        "len(overview) <= 600"
+        "len(overview) <= 600",
+        "out.date == in1.date",
+        "out.entries == in0.entries",
+        "out.considered == in0.considered"
       ]
     },
     {
@@ -117,7 +127,9 @@
       ],
       "output": "PublishedDigest",
       "ensures": [
-        "present(published)"
+        "present(published)",
+        "out.date == in0.date",
+        "out.considered == in0.considered"
       ]
     },
     {
@@ -128,7 +140,9 @@
       ],
       "output": "RunReport",
       "ensures": [
-        "recorded >= 0"
+        "recorded >= 0",
+        "out.date == in0.date",
+        "sent.value == in0.date"
       ]
     }
   ],
@@ -181,6 +195,25 @@
       "to": "RecordSeen"
     }
   ],
+  "obligations": {
+    "outside": {
+      "Tick": false
+    },
+    "properties": [
+      {
+        "node": "TriageItem",
+        "after": "DropSeen"
+      },
+      {
+        "node": "TriageItem",
+        "guaranteed": "len(in0) <= 20"
+      },
+      {
+        "node": "PublishDigest",
+        "after": "TriageItem"
+      }
+    ]
+  },
   "layout": {
     "zones": {
       "untrusted": {

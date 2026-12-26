@@ -25,7 +25,7 @@ item can add a heading of its own. An item's link is not, and neither is the dat
 confined component publish a forged section. No feed can do this today: `ParseFeeds` drops such links, tried through the whole service, and the
 date comes from the clock. But nothing says that `PublishDigest` needs either, so a change upstream could open the hole and pass every check.
 
-**The cost to existing graphs is small, but not nothing.** Of 895 distinct graphs committed in the repository, 6 state any contract, and the contract
+**The cost to existing graphs is small, but not nothing.** Of 894 distinct graphs committed in the repository, 6 state any contract, and the contract
 comparison refuses none. But contracts added to the canonical graphs do move published evidence: on a copy with trial contracts, 46 tests failed that pass
 without them, among them a pinned case of Paper 2, the task hashes that Paper 3 registered, and the tools of entries 02 to 04. With that closed work reading a stored copy of the graphs as
 published, 7 of the 46 were left, all of them proofs and statements to be made again (design D9).

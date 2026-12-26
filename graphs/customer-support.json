@@ -28,17 +28,31 @@
       "name": "ParseMessage",
       "inputs": ["Untrusted<RawMessage>", "LLMClient<inference>"],
       "output": "CustomerQuery",
+      "ensures": [
+        "len(question) <= 512"
+      ],
       "discharges_trust": true
     },
     {
       "name": "ModerateContent",
       "inputs": ["CustomerQuery", "LLMClient<inference>"],
-      "output": "ok: ModeratedQuery | violation: PolicyViolation | escalation: EscalationRequest"
+      "output": "ok: ModeratedQuery | violation: PolicyViolation | escalation: EscalationRequest",
+      "ensures": [
+        "when out is ok: out.query == in0",
+        "when out is escalation: out.query == in0"
+      ]
     },
     {
       "name": "FetchContext",
       "inputs": ["ModeratedQuery", "DBHandle<'knowledge-base', read>"],
-      "output": "ConversationContext"
+      "output": "ConversationContext",
+      "requires": [
+        "len(query.question) <= 512"
+      ],
+      "ensures": [
+        "out.question == in0.query.question",
+        "out.intent == in0.query.intent"
+      ]
     },
     {
       "name": "GenerateResponse",
@@ -48,7 +62,10 @@
     {
       "name": "SendReply",
       "inputs": ["AgentResponse", "ResponseChannel<user-session>"],
-      "output": "DeliveryConfirmation"
+      "output": "DeliveryConfirmation",
+      "ensures": [
+        "sent.text == in0.text"
+      ]
     },
     {
       "name": "HandleLLMError",
@@ -78,6 +95,25 @@
     { "from": "GenerateResponse.error",      "to": "HandleLLMError" }
   ],
 
+  "obligations": {
+    "outside": {
+      "CustomerRequest": true
+    },
+    "properties": [
+      {
+        "node": "SendReply",
+        "after": "ModerateContent.ok"
+      },
+      {
+        "node": "HandleLLMError",
+        "after": "ModerateContent.ok"
+      },
+      {
+        "node": "FetchContext",
+        "guaranteed": "len(query.question) <= 512"
+      }
+    ]
+  },
   "layout": {
     "zones": {
       "untrusted": {

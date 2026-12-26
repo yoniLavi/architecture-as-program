@@ -25,9 +25,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
+import contract_composition
+import graph_obligations
 from type_parser import (
     BUDGET_KINDS,
     BUDGETS,
@@ -94,7 +96,32 @@ def _validate_structure(graph: dict, path: Path, errors: list[str]) -> bool:
     if not isinstance(graph["data_edges"], list):
         errors.append(f"{path.name}: `data_edges` must be a list")
         ok = False
+    if "obligations" in graph and (error := _obligations_shape_error(graph["obligations"])):
+        errors.append(f"{path.name}: `obligations` {error}")
+        ok = False
     return ok
+
+
+def _obligations_shape_error(block: object) -> str | None:
+    """Why an `obligations` block is not one, or None (mirrors graphs/schema.json). What the
+    block asks is checked by `_validate_obligations`."""
+    if not isinstance(block, dict) or not set(block) <= {"outside", "properties"}:
+        return "must hold `outside`, and may hold `properties`, and nothing else"
+    outside = block.get("outside")
+    if not isinstance(outside, dict) or not all(isinstance(v, bool) for v in outside.values()):
+        return "must say in `outside`, of each data input, true or false"
+    properties = block.get("properties", [])
+    if not isinstance(properties, list):
+        return "must hold `properties` as a list"
+    for p in properties:
+        kinds = [{"node", "after"}, {"node", "guaranteed"}]
+        if (
+            not isinstance(p, dict)
+            or set(p) not in kinds
+            or not all(isinstance(v, str) and v for v in p.values())
+        ):
+            return f"holds {p!r}, which is neither {{node, after}} nor {{node, guaranteed}}"
+    return None
 
 
 def _head(ast: Type) -> str | None:
@@ -296,7 +323,7 @@ def _validate_semantic(graph: dict, path: Path, errors: list[str]) -> dict[str, 
         # validator is dependency-free and holds no field schema for a declared type
         # name, so it can tell a malformed predicate from a well-formed one but not
         # a real field from an imagined one.
-        contract_error = _contract_syntax_error(n)
+        contract_error = _contract_syntax_error(n, caps)
         if contract_error is not None:
             # Record it and keep the node: dropping it would cascade into
             # spurious "unknown node" errors on every edge that names it, and
@@ -1343,6 +1370,10 @@ _CONTRACT_FORMS = (
 _CONTRACT_ROOT = r"(?:out|sent|in(?:0|[1-9]\d*))"
 _CONTRACT_ROOTED = rf"{_CONTRACT_ROOT}(?:\.[A-Za-z][A-Za-z0-9_]*)*"
 _CONTRACT_REL = re.compile(rf"^({_CONTRACT_ROOTED})\s*==\s*({_CONTRACT_ROOTED})$")
+# The length of a whole list (close-missing-obligations D4), mirroring `_RE_LEN_WHOLE`.
+_CONTRACT_LEN_WHOLE = re.compile(
+    r"^len\(\s*(out|in(?:0|[1-9]\d*))\s*\)\s*(==|!=|>=|<=|>|<)\s*-?\d+$"
+)
 _CONTRACT_REL_TAIL = re.compile(rf"^{_CONTRACT_PATH}\s*(==|!=|>=|<=|>|<)\s*{_CONTRACT_ROOT}\b")
 _CONTRACT_STRAY_ROOT = re.compile(r"^(?:len\(\s*|present\(\s*)?(?:out|sent)(?:\.|\s|\)|$)")
 
@@ -1395,7 +1426,43 @@ def _contract_atom_error(text: str) -> str | None:
     return _contract_plain_error(text)
 
 
+def _whole_length_error(node: dict, caps: Sequence[str], key: str, text: str) -> str | None:
+    """`len(out)` and `len(inN)` bound the list that a node hands on or is given, so the
+    side must be one, and a promise bounds the output and a need an input."""
+    guard = _CONTRACT_WHEN.match(text)
+    m = _CONTRACT_LEN_WHOLE.match(guard.group(2).strip() if guard else text)
+    if m is None:
+        return None
+    side = m.group(1)
+    if (side == "out") != (key == "ensures"):
+        return "bounds the wrong side: `len(out)` is for a promise, `len(in0)` for a need"
+    if "output" not in node:
+        return None
+    try:
+        if side == "out":
+            ast = parse_type(node["output"])
+            roles = {r: sum_variant_type(ast, r) for r in sum_roles(ast)}
+            sides = [roles.get(guard.group(1))] if guard else list(roles.values()) or [ast]
+        else:
+            data = _data_inputs(node, caps)
+            if len(data) > 1:
+                # A join's `len(in0)` is older than this form and is of any input that has
+                # a length. A graph under obligation has its type checked with its fields.
+                return None
+            at = int(side[2:])
+            if at >= len(data):
+                return f"names {side}, but the node has {len(data)} data input(s)"
+            sides = [parse_type(data[at])]
+    except ParseError:
+        return None  # a type that does not parse is its own error
+    if all(isinstance(t, TApp) and t.head == "List" for t in sides):
+        return None
+    return f"asks the length of `{side}`, which is not a list"
+
+
 def _contract_plain_error(text: str) -> str | None:
+    if _CONTRACT_LEN_WHOLE.match(text):
+        return None  # its side is checked with the node's types, in `_whole_length_error`
     if m := _CONTRACT_REL.match(text):
         return "relates a path to itself" if m.group(1) == m.group(2) else None
     if _CONTRACT_REL_TAIL.match(text):
@@ -1414,7 +1481,7 @@ def _contract_plain_error(text: str) -> str | None:
     return None
 
 
-def _contract_syntax_error(node: dict) -> str | None:
+def _contract_syntax_error(node: dict, caps: Sequence[str] = ()) -> str | None:
     """A node's `requires`/`ensures` must be lists of predicates in the closed
     vocabulary. Mirrors poc/contracts.py's grammar deliberately: the runtime parses
     for real, this only rejects what could never parse, so an unevaluatable contract
@@ -1432,6 +1499,8 @@ def _contract_syntax_error(node: dict) -> str | None:
             if (error := _contract_atom_error(text)) is not None:
                 return f"`{key}` predicate {clause!r} {error}"
             names = _CONTRACT_QUOTED.sub("''", text)
+            if (error := _whole_length_error(node, caps, key, text)) is not None:
+                return f"`{key}` predicate {clause!r} {error}"
             sided = _CONTRACT_PREFIX.match(text) or _CONTRACT_REL.match(text)
             if key == "requires" and sided and re.search(r"(?<![\w.])(?:out|sent)\b", names):
                 return (
@@ -1483,4 +1552,33 @@ def validate_files(files: Iterable[Path]) -> list[str]:
         graphs_path[graph["name"]] = f
 
     _validate_cross_graph(graphs, graphs_path, errors)
+    if not errors:
+        # Asked only of graphs that are otherwise sound: both read edges and types as given.
+        _validate_contracts_and_obligations(graphs, graphs_path, errors)
     return errors
+
+
+# What the comparison of contracts says of itself, so that a test can pin it.
+CONTRADICTED = "is contradicted by what comes before it"
+UNSATISFIABLE = "cannot be kept"
+
+
+def _validate_contracts_and_obligations(
+    graphs: dict[str, dict], graphs_path: dict[str, Path], errors: list[str]
+) -> None:
+    """Compare the contracts along every edge, and hold each graph that states obligations
+    to them (close-missing-obligations). A need that is merely open is no error here:
+    `contract_composition.check` lists it, and the runtime checks it."""
+    shapes = graph_obligations.load_shapes()
+    for name, graph in graphs.items():
+        at = graphs_path[name].name
+        findings = contract_composition.check(graph, graphs)
+        for f in findings:
+            edge = f", on the edge from {f.source!r}" if f.source else ""
+            if f.verdict == contract_composition.CONTRADICTED:
+                errors.append(
+                    f"{at}: node {f.node!r}: its need {f.contract!r} {CONTRADICTED}{edge}"
+                )
+            elif f.verdict == contract_composition.UNSATISFIABLE:
+                errors.append(f"{at}: node {f.node!r}: {f.contract!r} {UNSATISFIABLE}: {f.why}")
+        errors += [f"{at}: {e}" for e in graph_obligations.check(graph, findings, shapes)]

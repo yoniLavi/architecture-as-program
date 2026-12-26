@@ -26,7 +26,7 @@ P1 to P7 are the gaps as listed in `measure-change-review`'s design.
 
 **For a graph that states obligations**, in a new block of the graph file, the validator also refuses a broken property, a need named as guaranteed that is not, a contract on a field that does not exist, and
 an unmarked value from outside. `CustomerSupport`, `FeedTriage` and `TriageItem` state them. Assembly runs the validator, so a graph that breaks one does not run. A graph with no such block is judged as today, and
-889 of the 895 committed ones state no contract at all, most of them records of closed experiments.
+888 of the 894 committed ones state no contract at all, most of them records of closed experiments.
 
 What the validator cannot know, whether a node is proved, exempt or changed since it was last accepted, is a separate check in `make build`. That check is also what stops the block from being deleted: its record names the graphs
 that had one (D7).
@@ -89,6 +89,8 @@ By capability kind: `HTTPClient`. By declaration: the obligations say of every d
 The rule applies only to a graph that states obligations, so the feed corpus's case `fetched_content_unlabelled`, which Paper 3 and a main spec record as accepted by the validator, stays as it is: that corpus reads the stored graphs (D9).
 **Every variant** of the node's output must be marked, or a sum with one marked variant would let the others leave clean. There is no exception for a declared discharger: the validator already refuses that mark on a node with no
 untrusted input. `Tick` is not. `CustomerRequest` is.
+An input whose type is already `Untrusted<_>` is outside this rule, since the lattice follows it from there: the child graph's `Untrusted<FeedItem>` is declared to be from outside, and `ClassifyItem`, which takes it, is the declared
+discharger.
 
 *What stays open.* A read of a store or a database may return what an outsider wrote. The papers state this limit already, and marking every read untrusted
 would send the knowledge base through a discharger that has nothing to check. The report names those reads.
@@ -133,7 +135,9 @@ This file's diff is also the list of what a person must review in a change. That
   made to agree. "Line" means the code points that `ComposeDigest`'s statement already lists.
 - **`EscalateToHuman`'s ticket number** comes from Python's `hash`, which is seeded afresh in each process, so the same request gets another number after a restart. It becomes a
   digest of the question, which a proof can speak of. Two questions may still share a number, as now, and the statement does not say otherwise.
-- **`LimitBatch`** is an eighth. It acts on nothing outside, but promises at most 20 items (D3), and is Python today. It is written in Rust and proved to return the first 20 items it was given, in order.
+- **`LimitBatch`** is an eighth. It acts on nothing outside, but promises at most 20 items (D3), and is Python today. It is written in Rust with the behaviour it has, which
+  takes items round-robin across feeds so that a busy feed cannot starve the rest. What is proved: at most 20 items, and each of them one it was given.
+  *(Corrected 26 December 2026, while building: this said "the first 20 items it was given, in order", which the body has never done. The body stays; the statement is what was wrong. The fairness between feeds is tested, not proved.)*
 - **What links the proof to what runs.** The four new components are built as shells around the proved core, so what is proved is what runs. They go in a registry of their own, since a Paper 2 test holds
   the first registry equal to that paper's rows. The other four have shipped
   components, one of them Paper 2's evidence. They keep them, and the differential test links the two, over the inputs it tries.

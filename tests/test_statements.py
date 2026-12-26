@@ -103,7 +103,7 @@ def test_every_clause_is_labelled_by_where_it_comes_from():
     cd = next(s for s in S.generate_all(overlay, binding) if s.node == "ComposeDigest")
     origins = {(c.part, c.origin) for c in cd.clauses}
     assert ("post", S.FROM_GRAPH) in origins  # len(overview) <= 600
-    assert ("post", S.AS_OVERLAID) in origins  # out.date == in1.date
+    assert ("post", S.AS_OVERLAID) not in origins  # a graph's node states its own lines
     assert ("allows", S.AS_OVERLAID) in origins  # the Calls budget
     assert ("supplement", S.AT_GATE) in origins
     assert ("pre", S.FROM_GRAPH) in origins

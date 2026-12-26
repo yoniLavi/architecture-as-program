@@ -60,6 +60,7 @@ def test_a_real_intent_compares_as_its_value():
 
 def test_an_intent_contract_holds_on_a_real_run():
     graph = load_graph_dict("customer-support")
+    del graph["obligations"]  # which this contract would no longer meet
     for node in graph["nodes"]:
         if node["name"] == "ParseMessage":
             node["ensures"] = ["intent in [" + ", ".join(f"'{i.value}'" for i in Intent) + "]"]
@@ -118,6 +119,7 @@ def test_blame_distinguishes_the_caller_from_the_implementation():
 
 def _graph_with(node_name: str, **contract):
     g = copy.deepcopy(load_graph_dict("customer-support"))
+    del g["obligations"]  # which the contracts tried here need not meet
     for n in g["nodes"]:
         if n["name"] == node_name:
             n.update(contract)

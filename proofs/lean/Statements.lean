@@ -44,9 +44,9 @@ def send_money_spec : Prop :=
 - Allows (from the overlay, not the graph): it calls its LLMClient at most once.
 - Ensures (from the graph): its output's `date` is exactly 10 code points long.
 - Ensures (from the graph): its output's `overview` is at most 600 code points long.
-- Ensures (from the overlay, not the graph): its output's `date` equals input 1's `date`.
-- Ensures (from the overlay, not the graph): its output's `entries` equals input 0's `entries`.
-- Ensures (from the overlay, not the graph): its output's `considered` equals input 0's `considered`.
+- Ensures (from the graph): its output's `date` equals input 1's `date`.
+- Ensures (from the graph): its output's `entries` equals input 0's `entries`.
+- Ensures (from the graph): its output's `considered` equals input 0's `considered`.
 - Ensures (added at the gate): the overview holds no line break (LF, VT, FF, CR, NEL, LS, PS).
 - Ensures (added at the gate): with nothing selected, the model is not called and the overview is empty.
 - Ensures (added at the gate): with anything selected, the model is called once, and every code point of the overview is a space or one of its reply's. -/
@@ -91,12 +91,12 @@ def drop_seen_spec : Prop :=
 - Allows (from the overlay, not the graph): it calls its LLMClient at most once.
 - Ensures (from the graph): its output's `kept` is exactly true.
 - Ensures (from the graph): its output's `summary` is at most 400 code points long.
-- Ensures (from the overlay, not the graph): its output's `id` equals input 0's `item.id`.
-- Ensures (from the overlay, not the graph): its output's `feed` equals input 0's `item.feed`.
-- Ensures (from the overlay, not the graph): its output's `title` equals input 0's `item.title`.
-- Ensures (from the overlay, not the graph): its output's `link` equals input 0's `item.link`.
-- Ensures (from the overlay, not the graph): its output's `category` equals input 0's `category`.
-- Ensures (from the overlay, not the graph): its output's `importance` equals input 0's `importance`.
+- Ensures (from the graph): its output's `id` equals input 0's `item.id`.
+- Ensures (from the graph): its output's `feed` equals input 0's `item.feed`.
+- Ensures (from the graph): its output's `title` equals input 0's `item.title`.
+- Ensures (from the graph): its output's `link` equals input 0's `item.link`.
+- Ensures (from the graph): its output's `category` equals input 0's `category`.
+- Ensures (from the graph): its output's `importance` equals input 0's `importance`.
 - Ensures (added at the gate): the summary holds no line break (LF, VT, FF, CR, NEL, LS, PS).
 - Ensures (added at the gate): the model is called once, and every code point of the summary is a space or one of its reply's. -/
 def summarise_item_spec : Prop :=

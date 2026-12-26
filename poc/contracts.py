@@ -134,6 +134,9 @@ _OPS = "|".join(re.escape(op) for op in sorted(_COMPARATORS, key=len, reverse=Tr
 # as regexes is not laziness — it is the enforcement mechanism for the vocabulary ceiling
 # above. Another form is a deliberate decision, not an incremental edit.
 _RE_LEN = re.compile(rf"^len\(\s*({_PATH})\s*\)\s*({_OPS})\s*(-?\d+)$")
+# The length of a whole list, the node's output or one of its inputs, where the list is the
+# value itself and no field holds it (close-missing-obligations D4). A literal bound.
+_RE_LEN_WHOLE = re.compile(rf"^len\(\s*(out|in(?:0|[1-9]\d*))\s*\)\s*({_OPS})\s*(-?\d+)$")
 _RE_IN = re.compile(rf"^({_PATH})\s+in\s+\[(.*)\]$")
 _RE_PRESENT = re.compile(rf"^present\(\s*({_PATH})\s*\)$")
 _RE_CMP = re.compile(rf"^({_PATH})\s*({_OPS})\s*(.+)$")
@@ -262,6 +265,15 @@ def parse(source: str) -> Predicate:
 def _parse_plain(text: str) -> Predicate:
     """Any form but a guard or an `each`."""
     source = text
+    if m := _RE_LEN_WHOLE.match(text):
+        side, whole_cmp, bound = m.group(1), _COMPARATORS[m.group(2)], int(m.group(3))
+
+        def check_whole(sides: object, side=side, cmp=whole_cmp, bound=bound) -> bool:
+            target = _resolve(sides, side)
+            return hasattr(target, "__len__") and cmp(len(target), bound)  # type: ignore[arg-type]
+
+        return Predicate(text, (side,), check_whole, relational=True)
+
     if not _RE_REL.match(text):
         if _RELATIONAL_TAIL.match(text):
             raise ContractError(
@@ -505,6 +517,11 @@ def parse_all(sources: object, *, what: str) -> tuple[Predicate, ...]:
                     f"{p.source!r}: a precondition sees only the inputs, so it cannot "
                     f"name `out` or `sent`"
                 )
+    if what == "ensures":
+        for p in predicates:
+            of_input = len(p.paths) == 1 and re.fullmatch(r"in\d+", p.paths[0])
+            if p.relational and p.each is None and of_input:
+                raise ContractError(f"{p.source!r}: a promise is of the output, not of an input")
     return predicates
 
 
@@ -654,6 +671,10 @@ def _boundaries(text: str, base: object, rng: random.Random) -> list[tuple[str, 
     means — and the caller discards those."""
     if _RE_REL.match(text):
         return []  # a relation names no boundary of one value
+    if m := _RE_LEN_WHOLE.match(text):
+        bound = int(m.group(3))
+        sized = [_sized(base, n, rng) for n in (bound - 1, bound, bound + 1)]
+        return [("", v) for v in sized if v is not None]
     if m := _RE_LEN.match(text):
         path, bound = m.group(1), int(m.group(3))
         current = _resolve(base, path)
@@ -713,7 +734,7 @@ def strategy(
     candidates: list[object] = []
     for predicate in predicates:
         for path, value in _boundaries(predicate.source, base, rng):
-            candidate = _set_path(base, path, value)
+            candidate = _set_path(base, path, value) if path else value
             if candidate is not None:
                 candidates.append(candidate)
     candidates += [_arbitrary(shape, rng) for _ in range(count)]
