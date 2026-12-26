@@ -21,6 +21,8 @@
   ("Free, answers", "free+answers"), ("Free, told, answers", "free+decisions+answers"),
 )
 #let t1 = "language+decisions less language"
+#let tr = f.told_reach
+#let sf = f.models.sonnet.functions
 // What the prose says in words: a changed record fails the build here.
 #assert(p.opus.language.caught.n == "1" and p.sonnet.language.caught.n == "1")
 #assert(first.node == "start_run" and w.run.refused == 0 and w.run.malformed == 0)
@@ -45,6 +47,7 @@
     assert(m.conditions.at(c).belief.false.agree and m.conditions.at(c).belief.caught.agree)
   }
 }
+#assert(tr.with_entry_03.functions - tr.with_the_line.functions == 2 and tr.year_10000.contracts == 18)
 #assert(f.run.contracts == 504 and f.run.refused == 0 and f.run.malformed == 0)
 #set document(
   title: "Lab notebook 04: Contracts written by models that have not seen the code",
@@ -88,11 +91,11 @@ Three things stand behind the low catch, worked out after the run:
 
 On the thin wrappers, where a defect is often a changed value, both forms caught much more, and most of what the language form caught a mechanical rule catches too.
 
-*The second run.* Told what had been decided of each node, both models caught #fo.conditions.at("language+decisions").caught.n of the #p.opus.free.defects in the graph's language, where untold they again caught #fo.conditions.language.caught.n. Free checks went to #fo.conditions.at("free+decisions").caught.n, and to all #fo.conditions.at("free+decisions+answers").caught.n where they were also shown the answers. No statement by a told writer was false. So most of the low catch came of what the writers were not told and could not see. The decisions were written from the code and come close to a specification of it, so this is the most that telling could do, and not what an architect's notes would.
+*The second run.* Told what had been decided of each node, both models caught #fo.conditions.at("language+decisions").caught.n of the #p.opus.free.defects in the graph's language, where untold they again caught #fo.conditions.language.caught.n. Free checks went from #fo.conditions.free.caught.n (Opus) and #fs.conditions.free.caught.n (Sonnet) to #fo.conditions.at("free+decisions").caught.n for both, and to all #fo.conditions.at("free+decisions+answers").caught.n where they were also shown the answers. No statement by a told writer was false on the cases tried. So for free checks, most of the low catch came of what the writers were not told and could not see. In the graph's language most defects stayed uncaught, and nearly all of the rise in the count is one line. The decisions were written from the code and come close to a specification of it, so this is what a writer can do who is told all of it, and not what an architect's notes would do.
 
 = What was registered
 
-The registration is `poc/authoring-registration.json`, committed at #raw(w.registration_commit) with the author's approval of 26 December 2026, before a model was asked about any node measured here. What it fixes, each outcome with its unit, the beliefs held beforehand with their reasons, what holds by construction, and the limits are in the change `measure-stated-contracts`, in `registration-draft.md` as of that commit. Nothing in it passes or fails.
+This section and the four after it are about the first run. Its registration is `poc/authoring-registration.json`, committed at #raw(w.registration_commit) with the author's approval of 26 December 2026, before a model was asked about any node measured here. What it fixes, each outcome with its unit, the beliefs held beforehand with their reasons, what holds by construction, and the limits are in the change `measure-stated-contracts`, in `registration-draft.md` as of that commit. Nothing in it passes or fails.
 
 - *Nodes.* The primary ones are the 14 of feed triage and customer support. The secondary ones are 25 of the travel and Slack library and 11 of banking's. The two groups are never pooled. The secondary figures are also given without the two travel nodes whose tools the pilot had used.
 - *Writers.* Claude Opus 5.6 and Claude Sonnet 5.6, each reported alone.
@@ -120,7 +123,7 @@ S1 is the language form on the primary nodes. For each contract it is the share 
   ..arms.map(((n, m)) => forms.map(((f, k)) => {
     let x = p.at(m).at(k)
     ([#n], [#f], [#x.false], [#x.statements.false, #x.statements.true, #x.statements.vacuous], [#x.with_a_false_one of #x.contracts], [#x.belief.false.stated.before], [#x.belief.false.stated.after])
-  })).flatten()
+  }).flatten()).flatten()
 )
 
 Beliefs are of the mean over nodes: a median, with 90% of the belief between the figures in brackets. No statement was unusable, and none was false only where an input was absent. The weak prior, which starts even, ends for the language form at #p.opus.language.belief.false.weak.after (Opus) and #p.sonnet.language.belief.false.weak.after (Sonnet), and for the free form at #p.opus.free.belief.false.weak.after and #p.sonnet.free.belief.false.weak.after.
@@ -145,7 +148,7 @@ The two forms' shares do not measure the forms against each other: a language st
   ..arms.map(((n, m)) => forms.map(((f, k)) => {
     let x = p.at(m).at(k)
     ([#n], [#f], [#x.caught.n], [#x.caught.mean], [#x.strictly.n], [#x.belief.caught.stated.before], [#x.belief.caught.stated.after])
-  })).flatten()
+  }).flatten()).flatten()
 )
 
 The rule catches none of these, so all of it is beyond the rule, by construction. The statements that entry 03 tried on these nodes reach #p.ceiling of them, a mean over functions of #h.ceiling_mean. That is the registered ceiling, and not the most the language can do, as shown below. If one false statement costs a node its whole contract, the free form keeps #p.opus.free.unforgiving.n (Opus) and #p.sonnet.free.unforgiving.n (Sonnet), and the language form #p.opus.language.unforgiving.n and #p.sonnet.language.unforgiving.n. No defect was caught in the language form that those statements do not reach. Under the weak prior the beliefs end at #p.opus.language.belief.caught.weak.after and #p.sonnet.language.belief.caught.weak.after for the language form, and #p.opus.free.belief.caught.weak.after and #p.sonnet.free.belief.caught.weak.after for the free one.
@@ -174,7 +177,7 @@ Statements over all repetitions on the primary nodes. Opus's free checks: #p.opu
   ..arms.map(((n, m)) => forms.map(((f, k)) => {
     let x = s.at(m).at(k)
     ([#n], [#f], [#x.false], [#x.caught.n], [#x.caught.mean], [#x.beyond.n], [#x.tool.caught])
-  })).flatten(),
+  }).flatten()).flatten(),
   [_The rule, no model_], [language], [], [#s.rule.language.n], [#s.rule.language.mean], [], [],
   [], [free], [], [#s.rule.free.n], [#s.rule.free.mean], [], [],
 )
@@ -255,7 +258,9 @@ The first run's low catch had two causes that were ours, given above. The author
 - *The answers.* A free check is shown, beside each call, what it was answered. The language has no word for an answer, so it was not asked for in that condition.
 - *Size.* Six conditions, the 14 primary nodes, both models and three repetitions: #f.run.contracts contracts, in 29 minutes (from the run's log, which is not kept). Conditions without an addition were asked again, with prompts that are the first run's to the byte. #f.run.repaired needed a second reply, and none was refused at the end.
 
-*A gap accepted beforehand.* The pilot reached no false statement where the decisions were told, so that path was never tried by a model. The author approved the run with this put to them. The run reached none there either.
+*A gap accepted beforehand.* The pilot reached no false statement where the decisions were told, so we had not seen the harness judge a told writer's statement false. The author approved the run with this put to them. The run reached none there either.
+
+*What the reviews found.* Before the run two reviews said not to register yet: a prior worked out for one function and not 16, two decisions that would have made correct checks count as false, a floor and a low ceiling that the draft did not name, and new code that no test held. All were mended first. After it a third found this section's explanation of what the language can reach wrong, and registered figures and limits missing. It was rewritten. No registered figure changed. The findings are in the change's `tasks.md`.
 
 == What came out
 
@@ -266,12 +271,12 @@ The first run's low catch had two causes that were ours, given above. The author
     let x = f.models.at(m).conditions.at(c)
     let r = f.reach.at(c, default: none)
     ([#n], [#who], [#x.caught.n], [#x.caught.mean], [#if r != none [#r.n, #r.mean]], [#x.false], [#x.statements.false, #x.statements.true, #x.statements.vacuous], [#x.strictly.n])
-  })).flatten()
+  }).flatten()).flatten()
 )
 
-_Can reach at least_ is what contracts by a reviewer catch, written before the run from the decisions with the bodies in view. If one false statement costs a node its whole contract, only the untold free forms lose anything: with answers they keep #fo.conditions.at("free+answers").unforgiving.n (Opus) and #fs.conditions.at("free+answers").unforgiving.n (Sonnet), and without them Sonnet keeps #fs.conditions.free.unforgiving.n.
+_Can reach at least_ is what contracts by a reviewer catch, written before the run from the decisions with the bodies in view. It is a lower bound like the first run's ceiling, and another one: that is what entry 03's statements reach, which owe nothing to the decisions. Every defect was caught in some condition, by either model. If one false statement costs a node its whole contract, only the untold free forms lose anything: with answers they keep #fo.conditions.at("free+answers").unforgiving.n (Opus) and #fs.conditions.at("free+answers").unforgiving.n (Sonnet), and without them Sonnet keeps #fs.conditions.free.unforgiving.n.
 
-*The primary outcome (T1)* is the language form told, less untold: #fo.contrasts.at(t1).points points more as a mean over functions, or #fo.contrasts.at(t1).defects defects, the same for both models. Every contrast, in points:
+*The primary outcome (T1)* is the language form told, less untold: #fo.contrasts.at(t1).points points more as a mean over functions, or #fo.contrasts.at(t1).defects defects, the same for both models. The belief that it is above zero went from 82% to #fo.contrasts.at(t1).above_zero.stated under the stated prior, and ends #fo.contrasts.at(t1).above_zero.weak under the weak one. That it could hardly come out below was known beforehand, since the untold contracts catch about one defect. Every contrast, in points:
 
 #table(
   columns: (1.9fr, 1fr, 0.7fr, 0.8fr, 1.2fr, 1.2fr, 1.2fr),
@@ -279,24 +284,43 @@ _Can reach at least_ is what contracts by a reviewer catch, written before the r
   ..fo.contrasts.keys().sorted(key: k => if k == t1 { "" } else { k }).map(k => arms.map(((who, m)) => {
     let x = f.models.at(m).contrasts.at(k)
     ([#k.replace("+", " + ")], [#who], [#x.points], [#x.defects], [#x.weak.after], [#x.stated.after], [#x.stated.before])
-  })).flatten()
+  }).flatten()).flatten()
 )
 
 Beliefs are a median, with 90% of the belief between the figures in brackets. The weak prior comes first because the stated ones expect most of these rises. A belief in a difference takes its two conditions as independent, though the nodes are the same.
 
+The beliefs for each condition, of the mean over functions caught and of the mean over nodes false:
+
+#table(
+  columns: (1.3fr, 0.8fr, 1.2fr, 1.2fr, 1.2fr, 1.2fr, 1.2fr, 1.2fr),
+  [Told, shown], [Model], [Caught, before], [After, weak], [After, stated], [False, before], [After, weak], [After, stated],
+  ..conds.map(((n, c)) => arms.map(((who, m)) => {
+    let b = f.models.at(m).conditions.at(c).belief
+    ([#n], [#who], [#b.caught.stated.before], [#b.caught.weak.after], [#b.caught.stated.after], [#b.false.stated.before], [#b.false.weak.after], [#b.false.stated.after])
+  }).flatten()).flatten()
+)
+
+_Before_ is the stated prior. So no false statement in some two hundred still leaves a belief of 1% to 2%.
+
 == What it says
 
-*In the graph's language, telling the writer was worth four lines.* All that the told contracts caught, they caught with these, one for each of four nodes, and each model wrote every one of them in all three attempts:
+*In the graph's language, telling the writer was worth four lines.* All that the told contracts caught, they caught with these, one for each of four nodes, and each model wrote every one of them in all three attempts. The rest of what they stated, #fo.conditions.at("language+decisions").idle of #fo.conditions.at("language+decisions").statements.true true statements for Opus and #fs.conditions.at("language+decisions").idle of #fs.conditions.at("language+decisions").statements.true for Sonnet, caught nothing, as in the first run.
 
 #for x in fo.what_caught [
-  - #raw(x.statement), on #raw(x.node): #x.breaks defects
+  - #raw(x.statement), on #raw(x.node): #x.breaks #if x.breaks == 1 [defect] else [defects]
 ]
 
-The first is the line that the feed-triage graph states itself. The reviewer's contracts reached the same four functions and no other. They caught #(f.reach.at("language+decisions").n - int(fo.conditions.at("language+decisions").caught.n)) defects more by also bounding the date from below. So told writers came close to what we know the language can do here. That is #f.reach.at("language+decisions").mean of the mean over functions: *the rest is the language's limit, as far as we have found it, and not the writers'.*
+The first is the line that the feed-triage graph states itself, and nearly all of the rise in the count. The rise in the mean is mostly elsewhere: the largest part of it is the last line, which catches the one defect of a function that has only one.
+
+*The writers did not reach what the language can say.* The reviewer's contracts caught #tr.reviewer.defects, in the same four functions, mostly by also bounding the date. A later reader found a line for a fifth: #raw(tr.line.text), on #raw(tr.line.node). It follows from two of the decisions, and no told writer wrote it. That makes #tr.with_the_line.defects defects and a mean of #tr.with_the_line.mean, where the writers had #fo.conditions.at("language+decisions").caught.mean. Entry 03's statements reach two functions more, by accidents of our cases such as that a dropped item's text is not empty, and with them it is #tr.with_entry_03.defects defects and #tr.with_entry_03.mean. *For most of the other functions we know of no line that follows from the decisions*, though nobody has searched the language through. Where the output depends on an answer, it has no word for one.
+
+*That no told statement was false was partly built in, and rests on where our cases stop.* The decisions were written from the bodies and mended so that a correct check would pass. One of them is still untrue at an edge: a date is said to have a four-digit year, and at the first second of the year 10000 the correct body returns #raw(tr.year_10000.date). Our cases stop one second before. #tr.year_10000.statements distinct told statements would break there, among them `len(date) == 10`, and each of the #tr.year_10000.contracts told contracts for that node holds one. No real clock reads that. But the first run counted Sonnet's `started > 0` as false for a clock as unlikely, so the two runs are not equally strict here.
 
 *A free check told the rules does the node's work again.* Told and shown everything, both models caught all #p.opus.free.defects defects in all three attempts, and told alone, exactly as many as the reviewer had. The registration said beforehand how to read that: the node was written twice, and not specified. It is a check by a second implementation, which is worth something, and costs a second implementation.
 
-*An answer without the rule for reading it helps, and misleads.* Shown the answers and not the decisions, free checks caught #fo.conditions.at("free+answers").caught.n and #fs.conditions.at("free+answers").caught.n, #fo.functions.at(0).at("free+answers") and #fs.functions.at(0).at("free+answers") of them in the one date function. This is also where nearly all the false statements are: #fo.conditions.at("free+answers").statements.false and #fs.conditions.at("free+answers").statements.false, most of them on two nodes, and most asking that a node accept or reply only where the model had answered with a usable text. The correct bodies do otherwise, by a decision that these writers were not told.
+*An answer without the rule for reading it helps, and invites guesses.* Shown the answers and not the decisions, free checks caught #fo.conditions.at("free+answers").caught.n and #fs.conditions.at("free+answers").caught.n, #fo.functions.at(0).at("free+answers") and #fs.functions.at(0).at("free+answers") of them in the one date function. This is also where nearly all the false statements are: #fo.conditions.at("free+answers").statements.false and #fs.conditions.at("free+answers").statements.false, most of them on two nodes, and most asking that a node accept or reply only where the model had answered with a usable text. The correct bodies do otherwise, by a decision that these writers were not told. That is not always the writer's error. The body that moderates lets a message through when the model's answer is blank or makes no sense, and a check that asks it not to is a fair thing to want.
+
+The other false statements are Opus's that a reply is not empty, twice, as in the first run, and two of Sonnet's untold free checks: that identical items share one fate, and that a message carries every kept entry. Nobody read the second run's false statements against the brief as was done for the first.
 
 *The count for untold free checks is not steady.* Opus's caught #fo.conditions.free.caught.n here and #p.opus.free.caught.n in the first run, with the same prompts. Nearly all of either is the date function, where over both runs an attempt of either model caught 36 to 51 of the 62, or one or two.
 
@@ -313,14 +337,18 @@ This table by function, and the four lines above, were not registered.
 
 = What this does not show
 
-- *What an architect's own notes would do.* The decisions were written from the finished code, all 133 of them. How many of them anyone would write down beforehand, and which, was not measured. The second run gives the most that telling could do.
+- *What an architect's own notes would do.* The decisions were written from the finished code, all 133 of them. How many of them anyone would write down beforehand, and which, was not measured. And a defect is a departure from the body, so most depart from some decision.
 - *That the second run was blind to the first.* It was designed with the first one's results in view, and one model family wrote the decisions and the contracts.
+- *An even telling.* One node has 3 decisions and another 19, and some are about the text a model is asked with, which no check sees.
+- *Prompts free of fault.* The brief says that a model answers with text, though in one node it may ask for a tool, and where answers are shown the prompt says both. The language takes a backslash in a quoted text as it stands, which no writer was told. Both were left, so that the untold prompts stayed the first run's.
+- *Every character, or the order of calls.* A check that is wrong on an odd character can pass as true. A model's calls are listed after all others, so a check cannot tell which answer came before which lookup.
+- *A pilot like the run.* The second run's pilot had three made-up nodes and took its answers from its own script. That the measured nodes' answers are what the components heard is held by a test.
 
 - *That contracts written by models are safe to enforce.* They were rarely wrong on scripted cases. "True" means that no case tried here breaks a statement. The correct body returned something on very few cases of some secondary nodes (2 of 128 for two of them, 4 and 12 for two more).
 - *The worth of a contract to a reader*, or as a check on a later change. That was not measured.
 - *A share of real mistakes.* The defects are seeded. 26 of the 65 secondary ones are ours, and one function holds #first.defects of the #p.opus.free.defects primary ones.
 - *A writer unlike the author of the purposes.* Opus wrote the 17 purposes and is one of the two writers. An agent that had read the bodies corrected three.
-- *That the correct bodies are right.* Two ignore something a fair reader could ask for: one the knowledge it was handed, and one the answer of the notifier.
+- *That the correct bodies are right.* Three do what a fair reader could object to: one ignores the knowledge it was handed, one the answer of the notifier, and one lets a message through when the moderating model gave no usable answer.
 - *What a hostile writer could do.* The checker of free checks is a discipline for statements a model means well by, and not a sandbox.
 - *Every path.* The pilot reached no unusable check, no reply without an answer and no statement refused at the end, and neither did the run. Only stand-ins have tried them.
 - *The effect of the prompt.* It warns that a statement which stops correct code is worse than none, that inputs may be any values of their types, and that a model may answer with anything. Both forms had the same warnings. A writer told less would probably state more, and be wrong more often.

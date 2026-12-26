@@ -188,7 +188,14 @@ asked again.*
   report was computed again from the records by separate code, and agrees.
   *T1:* 42 of 106 defects against 1, for either model: 15 points more. *T2:* told 87 (62%), shown answers 67.3 and
   66.7, both 106. *T3:* none false where told; 5.3% and 5.6% where shown answers and not told.
-- [ ] 8.8 Entry 04 holds both runs, reviewed again where it changed. Verify: `scripts/check-notebook.py`.
+- [x] 8.8 Entry 04 holds both runs, reviewed again where it changed. Verify: `scripts/check-notebook.py`.
+  *Done 26 December 2026.* A read-only reviewer recomputed every main figure, judged 60 records again and ran 894
+  told statements on fresh cases: no figure changed. *The entry's explanation was wrong again and was rewritten:*
+  42 is not near the language's limit (a line from the decisions reaches a fifth function, 62 defects); "no told
+  statement was false" holds up to the year 10000 and was partly built in; beliefs by condition, what no condition
+  catches and several registered limits were missing. *Five tables had no rows on the web page*, since pandoc
+  flattens one level: mended, and the build now fails on a table with a header and no rows.
+  **For the author:** no registered result changed; how the language's share is read did.
 
 ## 7. Close
 

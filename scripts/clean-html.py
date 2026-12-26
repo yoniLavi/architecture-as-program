@@ -28,6 +28,13 @@ def clean(text: str) -> str:
     return text
 
 
+def empty_tables(text: str) -> int:
+    """Tables that lost their body. Pandoc flattens one level only, so a table whose rows are
+    built by two nested maps typesets in the PDF and arrives here with a header and no rows."""
+    tables = re.findall(r"<table.*?</table>", text, flags=re.DOTALL)
+    return sum(len(re.findall(r"<tr\b", t)) == 1 for t in tables)
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(f"Usage: {sys.argv[0]} <file.html>", file=sys.stderr)
@@ -36,6 +43,10 @@ def main() -> int:
     path = sys.argv[1]
     with open(path) as f:
         text = f.read()
+
+    if lost := empty_tables(text):
+        print(f"{path}: {lost} table(s) with a header and no rows", file=sys.stderr)
+        return 1
 
     with open(path, "w") as f:
         f.write(clean(text))

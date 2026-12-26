@@ -153,3 +153,19 @@ def test_the_second_run_is_held_to_its_report_and_its_figures(made):
     assert f["models"]["opus"]["contrasts"][f"{told} less language"]["weak"]["after"] == (
         "16 (9 to 26)"
     )
+    reach = f["told_reach"]
+    assert (reach["reviewer"]["defects"], reach["with_the_line"]["defects"]) == (61, 62)
+    assert reach["with_the_line"] == {"defects": 62, "functions": 5, "mean": "27%"}
+    assert reach["year_10000"]["date"] == "10000-01-01"
+
+
+def test_a_table_that_lost_its_rows_fails_the_build():
+    import importlib.util
+
+    path = ar.REPO / "scripts" / "clean-html.py"
+    spec = importlib.util.spec_from_file_location("clean_html", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    head = "<table><thead><tr><th>a</th></tr></thead>"
+    assert module.empty_tables(f"{head}</table>") == 1
+    assert module.empty_tables(f"{head}<tbody><tr><td>1</td></tr></tbody></table>") == 0

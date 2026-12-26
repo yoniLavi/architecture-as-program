@@ -123,6 +123,80 @@ def strictly_without() -> dict[str, dict[str, float]]:
     return out
 
 
+# A line of the language that follows from the decisions and that no told writer wrote, found by a
+# reader of this entry.
+FIFTH = (
+    "GenerateResponse",
+    'when out is error: message != \'requested tool "lookup" is outside '
+    "this node's capability set'",
+)
+YEAR_10000 = 253_402_300_800  # a second after the last clock reading in our cases
+
+
+def told_reach(function_of: Mapping[str, str]) -> dict[str, Any]:
+    """What the language can at least say, told: the reviewer's contracts, the line above, and
+    entry 03's statements. And the told statements that the last second of year 9999 spares."""
+    import dataclasses
+
+    from . import authoring_answers as ans
+    from . import authoring_followup as fu
+    from . import authoring_judge as j
+    from . import authoring_views as av
+    from . import observe_typed as typed
+    from . import vocabulary as v
+    from .generation.subjects import BY_NODE
+
+    said = json.loads(fu.REACH.read_text())["contracts"]["language+decisions"]
+    size = Counter(function_of.values())
+    reviewer: set[str] = set()
+    fifth: set[str] = set()
+    ceiling: set[str] = set()
+    subjects = {}
+    for name in PRIMARY:
+        views = av.load(name)
+        ceiling |= {d.id for d in views.silent() if d.covered}
+        for s in views.subjects.values():
+            subjects[s.node.name] = s
+            for text in said.get(s.node.name, []):
+                x = j.judge(s, views.silent(), j.statement(s.node, text, j.operations(s)))
+                reviewer |= set(x.breaks)
+            if s.node.name == FIFTH[0]:
+                x = j.judge(s, views.silent(), j.statement(s.node, FIFTH[1], j.operations(s)))
+                assert x.verdict == j.TRUE
+                fifth = set(x.breaks)
+
+    def reach(hit: set[str]) -> dict[str, Any]:
+        by = Counter(function_of[d] for d in hit)
+        mean = sum(by[f] / n for f, n in size.items()) / len(size)
+        return {"defects": len(hit), "functions": len(by), "mean": mean}
+
+    last = max(typed.cases("StartRun"), key=lambda c: c.host.clock)
+    after = dataclasses.replace(last, host=dataclasses.replace(last.host, clock=YEAR_10000))
+    obs = typed.observe(after, typed.shipped(BY_NODE["StartRun"].component))
+    view = v.View(subjects["StartRun"].reference[0].inputs, ans.replay(after, obs))
+    s = dataclasses.replace(subjects["StartRun"], reference=[view])
+    broken, contracts = set(), set()
+    for r in records("judged", FOLLOWUP):
+        _, condition, at = r["at"].split("/")
+        if "decisions" not in condition or ".StartRun." not in at:
+            continue
+        for x in r["judged"]:
+            check = (j.statement(s.node, x["text"], j.operations(s))
+                     if condition.startswith("language") else j.free.admit(x["text"]))  # fmt: skip
+            if x["verdict"] == j.TRUE and j.judge(s, [], check).verdict == j.FALSE:
+                broken.add(x["text"])
+                contracts.add(r["at"])
+    return {
+        "line": {"node": FIFTH[0], "text": FIFTH[1], "breaks": len(fifth)},
+        "reviewer": reach(reviewer),
+        "with_the_line": reach(reviewer | fifth),
+        "with_entry_03": reach(reviewer | fifth | ceiling),
+        "ceiling_alone": sorted({function_of[d] for d in ceiling - reviewer - fifth}),
+        "year_10000": {"date": obs.output.date, "last_tried": last.host.clock,
+                       "statements": len(broken), "contracts": len(contracts)},
+    }  # fmt: skip
+
+
 def posthoc() -> dict[str, Any]:
     """Each primary function's defects, and what the ceiling needs to reach them."""
     from . import authoring_judge as j
@@ -152,6 +226,7 @@ def posthoc() -> dict[str, Any]:
         "the_graphs_own": the_graphs_own(),
         "strictly_without": strictly_without(),
         "untried": untried(),
+        "told_reach": told_reach(defects),
     }
 
 
@@ -398,7 +473,7 @@ def _points(b: Mapping[str, Any]) -> str:
     return f"{round(100 * b['median'])} ({lo} to {hi})"
 
 
-def _followup(function_of: Mapping[str, str]) -> dict[str, Any]:
+def _followup(function_of: Mapping[str, str], past: Mapping[str, Any]) -> dict[str, Any]:
     """The second run's report, by condition; and, not registered, where it caught and with what."""
     report = Store(FOLLOWUP).get("report")
     if report is None:
@@ -433,7 +508,10 @@ def _followup(function_of: Mapping[str, str]) -> dict[str, Any]:
                 k: {"points": f"{100 * y['mean_over_functions']:.0f}",
                     "defects": count(y["defects"]),
                     **{p: {t: _points(y["belief"][p][t]) for t in ("before", "after")}
-                       for p in ("weak", "stated")}}
+                       for p in ("weak", "stated")},
+                    "above_zero": {p: "over 99%" if y["belief"][p]["after"]["above_zero"] > 0.99
+                                   else percent(y["belief"][p]["after"]["above_zero"])
+                                   for p in ("weak", "stated")}}
                 for k, y in x["contrasts"].items()
             },
             "caught_in_no_condition": len(x["caught_in_no_condition"]),
@@ -450,6 +528,8 @@ def _followup(function_of: Mapping[str, str]) -> dict[str, Any]:
                       "functions": y["functions"]}
                   for c, y in registered["can_reach_at_least"].items()},
         "models": models,
+        "told_reach": {**past, **{k: {**past[k], "mean": percent(past[k]["mean"])}
+                                  for k in ("reviewer", "with_the_line", "with_entry_03")}},
     }  # fmt: skip
 
 
@@ -459,7 +539,7 @@ def render() -> dict[str, Any]:
         raise SystemExit("the run has no report")
     held = json.loads((AUTHORING / "posthoc.json").read_text())
     return {
-        "followup": _followup(held["function_of"]),
+        "followup": _followup(held["function_of"], held["told_reach"]),
         "registration_commit": report["registration_commit"][:7],
         "run": _run(),
         "registered": {short: _group(report[g]) for g, short in GROUPS.items()},
