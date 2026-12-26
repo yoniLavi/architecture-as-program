@@ -5,9 +5,9 @@ refuse, a mistake that nothing here refuses, or a harmless change. The corpus is
 made with the checks in view: it is a regression guard and gives no rate.
 
 `before.json` beside the module's data records what the validator and the service's own
-shape check said of each edit before any obligation existed. It is made by running them:
-
-    uv run python -m poc.obligation_corpus before
+shape check said of each edit before any obligation existed. It was made once, on 26
+December 2026, by `python -m poc.obligation_corpus before`. The graphs state obligations now, so
+the command would give another answer, and refuses to write over it.
 """
 
 from __future__ import annotations
@@ -344,6 +344,7 @@ CASES: tuple[Case, ...] = (
         REFUSE,
         "The model may call a second tool.",
         {
+            "uncovered": "CustomerSupport.GenerateResponse acts outside",
             "accepted": "it now holds LLMClient<[lookup, refund]>",
         },
     ),
@@ -450,7 +451,11 @@ CASES: tuple[Case, ...] = (
     ),
     Case(grant_removed, PASS, "A node that may read no more."),
     Case(grant_narrowed, PASS, "The model may call no tool. Its node's proof goes stale."),
-    Case(mark_added, PASS, "One branch is declared from outside, all the way down."),
+    Case(
+        mark_added,
+        PASS,
+        "One branch is marked, all the way down. Its last node's proof goes stale.",
+    ),
     Case(property_added, PASS, "One more thing the graph is held to."),
     Case(
         property_removed,
@@ -495,6 +500,9 @@ def main(argv: list[str]) -> int:
     if argv != ["before"]:
         print(__doc__, file=sys.stderr)
         return 2
+    if BEFORE.exists():
+        print(f"{BEFORE.name} records what was said before, and is not made again", file=sys.stderr)
+        return 1
     rows = {c.name: {"aim": c.aim, "note": c.note, **verdict(edited(c))} for c in CASES}
     BEFORE.parent.mkdir(exist_ok=True)
     BEFORE.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n")

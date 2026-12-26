@@ -12,10 +12,10 @@ import pytest
 
 from poc import obligation_corpus as corpus
 from poc import obligations as ob
-from poc.feed_nodes import classify_item
 from poc.feed_values import Category, FeedItem, Importance
-from poc.handles import InferenceLLM
+from poc.graph import assemble, load_graph_dict
 from poc.llm import LLMRequest, LLMResponse
+from poc.runtime import execute
 from poc.values import Untrusted
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -103,11 +103,9 @@ class _Fooled:
 def test_a_model_that_judges_badly_is_seen_by_nothing():
     """Pinned as accepted (D10): every promise is kept, and the judgement is wrong."""
     item = FeedItem("1", "f", "Buy now", "https://a.example", "p", "An advertisement.")
-    out = classify_item(Untrusted(item), InferenceLLM(_Fooled()))
-    assert out.value.importance is Importance.MUST_READ and out.value.category is Category.SECURITY
-    contract = node(ob.state(), TI, "ClassifyItem")
-    assert "requires" not in contract and "ensures" not in contract
-    assert ob.uncovered() == [] and ob.stops() == []
+    done = execute(assemble(load_graph_dict("triage-item"), backend=_Fooled()), Untrusted(item))
+    [verdict] = done.terminals.values()  # no contract of the graph stopped the run
+    assert verdict.importance is Importance.MUST_READ and verdict.category is Category.SECURITY
 
 
 # ── Each line of the table of harmless differences ───────────────────
@@ -224,7 +222,9 @@ STOPS = {
     "edges reordered": lambda s: s["graphs"][FT]["data_edges"].reverse(),
     "nodes reordered": lambda s: s["graphs"][FT]["nodes"].reverse(),
     "a description": lambda s: node(s, TI, "SkipItem").update(description="Keeps it."),
-    "an identity routed": lambda s: node(s, CS, "SendReply").update(routes={"x": "y"}),
+    "an identity routed": lambda s: node(s, CS, "SendReply").update(
+        capability_identities={"ResponseChannel<user-session>": "other"}
+    ),
     "run once for all": lambda s: node(s, FT, "TriageItem").pop("each"),
     "another output": lambda s: node(s, FT, "ParseFeeds").update(output="FeedBatch"),
     "a word of the graph": lambda s: s["graphs"][FT].update(anything="else"),
@@ -238,6 +238,10 @@ STOPS = {
     "a clause at the gate": lambda s: s["gate"][FT]["PublishDigest"]["binding"]["supplement"].pop(),
     "a definition it uses": _uses,
     "a budget or a line's source": lambda s: s["gate"][FT]["ComposeDigest"]["overlay"].update(x=1),
+    "Hosts.lean anywhere": lambda s: s.update(hosts="0"),
+    "a component's bytes": lambda s: s["gate"][FT]["PublishDigest"].update(component="0"),
+    "a graph in a node's place": lambda s: s["children"][CS].append("NotifyUser"),
+    "a child graph gone": lambda s: s["children"][FT].remove("TriageItem"),
     "a proof gone": lambda s: s["gate"][FT].pop("PublishDigest"),
 }
 
@@ -246,6 +250,22 @@ STOPS = {
 def test_each_kind_of_change_off_the_list_stops(now, kind):
     STOPS[kind](now)
     assert stopping(now)
+
+
+def test_an_order_changed_beside_a_harmless_edit_still_stops(now):
+    """A parent hands a graph its parameters by position, and a node takes its inputs so."""
+    was = copy.deepcopy(now)
+    g, n = now["graphs"][FT], node(now, FT, "FetchFeeds")
+    data, wide = n["inputs"]
+    narrow = "HTTPClient<['lobste.rs']>"
+    for key in ("parameters", "capabilities"):
+        g[key] = [narrow if i == wide else i for i in g[key]]
+    n["inputs"] = [narrow, data]
+    assert any("another order" in str(d) for d in ob.differences(now, was) if not d.harmless)
+    n["inputs"] = [data, narrow]
+    assert {d.harmless for d in ob.differences(now, was)} == {"grant"}
+    g["parameters"].reverse()
+    assert any("another order" in str(d) for d in ob.differences(now, was) if not d.harmless)
 
 
 def test_a_definition_is_followed_to_what_it_uses(now):
@@ -264,6 +284,8 @@ def tree(tmp_path) -> Path:
     for f in ("overlay.json", "accepted.json", "lean/nodes.json", "lean/Hosts.lean"):
         (tmp_path / "proofs" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "proofs" / f, tmp_path / "proofs" / f)
+    shutil.copyfile(ROOT / "proofs/receipts.json", tmp_path / "proofs/receipts.json")
+    shutil.copytree(ROOT / "poc/sandbox/wasm", tmp_path / "poc/sandbox/wasm")
     return tmp_path
 
 
@@ -298,6 +320,82 @@ def test_a_loosened_promise_stops_however_its_proof_stands(tree):
 def test_the_record_cannot_be_edited_without_an_entry(tree):
     _edit(tree / ob.RECORD, lambda r: r["accepted"]["graphs"].pop(TI))
     assert "without an entry" in ob.stops(tree)[0]
+
+
+@pytest.mark.parametrize("missing", ["date", "changes", "reason"])
+def test_an_entry_written_by_hand_needs_every_part(tree, missing):
+    def forge(r):
+        node({"graphs": r["accepted"]["graphs"]}, FT, "SelectItems")["ensures"] = []
+        entry = {"date": "2026-12-27", "changes": ["x"], "reason": "y"}
+        entry[missing] = " " if missing == "reason" else ""
+        r["acceptances"].append({**entry, "state": ob.digest(r["accepted"])})
+
+    _edit(tree / ob.RECORD, forge)
+    assert "lacks its date, its changes or its reason" in ob.stops(tree)[0]
+
+
+def test_a_graph_file_cannot_take_a_proved_nodes_place(tree):
+    """The runtime runs a graph of a node's name before any body, so a new file named for a
+    proved sender sent what no proof speaks of (the review before the archive)."""
+    parent = json.loads((tree / "graphs/customer-support.json").read_text())
+    n = _named(parent, "NotifyUser")
+    held = [i for i in n["inputs"] if i in parent["capabilities"]]
+    leaf = {"name": "TellUser", "inputs": n["inputs"], "output": n["output"]}
+    shadow = {"name": "NotifyUser", "parameters": n["inputs"], "capabilities": held,
+              "nodes": [leaf], "data_edges": []}  # fmt: skip
+    (tree / "graphs/notify-user.json").write_text(json.dumps(shadow))
+    [said] = ob.uncovered(tree)
+    assert said.startswith("CustomerSupport.NotifyUser acts outside")
+    assert ob.stops(tree) == [
+        "CustomerSupport, node NotifyUser: it now runs a graph of its name, and no body"
+    ]
+
+
+def test_a_shipped_component_cannot_change_unseen(tree):
+    path = tree / "poc/sandbox/wasm/node_publish_digest.wasm"
+    path.write_bytes(path.read_bytes().replace(b"discussion", b"disc<b>!!n"))
+    assert ob.stops(tree) == [
+        "FeedTriage, the proof of PublishDigest: the component that ships for it changed"
+    ]
+
+
+def test_an_instance_in_hosts_cannot_change_a_definition_unseen(tree):
+    path = tree / "proofs/lean/Hosts.lean"
+    text = path.read_text()
+    path.write_text(text + "\n-- a remark\n")
+    assert ob.stops(tree) == []
+    path.write_text(text.replace("namespace Statements\n", "namespace Statements\n"
+                    "local instance (priority := high) : BEq Nat := ⟨fun _ _ => true⟩\n", 1))  # fmt: skip
+    assert ob.stops(tree) == ["every graph, proofs/lean/Hosts.lean: it changed"]
+
+
+def test_a_harmless_difference_is_listed_until_it_is_recorded(tree):
+    prop = {"node": "RecordSeen", "after": "PublishDigest"}
+    _edit(
+        tree / "graphs/feed-triage.json",
+        lambda g: g["obligations"]["properties"].append(prop),
+    )
+    assert ob.stops(tree) == []
+    assert any("RecordSeen" in s for s in ob.unrecorded(tree))
+    ob.accept("one more property", "2026-12-27", tree)
+    assert ob.unrecorded(tree) == []
+
+
+def test_a_models_tool_not_known_only_to_read_acts_outside():
+    acts = ob.statements.acts_outside
+    assert acts("LLMClient<[send_email]>") and acts("LLMClient<[lookup, send_email]>")
+    assert not acts("LLMClient<[lookup]>") and not acts("LLMClient<inference>")
+
+
+def test_the_service_runs_graphs_that_are_under_obligation_and_its_proved_nodes_confined():
+    from poc import serve
+    from poc.receipts import receipt
+
+    ran = serve.Config(var_dir=ROOT / "var")
+    for g in (ran.graph, ran.child):
+        assert g == LIVE[g["name"]] and "obligations" in g
+        proved = {n["name"] for n in g["nodes"] if receipt(g, n["name"])["proof"]}
+        assert proved <= set(serve.CONFINED_NODES[g["name"]])
 
 
 def test_an_acceptance_needs_a_reason(tree):

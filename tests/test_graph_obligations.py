@@ -6,6 +6,7 @@ import copy
 import json
 import runpy
 from pathlib import Path
+from types import SimpleNamespace
 
 import contract_composition as cc
 import graph_obligations as go
@@ -14,7 +15,8 @@ from graph_validator import CONTRADICTED, UNSATISFIABLE
 
 from poc import contracts
 from poc.feed_values import FeedItem
-from poc.graph import load_graph_dict, load_published, validate_graph_dicts
+from poc.graph import assemble, load_graph_dict, load_published, validate_graph_dicts
+from poc.runtime import execute
 
 ROOT = Path(__file__).resolve().parent.parent
 CS, FT, TI = "customer-support", "feed-triage", "triage-item"
@@ -195,6 +197,46 @@ def test_the_command_line_lists_a_need_left_open(tmp_path, capsys):
     assert "len(date)" not in said  # StartRun settles it, and ComposeDigest hands it on
 
 
+def test_the_command_line_lists_a_need_between_two_inputs(tmp_path, capsys):
+    """It is decided on no edge, so it is listed as undecided and left to the run."""
+    line = "in0.considered == in1.date"
+    for stem in (FT, TI):
+        g = load_graph_dict(stem)
+        if stem == FT:
+            state(g, "ComposeDigest", "requires", line)
+        (tmp_path / f"{stem}.json").write_text(json.dumps(g))
+    main = runpy.run_path(str(ROOT / "scripts" / "validate-graphs.py"))["main"]
+    assert main([str(p) for p in sorted(tmp_path.glob("*.json"))]) == 0
+    (said,) = [s for s in capsys.readouterr().out.splitlines() if line in s]
+    assert said.endswith("a relation between inputs: undecided")
+
+
+def test_a_need_that_is_implied_is_still_checked_in_the_run(monkeypatch):
+    asked = []
+    real = contracts.check
+
+    def seen(predicates, value, *, node, kind, **kw):
+        asked.append((node, kind, [p.source for p in predicates]))
+        return real(predicates, value, node=node, kind=kind, **kw)
+
+    monkeypatch.setattr(contracts, "check", seen)
+    line = "len(text) <= 5"
+    g = {
+        "name": "G",
+        "parameters": ["Quote"],
+        "capabilities": [],
+        "nodes": [
+            {"name": "A", "inputs": ["Quote"], "output": "Quote", "ensures": [line]},
+            {"name": "B", "inputs": ["Quote"], "output": "Quote", "requires": [line]},
+        ],
+        "data_edges": [{"from": "A", "to": "B"}],
+    }
+    assert verdicts(g, "B") == {cc.IMPLIED}
+    quote = SimpleNamespace(text="four")
+    execute(assemble(g), quote, graphs={}, impls={"A": lambda v: v, "B": lambda v: v})
+    assert ("B", "requires", [line]) in asked
+
+
 def test_promises_of_two_variants_never_apply_together():
     g = state(load_published(CS), "ModerateContent", "ensures",
               "when out is violation: len(reason) <= 5",
@@ -331,6 +373,32 @@ def small(*edges: str, positions: dict[str, int] | None = None) -> dict:
 def test_a_join_waits_so_one_position_is_enough():
     g = small("S>P", "P.ok>J:0", "S>J:1")
     assert "J" in go.runs_after(g, "P.ok")
+
+
+def test_a_join_fed_by_neither_position_from_the_port_is_not_after_it():
+    g = small("S>P", "P.ok>Q", "S>J:0", "P.no>J:1")
+    assert "J" not in go.runs_after(g, "P.ok")
+
+
+def nested() -> dict:
+    """The platform, whose customer support node runs a child graph once, under obligation."""
+    g = load_published("support-platform")
+    data = [p for p in g["parameters"] if p not in g["capabilities"]]
+    g["obligations"] = {"outside": {p: False for p in data}, "properties": []}
+    return g
+
+
+def test_a_property_of_a_node_that_runs_a_child_once():
+    g = nested()
+    child = "CustomerSupport"
+    fed = next(e["from"] for e in g["data_edges"] if e["to"] == child)
+    g["obligations"]["properties"] = [after(child, fed)]
+    assert go.properties(g, cc.check(g)) == []
+    other = next(e["from"] for e in g["data_edges"] if e["from"].split(".")[0] == fed.split(".")[0]
+                 and e["to"] != child)  # fmt: skip
+    g["obligations"]["properties"] = [after(child, other)]
+    (error,) = go.properties(g, cc.check(g))
+    assert go.AFTER in error and repr(child) in error
 
 
 def test_a_merge_takes_either_edge_so_both_must_pass():

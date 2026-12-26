@@ -95,9 +95,13 @@ def _bare(graph: Mapping[str, Any]) -> dict:
     return out
 
 
+def _uncommented(lean: str) -> str:
+    return re.sub(r"/-.*?-/|--[^\n]*", "", lean, flags=re.S)
+
+
 def definitions(lean: str) -> dict[str, str]:
     """Each definition of Hosts.lean by name, whole, its comment left out."""
-    text = re.sub(r"/-.*?-/", "", lean, flags=re.S)
+    text = _uncommented(lean)
     starts = [
         (m.start(), m[1])
         for m in re.finditer(
@@ -120,9 +124,18 @@ def _rests_on(text: str, defs: Mapping[str, str]) -> dict[str, str]:
     return dict(sorted(out.items()))
 
 
+def component_of(root: Path, node: str) -> str:
+    """The hash of the component that ships for a proved node. A proof is of the node's core,
+    so this shows that the component changed, and not that it is right."""
+    entry = _json(root, "proofs/receipts.json")["nodes"][node]
+    name = Path(entry["body"]).name
+    path = root / entry.get("component", f"poc/sandbox/wasm/{name}.wasm")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def gate_side(root: Path, names: Iterable[str]) -> dict[str, dict]:
     """By graph and node, what a proved statement holds beyond the graph's own lines: the
-    overlay's entry, the binding, and the Lean definitions these use."""
+    overlay's entry, the binding, and the Lean definitions these use; and the component."""
     overlay = _json(root, "proofs/overlay.json")["nodes"]
     bindings = _json(root, "proofs/lean/nodes.json")["nodes"]
     defs = definitions((root / "proofs/lean/Hosts.lean").read_text())
@@ -134,7 +147,12 @@ def gate_side(root: Path, names: Iterable[str]) -> dict[str, dict]:
         if graph in wanted:
             binding = bindings[node]
             uses = _rests_on(json.dumps(binding), defs)
-            out.setdefault(graph, {})[node] = {"overlay": entry, "binding": binding, "uses": uses}
+            out.setdefault(graph, {})[node] = {
+                "overlay": entry,
+                "binding": binding,
+                "uses": uses,
+                "component": component_of(root, node),
+            }
     return out
 
 
@@ -142,8 +160,16 @@ def state(root: Path = ROOT, graphs: Mapping[str, dict] | None = None) -> dict:
     """Everything that is accepted together, of the graphs that state obligations."""
     live = graphs if graphs is not None else live_graphs(root)
     under = {n: _bare(g) for n, g in sorted(live.items()) if "obligations" in g}
+    hosts = _uncommented((root / "proofs/lean/Hosts.lean").read_text())
     return {
         "graphs": under,
+        # The nodes that run a graph and no body of their own: the runtime looks for a graph
+        # of the node's name first, so a new file could take a proved node's place.
+        "children": {
+            n: sorted(x["name"] for x in g["nodes"] if x["name"] in live) for n, g in under.items()
+        },
+        # Whole, since an instance or a notation can change what a definition means.
+        "hosts": hashlib.sha256(" ".join(hosts.split()).encode()).hexdigest(),
         "shapes": _json(root, SHAPES),
         "exemptions": _json(root, EXEMPTIONS)["nodes"],
         "gate": gate_side(root, under),
@@ -217,15 +243,16 @@ def _inputs(new: dict, old: dict, held: set[str], whole: bool = False) -> Iterab
     grants = [i for i in old["inputs"] if i in held]
     data_old = [i for i in old["inputs"] if i not in held]
     data_new = [i for i in new["inputs"] if i not in held]
-    left, come = list(grants), []
-    for i in [i for i in new["inputs"] if i in held]:
-        if i in left:
-            left.remove(i)
-        else:
-            come.append(i)
-    for i in come:
+    left = list(grants)
+    # What each position of the new list stands for in the old one, to compare their order.
+    stands: list[str | None] = [i if i in held and i in left and not left.remove(i) else None
+                                for i in new["inputs"]]  # fmt: skip
+    for at, i in enumerate(new["inputs"]):
+        if i not in held or stands[at] is not None:
+            continue
         if (wide := next((g for g in left if _narrower(i, g)), None)) is not None:
             left.remove(wide)
+            stands[at] = wide
             yield f"it holds {i} in place of {wide}", "grant"
         elif whole and (wide := next((g for g in grants if _narrower(i, g)), None)) is not None:
             yield f"it holds {i} beside {wide}", "grant"
@@ -237,13 +264,18 @@ def _inputs(new: dict, old: dict, held: set[str], whole: bool = False) -> Iterab
         same = len(data_new) == len(data_old)
         ok = same and all(n == o or _marked(n, o) for n, o in zip(data_new, data_old, strict=True))
         yield f"it takes {data_new}, not {data_old}", "trust" if ok else ""
+    # A node takes its inputs, and a parent gives a graph its parameters, by position.
+    now = [s or "data" for i, s in zip(new["inputs"], stands, strict=True) if s or i not in held]
+    was = [i if i in held else "data" for i in old["inputs"]]
+    for g in left:
+        was.remove(g)
+    if now != was and len(data_new) == len(data_old):
+        yield "it takes them in another order", ""
 
 
 def _node(graph: str, new: dict, old: dict, held: set[str], named: set[str]) -> list[Difference]:
     where = f"node {old['name']}"
     out = [Difference(graph, where, w, h) for w, h in _inputs(new, old, held)]
-    if not out and new["inputs"] != old["inputs"]:
-        out.append(Difference(graph, where, "its inputs are in another order"))
     if new["output"] != old["output"]:
         ok = "trust" if _marked(new["output"], old["output"]) else ""
         out.append(Difference(graph, where, f"it gives {new['output']}, not {old['output']}", ok))
@@ -320,9 +352,6 @@ def _graph(name: str, new: dict, old: dict) -> list[Difference]:
     listed = [{"inputs": g["parameters"]} for g in (new, old)]
     moved = [Difference(name, "parameters", w.replace("it ", "the graph ", 1), h)
              for w, h in _inputs(listed[0], listed[1], held, whole=True)]  # fmt: skip
-    if not moved and new["parameters"] != old["parameters"]:
-        # A parent gives a graph its parameters by position.
-        moved = [Difference(name, "parameters", "they are in another order")]
     out += moved
     if set(new["capabilities"]) != {p for p in new["parameters"] if p in held}:
         out.append(Difference(name, "capabilities", "they are not the grants among the parameters"))
@@ -354,11 +383,19 @@ def differences(new: Mapping[str, Any], old: Mapping[str, Any]) -> list[Differen
             elif node not in gb:
                 out.append(Difference(name, where, "there is one now", "proof"))
             else:
-                for part in ("overlay", "binding", "uses"):
-                    if ga[node][part] != gb[node][part]:
+                for part in ("overlay", "binding", "uses", "component"):
+                    if ga[node].get(part) != gb[node].get(part):
                         what = {"overlay": "its overlay entry", "binding": "what the gate adds",
-                                "uses": "a Lean definition its statement uses"}[part]  # fmt: skip
+                                "uses": "a Lean definition its statement uses",
+                                "component": "the component that ships for it"}[part]  # fmt: skip
                         out.append(Difference(name, where, f"{what} changed"))
+        ca, cb = (set(s.get("children", {}).get(name, [])) for s in (new, old))
+        for node in sorted(ca ^ cb):
+            what = "it now runs a graph of its name, and no body" if node in ca else (
+                "it no longer runs a graph of its name")  # fmt: skip
+            out.append(Difference(name, f"node {node}", what))
+    if new.get("hosts") != old.get("hosts"):
+        out.append(Difference("every graph", "proofs/lean/Hosts.lean", "it changed"))
     for name in sorted(set(new["shapes"]) | set(old["shapes"])):
         if new["shapes"].get(name) != old["shapes"].get(name):
             out.append(Difference("every graph", "the record shapes", f"`{name}` changed"))
@@ -403,7 +440,8 @@ def uncovered(root: Path = ROOT, graphs: Mapping[str, dict] | None = None) -> li
             key = f"{name}.{node}"
             known.add(key)
             source = proved.get(node, {}).get("source", {}).get("graph")
-            has = source is not None and _json(root, source)["name"] == name
+            # A node of a graph's name runs that graph, so no proof of a body speaks of it.
+            has = node not in live and source is not None and _json(root, source)["name"] == name
             speaks = has and any(s.get("sends") for s in marked[node]["supplement"])
             if speaks and key in exempt:
                 problems.append(f"{key} is proved, and still listed as exempt")
@@ -420,12 +458,20 @@ def uncovered(root: Path = ROOT, graphs: Mapping[str, dict] | None = None) -> li
 def stops(root: Path = ROOT, graphs: Mapping[str, dict] | None = None) -> list[str]:
     """Each difference from the accepted record that is not known to be harmless."""
     record = _json(root, RECORD)
-    if not record["acceptances"] or record["acceptances"][-1]["state"] != digest(
-        record["accepted"]
-    ):
+    entries = record["acceptances"]
+    if not entries or entries[-1].get("state") != digest(record["accepted"]):
         return [f"{RECORD} was edited without an entry that says why"]
+    if any(not str(e.get(k) or "").strip() for e in entries for k in ("date", "changes", "reason")):
+        return [f"an entry of {RECORD} lacks its date, its changes or its reason"]
     now = state(root, graphs)
     return [str(d) for d in differences(now, record["accepted"]) if not d.harmless]
+
+
+def unrecorded(root: Path = ROOT, graphs: Mapping[str, dict] | None = None) -> list[str]:
+    """The harmless differences: they pass, and undoing one would pass as well until the next
+    acceptance records it."""
+    old = _json(root, RECORD)["accepted"]
+    return [str(d) for d in differences(state(root, graphs), old) if d.harmless]
 
 
 def accept(reason: str, date: str, root: Path = ROOT) -> list[str]:
@@ -473,6 +519,8 @@ def main(argv: list[str]) -> int:
         print('If each is meant: python -m poc.obligations accept "why"', file=sys.stderr)
     if problems or stopped:
         return 1
+    for d in unrecorded():
+        print(f"harmless, and not recorded: {d}")
     print("obligations: every outward node is proved or exempt, and nothing accepted has weakened")
     return 0
 

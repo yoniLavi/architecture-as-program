@@ -28,6 +28,12 @@ def test_the_graphs_as_they_are_are_refused_by_nothing():
     assert said == {"validator": [], "service": []}
 
 
+def test_the_record_of_before_is_not_made_again(capsys):
+    was = corpus.BEFORE.read_bytes()
+    assert corpus.main(["before"]) == 1
+    assert corpus.BEFORE.read_bytes() == was
+
+
 def test_the_record_of_before_covers_mistakes_that_passed_everything():
     before = json.loads(corpus.BEFORE.read_text())
     assert set(before) <= {c.name for c in corpus.CASES}

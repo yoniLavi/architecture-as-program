@@ -6,7 +6,8 @@ One line for each obligation, held in exactly one of four ways. Where one rests 
 facts, the weakest of them names the whole:
 
 - **proved**: the kernel accepted a proof, for every input that meets its assumptions, of
-  the component that runs on the confined tier;
+  the node's core. The component on the confined tier either is that core in a shell, or is
+  held to it by a differential test, and each line says which;
 - **checked on the graph**: decided from the graph alone. The check is tested, by a fuzz of
   runs against its verdicts, and is not itself proved;
 - **enforced in the run**: a check stops the run if it fails, and nothing says beforehand
@@ -22,7 +23,7 @@ import copy
 import json
 import sys
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -66,10 +67,22 @@ def _lines(node: Mapping[str, Any], clause: str) -> list[str]:
     return [s.strip() for s in node.get(clause) or []]
 
 
-def proved_lines(graph: dict) -> dict[str, set[str]]:
-    """The promises of each node that its accepted proof covers."""
+def _link(node: str) -> str:
+    """What ties the proof to the component that runs."""
+    entry = json.loads((obligations.ROOT / "proofs/receipts.json").read_text())["nodes"][node]
+    if entry.get("component"):
+        return "of the core that the confined component is built from"
+    return "of a core that a differential test holds the confined component to"
+
+
+def proved_lines(graph: dict, runs: Collection[str] = ()) -> dict[str, set[str]]:
+    """The promises of each node that its accepted proof covers. None of a node in `runs`,
+    which runs a graph of its name and no body of its own."""
     out = {}
     for n in graph["nodes"]:
+        if n["name"] in runs:
+            out[n["name"]] = set()
+            continue
         held = receipts.receipt(graph, n["name"])["guaranteed"]
         out[n["name"]] = {h["subject"].strip() for h in held if h["how"] == receipts.PROVED}
     return out
@@ -117,32 +130,40 @@ def rows(
 ) -> list[Row]:
     name = graph["name"]
     children = {n: g for n, g in graphs.items() if n != name}
-    proved = proved if proved is not None else proved_lines(graph)
+    proved = proved if proved is not None else proved_lines(graph, children)
     met, sure = _met(graph, children), met_by_proofs(graph, children, proved)
     out: list[Row] = []
 
     def need(node: str, line: str) -> tuple[str, str]:
         if (node, line) in sure:
-            return CHECKED, f"implied by proved promises before it; {TESTED}"
+            return CHECKED, (
+                f"implied by proved promises before it; {TESTED}; where a body before it runs on "
+                "the host tier, enforced in the run"
+            )
         if (node, line) in met:
             return ENFORCED, "implied by promises before it, not all of them proved, so " + RUN
         return ENFORCED, "nothing before it implies it; " + RUN
 
     for node, grants in obligations.outward(graph, graphs).items():
-        held, why = PROVED, "of the confined component; on the host tier, not held"
+        held = PROVED
         if reason := exempt.get(f"{name}.{node}"):
             held, why = UNHELD, f"exempt from proof: {reason}"
-        elif not receipts.receipt(graph, node)["proof"]:
+        elif node in children or not receipts.receipt(graph, node)["proof"]:
             held, why = UNHELD, "neither proved nor exempt"
+        else:
+            why = f"{_link(node)}; on the host tier, not held"
         out.append(
             Row(name, node, "sends", f"what it sends or writes by {', '.join(grants)}", held, why)
         )
     for n in graph["nodes"]:
-        given = [f"`{s}`, itself {need(n['name'], s)[0]}" for s in _lines(n, "requires")]
+        # A proof speaks of inputs that meet the node's needs, so it is worth what they are.
+        weak = [s for s in _lines(n, "requires") if need(n["name"], s)[0] == ENFORCED]
         for line in _lines(n, "ensures"):
-            if line in proved[n["name"]]:
-                why = "of the confined component; on the host tier, enforced in the run"
-                why += "".join(f"; given {g}" for g in given)
+            if line in proved[n["name"]] and weak:
+                why = f"proved given `{'` and `'.join(weak)}`, which only the run enforces"
+                out.append(Row(name, n["name"], "promise", line, ENFORCED, why))
+            elif line in proved[n["name"]]:
+                why = f"{_link(n['name'])}; on the host tier, enforced in the run"
                 out.append(Row(name, n["name"], "promise", line, PROVED, why))
             else:
                 out.append(Row(name, n["name"], "promise", line, ENFORCED, RUN))
@@ -160,6 +181,11 @@ def rows(
             if (p["node"], line) not in met:
                 how, why = UNHELD, "the contracts before it do not imply it"
             out.append(Row(name, p["node"], "property", says, how, why))
+    for n in graph["nodes"]:
+        for i in n["inputs"]:
+            if i in graph["capabilities"] and i.startswith("HTTPClient<"):
+                out.append(Row(name, n["name"], "outside", "what it fetches is marked",
+                               CHECKED, TESTED))  # fmt: skip
     for value, is_outside in graph["obligations"]["outside"].items():
         if is_outside:
             out.append(Row(name, "(input)", "outside", f"{value} is marked where it enters",
@@ -184,13 +210,13 @@ def by_declaration(graph: dict) -> list[str]:
     return out
 
 
-def proofs(graph: dict) -> list[dict]:
+def proofs(graph: dict, runs: Collection[str] = ()) -> list[dict]:
     """For each proved node: what it states beyond the graph's own lines, what it assumes,
     and what links it to what runs."""
     out = []
     for n in graph["nodes"]:
         r = receipts.receipt(graph, n["name"])
-        if r["proof"]:
+        if r["proof"] and n["name"] not in runs:
             beyond = [
                 h["detail"].rpartition(" [")[0]
                 for h in r["guaranteed"]
@@ -215,7 +241,7 @@ def report(graphs: Mapping[str, dict] | None = None) -> dict:
             "rows": [asdict(r) for r in rs],
             "counts": {h: Counter(r.how for r in rs)[h] for h in HOW},
             "by_declaration": by_declaration(g),
-            "proofs": proofs(g),
+            "proofs": proofs(g, live),
         }
     return out
 
@@ -230,8 +256,10 @@ def render(data: dict) -> str:
         "Generated by `poc/obligations_report.py`. Each obligation is held in one of four ways,",
         "and the weakest fact it rests on decides which:",
         "",
-        "- **proved**: for every input that meets the proof's assumptions, of the component on the",
-        "  confined tier. On the host tier nothing is proved, and only the run's checks hold.",
+        "- **proved**: for every input that meets the proof's assumptions, of the node's core. The",
+        "  component on the confined tier either is built from that core, or is held to it by a",
+        "  differential test on generated inputs. On the host tier nothing is proved, and only",
+        "  the run's checks hold.",
         "- **checked on the graph**: decided from the graph alone, by a check that is tested and",
         "  not itself proved.",
         "- **enforced in the run**: a check stops the run on a failure. Nothing says beforehand",

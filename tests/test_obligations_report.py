@@ -29,6 +29,8 @@ def test_each_way_of_being_held_has_a_case():
     assert one(found, "PublishDigest", "property").how == rep.CHECKED
     assert one(found, "SelectItems", "promise").how == rep.ENFORCED
     assert one(found, "(input)", "outside").how == rep.UNHELD
+    assert one(found, "FetchFeeds", "outside").how == rep.CHECKED
+    assert one(rows(CS), "(input)", "outside").how == rep.CHECKED
 
 
 @pytest.mark.parametrize("name", [CS, FT, TI])
@@ -44,7 +46,8 @@ def test_every_obligation_of_the_graph_has_one_line(name):
     assert count == {
         "sends": len(ob.outward(g, LIVE)),
         "property": len(g["obligations"].get("properties", [])),
-        "outside": len(g["obligations"]["outside"]),
+        "outside": len(g["obligations"]["outside"])
+        + sum(i.startswith("HTTPClient") for n in g["nodes"] for i in n["inputs"]),
     }
 
 
@@ -60,7 +63,7 @@ def test_a_need_is_held_as_weakly_as_the_weakest_promise_it_rests_on():
     assert one(weaker, "TriageItem", "property", need).how == rep.ENFORCED
 
 
-def test_a_proof_counts_only_once_its_own_needs_are_met_by_proofs():
+def test_a_proof_counts_only_once_its_own_needs_are_met_by_proofs(monkeypatch):
     """ComposeDigest is proved for a date of ten characters. StartRun's promise of one is
     kept by the run alone, so what follows from ComposeDigest's date is no better."""
     graphs = copy.deepcopy(LIVE)
@@ -71,18 +74,96 @@ def test_a_proof_counts_only_once_its_own_needs_are_met_by_proofs():
     assert need in proved["ComposeDigest"]
     assert one(rows(FT, graphs, proved=proved), "PublishDigest", "need").how == rep.ENFORCED
     proved["StartRun"] = {need}
+    monkeypatch.setattr(rep, "_link", lambda _: "as if it were proved")
     assert one(rows(FT, graphs, proved=proved), "PublishDigest", "need").how == rep.CHECKED
 
 
-def test_a_proof_given_a_need_says_how_the_need_is_held():
+def test_a_proof_is_worth_no_more_than_the_need_it_assumes(monkeypatch):
     row = one(rows(FT), "ComposeDigest", "promise", "overview")
-    assert row.how == rep.PROVED
-    assert "given `len(in1.date) == 10`, itself enforced in the run" in row.why
+    assert row.how == rep.ENFORCED
+    assert "proved given `len(in1.date) == 10`, which only the run enforces" in row.why
+    monkeypatch.setattr(rep, "_link", lambda _: "as if it were proved")
+    proved = rep.proved_lines(LIVE[FT], LIVE) | {"StartRun": {"len(date) == 10"}}
+    assert one(rows(FT, proved=proved), "ComposeDigest", "promise", "overview").how == rep.PROVED
+
+
+def test_each_proved_line_says_what_ties_the_proof_to_the_component():
+    found = rows(FT)
+    assert "is built from" in one(found, "LimitBatch", "promise", "len(out)").why
+    assert "differential test" in one(found, "PublishDigest", "sends").why
+
+
+def test_an_outward_node_neither_proved_nor_exempt_is_not_held():
+    graphs = copy.deepcopy(LIVE)
+    next(n for n in graphs[FT]["nodes"] if n["name"] == "SelectItems")["inputs"].append(
+        "Notifier<'digest'>"
+    )
+    row = one(rows(FT, graphs), "SelectItems", "sends")
+    assert (row.how, row.why) == (rep.UNHELD, "neither proved nor exempt")
+
+
+def test_a_need_implied_on_one_edge_of_two_is_not_met():
+    """A merge delivers by either edge, so the open one decides."""
+    promise, need = {"ensures": ["len(text) <= 5"]}, {"requires": ["len(text) <= 5"]}
+    g = {
+        "name": "G",
+        "parameters": ["A"],
+        "capabilities": [],
+        "nodes": [
+            {"name": "S", "inputs": ["A"], "output": "x: B | y: B"},
+            {"name": "P", "inputs": ["B"], "output": "C", **promise},
+            {"name": "Q", "inputs": ["B"], "output": "C"},
+            {"name": "M", "inputs": ["C"], "output": "D", "merge": True, **need},
+        ],
+        "data_edges": [
+            {"from": "S.x", "to": "P"},
+            {"from": "S.y", "to": "Q"},
+            {"from": "P", "to": "M"},
+            {"from": "Q", "to": "M"},
+        ],
+    }
+    key = ("M", "len(text) <= 5")
+    assert key not in rep._met(g, {})
+    g["nodes"][2].update(promise)
+    assert key in rep._met(g, {})
+
+
+def test_a_need_kept_only_by_the_run_is_no_fact_for_a_later_one():
+    """N's own need would imply the next one's, and nothing but the run keeps it."""
+    line = "len(text) <= 5"
+    g = {
+        "name": "G",
+        "parameters": ["A"],
+        "capabilities": [],
+        "nodes": [
+            {"name": "S", "inputs": ["A"], "output": "B"},
+            {"name": "N", "inputs": ["B"], "output": "B", "requires": [line],
+             "ensures": ["out.text == in0.text"]},
+            {"name": "T", "inputs": ["B"], "output": "D", "requires": [line]},
+        ],
+        "data_edges": [{"from": "S", "to": "N"}, {"from": "N", "to": "T"}],
+    }  # fmt: skip
+    proved = {"S": set(), "N": {"out.text == in0.text"}, "T": set()}
+    assert ("T", line) in rep._met(g, {})
+    assert rep.met_by_proofs(g, {}, proved) == set()
 
 
 def test_an_exempt_node_gives_the_reason_and_is_not_held():
     row = one(rows(FT, exempt={f"{FT}.PublishDigest": "it renders text"}), "PublishDigest", "sends")
     assert row.how == rep.UNHELD and "it renders text" in row.why
+
+
+def test_a_node_that_runs_a_graph_of_its_name_is_not_called_proved():
+    child = {
+        "name": "NotifyUser",
+        "parameters": [],
+        "capabilities": [],
+        "nodes": [],
+        "data_edges": [],
+    }
+    graphs = {**LIVE, "NotifyUser": child}
+    assert one(rows(CS, graphs), "NotifyUser", "sends").how == rep.UNHELD
+    assert "NotifyUser" not in [p["node"] for p in rep.proofs(LIVE[CS], graphs)]
 
 
 def test_a_guarantee_the_contracts_do_not_imply_is_not_held():
@@ -117,5 +198,5 @@ def test_the_rendered_report_carries_each_statement_and_its_link():
     for g in (CS, FT, TI):
         for p in rep.proofs(LIVE[g]):
             assert f"**{p['node']}** (`{p['theorem']}`)" in text and p["link"]
-    assert "exactly one" in text or "sends one notification" in text
+    assert "exactly one event is emitted" in text and "it sends one notification if" in text
     assert "SupportPlatform" not in text  # it states no obligations, so nothing is claimed

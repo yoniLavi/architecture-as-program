@@ -41,6 +41,7 @@ from itertools import product
 from type_parser import ParseError, is_untrusted, parse_type, sum_roles, sum_variant_type, unparse
 
 IMPLIED, CONTRADICTED, OPEN, UNDECIDED = "implied", "contradicted", "open", "undecided"
+BETWEEN = "a relation between inputs"
 UNSATISFIABLE = "unsatisfiable"
 
 Path = tuple[str, ...]
@@ -476,7 +477,7 @@ def check(
                 findings.append(Finding(name, both, UNSATISFIABLE, why="no value meets both needs"))
             arriving.append([(*w, *own) for w in ways])
         findings += [
-            Finding(name, x.source, UNDECIDED, why="a relation between inputs")
+            Finding(name, x.source, UNDECIDED, why=BETWEEN)
             for x in needs
             if not isinstance(x.says, Atom)
         ]

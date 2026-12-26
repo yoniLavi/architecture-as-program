@@ -8,7 +8,9 @@ strand 5; its early probe is task 1.8).
 - `gate/Audit.lean` — the audit, run in a separate process over the compiled environment.
 - `cores/` — the pure cores of the proved node bodies (Rust, a workspace of its own):
   one per entry of `accepted.json`. `cores/tests/differential.rs` holds each to a verbatim copy
-  of the shipped logic on generated inputs (`cargo test` in `cores/`).
+  of the shipped logic on generated inputs (`cargo test` in `cores/`). Four ship as the core
+  itself in a shell (`handle_llm_error`, `notify_user`, `escalate_to_human`, `limit_batch`):
+  for those the test holds the core to the Python body.
 - `translate.sh` — regenerates `lean/Cores.lean` from `cores/` with Charon and Aeneas.
 - `overlay.json` — the proof overlay (design D20): contract lines and `Calls` budgets per
   proved node, read by statement generation only, never by the runtime.

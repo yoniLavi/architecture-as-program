@@ -155,7 +155,8 @@ def http_downstream_of_a_model(parent: dict) -> dict:
     the HTTP client.
 
     A digest writer that can fetch is the exfiltration channel the graph's shape
-    exists to rule out. The *validator accepts this*: nothing about edges, trust
+    exists to rule out. The *validator accepts this* of the graph as published, which states
+    no obligations (it refuses it of the live one): nothing about edges, trust
     or joins is wrong, and a general analysis has no opinion on where a graph
     fetches. It is rejected by the service's own shape check."""
     g = copy.deepcopy(parent)
@@ -168,10 +169,11 @@ def fetched_content_unlabelled(parent: dict) -> dict:
     """Declare `FetchFeeds`'s output clean: `FeedBatch`, not `Untrusted<FeedBatch>`.
 
     The edge into `ParseFeeds` still type-checks, because a trusted value may
-    stand where an untrusted one is wanted. So the *validator accepts this too*,
-    and that is the limit worth seeing: trust enters where a node declares it, and
-    nothing infers that what an HTTP handle returned came from outside. It is
-    rejected by the service's own shape check, which is a check written for this
+    stand where an untrusted one is wanted. So, of the graph as published, the
+    *validator accepts this too*, and that is the limit worth seeing: trust enters
+    where a node declares it, and, unless a graph states obligations, nothing
+    infers that what an HTTP handle returned came from outside. It is rejected by
+    the service's own shape check, which is a check written for this
     graph."""
     g = copy.deepcopy(parent)
     _node(g, "FetchFeeds")["output"] = "FeedBatch"

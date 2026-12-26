@@ -1,7 +1,7 @@
 # Measure the review of a change
 
-**Status: on hold since 26 December 2026, not approved.** The author chose to close the missing proof requirements first
-(`close-missing-obligations`). This is revised to stand on that change and then comes back.
+**Status: revised 27 December 2026 to stand on `close-missing-obligations`, not approved.** It was on hold while that change
+was built. What the revision changes is in the design, "Revised after the obligations", with three questions for the author.
 
 **As proposed 26 December 2026.** The author asked for this proposal after Paper 1
 was reread against everything built since. Its claims about existing code were checked against the code the same
@@ -16,6 +16,7 @@ programme has measured the parts around that sentence and never the sentence. St
 
 | What the claim needs | What is known |
 |---|---|
+| What a graph states of itself is held to | Since `close-missing-obligations`: seven outward nodes proved, and any change that is not known harmless stops the build. A stop is not a judgement: right and wrong changes both stop |
 | A node cannot exceed its grant | Held for confined nodes by the derived gate (Papers 2 and 3) |
 | Reviewing a graph finds excess authority | Paper 4: on whole new graphs, the reviewer caught 17 of the 76 trials with a widened grant |
 | Agents write bodies to a specification | Entry 02: 46 of 48 trials passed the proof gate, on small nodes |
@@ -33,13 +34,15 @@ controlled comparison of the two (design, "Prior work").
 
 ## What changes
 
+- **First, with no model asked: what the stated obligations refuse.** The same planted mistakes go through the build's checks, and
+  each is refused outright, stopped until someone accepts it, or passed in silence. Only the last two are left to a reviewer.
 - **Change requests on two existing graphs**, customer support and feed triage. For each, an
   architect model edits the graph and writes its decisions and contracts. Only then does a
   developer model write the bodies.
 - **Each change exists clean and with one planted mistake**, of three kinds: authority, flow and code. Only mistakes with an
   impact outside the system count, and that is found by running it, not by reading its code. Wider authority always counts.
   A mistake that a machine check stops is not put to a reviewer.
-- **Three views of the same change**: the graph's change; that and what the system was observed to do; and the code's change with
+- **Three views of the same change**: the graph's change, led by the differences that the build asks someone to accept; that and what the system was observed to do; and the code's change with
   the same observations. Each has the same request and decisions.
 - **Reviewer models report findings and a verdict.** A catch is decided by where the mistake is, by rule,
   and false alarms on clean changes are counted beside it.

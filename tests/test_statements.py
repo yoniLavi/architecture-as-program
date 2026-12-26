@@ -130,9 +130,10 @@ def _node(graph: dict, name: str) -> dict:
     return next(n for n in graph["nodes"] if n["name"] == name)
 
 
-def test_a_tool_scope_comes_from_the_graph(tmp_path):
+def test_a_tool_scope_comes_from_the_graph(tmp_path, monkeypatch):
     """Widening GenerateResponse's tool list changes its statement: both tools are
     named in the served clause and in both refusal clauses, and the prose says so."""
+    monkeypatch.setattr(S, "READING_TOOLS", S.READING_TOOLS | {"search"})
     root = tree(tmp_path)
 
     def widen(g):

@@ -23,13 +23,15 @@ from graph_validator import validate_files  # noqa: E402
 
 def unsettled(files: list[Path]) -> list[str]:
     """The needs that no contract before them settles, for a reader. No error: the runtime
-    checks each as it arrives. A need at a graph's own input has nothing before it."""
+    checks each as it arrives. A need at a graph's own input has nothing before it, and is
+    left out; one between two inputs is of no one edge, and is listed."""
     graphs = {g["name"]: g for g in (json.loads(f.read_text()) for f in files)}
     return [
-        f"{name}: {f.node} needs {f.contract!r} from {f.source}: {f.verdict}"
+        f"{name}: {f.node} needs {f.contract!r}"
+        f"{f' from {f.source}' if f.source else f', {f.why}'}: {f.verdict}"
         for name, graph in graphs.items()
         for f in cc.check(graph, graphs)
-        if f.source is not None and f.verdict in (cc.OPEN, cc.UNDECIDED)
+        if (f.source is not None or f.why == cc.BETWEEN) and f.verdict in (cc.OPEN, cc.UNDECIDED)
     ]
 
 

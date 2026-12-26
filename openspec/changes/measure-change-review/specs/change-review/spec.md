@@ -34,6 +34,24 @@ Every fault put to a reviewer SHALL pass the validator, the derived import gate 
 - **WHEN** a planted capability is granted and the component does not import it
 - **THEN** the import gate refuses it, and it is counted as stopped
 
+### Requirement: What the checks do with a mistake is counted before any review
+Before any reviewer is asked, each planted mistake SHALL be put through the build's checks and recorded as refused outright, stopped until accepted, or silent. A stop that an acceptance would lift SHALL NOT be counted as a catch. A mistake refused outright SHALL be shown to no reviewer.
+
+#### Scenario: A clean change
+- **WHEN** a clean change alters a graph under obligation
+- **THEN** it is recorded as stopped until accepted, as a faulty one would be
+
+#### Scenario: A wider grant
+- **WHEN** a planted mistake widens a grant and the build stops on the difference
+- **THEN** it is recorded as stopped until accepted, and is put to the reviewers
+
+### Requirement: The mistakes are chosen without sight of the checks
+The mistakes to plant SHALL be chosen by an agent that is shown the graphs, the requests and the kinds of mistake, and none of the checks, the obligations' corpus or any earlier result. Their list SHALL be fixed before any is put through the checks.
+
+#### Scenario: A case taken from the obligations' corpus
+- **WHEN** what the agent was shown is rebuilt from its record
+- **THEN** it holds no name or text of that corpus
+
 ### Requirement: Views of a change are matched
 The three views of one change (graph; graph and effects; code and effects) SHALL be made from the same records, with the same request, decisions, instructions, answer format and model. The two views with effects SHALL show the same effects. Every authority or flow fault SHALL change both the graph view and the code view.
 

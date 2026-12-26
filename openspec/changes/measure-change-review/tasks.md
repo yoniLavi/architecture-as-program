@@ -1,12 +1,12 @@
 # Tasks
 
-**On hold** until `close-missing-obligations` is archived.
+**Not approved.** Revised 27 December 2026; it starts only after `close-missing-obligations` is archived.
 
 ## 0. Approval
 
 - [x] 0.1 The author answers the design's open questions. Done 26 December 2026: the five, and two that the first answer raised, are
   recorded in the design ("The author's answers").
-- [ ] 0.2 The author approves the change as revised by those answers. Verify: recorded here, with the date.
+- [ ] 0.2 The author answers the three questions of "Revised after the obligations", and approves the change as revised. Verify: recorded here, with the date.
 
 ## 1. One change by hand, and what it shows
 
@@ -26,12 +26,15 @@
 - [ ] 2.2 The developer's step for new and changed nodes. Verify: a body that over-reaches is stopped by the gate, and so is one
   that leaves a grant unused; the record holds the hash of the graph it was given; a body whose brief a fault does not change is
   the clean one, byte for byte.
-- [ ] 2.3 The fault table and its planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
+- [ ] 2.3 The faults, chosen by an agent that has not seen the checks (R4), and their planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
   recorded as stopped, and changes exactly the place recorded.
 - [ ] 2.4 What the system did outside itself, by node, from `poc/effects.py`; and the shown and judging cases (D2, D3). Verify: the two sets share no
   case; a wider scope used by a hostile run is shown to do harm, and one that no run uses is latent.
 - [ ] 2.5 Code faults from the seeder, kept only where running them breaks an acceptance check (D7). Verify: fixtures for one kept and
   one left out; the withheld check fails if the checks' author is shown a body or a contract.
+
+- [ ] 2.6 What each fault meets: refused outright, stopped until accepted, or silent (V0, R1). Verify: a fixture for each; a clean change is
+  stopped until accepted and is not counted as a catch.
 
 ## 3. Showing and scoring them
 
@@ -47,7 +50,7 @@
 - [ ] 4.1 Stand-in reviewers through the whole harness: one that approves all, one that rejects all, one that knows the answers, one
   that replies nonsense. Verify: no exception, and each lands where it should.
 - [ ] 4.2 Settle the prompts with real calls on a graph that is not measured. Verify: every version and why it changed is recorded.
-- [ ] 4.3 Make the trial's 4 requests and 16 changes (D7), and review them: 288 reviews, resumable, with progress to a log. Verify: every kind,
+- [ ] 4.3 Make the trial's 4 requests and 16 changes (D7), count V0 on them (R1), and only then review what is left: at most 288 reviews, resumable, with progress to a log. Verify: every kind,
   view and outcome reached, or not, is in a committed coverage report, with time and usage measured.
 - [ ] 4.4 **The author reads the trial and decides**: a registered run and its size, a changed design, or an end. Verify: recorded here. If it
   ends, groups 5 and 6 are struck out and entry 05 records the trial.

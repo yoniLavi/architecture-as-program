@@ -75,14 +75,15 @@ DEFAULT_SUBSCRIPTIONS: tuple[str, ...] = (
 )
 
 # The nodes with a component port, by graph: what `--tier confined` runs as WASM.
-# The pure nodes (`ParseFeeds`, `LimitBatch`, `SelectItems`, `SkipItem`) hold no
-# capability and stay on the host tier.
+# The pure nodes hold no capability. `LimitBatch` has a component because it is proved, and
+# the others (`ParseFeeds`, `SelectItems`, `SkipItem`) stay on the host tier.
 CONFINED_NODES: dict[str, tuple[str, ...]] = {
     "FeedTriage": (
         "StartRun",
         "LoadSubscriptions",
         "FetchFeeds",
         "DropSeen",
+        "LimitBatch",
         "ComposeDigest",
         "PublishDigest",
         "RecordSeen",

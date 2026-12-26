@@ -31,7 +31,7 @@ an unmarked value from outside. `CustomerSupport`, `FeedTriage` and `TriageItem`
 What the validator cannot know, whether a node is proved, exempt or changed since it was last accepted, is a separate check in `make build`. That check is also what stops the block from being deleted: its record names the graphs
 that had one (D7).
 
-`SupportPlatform` is not in the list. Two of its nodes are graphs that do not exist, so they cannot be proved. The report says it is outside.
+`SupportPlatform` is not in the list. Two of its nodes are graphs that do not exist, so they cannot be proved. It states no obligations, and the report says nothing of it.
 
 ### D2. Comparing contracts (P2)
 

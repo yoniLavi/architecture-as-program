@@ -258,10 +258,17 @@ _TOOLS = re.compile(r"^\[(.*)\]$")
 _MODE = re.compile(r"^'([^']+)'\s*,\s*(read|read-write)$")
 
 
+# The tools a model may be granted that only read. Any other is taken to act outside.
+READING_TOOLS = frozenset({"lookup"})
+
+
 def acts_outside(grant: str) -> bool:
     """Whether a grant lets a node do something outside the graph: an operation that
-    writes, or a fetch, whose URL carries data out."""
+    writes, a fetch, whose URL carries data out, or a model's tool not known only to read."""
     kind, scope = _kind(grant)
+    if kind == "LLMClient" and scope not in (None, "inference"):
+        tools = {s.strip().strip("'") for s in scope.strip("[]").split(",")}
+        return not tools <= READING_TOOLS
     writes = write_operations(grant) if scope is not None else kind in WRITE_OPERATIONS
     return bool(writes) or kind == "HTTPClient"
 

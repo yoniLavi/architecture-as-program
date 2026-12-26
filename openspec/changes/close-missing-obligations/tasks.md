@@ -71,15 +71,49 @@
 - [x] 5.2 The accepted record and the comparison, one test for each line of D7's table and for each kind of stop. Verify: a proof of a loosened statement still stops the build.
   *Done 27 December 2026.* The first draft had the grant comparison the wrong way round, so a wider allowlist passed as narrower; the planted mistakes caught it. The record also holds each Lean definition a statement uses, so a definition cannot be loosened behind an unchanged statement. Harmless differences are not recorded until the next acceptance.
 - [x] 5.3 The report, from the receipts, each obligation held in one way. Verify: for each way a test shows a case; the weakest fact names the whole; no line calls a graph check a proof.
-  *Done 27 December 2026* (`dist/obligations.md`): 52 obligations: 29 proved, 8 checked on the graph, 14 enforced in the run, 1 not held (that `Tick` is not from outside). Each proof's own statement, assumptions and link are printed.
+  *Done 27 December 2026* (`dist/obligations.md`): 53 obligations: 24 proved, 9 checked on the graph, 19 enforced in the run, 1 not held (corrected in 6.2; first given as 29, 8, 14 and 1 of 52) (that `Tick` is not from outside). Each proof's own statement, assumptions and link are printed.
 - [x] 5.4 The corpus of D10. Verify: each case is refused by its pinned check and that check's own message, and those that must pass and those that nothing refuses are pinned as accepted.
   *Done 27 December 2026:* 32 cases, each pinned to its check and that check's words. Three harmless ones are on proved nodes, for want of an unproved one that has the thing to loosen; there the proof goes stale, which is said in the case. A model that judges badly is a test of its own, since it is no edit.
 
 ## 6. Close
 
 - [ ] 6.1 The Purpose of `contract-composition` and the docstring of `poc/contracts.py` no longer say that implication is unchecked. AGENTS.md, `docs/ROADMAP.md` and `proofs/README.md` say what is now required and what is not. `measure-change-review` is revised to stand on this, and goes back to the author.
-- [ ] 6.2 Two read-only subagents, conformance and adversarial. The second is asked by name to get a bad change past the build. Verify: findings and what was done are recorded here; a change of claim goes to the author.
+- [x] 6.2 Two read-only subagents, conformance and adversarial. The second is asked by name to get a bad change past the build. Verify: findings and what was done are recorded here; a change of claim goes to the author.
 - [ ] 6.3 `make build`, `make proofs` and `make spec-check` pass, the author gives the go, and the change is archived with the new spec's Purpose in the same commit.
+
+## Review before the archive
+
+27 December 2026, two read-only agents, each in its own copy. The second got one bad change past every obligation check, and another past those and every test file it ran. All of it is mended but where noted.
+
+**A bad change got through**
+
+- A new graph file named `NotifyUser` took the place of the proved node, since the runtime looks for a graph before a body. It sent two messages, and the report still said "proved". The record now holds which nodes run a graph, and no proof of a body covers such a node.
+- One category's text was changed in the bytes of `node_publish_digest.wasm`, and nothing noticed. The record now holds the hash of each proved node's component. That shows a change, not that the component is right.
+- An acceptance written by hand, with no reason, date or list of changes, passed. Each entry now needs all three.
+- An instance added to `Hosts.lean` could change what a definition means without a stop here (`poc.proved check` did go stale). The record now holds the whole file, comments left out. 5.2 had said too much.
+- A new order of inputs was hidden by a harmless grant edit beside it. The order is now always compared.
+- A model's tool that writes did not count as acting outside. Any tool not known only to read now does.
+
+**A claim said too much**
+
+- **Five promises of `ComposeDigest` were reported as proved. They are enforced in the run**, since the proof assumes a date that only the run checks. The spec's rule was right and the report was not. The count is corrected in 5.3.
+- "Proved of the component that runs" is true of the four shells only. Each line now says what ties the proof to the component.
+- The service ran `LimitBatch` in Python on both tiers, so its proof spoke of nothing that ran. The confined tier now runs its component. Lines that rest on earlier proofs say what holds on the host tier.
+
+**Missing**
+
+- A need between two inputs was not listed as undecided. It is.
+- That `FetchFeeds` marks what it fetches had no line in the report. It has.
+- Tests were added where breaking the code broke none: the report's four rules, a join and a nested graph that fail `after`, an implied need still checked in the run, a pinned residual case that now runs the graph. `before.json` can no longer be written over.
+- D1 said that the report names `SupportPlatform` as outside. It says nothing of it, as the spec asks, and D1 is corrected.
+
+**Left as it is, and said**
+
+- `PublishDigest`'s component is also the hand-written control of Paper 3's generation runs. Mending it (4.6) changed its bytes, so a new run of the differential step would compare old generated bodies with new output. The committed results do not move.
+- Obligations go by a graph's name. A copy under another name states none. A test now holds the graphs that the service loads to the accepted ones; nothing stops a new driver from loading another.
+- Three of D10's cases are in `tests/test_obligations.py` and not in the corpus.
+
+The contract comparison was attacked with 30,000 random graphs and 400,000 random sets of contracts, and no wrong verdict was found.
 
 ## Review before approval
 

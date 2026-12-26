@@ -1,5 +1,46 @@
 # Design
 
+## Revised after the obligations
+
+27 December 2026. `close-missing-obligations` closed P1 to P5 and P7 of the table below, for these two graphs. P6 stays open: nothing says that a
+grant in use is justified. Where this section and a later one differ, this one holds.
+
+**What a planted mistake meets now.** From that change's own corpus, whose cases are ours and may not be used here:
+
+| Outcome | Examples | Of 24 meant to be refused |
+|---|---|---|
+| **Refused outright**, by the validator or for want of a proof | The limiting step dropped; an unmarked source; moderation bypassed; an edited promise of a proved node | 17 |
+| **Stopped until accepted** | A wider allowlist or tool list; a second discharger; a promise loosened or removed; a purpose rewritten | 7 |
+| **Silent** | A fault in the body of a node with no proof; a model that judges badly | not among the 24 |
+
+**A stop is not a catch.** Every clean change is stopped as well, since each alters a graph. Someone has to read the difference and accept it, and
+that reading is what is measured.
+
+**R1. Two results, in this order.**
+- *V0, with no model asked:* of the mistakes that count (D2), the share refused outright, stopped until accepted, and silent, by kind. It can come out
+  anywhere from none refused to all.
+- *V1 to V5 as below*, over what is not refused outright. If little is left, that is the finding, and the comparison is not run.
+
+**R2. The graph view leads with what the build asks to have accepted**: the list of differences, each new or changed statement in its generated
+prose, and each grant. The whole graph follows. The code view gets the same list, for the reason that both get the decisions (D3).
+
+**R3. A new node that acts outside needs a proof or an exemption**, or the build refuses the change. Entry 02's models passed the proof gate in 46 of
+48 trials on small nodes, with their statements given. Here the statement comes from the architect's contracts and decisions. An exemption is shown to the reviewers as one.
+
+**R4. The mistakes are chosen by an agent that has not seen the checks.** The table of D2 was tried on the validator as it was, and the obligations were
+built against the same examples. Planting those again would measure our memory. The agent sees the two graphs, the requests and the three kinds. Code still does the planting, and
+the list is fixed before V0 is counted.
+
+**What has become easier since the table below was written.** Record shapes are in `graphs/records/`. All three graphs state contracts. Four Python bodies have a Rust one, so 18 of 22 nodes do. The JSON boundary, the edit step and
+cases for new nodes are still to be built.
+
+**Questions for the author**
+1. *A new node that acts outside:* does the developer model prove it (proposed: it is the programme's own claim, at more model calls and more building), or is it
+   exempt and shown so?
+2. *Is the comparison with the code still wanted* (proposed: yes, over what is left, since it is Paper 1's sentence), or V0 and the graph side alone, which is cheaper and
+   says nothing of what reading the code adds?
+3. *Who chooses the mistakes:* a blind agent (proposed), or our table?
+
 ## Context
 
 Some of the parts exist, and fewer than the first draft said.

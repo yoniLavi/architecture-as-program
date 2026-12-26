@@ -97,7 +97,8 @@ FEEDS = {
 def test_every_port_has_a_component_and_every_component_a_port():
     assert set(FEED_COMPONENTS) == set(FEED_SANDBOX_REGISTRY)
     confined = {n for nodes in serve.CONFINED_NODES.values() for n in nodes}
-    assert confined == set(FEED_SANDBOX_REGISTRY)
+    # LimitBatch holds no capability: it has a component because it is proved.
+    assert confined == set(FEED_SANDBOX_REGISTRY) | {"LimitBatch"}
 
 
 @pytest.mark.parametrize("node", sorted(FEED_COMPONENTS) if available() else [])
@@ -366,7 +367,6 @@ def test_a_confined_tick_runs_every_capability_holding_node_as_a_component():
     )
     assert {n for n, t in result.tiers.items() if t == "host"} == {
         "ParseFeeds",
-        "LimitBatch",
         "SelectItems",
     }
     for run in result.elements["TriageItem"]:
