@@ -483,6 +483,115 @@
           "prose": "its failures are the fetches that failed, each error under its URL, in order"
         }
       ]
+    },
+    "HandleLLMError": {
+      "def": "handle_llm_error_spec",
+      "binders": "{H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32)",
+      "hosts": {
+        "ResponseChannel": {
+          "inst": "inst",
+          "scope": {
+            "form": "instance"
+          }
+        }
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
+          "prose": "the channel's calls return"
+        },
+        {
+          "lean": "message.val.length + 25 ≤ Std.Usize.max",
+          "prose": "the message's length fits in a machine word (running out of memory is not modelled)"
+        }
+      ],
+      "run": "handle_llm_error (Statements.replying inst) (host, []) message",
+      "paths": {},
+      "supplement": [
+        {
+          "lean": "(∃ text, text.val = Statements.apology ++ message.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))",
+          "prose": "it sends exactly one message, `Sorry — we hit an error: ` and then the error's own text, whole and unaltered, and returns the channel's own answer to it",
+          "sends": true
+        }
+      ]
+    },
+    "NotifyUser": {
+      "def": "notify_user_spec",
+      "binders": "{H : Type} (inst : Channel H) (host : H) (reason : alloc.vec.Vec Std.U32)",
+      "hosts": {
+        "ResponseChannel": {
+          "inst": "inst",
+          "scope": {
+            "form": "instance"
+          }
+        }
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
+          "prose": "the channel's calls return"
+        },
+        {
+          "lean": "reason.val.length + 37 ≤ Std.Usize.max",
+          "prose": "the message's length fits in a machine word (running out of memory is not modelled)"
+        }
+      ],
+      "run": "notify_user (Statements.replying inst) (host, []) reason",
+      "paths": {},
+      "supplement": [
+        {
+          "lean": "(∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))",
+          "prose": "it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it",
+          "sends": true
+        }
+      ]
+    },
+    "EscalateToHuman": {
+      "def": "escalate_to_human_spec",
+      "binders": "{H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32)",
+      "hosts": {
+        "EventEmitter": {
+          "inst": "inst",
+          "scope": {
+            "form": "instance"
+          }
+        }
+      },
+      "assumptions": [
+        {
+          "lean": "(∀ h e, ∃ res, inst.emit h e = ok res)",
+          "prose": "the queue's calls return"
+        },
+        {
+          "lean": "reason.val.length + 11 ≤ Std.Usize.max",
+          "prose": "the event's length fits in a machine word (running out of memory is not modelled)"
+        }
+      ],
+      "run": "escalate_to_human (Statements.queueing inst) (host, []) question reason",
+      "paths": {},
+      "supplement": [
+        {
+          "lean": "out.1.val.map (·.val) = Statements.ticket question.val",
+          "prose": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket)"
+        },
+        {
+          "lean": "out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val]",
+          "prose": "exactly one event is emitted: that ticket, a colon and a space, and the reason it was given",
+          "sends": true
+        }
+      ]
+    },
+    "LimitBatch": {
+      "def": "limit_batch_spec",
+      "binders": "(items : alloc.vec.Vec FeedItem)",
+      "hosts": {},
+      "assumptions": [],
+      "run": "limit_batch items",
+      "paths": {
+        "out": "out.val",
+        "in0": "items.val"
+      },
+      "supplement": []
     }
   }
 }

@@ -305,6 +305,11 @@ def receipt(graph: dict, node_name: str, provenance_held: list[Held] = ()) -> di
         if extra.get("shell_test"):
             link += f", and `{extra['shell_test']}` (shells.rs) for the shell's parsing"
         out["trusted"] = [t.format(link=link, **extra) for t in TRUSTED_BASE]
+        if extra.get("component"):  # no second body: the component links the core
+            out["trusted"][1] = (
+                f"the build of {extra['component']}, which links the proved core itself: "
+                "`make proofs` rebuilt it from this source and got the same bytes"
+            )
         out["holes"] = _holes(st["clauses"], "library" in accepted["source"])
         out["tested"] = {
             "gate": f"accepted (proofs/accepted.json), {theorem} checked in the kernel",

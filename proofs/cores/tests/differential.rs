@@ -635,3 +635,92 @@ fn fetch_feeds_agrees() {
         assert_eq!((documents, failures), shipped);
     }
 }
+
+// ── The nodes whose component is the core itself (proofs/shells/). What each is held to
+// here is the host tier's Python body (poc/nodes.py, poc/feed_nodes.py), written in Rust.
+
+#[test]
+fn messages_agree() {
+    let mut r = Rng(0x5eed_1004);
+    for _ in 0..5_000 {
+        let (text, delivered) = (r.text(30), r.below(2) == 0);
+        let mut channel = Replies(Vec::new(), delivered);
+        let c = handle_llm_error(&mut channel, &units(&text));
+        assert_eq!(channel.0, [units(&format!("Sorry — we hit an error: {text}"))]);
+        assert_eq!((string(&c.session).as_str(), c.delivered), ("s-1", delivered));
+        let mut channel = Replies(Vec::new(), delivered);
+        let c = notify_user(&mut channel, &units(&text));
+        assert_eq!(channel.0, [units(&format!("Your message could not be processed: {text}"))]);
+        assert_eq!((string(&c.session).as_str(), c.delivered), ("s-1", delivered));
+    }
+}
+
+struct Events(Vec<Vec<u32>>);
+impl Queue for Events {
+    fn emit(&mut self, event: &Vec<u32>) -> bool {
+        self.0.push(event.clone());
+        self.0.len() % 2 == 0
+    }
+}
+
+fn python_ticket(question: &str) -> String {
+    let n = question.chars().fold(0u64, |n, c| (n * 257 + c as u64) % 99991);
+    format!("ESC-{n:05}")
+}
+
+#[test]
+fn escalate_to_human_agrees() {
+    let mut r = Rng(0x5eed_1005);
+    for i in 0..5_000 {
+        // Long questions too: the digest must not overflow.
+        let (question, reason) = (r.text(if i % 100 == 0 { 3_000 } else { 30 }), r.text(30));
+        let mut queue = Events(Vec::new());
+        let ticket = string(&escalate_to_human(&mut queue, &units(&question), &units(&reason)));
+        assert_eq!(ticket, python_ticket(&question));
+        assert_eq!(queue.0, [units(&format!("{ticket}: {reason}"))]);
+    }
+}
+
+/// The host's `limit_batch`: a queue for each feed, in the order feeds first appear, and
+/// one item from each in turn.
+fn python_limit_batch(items: &[(String, String)]) -> Vec<(String, String)> {
+    let mut queues: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    for item in items {
+        match queues.iter_mut().find(|q| q.0 == item.1) {
+            Some(q) => q.1.push(item.clone()),
+            None => queues.push((item.1.clone(), vec![item.clone()])),
+        }
+    }
+    let mut taken = Vec::new();
+    while taken.len() < 20 && queues.iter().any(|q| !q.1.is_empty()) {
+        for q in queues.iter_mut() {
+            if !q.1.is_empty() && taken.len() < 20 {
+                taken.push(q.1.remove(0));
+            }
+        }
+    }
+    taken
+}
+
+#[test]
+fn limit_batch_agrees() {
+    let mut r = Rng(0x5eed_1006);
+    for _ in 0..5_000 {
+        let feeds = 1 + r.below(6);
+        let items: Vec<(String, String)> = (0..r.below(60))
+            .map(|i| (format!("t{i}"), format!("f{}", r.below(feeds))))
+            .collect();
+        let core: Vec<FeedItem> = items
+            .iter()
+            .map(|(title, feed)| FeedItem {
+                id: units("x"), feed: units(feed), title: units(title), link: units("l"),
+                published: units("p"), text: units("é"),
+            })
+            .collect();
+        let taken: Vec<(String, String)> = limit_batch(&core)
+            .iter()
+            .map(|i| (string(&i.title), string(&i.feed)))
+            .collect();
+        assert_eq!(taken, python_limit_batch(&items));
+    }
+}

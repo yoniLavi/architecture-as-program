@@ -262,4 +262,53 @@ def fetch_feeds_spec : Prop :=
       out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2 ∧
       out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2 ⦄
 
+/-- **HandleLLMError.**
+- Assumed (stated at the gate): the channel's calls return.
+- Assumed (stated at the gate): the message's length fits in a machine word (running out of memory is not modelled).
+- Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.
+- Ensures (added at the gate): it sends exactly one message, `Sorry — we hit an error: ` and then the error's own text, whole and unaltered, and returns the channel's own answer to it. -/
+def handle_llm_error_spec : Prop :=
+  ∀ {H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32),
+    (∀ h t, ∃ res, inst.send h t = ok res) →
+    message.val.length + 25 ≤ Std.Usize.max →
+    handle_llm_error (Statements.replying inst) (host, []) message ⦃ out =>
+      (∃ text, text.val = Statements.apology ++ message.val ∧ out.2.2 = [text.val] ∧
+        inst.send host text = ok (out.1, out.2.1)) ⦄
+
+/-- **NotifyUser.**
+- Assumed (stated at the gate): the channel's calls return.
+- Assumed (stated at the gate): the message's length fits in a machine word (running out of memory is not modelled).
+- Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.
+- Ensures (added at the gate): it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it. -/
+def notify_user_spec : Prop :=
+  ∀ {H : Type} (inst : Channel H) (host : H) (reason : alloc.vec.Vec Std.U32),
+    (∀ h t, ∃ res, inst.send h t = ok res) →
+    reason.val.length + 37 ≤ Std.Usize.max →
+    notify_user (Statements.replying inst) (host, []) reason ⦃ out =>
+      (∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧
+        inst.send host text = ok (out.1, out.2.1)) ⦄
+
+/-- **EscalateToHuman.**
+- Assumed (stated at the gate): the queue's calls return.
+- Assumed (stated at the gate): the event's length fits in a machine word (running out of memory is not modelled).
+- Allows (from the graph): for every EventEmitter host, whatever it answers; which instance it is (`'support-queue'`) is the shell's to route, and is not stated.
+- Ensures (added at the gate): the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket).
+- Ensures (added at the gate): exactly one event is emitted: that ticket, a colon and a space, and the reason it was given. -/
+def escalate_to_human_spec : Prop :=
+  ∀ {H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32),
+    (∀ h e, ∃ res, inst.emit h e = ok res) →
+    reason.val.length + 11 ≤ Std.Usize.max →
+    escalate_to_human (Statements.queueing inst) (host, []) question reason ⦃ out =>
+      out.1.val.map (·.val) = Statements.ticket question.val ∧
+      out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val] ⦄
+
+/-- **LimitBatch.**
+- Ensures (from the graph): its output is at most 20 items long.
+- Ensures (from the graph): each item of its output is one of input 0's (it does not say which, in what order, or how often). -/
+def limit_batch_spec : Prop :=
+  ∀ (items : alloc.vec.Vec FeedItem),
+    limit_batch items ⦃ out =>
+      out.val.length ≤ 20 ∧
+      (∀ x ∈ out.val, x ∈ items.val) ⦄
+
 end Statements

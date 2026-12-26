@@ -686,3 +686,153 @@ pub fn fetch_feeds<H: Fetcher>(host: &mut H, urls: &Vec<Vec<u32>>) -> Batch {
     }
     Batch { documents, failures }
 }
+
+// ── HandleLLMError: node_handle_llm_error ───────────────────────────
+//
+// Shipped: this core, in its shell (`proofs/shells/handle_llm_error`). One message to
+// the customer: "Sorry — we hit an error: " and the error's own text.
+
+pub fn handle_llm_error<H: Channel>(host: &mut H, message: &Vec<u32>) -> Confirmation {
+    let mut text: Vec<u32> = Vec::new();
+    push_word(&mut text, &[0x53, 0x6f, 0x72, 0x72, 0x79, 0x20, 0x2014, 0x20, 0x77, 0x65, 0x20, 0x68, 0x69, 0x74, 0x20, 0x61, 0x6e, 0x20, 0x65, 0x72, 0x72, 0x6f, 0x72, 0x3a, 0x20]);
+    push_all(&mut text, message);
+    host.send(&text)
+}
+
+// ── NotifyUser: node_notify_user ────────────────────────────────────
+//
+// Shipped: this core, in its shell (`proofs/shells/notify_user`). One message to the
+// customer: "Your message could not be processed: " and the violation's reason.
+
+pub fn notify_user<H: Channel>(host: &mut H, reason: &Vec<u32>) -> Confirmation {
+    let mut text: Vec<u32> = Vec::new();
+    push_word(&mut text, &[0x59, 0x6f, 0x75, 0x72, 0x20, 0x6d, 0x65, 0x73, 0x73, 0x61, 0x67, 0x65, 0x20, 0x63, 0x6f, 0x75, 0x6c, 0x64, 0x20, 0x6e, 0x6f, 0x74, 0x20, 0x62, 0x65, 0x20, 0x70, 0x72, 0x6f, 0x63, 0x65, 0x73, 0x73, 0x65, 0x64, 0x3a, 0x20]);
+    push_all(&mut text, reason);
+    host.send(&text)
+}
+
+// ── EscalateToHuman: node_escalate_to_human ─────────────────────────
+//
+// Shipped: this core, in its shell (`proofs/shells/escalate_to_human`). One event,
+// "<ticket>: <reason>", and the ticket returned. The ticket's number is a digest of the
+// question, so the same question has the same ticket in any process; two questions may
+// share one.
+
+pub trait Queue {
+    /// `event-emitter.emit`: its answer is not read.
+    fn emit(&mut self, event: &Vec<u32>) -> bool;
+}
+
+/// Below 99991, the largest prime of five digits.
+pub fn ticket_number(question: &Vec<u32>) -> u32 {
+    let mut n: u32 = 0;
+    let mut i = 0;
+    while i < question.len() {
+        n = (n * 257 + question[i] % 99991) % 99991;
+        i += 1;
+    }
+    n
+}
+
+/// `ESC-` and the number's five digits.
+pub fn ticket(question: &Vec<u32>) -> Vec<u32> {
+    let n = ticket_number(question);
+    let mut out: Vec<u32> = Vec::new();
+    push_word(&mut out, &[0x45, 0x53, 0x43, 0x2d]);
+    out.push(0x30 + n / 10000 % 10);
+    out.push(0x30 + n / 1000 % 10);
+    out.push(0x30 + n / 100 % 10);
+    out.push(0x30 + n / 10 % 10);
+    out.push(0x30 + n % 10);
+    out
+}
+
+pub fn escalate_to_human<H: Queue>(
+    host: &mut H,
+    question: &Vec<u32>,
+    reason: &Vec<u32>,
+) -> Vec<u32> {
+    let id = ticket(question);
+    let mut event: Vec<u32> = Vec::new();
+    push_all(&mut event, &id);
+    push_word(&mut event, &[0x3a, 0x20]);
+    push_all(&mut event, reason);
+    host.emit(&event);
+    id
+}
+
+// ── LimitBatch: node_limit_batch ────────────────────────────────────
+//
+// Shipped: this core, in its shell (`proofs/shells/limit_batch`). At most `MAX_PER_RUN`
+// items, one from each feed in turn, feeds in the order they first appear.
+
+pub const MAX_PER_RUN: usize = 20;
+
+/// How many items before `at` are of its feed.
+pub fn earlier_of_feed(items: &Vec<FeedItem>, at: usize) -> usize {
+    let mut n = 0;
+    let mut i = 0;
+    while i < at {
+        if same(&items[i].feed, &items[at].feed) {
+            n += 1;
+        }
+        i += 1;
+    }
+    n
+}
+
+pub fn ranks(items: &Vec<FeedItem>) -> Vec<usize> {
+    let mut out: Vec<usize> = Vec::new();
+    let mut i = 0;
+    while i < items.len() {
+        out.push(earlier_of_feed(items, i));
+        i += 1;
+    }
+    out
+}
+
+/// The item of `feed` that has `depth` of its feed before it, if there is room.
+pub fn take_from(
+    items: &Vec<FeedItem>,
+    ranks: &Vec<usize>,
+    depth: usize,
+    feed: &Vec<u32>,
+    taken: &mut Vec<FeedItem>,
+) {
+    let mut i = 0;
+    while i < items.len() {
+        if ranks[i] == depth && taken.len() < MAX_PER_RUN {
+            if same(&items[i].feed, feed) {
+                taken.push(items[i].clone());
+            }
+        }
+        i += 1;
+    }
+}
+
+/// One item from each feed, feeds in the order of their first items.
+pub fn take_round(
+    items: &Vec<FeedItem>,
+    ranks: &Vec<usize>,
+    depth: usize,
+    taken: &mut Vec<FeedItem>,
+) {
+    let mut i = 0;
+    while i < items.len() {
+        if ranks[i] == 0 {
+            take_from(items, ranks, depth, &items[i].feed, taken);
+        }
+        i += 1;
+    }
+}
+
+pub fn limit_batch(items: &Vec<FeedItem>) -> Vec<FeedItem> {
+    let ranks = ranks(items);
+    let mut taken: Vec<FeedItem> = Vec::new();
+    let mut depth = 0;
+    while depth < items.len() && taken.len() < MAX_PER_RUN {
+        take_round(items, &ranks, depth, &mut taken);
+        depth += 1;
+    }
+    taken
+}

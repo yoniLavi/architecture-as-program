@@ -192,4 +192,41 @@ def fetch_feeds_spec : Prop :=
       out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2 ∧
       out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2 ⦄
 
+/-- HandleLLMError: one message, the apology and the error's text, and the channel's answer to
+it. All of it the gate's. -/
+def handle_llm_error_spec : Prop :=
+  ∀ {H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32),
+    (∀ h t, ∃ res, inst.send h t = ok res) →
+    message.val.length + 25 ≤ Std.Usize.max →
+    handle_llm_error (Statements.replying inst) (host, []) message ⦃ out =>
+      (∃ text, text.val = Statements.apology ++ message.val ∧ out.2.2 = [text.val] ∧
+        inst.send host text = ok (out.1, out.2.1)) ⦄
+
+/-- NotifyUser: one message, the refusal and its reason, and the channel's answer to it. All
+of it the gate's. -/
+def notify_user_spec : Prop :=
+  ∀ {H : Type} (inst : Channel H) (host : H) (reason : alloc.vec.Vec Std.U32),
+    (∀ h t, ∃ res, inst.send h t = ok res) →
+    reason.val.length + 37 ≤ Std.Usize.max →
+    notify_user (Statements.replying inst) (host, []) reason ⦃ out =>
+      (∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧
+        inst.send host text = ok (out.1, out.2.1)) ⦄
+
+/-- EscalateToHuman: the ticket is a function of the question; one event, naming that
+ticket and the reason. All of it the gate's. -/
+def escalate_to_human_spec : Prop :=
+  ∀ {H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32),
+    (∀ h e, ∃ res, inst.emit h e = ok res) →
+    reason.val.length + 11 ≤ Std.Usize.max →
+    escalate_to_human (Statements.queueing inst) (host, []) question reason ⦃ out =>
+      out.1.val.map (·.val) = Statements.ticket question.val ∧
+      out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val] ⦄
+
+/-- LimitBatch: the graph's two `ensures`, and nothing added. -/
+def limit_batch_spec : Prop :=
+  ∀ (items : alloc.vec.Vec FeedItem),
+    limit_batch items ⦃ out =>
+      out.val.length ≤ 20 ∧
+      (∀ x ∈ out.val, x ∈ items.val) ⦄
+
 end Reference

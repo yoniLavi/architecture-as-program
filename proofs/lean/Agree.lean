@@ -18,3 +18,7 @@ example : Statements.extract_spec = Reference.extract_spec := rfl
 example : Statements.send_reply_spec = Reference.send_reply_spec := rfl
 example : Statements.record_seen_spec = Reference.record_seen_spec := rfl
 example : Statements.fetch_feeds_spec = Reference.fetch_feeds_spec := rfl
+example : Statements.handle_llm_error_spec = Reference.handle_llm_error_spec := rfl
+example : Statements.notify_user_spec = Reference.notify_user_spec := rfl
+example : Statements.escalate_to_human_spec = Reference.escalate_to_human_spec := rfl
+example : Statements.limit_batch_spec = Reference.limit_batch_spec := rfl

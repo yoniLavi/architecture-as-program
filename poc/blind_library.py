@@ -164,7 +164,8 @@ def names(kind: str) -> list[str]:
     """The package's interfaces or worlds, this library's own left out."""
     out = []
     for path in sorted(WIT.glob("*.wit")):
-        if not path.name.startswith(Path(WIT_FILE).stem):  # nor what was written after it
+        # Nor what was written after it: the brief as sent must still be rebuilt.
+        if not path.name.startswith((Path(WIT_FILE).stem, "outward")):
             out += re.findall(rf"^{kind} ([a-z0-9-]+) \{{", path.read_text(), re.M)
     return sorted(out)
 

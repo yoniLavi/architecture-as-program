@@ -21,8 +21,8 @@
   *Done 26 December 2026:* `graphs/records/records.json`, `tests/test_record_shapes.py`. Two differences from WIT are written in the test: `CustomerRequest` and `EscalationTicket` are not there, and WIT says `session` for `session_id`.
 - [x] 2.2 The validator refuses, in a graph that states obligations, a path that the shapes do not hold, under a guard, an `each`, a join's `in1`, and `sent`. Verify: the four forms tried in the proposal are refused; the validator's verdicts on every committed graph are unchanged.
   *Done 26 December 2026:* `scripts/graph_obligations.py`. Of 893 committed graphs that are the same before and after, none moved between accepted and refused. What is inside an argument of a write is refused, as it has no type here.
-- [ ] 2.3 `len(out)` and `len(in0)` on lists, in both parsers and the evaluator (D4). Verify: both tiers; refused on a record; the generated inputs of `contracts.strategy` honour it.
-  *Built 26 December 2026, on the host tier only: no confined node returns a bare list until `LimitBatch` (4.5), so this stays open until then.* A join's `len(in0)` is older than this form, and is judged as before on a graph with no obligations: the first version broke that, and the suite found it.
+- [x] 2.3 `len(out)` and `len(in0)` on lists, in both parsers and the evaluator (D4). Verify: both tiers; refused on a record; the generated inputs of `contracts.strategy` honour it.
+  *Built 26 December 2026, on the host tier; on the confined one with `LimitBatch` (4.5), the first confined node held to a bare list's length.* A join's `len(in0)` is older than this form, and is judged as before on a graph with no obligations: the first version broke that, and the suite found it.
 - [x] 2.4 The comparison along edges, with its fuzz over every verdict (D2). Verify: contradicted and unsatisfiable are refused, open is listed; every committed graph gives the verdict it gave when measured.
   *Done 26 December 2026:* the validator refuses; `scripts/validate-graphs.py` lists what is left open. The live graphs leave nothing open.
 - [x] 2.5 Facts that travel through an equality, by variant and by join position. Verify: the wrapped question is implied; the same need on another variant is not; the fuzz runs chains of three nodes, merges, and a clean value on an untrusted input.
@@ -47,9 +47,11 @@
   is refused.
 - [x] 4.3 `SendReply`, `RecordSeen`, `FetchFeeds`: cores, differential tests, proofs. Verify: `make proofs` accepts; planted mutations fail (`make mutations`).
   *Done 26 December 2026:* the gate accepts all twelve; five mutations planted, five killed. A developer's brief hid only the sections of nodes on its own list, so these cores showed whole in it; every section is hidden now.
-- [ ] 4.4 `HandleLLMError`, `NotifyUser`, `EscalateToHuman`: components built as shells, with types in their own WIT file, then proofs. Verify: `caps.wit` and Paper 2's components unchanged by hash; the new ones are in a registry of their own; imports equal the clause's; both tiers agree
+- [x] 4.4 `HandleLLMError`, `NotifyUser`, `EscalateToHuman`: components built as shells, with types in their own WIT file, then proofs. Verify: `caps.wit` and Paper 2's components unchanged by hash; the new ones are in a registry of their own; imports equal the clause's; both tiers agree
   on the same inputs.
-- [ ] 4.5 `LimitBatch`. Verify: as 4.4.
+  *Done 26 December 2026:* each component is the proved core in its shell. `make proofs` rebuilds it and compares bytes, and its hash is in the accepted record, so a component that is not its core's build stops the build. No new type was needed: the worlds are in `wit/outward.wit`. The ticket's number is now a digest of the question (4.1's part).
+- [x] 4.5 `LimitBatch`. Verify: as 4.4.
+  *Done 26 December 2026:* at most 20, and each item one it was given. The statement does not say which, in what order, or that none is given twice; those rest on the differential test, and a planted body that takes the first 20 in order is caught by it alone.
 - [ ] 4.6 `PublishDigest`. Verify: accepted, or exempt with what was tried and where it stopped.
 
 ## 5. Asking for it, and seeing it (P4, the report)

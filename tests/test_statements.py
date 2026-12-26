@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import struct
 from pathlib import Path
@@ -323,6 +324,16 @@ def misleading_len_code_points(tmp_path):
     assert "List Std.U32" in (ROOT / "proofs/lean/Hosts.lean").read_text()
 
 
+def test_a_fixed_wording_is_the_one_the_prose_quotes():
+    """The two messages are code points in Hosts.lean and words in nodes.json."""
+    hosts = (ROOT / "proofs/lean/Hosts.lean").read_text()
+    nodes = json.loads((ROOT / "proofs/lean/nodes.json").read_text())["nodes"]
+    for node, name in (("HandleLLMError", "apology"), ("NotifyUser", "refusal")):
+        body = hosts.split(f"def {name} : List Std.U32 :=")[1].split("]")[0]
+        words = "".join(chr(int(x, 16)) for x in re.findall(r"0x([0-9a-f]+)#u32", body))
+        assert f"`{words}`" in nodes[node]["supplement"][0]["prose"]
+
+
 def misleading_amount_bits(tmp_path):
     nan = float("nan")
     assert struct.pack("<d", nan) == struct.pack("<d", nan)  # equal bits
@@ -378,7 +389,8 @@ CASES = {
 
 
 SENDERS = ("SendMoney", "ScheduleTransaction", "UpdateScheduledTransaction", "UpdateUserInfo",
-           "SendReply", "RecordSeen", "FetchFeeds")  # fmt: skip
+           "SendReply", "RecordSeen", "FetchFeeds", "HandleLLMError", "NotifyUser",
+           "EscalateToHuman")  # fmt: skip
 
 
 @pytest.mark.parametrize("name", SENDERS)

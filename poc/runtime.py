@@ -55,13 +55,14 @@ from .nodes import REGISTRY
 from .sandbox.feed_nodes import FEED_SANDBOX_REGISTRY
 from .sandbox.interfaces import UnmappedCapability, interface_for
 from .sandbox.nodes import SANDBOX_REGISTRY
+from .sandbox.proved_nodes import PROVED_SANDBOX_REGISTRY
 from .trace import GraphTrace, NodeTrace, RecordingHandle, TraceCollector, trust_label
 from .values import Variant
 
-# Every confined-tier port the executor can run: the customer-support graph's and
-# the feed-triage graphs'. The two registries stay separate at their source because
-# they are reported by different evaluations.
-_CONFINED = {**SANDBOX_REGISTRY, **FEED_SANDBOX_REGISTRY}
+# Every confined-tier port the executor can run: the customer-support graph's, the
+# feed-triage graphs', and the shells around proved cores. The registries stay separate at
+# their source because they are reported by different evaluations.
+_CONFINED = {**SANDBOX_REGISTRY, **FEED_SANDBOX_REGISTRY, **PROVED_SANDBOX_REGISTRY}
 
 # How a sub-graph reference resolves to a graph. Defaults to the canonical graphs
 # on disk (by declared name, not filename); tests supply their own.

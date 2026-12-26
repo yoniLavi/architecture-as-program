@@ -157,9 +157,16 @@ def node_source(name: str, spec: dict, root: Path = ROOT) -> dict:
     raise StatementError(f"{name}: the overlay gives no source")
 
 
+# The one `each` with a tree form: every element of the list a node returns is one that an
+# input held.
+_EACH_FROM_INPUT = re.compile(r"^each\s+out\s*:\s*it\s+in\s+(in(?:0|[1-9]\d*))$")
+
+
 def _atom(text: str, *, side: str, join: bool) -> tuple:
     """A predicate's tree form, its paths made absolute (`in0.x`, `out.x`)."""
     parsed = contracts.parse(text)  # the contract language's own check comes first
+    if side == "out" and (m := _EACH_FROM_INPUT.match(text.strip())):
+        return ("each-in", "out", m.group(1))
     if parsed.guard is not None or parsed.each is not None:
         # Not rendered, and never dropped: a statement silently weaker than the contract
         # would let a proof stand for more than it proves (second-coverage-run 2.5).
@@ -171,6 +178,8 @@ def _atom(text: str, *, side: str, join: bool) -> tuple:
         return path if join else f"in0.{path}"
 
     s = text.strip()
+    if m := contracts._RE_LEN_WHOLE.match(s):
+        return ("len", m.group(1), m.group(2), int(m.group(3)))
     if m := contracts._RE_REL.match(s):
         return ("eq", m.group(1), m.group(2))
     if m := contracts._RE_LEN.match(s):
@@ -411,6 +420,8 @@ def _lean_atom(name: str, binding: dict, atom: tuple) -> str:
         return "True"
     if form == "in":
         raise StatementError(f"{name}: no Lean rendering of set membership yet")
+    if form == "each-in":
+        return f"(∀ x ∈ {_path(name, binding, atom[1])}, x ∈ {_path(name, binding, atom[2])})"
     if form == "eq":
         left, right = atom[1], atom[2]
         if left.split(".")[0] == "sent" or right.split(".")[0] == "sent":
@@ -490,6 +501,8 @@ def render_lean(statements: list[Statement], binding: dict) -> str:
 
 def _field(path: str) -> str:
     root, _, rest = path.partition(".")
+    if not rest:
+        return "its output" if root == "out" else f"input {root[2:]}"
     if root == "out":
         return f"its output's `{rest}`"
     if root == "sent":
@@ -507,7 +520,11 @@ def _prose_atom(c: Clause, noun: str = "payment") -> str:
     if form == "lean":
         return c.source
     if form == "len":
-        return f"{_field(a[1])} is {_PROSE_OPS[a[2]]} {a[3]} code points long"
+        unit = "code points" if "." in a[1] else "items"  # a whole value is a list
+        return f"{_field(a[1])} is {_PROSE_OPS[a[2]]} {a[3]} {unit} long"
+    if form == "each-in":
+        return (f"each item of {_field(a[1])} is one of {_field(a[2])}'s (it does not say which, "
+                f"in what order, or how often)")  # fmt: skip
     if form == "cmp":
         return f"{_field(a[1])} is {_PROSE_OPS[a[2]]} {json.dumps(a[3])}"
     if form == "present":

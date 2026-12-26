@@ -16,3 +16,6 @@ import Proofs.Extract
 import Proofs.SendReply
 import Proofs.RecordSeen
 import Proofs.FetchFeeds
+import Proofs.Messages
+import Proofs.EscalateToHuman
+import Proofs.LimitBatch

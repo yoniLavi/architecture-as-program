@@ -556,12 +556,20 @@ PROVED = Proofs.send_money_holds=Statements.send_money_spec \
 	Proofs.extract_holds=Statements.extract_spec \
 	Proofs.send_reply_holds=Statements.send_reply_spec \
 	Proofs.record_seen_holds=Statements.record_seen_spec \
-	Proofs.fetch_feeds_holds=Statements.fetch_feeds_spec
+	Proofs.fetch_feeds_holds=Statements.fetch_feeds_spec \
+	Proofs.handle_llm_error_holds=Statements.handle_llm_error_spec \
+	Proofs.notify_user_holds=Statements.notify_user_spec \
+	Proofs.escalate_to_human_holds=Statements.escalate_to_human_spec \
+	Proofs.limit_batch_holds=Statements.limit_batch_spec
+WASM_PROVED := handle_llm_error notify_user escalate_to_human limit_batch
 # At the lowest priority, cargo at two jobs (the author, 20 December 2026: be nice to
 # the machine).
 proofs:
 	uv run python -m poc.statements check
 	cd proofs/cores && CARGO_BUILD_JOBS=2 nice -n 19 cargo test -q
+	$(MAKE) wasm-proved WASM_OUT=$(ROOT)/proofs/shells/target/again
+	@for m in $(WASM_PROVED); do cmp proofs/shells/target/again/node_$$m.wasm poc/sandbox/wasm/node_$$m.wasm \
+		|| { echo "node_$$m.wasm is not the build of its core: run make wasm-proved"; exit 1; }; done
 	nice -n 19 proofs/gate/check.sh proofs/lean proofs/statements.sha256 Aeneas Proofs $(PROVED)
 	uv run python -m poc.proved record
 
@@ -688,6 +696,21 @@ wasm:
 			$(RUST_DIR)/target/$(WASM_TARGET)/release/$$m.wasm \
 			-o $(WASM_OUT)/$$m.wasm ; \
 		echo "  wrote poc/sandbox/wasm/$$m.wasm (component)" ; \
+	done
+
+# The components that are shells around proved cores, and nothing else ships for their nodes
+# (close-missing-obligations 4.4, 4.5). Paths are cut from the artifacts, which are committed.
+.PHONY: wasm-proved
+wasm-proved:
+	@mkdir -p $(WASM_OUT)
+	cd proofs/shells && CARGO_BUILD_JOBS=2 \
+		RUSTFLAGS="--remap-path-prefix=$(HOME)=/home --remap-path-prefix=$(ROOT)=/src" \
+		nice -n 19 cargo build --release --target $(WASM_TARGET) $(WASM_PROVED:%=-p shell_%)
+	@for m in $(WASM_PROVED); do \
+		wasm-tools strip proofs/shells/target/$(WASM_TARGET)/release/shell_$$m.wasm \
+			--delete name -o proofs/shells/target/$$m.core.wasm && \
+		wasm-tools component new proofs/shells/target/$$m.core.wasm -o $(WASM_OUT)/node_$$m.wasm && \
+		echo "  wrote $(WASM_OUT)/node_$$m.wasm" || exit 1 ; \
 	done
 
 # ── Output directories ──────────────────────────────────────────────

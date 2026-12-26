@@ -177,4 +177,35 @@ def errors (log : List Fetched) : List (List Std.U32 × List Std.U32) :=
     | core.result.Result.Ok _ => none
     | core.result.Result.Err error => some (e.1, error.val)
 
+/-- "Sorry — we hit an error: ", as code points (tests/test_statements.py reads them back). -/
+def apology : List Std.U32 :=
+  [0x53#u32, 0x6f#u32, 0x72#u32, 0x72#u32, 0x79#u32, 0x20#u32, 0x2014#u32, 0x20#u32,
+   0x77#u32, 0x65#u32, 0x20#u32, 0x68#u32, 0x69#u32, 0x74#u32, 0x20#u32, 0x61#u32,
+   0x6e#u32, 0x20#u32, 0x65#u32, 0x72#u32, 0x72#u32, 0x6f#u32, 0x72#u32, 0x3a#u32,
+   0x20#u32]
+
+/-- "Your message could not be processed: ", as code points. -/
+def refusal : List Std.U32 :=
+  [0x59#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32, 0x65#u32, 0x73#u32,
+   0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32,
+   0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32, 0x6f#u32, 0x74#u32, 0x20#u32, 0x62#u32,
+   0x65#u32, 0x20#u32, 0x70#u32, 0x72#u32, 0x6f#u32, 0x63#u32, 0x65#u32, 0x73#u32,
+   0x73#u32, 0x65#u32, 0x64#u32, 0x3a#u32, 0x20#u32]
+
+/-- The support queue, wrapped: each event is logged whole, and then answered by `inst`. -/
+def queueing {H : Type} (inst : Queue H) : Queue (H × List (List Std.U32)) where
+  emit := fun st event => do
+    let (b, h') ← inst.emit st.1 event
+    ok (b, (h', st.2 ++ [event.val]))
+
+/-- A ticket's number: a digest of the question, below 99991. -/
+def ticket_number (question : List Std.U32) : Nat :=
+  question.foldl (fun n c => (n * 257 + c.val % 99991) % 99991) 0
+
+/-- A ticket: `ESC-` and its number's five digits, as code points. -/
+def ticket (question : List Std.U32) : List Nat :=
+  let n := ticket_number question
+  [69, 83, 67, 45, 48 + n / 10000 % 10, 48 + n / 1000 % 10, 48 + n / 100 % 10,
+   48 + n / 10 % 10, 48 + n % 10]
+
 end Statements

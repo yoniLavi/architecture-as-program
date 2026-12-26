@@ -207,6 +207,40 @@ MUTATIONS = (
         "Err(error) => documents.push(Document { url: urls[i].clone(), body: error }),",
         "fetch_feeds_agrees",
     ),
+    # close-missing-obligations 4.4, 4.5.
+    Mutation(
+        "reason-left-out",
+        "4.4",
+        CORES,
+        "    push_all(&mut text, reason);\n",
+        "",
+        "messages_agree",
+    ),
+    Mutation(
+        "ticket-from-the-reason",
+        "4.4",
+        CORES,
+        "    let id = ticket(question);",
+        "    let id = ticket(reason);",
+        "escalate_to_human_agrees",
+    ),
+    Mutation(
+        "one-item-too-many",
+        "4.5",
+        CORES,
+        "ranks[i] == depth && taken.len() < MAX_PER_RUN",
+        "ranks[i] == depth && taken.len() <= MAX_PER_RUN",
+        "limit_batch_agrees",
+    ),
+    # Within the statement, which says nothing of fairness: only the test catches it.
+    Mutation(
+        "first-twenty-in-order",
+        "4.5",
+        CORES,
+        "        if ranks[i] == depth && taken.len()",
+        "        if ranks[i] >= depth && taken.len()",
+        "limit_batch_agrees",
+    ),
 )
 
 

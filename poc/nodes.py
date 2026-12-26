@@ -112,8 +112,17 @@ def notify_user(violation: PolicyViolation, channel: ResponseChannel) -> Deliver
     return channel.send(f"Your message could not be processed: {violation.reason}")
 
 
+def ticket_number(question: str) -> int:
+    """A digest of the question, of at most five digits: the same in every process, where
+    Python's own `hash` is seeded afresh in each. Two questions may share one."""
+    n = 0
+    for c in question:
+        n = (n * 257 + ord(c)) % 99991
+    return n
+
+
 def escalate_to_human(req: EscalationRequest, emitter) -> EscalationTicket:
-    ticket_id = f"ESC-{abs(hash(req.query.question)) % 100000:05d}"
+    ticket_id = f"ESC-{ticket_number(req.query.question):05d}"
     emitter.emit(f"{ticket_id}: {req.reason}")
     return EscalationTicket(ticket_id=ticket_id)
 

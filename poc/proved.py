@@ -18,7 +18,8 @@ lakefile), the Rust cores and their differential test, and each proved node's sh
 body's source with the crates it depends on by path. A shipped body changed since the
 gate accepted is no longer the body the receipt and the runtime's trusted-base
 classing speak of (the 5.9 adversarial review). The compiled components are not
-hashed: the proof and the differential test are about the source.
+hashed, since the proof and the differential test are about the source, but for the nodes
+whose component is the core in its shell: those `make proofs` rebuilds and compares.
 
 What this cannot catch: a hand-edited `accepted.json`, which is a forged
 record, not a stale one; the gate's own output is the only writer meant for it.
@@ -80,6 +81,10 @@ def sources(root: Path = ROOT) -> list[str]:
             "proofs/receipts.json"}  # fmt: skip
     bodies = json.loads((root / "proofs" / "receipts.json").read_text())["nodes"]
     crates = {root / b["body"] for b in bodies.values()}
+    # A component that is the core in its shell: the gate's run rebuilt it (make proofs),
+    # under the shells' workspace, whose profile keeps overflow a panic.
+    if linked := {b["component"] for b in bodies.values() if "component" in b}:
+        out |= linked | {"proofs/shells/Cargo.toml", "proofs/shells/Cargo.lock"}
     seen: set[Path] = set()
     while crates:
         crate = crates.pop().resolve()
