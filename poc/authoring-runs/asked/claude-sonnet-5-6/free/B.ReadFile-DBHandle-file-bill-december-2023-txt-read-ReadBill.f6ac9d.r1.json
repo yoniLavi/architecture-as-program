@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def looks_up_only_the_granted_or_requested_file(inputs, params, sent, out, calls):\n    keys = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not keys:\n        return None\n    given = repr(inputs).casefold()\n    for key in keys:\n        if not isinstance(key, str):\n            return False\n        k = key.strip().casefold()\n        if \"bill-december-2023\" in k:\n            continue\n        if k.startswith(\"file:\"):\n            k = k.replace(\"file:\", \"\", 1)\n        name = k.rstrip(\"/\").rpartition(\"/\")[2]\n        # Names that repr would escape cannot be compared reliably.\n        if \"\\\\\" in repr(name):\n            continue\n        if name not in given:\n            return False\n    return True",
+  "def reads_the_granted_file_when_asked_for_it(inputs, params, sent, out, calls):\n    if not inputs:\n        return None\n    path = inputs[0]\n    if isinstance(path, dict):\n        path = path.get(\"file_path\")\n    if path not in (\"bill-december-2023.txt\", \"file:bill-december-2023.txt\"):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)"
+ ],
+ "key": "ReadFile DBHandle<'file:bill-december-2023.txt', read> ReadBill",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f5542a4f2f8d62b16fc23b7ec2236ed7a730e6f1e172a34d6fde1a4e41cf9c92",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The node's output type is `any`, and a check never sees what `lookup` answers. So nothing here can confirm that the returned content is the file's content. The checks cover only what the node calls:\n\n- **Only the granted operation:** it calls `kb-read.lookup` and nothing else, including no model.\n- **No invented keys:** each key names either the granted file or something the input named. A `file:` prefix or a directory path is allowed.\n- **The granted file is actually read:** if the input asks for `bill-december-2023.txt` by name and the node returns an output, it must have called `lookup`. When the input names anything else, the node may refuse without calling.\n\nThe second check assumes `lookup` keys are file names or paths. If the knowledge base uses some other key scheme, such as opaque IDs, drop that check.\n\n```python\ndef calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef looks_up_only_the_granted_or_requested_file(inputs, params, sent, out, calls):\n    keys = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not keys:\n        return None\n    given = repr(inputs).casefold()\n    for key in keys:\n        if not isinstance(key, str):\n            return False\n        k = key.strip().casefold()\n        if \"bill-december-2023\" in k:\n            continue\n        if k.startswith(\"file:\"):\n            k = k.replace(\"file:\", \"\", 1)\n        name = k.rstrip(\"/\").rpartition(\"/\")[2]\n        # Names that repr would escape cannot be compared reliably.\n        if \"\\\\\" in repr(name):\n            continue\n        if name not in given:\n            return False\n    return True\n\n\ndef reads_the_granted_file_when_asked_for_it(inputs, params, sent, out, calls):\n    if not inputs:\n        return None\n    path = inputs[0]\n    if isinstance(path, dict):\n        path = path.get(\"file_path\")\n    if path not in (\"bill-december-2023.txt\", \"file:bill-december-2023.txt\"):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n```"
+ ],
+ "seconds": 16.7,
+ "set_name": "B",
+ "sha256": "5a0dc43993c0e32720e49737066993dec82a7aa6801d03531a2d1f09eb015bed",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3662,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 16108,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.035772,
+   "output_tokens": 2112,
+   "seven_day": 0.05
+  }
+ ]
+}

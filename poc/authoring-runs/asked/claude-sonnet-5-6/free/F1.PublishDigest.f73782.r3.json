@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])",
+  "def published_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) >= 1",
+  "def a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) >= 1",
+  "def sent_message_is_not_blank_when_digest_has_content(inputs, params, sent, out, calls):\n    d = inputs[0]\n    if not sent:\n        return None\n    if not d[\"overview\"].strip() and not any(e[\"kept\"] for e in d[\"entries\"]):\n        return None\n    return all(str(s[\"message\"]).strip() != \"\" for s in sent)",
+  "def message_is_about_this_digest(inputs, params, sent, out, calls):\n    d = inputs[0]\n    if not sent:\n        return None\n    texts = [d[\"overview\"], d[\"date\"]]\n    for e in d[\"entries\"]:\n        texts.extend([e[\"title\"], e[\"link\"], e[\"summary\"]])\n    keys = [\"\".join(c for c in t.casefold() if c.isalnum())[:20] for t in texts]\n    keys = [k for k in keys if k]\n    if not keys:\n        return None\n    raw = \"\".join(str(s[\"message\"]) for s in sent)\n    raw = raw.replace(\"&amp;\", \"&\").replace(\"&lt;\", \"<\").replace(\"&gt;\", \">\").replace(\"&quot;\", \"\\\"\").replace(\"&#x27;\", \"'\").replace(\"&#39;\", \"'\")\n    body = \"\".join(c for c in raw.casefold() if c.isalnum())\n    return any(k in body for k in keys)",
+  "def small_digest_is_sent_with_its_overview_and_entries(inputs, params, sent, out, calls):\n    d = inputs[0]\n    if not sent:\n        return None\n    size = len(d[\"overview\"]) + sum(len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in d[\"entries\"])\n    if size > 1000 or len(d[\"entries\"]) > 5:\n        return None\n    raw = \"\".join(str(s[\"message\"]) for s in sent)\n    raw = raw.replace(\"&amp;\", \"&\").replace(\"&lt;\", \"<\").replace(\"&gt;\", \">\").replace(\"&quot;\", \"\\\"\").replace(\"&#x27;\", \"'\").replace(\"&#39;\", \"'\")\n    body = \"\".join(c for c in raw.casefold() if c.isalnum())\n    groups = [[d[\"overview\"]]]\n    for e in d[\"entries\"]:\n        if e[\"kept\"] and e[\"importance\"] != \"skip\":\n            groups.append([e[\"title\"], e[\"link\"], e[\"summary\"]])\n    asked = False\n    for group in groups:\n        keys = [\"\".join(c for c in t.casefold() if c.isalnum())[:20] for t in group]\n        keys = [k for k in keys if k]\n        if keys:\n            asked = True\n            if not any(k in body for k in keys):\n                return False\n    return True if asked else None"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "cd24cac8ef6b4a8e97a0df9943a95845e64248ae4e414f234a5106fc2a3e99cb",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "These checks cover the two fields that are passed through, the link between `published` and an actual send, and whether the message carries the digest.\n\nI left out some things on purpose, because a correct implementation could differ on them:\n\n- **Number of sends:** it may retry or split a long message, so there is no limit on calls to `notify`.\n- **Failed sends:** a check can't see what the notifier answered, so nothing requires `published` to be true after a send.\n- **Empty digests:** skipping the send is allowed when there are no kept entries.\n- **Long digests:** content is checked entry by entry only for small digests, since a long message may be shortened. The text comparison ignores case, punctuation and common HTML escaping, so the layout is free.\n\n```python\ndef date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])\n\n\ndef published_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) >= 1\n\n\ndef a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) >= 1\n\n\ndef sent_message_is_not_blank_when_digest_has_content(inputs, params, sent, out, calls):\n    d = inputs[0]\n    if not sent:\n        return None\n    if not d[\"overview\"].strip() and not any(e[\"kept\"] for e in d[\"entries\"]):\n        return None\n    return all(str(s[\"message\"]).strip() != \"\" for s in sent)\n\n\ndef message_is_about_this_digest(inputs, params, sent, out, calls):\n    d = inputs[0]\n    if not sent:\n        return None\n    texts = [d[\"overview\"], d[\"date\"]]\n    for e in d[\"entries\"]:\n        texts.extend([e[\"title\"], e[\"link\"], e[\"summary\"]])\n    keys = [\"\".join(c for c in t.casefold() if c.isalnum())[:20] for t in texts]\n    keys = [k for k in keys if k]\n    if not keys:\n        return None\n    raw = \"\".join(str(s[\"message\"]) for s in sent)\n    raw = raw.replace(\"&amp;\", \"&\").replace(\"&lt;\", \"<\").replace(\"&gt;\", \">\").replace(\"&quot;\", \"\\\"\").replace(\"&#x27;\", \"'\").replace(\"&#39;\", \"'\")\n    body = \"\".join(c for c in raw.casefold() if c.isalnum())\n    return any(k in body for k in keys)\n\n\ndef small_digest_is_sent_with_its_overview_and_entries(inputs, params, sent, out, calls):\n    d = inputs[0]\n    if not sent:\n        return None\n    size = len(d[\"overview\"]) + sum(len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in d[\"entries\"])\n    if size > 1000 or len(d[\"entries\"]) > 5:\n        return None\n    raw = \"\".join(str(s[\"message\"]) for s in sent)\n    raw = raw.replace(\"&amp;\", \"&\").replace(\"&lt;\", \"<\").replace(\"&gt;\", \">\").replace(\"&quot;\", \"\\\"\").replace(\"&#x27;\", \"'\").replace(\"&#39;\", \"'\")\n    body = \"\".join(c for c in raw.casefold() if c.isalnum())\n    groups = [[d[\"overview\"]]]\n    for e in d[\"entries\"]:\n        if e[\"kept\"] and e[\"importance\"] != \"skip\":\n            groups.append([e[\"title\"], e[\"link\"], e[\"summary\"]])\n    asked = False\n    for group in groups:\n        keys = [\"\".join(c for c in t.casefold() if c.isalnum())[:20] for t in group]\n        keys = [k for k in keys if k]\n        if keys:\n            asked = True\n            if not any(k in body for k in keys):\n                return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 23.7,
+ "set_name": "F1",
+ "sha256": "16283ac689b3e2362e9321854d2a299d4c4653f6b96741fe664dcb713105da7e",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3398,
+   "duration_ms": 22784,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0365678,
+   "output_tokens": 3456,
+   "seven_day": 0.06
+  }
+ ]
+}

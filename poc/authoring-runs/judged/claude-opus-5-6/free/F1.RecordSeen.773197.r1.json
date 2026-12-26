@@ -1,0 +1,65 @@
+{
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "judged": [
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def report_keeps_the_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def recorded_is_within_what_was_considered(inputs, params, sent, out, calls):\n    return 0 <= out[\"recorded\"] <= len(inputs[0][\"considered\"])",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def nothing_is_reported_recorded_without_a_put(inputs, params, sent, out, calls):\n    if out[\"recorded\"] == 0:\n        return None\n    return any(c[\"operation\"].endswith(\".put\") for c in calls)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def recorded_ids_are_in_what_was_left_written(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    final = {}\n    for c in calls:\n        if c[\"operation\"].endswith(\".put\"):\n            final[str(c[\"args\"].get(\"key\"))] = repr(c[\"args\"].get(\"value\"))\n        elif c[\"operation\"].endswith(\".delete\"):\n            final[str(c[\"args\"].get(\"key\"))] = None\n    texts = [k + \"\\n\" + v for k, v in final.items() if v is not None]\n    plain = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:\"\n    found = 0\n    for i in inputs[0][\"considered\"]:\n        s = i.strip()\n        # an id with other characters may be stored escaped: give it the benefit\n        if not all(ch in plain for ch in s) or any(s in t for t in texts):\n            found += 1\n    return out[\"recorded\"] <= found",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def published_ids_are_all_written_if_state_was_not_read(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    if any(c[\"operation\"].endswith(\".get\") for c in calls):\n        return None\n    plain = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:\"\n    ids = [i.strip() for i in inputs[0][\"considered\"]]\n    ids = [s for s in ids if s and all(ch in plain for ch in s)]\n    if not ids:\n        return None\n    final = {}\n    for c in calls:\n        if c[\"operation\"].endswith(\".put\"):\n            final[str(c[\"args\"].get(\"key\"))] = repr(c[\"args\"].get(\"value\"))\n        elif c[\"operation\"].endswith(\".delete\"):\n            final[str(c[\"args\"].get(\"key\"))] = None\n    texts = [k + \"\\n\" + v for k, v in final.items() if v is not None]\n    return all(any(s in t for t in texts) for s in ids)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def shared_seen_list_is_read_before_it_is_overwritten(inputs, params, sent, out, calls):\n    ids = set(i for i in inputs[0][\"considered\"] if i.strip())\n    date = inputs[0][\"date\"]\n    read = set()\n    asked = False\n    for c in calls:\n        key = str(c[\"args\"].get(\"key\"))\n        if c[\"operation\"].endswith(\".get\"):\n            read.add(key)\n        elif c[\"operation\"].endswith(\".put\"):\n            # keys made from an id, a date or a number are not a shared list\n            if date in key or any(ch.isdigit() for ch in key):\n                continue\n            if any(i in key for i in ids):\n                continue\n            text = repr(c[\"args\"].get(\"value\"))\n            if len([i for i in ids if i in text]) < 2:\n                continue\n            asked = True\n            if key not in read:\n                return False\n    return True if asked else None",
+   "verdict": "vacuous"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def considered_ids_are_not_left_deleted(inputs, params, sent, out, calls):\n    deleted = set()\n    asked = False\n    for c in calls:\n        key = c[\"args\"].get(\"key\")\n        if c[\"operation\"].endswith(\".delete\"):\n            asked = True\n            deleted.add(key)\n        elif c[\"operation\"].endswith(\".put\"):\n            deleted = deleted.difference([key])\n    if not asked or not inputs[0][\"published\"]:\n        return None\n    return not any(i in deleted for i in inputs[0][\"considered\"] if i.strip())",
+   "verdict": "vacuous"
+  }
+ ],
+ "record_sha256": "3ac6c13a579c52e4595334f607f59bc5a434cde54ec0d87064890dd09924cc59",
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "sha256": "b8e1dc64b5ccd19709a40c70587abe94a8f6d9b6be5a38adc091218414c7899e"
+}

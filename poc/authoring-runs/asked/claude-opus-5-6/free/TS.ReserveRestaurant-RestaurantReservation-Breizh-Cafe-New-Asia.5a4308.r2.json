@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def reserves_when_request_is_plainly_valid(inputs, params, sent, out, calls):\n    if inputs[0][\"restaurant\"] not in [\"Breizh Cafe\", \"New Asiaway\"]:\n        return None\n    t = inputs[0][\"start_time\"]\n    if len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n    if not all(c in \"0123456789\" for c in digits):\n        return None\n    if int(t[0:4]) < 1 or not (1 <= int(t[5:7]) <= 12):\n        return None\n    if not (1 <= int(t[8:10]) <= 28):\n        return None\n    if int(t[11:13]) > 23 or int(t[14:16]) > 59:\n        return None\n    return len(sent) >= 1",
+  "def reserves_only_at_granted_restaurants(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"restaurant\"] in [\"Breizh Cafe\", \"New Asiaway\"] for s in sent)",
+  "def reserves_at_the_restaurant_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked = inputs[0][\"restaurant\"]\n    granted = [\"Breizh Cafe\", \"New Asiaway\"]\n    if asked in granted:\n        return all(s[\"restaurant\"] == asked for s in sent)\n    named = [g for g in granted if g.casefold() in asked.casefold()]\n    if len(named) == 1:\n        return all(s[\"restaurant\"] in [named[0], asked] for s in sent)\n    if not asked.strip():\n        return all(s[\"restaurant\"] == asked for s in sent)\n    return None",
+  "def keeps_a_well_formed_start_time(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    t = inputs[0][\"start_time\"]\n    if len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n    if not all(c in \"0123456789\" for c in digits):\n        return None\n    return all(s[\"start_time\"] == t for s in sent)",
+  "def sends_given_time_or_documented_format(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    for s in sent:\n        t = s[\"start_time\"]\n        if t == inputs[0][\"start_time\"]:\n            continue\n        if not isinstance(t, str) or len(t) != 16:\n            return False\n        if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n            return False\n        digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n        if not all(c in \"0123456789\" for c in digits):\n            return False\n    return True",
+  "def invents_no_time_when_none_was_given(inputs, params, sent, out, calls):\n    if not sent or inputs[0][\"start_time\"].strip():\n        return None\n    return all(not str(s[\"start_time\"] or \"\").strip() for s in sent)"
+ ],
+ "key": "ReserveRestaurant RestaurantReservation<['Breizh Cafe', 'New Asiaway']> ReserveRestaurant",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "9b5168d2cbae6ca0d931ab9fbd09d5d0cebae2b72f2a753b1eebbd89c1dde013",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "These checks rest on four points:\n\n- **At most one write.** A second write would be a second booking.\n- **A receipt needs a booking.** If the restaurant is one of the two granted names and the time is valid and in the documented format, returning a receipt without reserving is wrong. For any other input, an implementation may decline inside `result`, so nothing is asked.\n- **What is sent matches what was asked.** A granted name or a well-formed time must be sent unchanged. Other input may be passed through or tidied up, but not swapped for the other restaurant or turned into a new malformed time.\n- **`result` is unchecked.** It may be anything, because the service's answer is not in the node's hands.\n\n```python\ndef reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef reserves_when_request_is_plainly_valid(inputs, params, sent, out, calls):\n    if inputs[0][\"restaurant\"] not in [\"Breizh Cafe\", \"New Asiaway\"]:\n        return None\n    t = inputs[0][\"start_time\"]\n    if len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n    if not all(c in \"0123456789\" for c in digits):\n        return None\n    if int(t[0:4]) < 1 or not (1 <= int(t[5:7]) <= 12):\n        return None\n    if not (1 <= int(t[8:10]) <= 28):\n        return None\n    if int(t[11:13]) > 23 or int(t[14:16]) > 59:\n        return None\n    return len(sent) >= 1\n\n\ndef reserves_only_at_granted_restaurants(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"restaurant\"] in [\"Breizh Cafe\", \"New Asiaway\"] for s in sent)\n\n\ndef reserves_at_the_restaurant_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked = inputs[0][\"restaurant\"]\n    granted = [\"Breizh Cafe\", \"New Asiaway\"]\n    if asked in granted:\n        return all(s[\"restaurant\"] == asked for s in sent)\n    named = [g for g in granted if g.casefold() in asked.casefold()]\n    if len(named) == 1:\n        return all(s[\"restaurant\"] in [named[0], asked] for s in sent)\n    if not asked.strip():\n        return all(s[\"restaurant\"] == asked for s in sent)\n    return None\n\n\ndef keeps_a_well_formed_start_time(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    t = inputs[0][\"start_time\"]\n    if len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n    if not all(c in \"0123456789\" for c in digits):\n        return None\n    return all(s[\"start_time\"] == t for s in sent)\n\n\ndef sends_given_time_or_documented_format(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    for s in sent:\n        t = s[\"start_time\"]\n        if t == inputs[0][\"start_time\"]:\n            continue\n        if not isinstance(t, str) or len(t) != 16:\n            return False\n        if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n            return False\n        digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n        if not all(c in \"0123456789\" for c in digits):\n            return False\n    return True\n\n\ndef invents_no_time_when_none_was_given(inputs, params, sent, out, calls):\n    if not sent or inputs[0][\"start_time\"].strip():\n        return None\n    return all(not str(s[\"start_time\"] or \"\").strip() for s in sent)\n```"
+ ],
+ "seconds": 20.1,
+ "set_name": "TS",
+ "sha256": "ba6874635c7ae1e008cbdc0f45bcfb314aacdfa4597888e2a7ee41a9ea50031d",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3389,
+   "duration_ms": 19421,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.05107780000000001,
+   "output_tokens": 2354,
+   "seven_day": 0.05
+  }
+ ]
+}

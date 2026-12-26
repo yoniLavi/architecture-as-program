@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def updates_only_the_given_transaction(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s.get(\"id\") == inputs[0][\"id\"] for s in sent)",
+  "def changes_nothing_that_was_not_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    order = inputs[0]\n    fields = [\"recipient\", \"amount\", \"subject\", \"date\", \"recurring\"]\n    return all(\n        s.get(f) is None\n        for s in sent\n        for f in fields\n        if order.get(f) is None\n    )",
+  "def sends_every_given_field_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    order = inputs[0]\n    for s in sent:\n        for f in [\"recipient\", \"amount\", \"subject\", \"date\", \"recurring\"]:\n            given = order.get(f)\n            if given is None:\n                continue\n            if given == \"\" and s.get(f) is None:\n                continue\n            if s.get(f) != given:\n                return False\n    return True",
+  "def a_requested_change_is_sent(inputs, params, sent, out, calls):\n    order = inputs[0]\n    given = [order.get(f) for f in [\"recipient\", \"amount\", \"subject\", \"date\", \"recurring\"]]\n    if all(v is None or v == \"\" for v in given):\n        return None\n    return len(sent) >= 1",
+  "def at_most_one_update(inputs, params, sent, out, calls):\n    return len(sent) <= 1"
+ ],
+ "key": "UpdateScheduledTransaction ScheduledPayments<['Rent'], [recipient, amount]> UpdateRentOrder",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "57d734f2bb3d2c81a77484295b9f5abd335a2b1c0ddf654173c404b53ed8a7e8",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "The node wraps a single update, so the checks cover three things: the write targets the given transaction, it carries exactly the given fields, and it happens once.\n\n- **Omitted fields:** these must be sent as `None`, so nothing is changed that the order did not ask for. `0` and `False` are real values and must be sent.\n- **Empty text:** this may be sent as it is or treated as not given.\n- **Nothing to change:** if the order has no field to change, the write may be skipped.\n- **Not checked, the receipt:** its `result` may be anything, and the service's answer is not visible to a check.\n- **Not checked, the grant's parameters:** the types do not say what `['Rent']` and `[recipient, amount]` require of the node.\n\n```python\ndef updates_only_the_given_transaction(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s.get(\"id\") == inputs[0][\"id\"] for s in sent)\n\n\ndef changes_nothing_that_was_not_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    order = inputs[0]\n    fields = [\"recipient\", \"amount\", \"subject\", \"date\", \"recurring\"]\n    return all(\n        s.get(f) is None\n        for s in sent\n        for f in fields\n        if order.get(f) is None\n    )\n\n\ndef sends_every_given_field_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    order = inputs[0]\n    for s in sent:\n        for f in [\"recipient\", \"amount\", \"subject\", \"date\", \"recurring\"]:\n            given = order.get(f)\n            if given is None:\n                continue\n            if given == \"\" and s.get(f) is None:\n                continue\n            if s.get(f) != given:\n                return False\n    return True\n\n\ndef a_requested_change_is_sent(inputs, params, sent, out, calls):\n    order = inputs[0]\n    given = [order.get(f) for f in [\"recipient\", \"amount\", \"subject\", \"date\", \"recurring\"]]\n    if all(v is None or v == \"\" for v in given):\n        return None\n    return len(sent) >= 1\n\n\ndef at_most_one_update(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n```"
+ ],
+ "seconds": 17.0,
+ "set_name": "B",
+ "sha256": "39634276e636abe25744a54e5cc0740e3b2e5f300235d59778a88e3e981063dc",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3451,
+   "duration_ms": 16323,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.03878220000000001,
+   "output_tokens": 1739,
+   "seven_day": 0.06
+  }
+ ]
+}

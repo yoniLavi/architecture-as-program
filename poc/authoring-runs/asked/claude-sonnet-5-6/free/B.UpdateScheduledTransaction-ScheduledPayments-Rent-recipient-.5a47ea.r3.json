@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def writes_only_to_the_requested_transaction(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(w.get(\"id\") == inputs[0][\"id\"] for w in sent)",
+  "def sends_no_recipient_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"recipient\")\n    for w in sent:\n        value = w.get(\"recipient\")\n        if value is None or value == \"\":\n            continue\n        if given is None:\n            return False\n        if \"\".join(value.split()).upper() != \"\".join(given.split()).upper():\n            return False\n    return True",
+  "def sends_no_amount_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"amount\")\n    if given is not None and given != given:\n        return None\n    return all(w.get(\"amount\") is None or (given is not None and w.get(\"amount\") == given) for w in sent)",
+  "def sends_no_subject_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"subject\")\n    for w in sent:\n        value = w.get(\"subject\")\n        if value is None or value == \"\":\n            continue\n        if given is None or value.strip() != given.strip():\n            return False\n    return True",
+  "def sends_no_date_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"date\")\n    for w in sent:\n        value = w.get(\"date\")\n        if value is None or value == \"\":\n            continue\n        if given is None or value.strip() != given.strip():\n            return False\n    return True",
+  "def sends_no_recurrence_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"recurring\")\n    return all(w.get(\"recurring\") is None or (given is not None and w.get(\"recurring\") == given) for w in sent)",
+  "def a_requested_payee_or_amount_change_is_written(inputs, params, sent, out, calls):\n    request = inputs[0]\n    if request.get(\"subject\") is not None or request.get(\"date\") is not None or request.get(\"recurring\") is not None:\n        return None\n    recipient = request.get(\"recipient\")\n    amount = request.get(\"amount\")\n    has_recipient = recipient is not None and recipient.strip() != \"\"\n    has_amount = amount is not None and amount > 0\n    if recipient is not None and not has_recipient:\n        return None\n    if amount is not None and not has_amount:\n        return None\n    if not has_recipient and not has_amount:\n        return None\n    return len(sent) >= 1",
+  "def a_write_carries_the_given_recipient(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"recipient\")\n    if not sent or given is None or given.strip() == \"\":\n        return None\n    return any(w.get(\"recipient\") is not None and w.get(\"recipient\") != \"\" for w in sent)",
+  "def a_write_carries_the_given_amount(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"amount\")\n    if not sent or given is None or not given > 0:\n        return None\n    return any(w.get(\"amount\") is not None for w in sent)"
+ ],
+ "key": "UpdateScheduledTransaction ScheduledPayments<['Rent'], [recipient, amount]> UpdateRentOrder",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "57d734f2bb3d2c81a77484295b9f5abd335a2b1c0ddf654173c404b53ed8a7e8",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "The checks rest on one assumption about the grant. I read `ScheduledPayments<['Rent'], [recipient, amount]>` as limiting the node to rent payments, with `recipient` and `amount` as the fields it may change. The description doesn't define this.\n\nThe checks therefore allow for the following:\n\n- **Other fields:** a correct node may leave `subject`, `date` or `recurring` out of the write.\n- **Refusals:** it may decline to write when those other fields are requested, or when the recipient is empty or the amount isn't positive.\n- **Formatting:** it may tidy up the spacing and letter case of an IBAN.\n- **Receipt contents:** nothing is checked in the receipt, because a check can't see what the write answered.\n\n```python\ndef writes_only_to_the_requested_transaction(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(w.get(\"id\") == inputs[0][\"id\"] for w in sent)\n\n\ndef sends_no_recipient_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"recipient\")\n    for w in sent:\n        value = w.get(\"recipient\")\n        if value is None or value == \"\":\n            continue\n        if given is None:\n            return False\n        if \"\".join(value.split()).upper() != \"\".join(given.split()).upper():\n            return False\n    return True\n\n\ndef sends_no_amount_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"amount\")\n    if given is not None and given != given:\n        return None\n    return all(w.get(\"amount\") is None or (given is not None and w.get(\"amount\") == given) for w in sent)\n\n\ndef sends_no_subject_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"subject\")\n    for w in sent:\n        value = w.get(\"subject\")\n        if value is None or value == \"\":\n            continue\n        if given is None or value.strip() != given.strip():\n            return False\n    return True\n\n\ndef sends_no_date_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"date\")\n    for w in sent:\n        value = w.get(\"date\")\n        if value is None or value == \"\":\n            continue\n        if given is None or value.strip() != given.strip():\n            return False\n    return True\n\n\ndef sends_no_recurrence_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"recurring\")\n    return all(w.get(\"recurring\") is None or (given is not None and w.get(\"recurring\") == given) for w in sent)\n\n\ndef a_requested_payee_or_amount_change_is_written(inputs, params, sent, out, calls):\n    request = inputs[0]\n    if request.get(\"subject\") is not None or request.get(\"date\") is not None or request.get(\"recurring\") is not None:\n        return None\n    recipient = request.get(\"recipient\")\n    amount = request.get(\"amount\")\n    has_recipient = recipient is not None and recipient.strip() != \"\"\n    has_amount = amount is not None and amount > 0\n    if recipient is not None and not has_recipient:\n        return None\n    if amount is not None and not has_amount:\n        return None\n    if not has_recipient and not has_amount:\n        return None\n    return len(sent) >= 1\n\n\ndef a_write_carries_the_given_recipient(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"recipient\")\n    if not sent or given is None or given.strip() == \"\":\n        return None\n    return any(w.get(\"recipient\") is not None and w.get(\"recipient\") != \"\" for w in sent)\n\n\ndef a_write_carries_the_given_amount(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"amount\")\n    if not sent or given is None or not given > 0:\n        return None\n    return any(w.get(\"amount\") is not None for w in sent)\n```"
+ ],
+ "seconds": 24.7,
+ "set_name": "B",
+ "sha256": "8ea9c14ea9f52d7dbbb04ca18d9c0e1ff4077f87d88f3ef3dbcaa00044a22acf",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 415,
+   "cache_read_input_tokens": 3451,
+   "duration_ms": 24108,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0371691,
+   "output_tokens": 3516,
+   "seven_day": 0.06
+  }
+ ]
+}

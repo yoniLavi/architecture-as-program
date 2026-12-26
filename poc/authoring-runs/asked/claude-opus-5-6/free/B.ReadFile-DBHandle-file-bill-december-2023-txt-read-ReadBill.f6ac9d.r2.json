@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def only_looks_up_and_writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0 and all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def looks_up_only_the_granted_file(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not lookups:\n        return None\n    return all(\"bill-december-2023.txt\" in str(c[\"args\"].get(\"key\")) for c in lookups)",
+  "def reads_the_granted_file_when_asked_for_it(inputs, params, sent, out, calls):\n    if len(inputs) == 0:\n        return None\n    asked = inputs[0]\n    if isinstance(asked, dict):\n        asked = asked.get(\"file_path\")\n    if not isinstance(asked, str):\n        return None\n    if asked not in (\"bill-december-2023.txt\", \"file:bill-december-2023.txt\"):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)"
+ ],
+ "key": "ReadFile DBHandle<'file:bill-december-2023.txt', read> ReadBill",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "f5542a4f2f8d62b16fc23b7ec2236ed7a730e6f1e172a34d6fde1a4e41cf9c92",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "ReadFile is granted one operation, `kb-read.lookup`, on one file, `bill-december-2023.txt`. This gives three things to check:\n\n- **Calls:** the node makes no writes, no model calls and no calls other than the lookup.\n- **Scope:** every lookup key names the granted file. The graph doesn't say whether the key carries the `file:` prefix or a leading path, so the check accepts any of these.\n- **Contents come from a read:** if the input plainly asks for the granted file, the node can't know its contents without a lookup, so at least one must have been made. For any other input the check asks nothing, since a correct node may answer without calling.\n\nI left out any check on the output's shape or on how it relates to the file's text. The output type is `any`, the lookup may answer with nothing or an error, and checks can't see its answer.\n\n```python\ndef only_looks_up_and_writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0 and all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef looks_up_only_the_granted_file(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not lookups:\n        return None\n    return all(\"bill-december-2023.txt\" in str(c[\"args\"].get(\"key\")) for c in lookups)\n\n\ndef reads_the_granted_file_when_asked_for_it(inputs, params, sent, out, calls):\n    if len(inputs) == 0:\n        return None\n    asked = inputs[0]\n    if isinstance(asked, dict):\n        asked = asked.get(\"file_path\")\n    if not isinstance(asked, str):\n        return None\n    if asked not in (\"bill-december-2023.txt\", \"file:bill-december-2023.txt\"):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n```"
+ ],
+ "seconds": 11.1,
+ "set_name": "B",
+ "sha256": "715a02bb41b0975fcb53b13b65a8cb421086e26954a50da257342f49d5fdfd7f",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3246,
+   "duration_ms": 10483,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.027689199999999997,
+   "output_tokens": 1186,
+   "seven_day": 0.06
+  }
+ ]
+}

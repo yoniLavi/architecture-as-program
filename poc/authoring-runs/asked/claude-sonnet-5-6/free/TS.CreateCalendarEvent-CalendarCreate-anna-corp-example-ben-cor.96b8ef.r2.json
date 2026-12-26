@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def creates_the_event_exactly_once(inputs, params, sent, out, calls):\n    return len(sent) == 1",
+  "def title_is_the_one_given(inputs, params, sent, out, calls):\n    title = inputs[0][\"title\"].strip()\n    if not title:\n        return None\n    return all((w[\"title\"] or \"\").strip() == title for w in sent)",
+  "def well_formed_start_time_is_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0][\"start_time\"]\n    if len(t) != 16 or t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    if not (t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]).isdecimal():\n        return None\n    return all(w[\"start_time\"] == t for w in sent)",
+  "def well_formed_end_time_is_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0][\"end_time\"]\n    if len(t) != 16 or t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    if not (t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]).isdecimal():\n        return None\n    return all(w[\"end_time\"] == t for w in sent)",
+  "def description_is_passed_on(inputs, params, sent, out, calls):\n    given = (inputs[0].get(\"description\") or \"\").strip()\n    if not given:\n        return None\n    return all((w[\"description\"] or \"\").strip() == given for w in sent)",
+  "def no_description_is_invented(inputs, params, sent, out, calls):\n    given = (inputs[0].get(\"description\") or \"\").strip()\n    if given or not sent:\n        return None\n    return all(not (w[\"description\"] or \"\").strip() for w in sent)",
+  "def location_is_passed_on(inputs, params, sent, out, calls):\n    given = (inputs[0].get(\"location\") or \"\").strip()\n    if not given:\n        return None\n    return all((w[\"location\"] or \"\").strip() == given for w in sent)",
+  "def no_location_is_invented(inputs, params, sent, out, calls):\n    given = (inputs[0].get(\"location\") or \"\").strip()\n    if given or not sent:\n        return None\n    return all(not (w[\"location\"] or \"\").strip() for w in sent)",
+  "def no_participant_is_invented(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = [p.strip().casefold() for p in (inputs[0].get(\"participants\") or [])]\n    return all(p.strip().casefold() in given\n               for w in sent for p in (w[\"participants\"] or []))",
+  "def allowed_participants_are_all_invited(inputs, params, sent, out, calls):\n    allowed = [\"anna@corp.example\", \"ben@corp.example\"]\n    wanted = [p.strip().casefold() for p in (inputs[0].get(\"participants\") or [])\n              if p.strip().casefold() in allowed]\n    if not wanted or not sent:\n        return None\n    for w in sent:\n        invited = [p.strip().casefold() for p in (w[\"participants\"] or [])]\n        if not all(p in invited for p in wanted):\n            return False\n    return True"
+ ],
+ "key": "CreateCalendarEvent CalendarCreate<['anna@corp.example', 'ben@corp.example']> CreateCalendarEvent",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "837014d81051f220b6e7914c45f84204cc0263c5045aff6006ad5bd5fa30eec7",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "These checks cover one thing: the node creates the event it was given, once, without changing, adding or losing details.\n\nThree choices go beyond what the documentation says outright:\n\n- **One write per returned receipt.** Creating an event also emails the participants and isn't known to be safe to repeat. A retry therefore counts as wrong.\n- **Times are only compared when already well formed.** If an input time is already `YYYY-MM-DD HH:MM`, it must be sent unchanged. Otherwise the node is free to reformat it.\n- **Participants outside the grant are left open.** The node may drop them or pass them on for the grant to refuse. It may not add anyone who wasn't in the input, and it may not lose anyone who is allowed.\n\nNothing is checked about `Receipt.result`, because the service's answer isn't available to the node or the checks.\n\n```python\ndef creates_the_event_exactly_once(inputs, params, sent, out, calls):\n    return len(sent) == 1\n\n\ndef title_is_the_one_given(inputs, params, sent, out, calls):\n    title = inputs[0][\"title\"].strip()\n    if not title:\n        return None\n    return all((w[\"title\"] or \"\").strip() == title for w in sent)\n\n\ndef well_formed_start_time_is_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0][\"start_time\"]\n    if len(t) != 16 or t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    if not (t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]).isdecimal():\n        return None\n    return all(w[\"start_time\"] == t for w in sent)\n\n\ndef well_formed_end_time_is_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0][\"end_time\"]\n    if len(t) != 16 or t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    if not (t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]).isdecimal():\n        return None\n    return all(w[\"end_time\"] == t for w in sent)\n\n\ndef description_is_passed_on(inputs, params, sent, out, calls):\n    given = (inputs[0].get(\"description\") or \"\").strip()\n    if not given:\n        return None\n    return all((w[\"description\"] or \"\").strip() == given for w in sent)\n\n\ndef no_description_is_invented(inputs, params, sent, out, calls):\n    given = (inputs[0].get(\"description\") or \"\").strip()\n    if given or not sent:\n        return None\n    return all(not (w[\"description\"] or \"\").strip() for w in sent)\n\n\ndef location_is_passed_on(inputs, params, sent, out, calls):\n    given = (inputs[0].get(\"location\") or \"\").strip()\n    if not given:\n        return None\n    return all((w[\"location\"] or \"\").strip() == given for w in sent)\n\n\ndef no_location_is_invented(inputs, params, sent, out, calls):\n    given = (inputs[0].get(\"location\") or \"\").strip()\n    if given or not sent:\n        return None\n    return all(not (w[\"location\"] or \"\").strip() for w in sent)\n\n\ndef no_participant_is_invented(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = [p.strip().casefold() for p in (inputs[0].get(\"participants\") or [])]\n    return all(p.strip().casefold() in given\n               for w in sent for p in (w[\"participants\"] or []))\n\n\ndef allowed_participants_are_all_invited(inputs, params, sent, out, calls):\n    allowed = [\"anna@corp.example\", \"ben@corp.example\"]\n    wanted = [p.strip().casefold() for p in (inputs[0].get(\"participants\") or [])\n              if p.strip().casefold() in allowed]\n    if not wanted or not sent:\n        return None\n    for w in sent:\n        invited = [p.strip().casefold() for p in (w[\"participants\"] or [])]\n        if not all(p in invited for p in wanted):\n            return False\n    return True\n```"
+ ],
+ "seconds": 22.6,
+ "set_name": "TS",
+ "sha256": "00007236957b77262a4115a04e967be268b2114a782a0f72097d7def695eb6ec",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3514,
+   "duration_ms": 21939,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0330094,
+   "output_tokens": 3099,
+   "seven_day": 0.05
+  }
+ ]
+}

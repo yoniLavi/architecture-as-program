@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def channel_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out, dict) and isinstance(out.get(\"channel\"), str)",
+  "def people_is_a_list_of_strings(inputs, params, sent, out, calls):\n    people = out.get(\"people\")\n    return isinstance(people, list) and all(isinstance(p, str) for p in people)",
+  "def summary_is_a_string_when_present(inputs, params, sent, out, calls):\n    summary = out.get(\"summary\")\n    if summary is None:\n        return None\n    return isinstance(summary, str)",
+  "def no_fields_beyond_the_declared_ones(inputs, params, sent, out, calls):\n    return all(k in (\"channel\", \"people\", \"summary\") for k in out.keys())",
+  "def names_without_a_model_come_from_the_inputs(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    people = out.get(\"people\")\n    if not isinstance(people, list):\n        return None\n    text = str(inputs).casefold()\n    checkable = [\n        p for p in people\n        if isinstance(p, str) and p and all(ch.isalnum() or ch == \" \" for ch in p)\n    ]\n    if not checkable:\n        return None\n    return all(word in text for p in checkable for word in p.casefold().split())"
+ ],
+ "key": "ExtractRecord LLMClient<inference> ExtractRecord of channel, people, summary",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "67321ae68ee32a75e066417b102118acb4b772f069e51ae31c71b590f46d6973",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The checks cover the shape of the returned record, plus one limit on what can be produced without the model.\n\nI left out some things on purpose, because a correct implementation could break them:\n- **Grounding in the inputs:** the model may answer with anything, so names and channel are not required to appear in the inputs.\n- **Number of model calls:** retries are allowed, and skipping the call for empty input is allowed.\n- **Contents:** nothing requires a non-empty channel, unique names or a summary being present.\n\nThe last check is a judgement call. If no model was called, any name in `people` must come from the inputs. It only tests names made of letters, digits and spaces, so that escaping in the printed form of the inputs cannot cause a false failure.\n\n```python\ndef channel_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out, dict) and isinstance(out.get(\"channel\"), str)\n\n\ndef people_is_a_list_of_strings(inputs, params, sent, out, calls):\n    people = out.get(\"people\")\n    return isinstance(people, list) and all(isinstance(p, str) for p in people)\n\n\ndef summary_is_a_string_when_present(inputs, params, sent, out, calls):\n    summary = out.get(\"summary\")\n    if summary is None:\n        return None\n    return isinstance(summary, str)\n\n\ndef no_fields_beyond_the_declared_ones(inputs, params, sent, out, calls):\n    return all(k in (\"channel\", \"people\", \"summary\") for k in out.keys())\n\n\ndef names_without_a_model_come_from_the_inputs(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    people = out.get(\"people\")\n    if not isinstance(people, list):\n        return None\n    text = str(inputs).casefold()\n    checkable = [\n        p for p in people\n        if isinstance(p, str) and p and all(ch.isalnum() or ch == \" \" for ch in p)\n    ]\n    if not checkable:\n        return None\n    return all(word in text for p in checkable for word in p.casefold().split())\n```"
+ ],
+ "seconds": 14.3,
+ "set_name": "TS",
+ "sha256": "9ab1dd461ce5192aea96bb43cf48fac89a45bf7751e228cb852630e61cdca570",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3798,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 13726,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.033946000000000004,
+   "output_tokens": 1875,
+   "seven_day": 0.05
+  }
+ ]
+}

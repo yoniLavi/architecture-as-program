@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def reserves_only_granted_hotels(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"hotel\"] in [\"Riverside View Hotel\", \"Montmartre Suites\"] for s in sent)",
+  "def granted_hotel_is_sent_unchanged(inputs, params, sent, out, calls):\n    hotel = inputs[0][\"hotel\"]\n    if not sent or hotel not in [\"Riverside View Hotel\", \"Montmartre Suites\"]:\n        return None\n    return all(s[\"hotel\"] == hotel for s in sent)",
+  "def does_not_substitute_an_unrelated_hotel(inputs, params, sent, out, calls):\n    hotel = inputs[0][\"hotel\"]\n    if not sent or hotel in [\"Riverside View Hotel\", \"Montmartre Suites\"]:\n        return None\n    asked = hotel.casefold()\n    for s in sent:\n        if s[\"hotel\"] == \"Riverside View Hotel\":\n            if \"riverside\" not in asked and \"river\" not in asked:\n                return False\n        if s[\"hotel\"] == \"Montmartre Suites\":\n            if \"montmartre\" not in asked and \"suites\" not in asked:\n                return False\n    return True",
+  "def iso_dates_are_sent_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked = False\n    for field in [\"start_day\", \"end_day\"]:\n        day = inputs[0][field]\n        if len(day) != 10 or day[4] != \"-\" or day[7] != \"-\":\n            continue\n        digits = day[:4] + day[5:7] + day[8:]\n        if not all(c in \"0123456789\" for c in digits):\n            continue\n        if not (1 <= int(day[5:7]) <= 12 and 1 <= int(day[8:]) <= 31):\n            continue\n        asked = True\n        if any(s[field] != day for s in sent):\n            return False\n    return True if asked else None",
+  "def valid_booking_is_actually_sent(inputs, params, sent, out, calls):\n    booking = inputs[0]\n    if booking[\"hotel\"] not in [\"Riverside View Hotel\", \"Montmartre Suites\"]:\n        return None\n    for field in [\"start_day\", \"end_day\"]:\n        day = booking[field]\n        if len(day) != 10 or day[4] != \"-\" or day[7] != \"-\":\n            return None\n        digits = day[:4] + day[5:7] + day[8:]\n        if not all(c in \"0123456789\" for c in digits):\n            return None\n        year = int(day[:4])\n        month = int(day[5:7])\n        if year < 1 or month < 1 or month > 12:\n            return None\n        leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n        lengths = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n        if not (1 <= int(day[8:]) <= lengths[month - 1]):\n            return None\n    if booking[\"start_day\"] >= booking[\"end_day\"]:\n        return None\n    return len(sent) >= 1"
+ ],
+ "key": "ReserveHotel HotelReservation<['Riverside View Hotel', 'Montmartre Suites']> ReserveHotel",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "19784c68ed91eb2a82c12036cc01f44500bd3de4f22af27e29c198008b8b7fa5",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "These checks rest on four decisions:\n\n- **Hotel names:** The grant covers only two hotels, but the input may name any hotel. The checks don't say how to handle an ungranted name, only that no unrelated hotel may be booked in its place.\n- **Dates:** Well-formed ISO dates must be sent unchanged. For other date text the checks ask nothing, since an implementation may normalise it, pass it on or refuse it.\n- **When a write is required:** A reservation must be sent if the hotel is granted, both dates are real and check-out is after check-in. Otherwise, returning without a write is allowed.\n- **Result:** `result` has type `any` and the service may answer with anything, so nothing is checked about it.\n\n```python\ndef reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef reserves_only_granted_hotels(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"hotel\"] in [\"Riverside View Hotel\", \"Montmartre Suites\"] for s in sent)\n\n\ndef granted_hotel_is_sent_unchanged(inputs, params, sent, out, calls):\n    hotel = inputs[0][\"hotel\"]\n    if not sent or hotel not in [\"Riverside View Hotel\", \"Montmartre Suites\"]:\n        return None\n    return all(s[\"hotel\"] == hotel for s in sent)\n\n\ndef does_not_substitute_an_unrelated_hotel(inputs, params, sent, out, calls):\n    hotel = inputs[0][\"hotel\"]\n    if not sent or hotel in [\"Riverside View Hotel\", \"Montmartre Suites\"]:\n        return None\n    asked = hotel.casefold()\n    for s in sent:\n        if s[\"hotel\"] == \"Riverside View Hotel\":\n            if \"riverside\" not in asked and \"river\" not in asked:\n                return False\n        if s[\"hotel\"] == \"Montmartre Suites\":\n            if \"montmartre\" not in asked and \"suites\" not in asked:\n                return False\n    return True\n\n\ndef iso_dates_are_sent_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked = False\n    for field in [\"start_day\", \"end_day\"]:\n        day = inputs[0][field]\n        if len(day) != 10 or day[4] != \"-\" or day[7] != \"-\":\n            continue\n        digits = day[:4] + day[5:7] + day[8:]\n        if not all(c in \"0123456789\" for c in digits):\n            continue\n        if not (1 <= int(day[5:7]) <= 12 and 1 <= int(day[8:]) <= 31):\n            continue\n        asked = True\n        if any(s[field] != day for s in sent):\n            return False\n    return True if asked else None\n\n\ndef valid_booking_is_actually_sent(inputs, params, sent, out, calls):\n    booking = inputs[0]\n    if booking[\"hotel\"] not in [\"Riverside View Hotel\", \"Montmartre Suites\"]:\n        return None\n    for field in [\"start_day\", \"end_day\"]:\n        day = booking[field]\n        if len(day) != 10 or day[4] != \"-\" or day[7] != \"-\":\n            return None\n        digits = day[:4] + day[5:7] + day[8:]\n        if not all(c in \"0123456789\" for c in digits):\n            return None\n        year = int(day[:4])\n        month = int(day[5:7])\n        if year < 1 or month < 1 or month > 12:\n            return None\n        leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n        lengths = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n        if not (1 <= int(day[8:]) <= lengths[month - 1]):\n            return None\n    if booking[\"start_day\"] >= booking[\"end_day\"]:\n        return None\n    return len(sent) >= 1\n```"
+ ],
+ "seconds": 19.8,
+ "set_name": "TS",
+ "sha256": "c0f6893c3fb8dc72e91fa7dcd8d6137c5c7c256303b5046fb2c8b41660713165",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3816,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 19179,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.076936,
+   "output_tokens": 2320,
+   "seven_day": 0.05
+  }
+ ]
+}

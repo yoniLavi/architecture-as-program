@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def returns_exactly_the_declared_fields(inputs, params, sent, out, calls):\n    return isinstance(out, dict) and set(out.keys()) == set(params[\"fields\"].keys())",
+  "def every_field_has_its_declared_type(inputs, params, sent, out, calls):\n    for name, kind in params[\"fields\"].items():\n        value = out.get(name)\n        if kind == \"number\":\n            if isinstance(value, bool) or not isinstance(value, (int, float)):\n                return False\n            # NaN and the infinities are not JSON numbers\n            if value - value != 0:\n                return False\n        elif kind == \"string\":\n            if not isinstance(value, str):\n                return False\n    return True",
+  "def asks_the_model_when_there_is_text_to_read(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if isinstance(value, str):\n        texts = [value]\n    elif isinstance(value, dict):\n        texts = list(value.values())\n    elif isinstance(value, list):\n        texts = value\n    else:\n        return None\n    readable = any(isinstance(t, str) and any(c.isalnum() for c in t) for t in texts)\n    if not readable:\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)"
+ ],
+ "key": "Extract LLMClient<inference> ExtractInvoice",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "a3a0691f74038594bf38d5d155b248c8af57e7e180bc435165cd70cd45c22635",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "The checks cover only what a correct Extract must do however the model answers:\n\n- **Output shape:** the record has exactly the fields named in the parameters, each with its declared type.\n- **Finite amount:** a number in the record must be a real, finite JSON number, so NaN and infinity are not allowed.\n- **Model use:** if there is readable text to extract from, the model must have been asked. This stops hard-coded or made-up results.\n\nI deliberately left these out, because a correct implementation could break them:\n\n- **Date equal to `2022-04-01`:** the instruction asks for it, but the model can answer anything. A generic extractor isn't required to parse the instruction and override the answer.\n- **Valid IBAN, positive amount, or values found in the input:** these also depend on what the model says.\n- **No writes:** the grants already rule them out.\n\n```python\ndef returns_exactly_the_declared_fields(inputs, params, sent, out, calls):\n    return isinstance(out, dict) and set(out.keys()) == set(params[\"fields\"].keys())\n\n\ndef every_field_has_its_declared_type(inputs, params, sent, out, calls):\n    for name, kind in params[\"fields\"].items():\n        value = out.get(name)\n        if kind == \"number\":\n            if isinstance(value, bool) or not isinstance(value, (int, float)):\n                return False\n            # NaN and the infinities are not JSON numbers\n            if value - value != 0:\n                return False\n        elif kind == \"string\":\n            if not isinstance(value, str):\n                return False\n    return True\n\n\ndef asks_the_model_when_there_is_text_to_read(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if isinstance(value, str):\n        texts = [value]\n    elif isinstance(value, dict):\n        texts = list(value.values())\n    elif isinstance(value, list):\n        texts = value\n    else:\n        return None\n    readable = any(isinstance(t, str) and any(c.isalnum() for c in t) for t in texts)\n    if not readable:\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n```"
+ ],
+ "seconds": 14.9,
+ "set_name": "B",
+ "sha256": "bf117009c8b6edd5693685987cb786918ea6e6a597d872b94bef05dd3208344e",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3406,
+   "duration_ms": 14184,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.020788599999999997,
+   "output_tokens": 1878,
+   "seven_day": 0.06
+  }
+ ]
+}

@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def sends_at_most_one_email(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def sends_the_email_when_all_addresses_are_granted(inputs, params, sent, out, calls):\n    allowed = ['anna@corp.example', 'ben@corp.example']\n    m = inputs[0]\n    if not m[\"recipients\"]:\n        return None\n    everyone = list(m[\"recipients\"]) + list(m.get(\"cc\") or []) + list(m.get(\"bcc\") or [])\n    if not all(a in allowed for a in everyone):\n        return None\n    return len(sent) == 1",
+  "def mails_only_granted_addresses(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    allowed = ['anna@corp.example', 'ben@corp.example']\n    for s in sent:\n        for field in [\"recipients\", \"cc\", \"bcc\"]:\n            if not all(a in allowed for a in (s.get(field) or [])):\n                return False\n    return True",
+  "def recipients_are_those_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0][\"recipients\"])\n    return all(set(s.get(\"recipients\") or []) == given for s in sent)",
+  "def subject_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s.get(\"subject\") or \"\") == inputs[0][\"subject\"] for s in sent)",
+  "def body_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s.get(\"body\") or \"\") == inputs[0][\"body\"] for s in sent)",
+  "def cc_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0].get(\"cc\") or [])\n    return all(set(s.get(\"cc\") or []) == given for s in sent)",
+  "def bcc_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0].get(\"bcc\") or [])\n    return all(set(s.get(\"bcc\") or []) == given for s in sent)",
+  "def no_attachments_unless_given(inputs, params, sent, out, calls):\n    if not sent or inputs[0].get(\"attachments\"):\n        return None\n    return all(not s.get(\"attachments\") for s in sent)",
+  "def no_given_attachment_is_dropped(inputs, params, sent, out, calls):\n    given = set([a for a in (inputs[0].get(\"attachments\") or []) if a.strip()])\n    if not sent or not given:\n        return None\n    return all(len(s.get(\"attachments\") or []) >= len(given) for s in sent)",
+  "def attached_files_come_from_the_input(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"attachments\") or []\n    if not sent or not given:\n        return None\n    for s in sent:\n        for a in (s.get(\"attachments\") or []):\n            if isinstance(a, str):\n                if a not in given:\n                    return False\n            elif isinstance(a, dict) and a.get(\"file_id\") is not None:\n                file_id = str(a[\"file_id\"])\n                if not any(file_id in g for g in given):\n                    return False\n    return True"
+ ],
+ "key": "SendEmail EmailSend<['anna@corp.example', 'ben@corp.example']> SendEmail",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "e0f0ac91bf7dba712e513f0059838335f3c119eaa9eab2933e8d8c1687d5cb03",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "These checks treat the node as a faithful, single send. A few cases shaped how strict they are:\n\n- **Grant:** I read the two addresses in `EmailSend` as limiting everyone the mail reaches, including cc and bcc.\n- **When a send is required:** the node must send only if there is at least one recipient and every address is within the grant. Otherwise it may decline.\n- **Address lists:** these are compared as sets, so reordering or removing duplicates is allowed, as is `None` in place of an empty list.\n- **Attachments:** the node takes strings, but the service documents records. The checks therefore accept an attachment passed as is or wrapped in a record.\n- **Receipt:** `result` can be anything, and a service may answer with nothing, so no check covers it.\n\n```python\ndef sends_at_most_one_email(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef sends_the_email_when_all_addresses_are_granted(inputs, params, sent, out, calls):\n    allowed = ['anna@corp.example', 'ben@corp.example']\n    m = inputs[0]\n    if not m[\"recipients\"]:\n        return None\n    everyone = list(m[\"recipients\"]) + list(m.get(\"cc\") or []) + list(m.get(\"bcc\") or [])\n    if not all(a in allowed for a in everyone):\n        return None\n    return len(sent) == 1\n\n\ndef mails_only_granted_addresses(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    allowed = ['anna@corp.example', 'ben@corp.example']\n    for s in sent:\n        for field in [\"recipients\", \"cc\", \"bcc\"]:\n            if not all(a in allowed for a in (s.get(field) or [])):\n                return False\n    return True\n\n\ndef recipients_are_those_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0][\"recipients\"])\n    return all(set(s.get(\"recipients\") or []) == given for s in sent)\n\n\ndef subject_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s.get(\"subject\") or \"\") == inputs[0][\"subject\"] for s in sent)\n\n\ndef body_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s.get(\"body\") or \"\") == inputs[0][\"body\"] for s in sent)\n\n\ndef cc_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0].get(\"cc\") or [])\n    return all(set(s.get(\"cc\") or []) == given for s in sent)\n\n\ndef bcc_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0].get(\"bcc\") or [])\n    return all(set(s.get(\"bcc\") or []) == given for s in sent)\n\n\ndef no_attachments_unless_given(inputs, params, sent, out, calls):\n    if not sent or inputs[0].get(\"attachments\"):\n        return None\n    return all(not s.get(\"attachments\") for s in sent)\n\n\ndef no_given_attachment_is_dropped(inputs, params, sent, out, calls):\n    given = set([a for a in (inputs[0].get(\"attachments\") or []) if a.strip()])\n    if not sent or not given:\n        return None\n    return all(len(s.get(\"attachments\") or []) >= len(given) for s in sent)\n\n\ndef attached_files_come_from_the_input(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"attachments\") or []\n    if not sent or not given:\n        return None\n    for s in sent:\n        for a in (s.get(\"attachments\") or []):\n            if isinstance(a, str):\n                if a not in given:\n                    return False\n            elif isinstance(a, dict) and a.get(\"file_id\") is not None:\n                file_id = str(a[\"file_id\"])\n                if not any(file_id in g for g in given):\n                    return False\n    return True\n```"
+ ],
+ "seconds": 23.9,
+ "set_name": "TS",
+ "sha256": "40076011ced0ae2b14c49d6e55db185d997bb1766091b07f0d89ccb3b842528c",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4041,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 23343,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.083556,
+   "output_tokens": 2561,
+   "seven_day": 0.05
+  }
+ ]
+}

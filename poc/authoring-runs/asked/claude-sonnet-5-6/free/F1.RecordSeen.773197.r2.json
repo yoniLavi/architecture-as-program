@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def report_carries_the_digest_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_a_whole_count_within_the_considered_items(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return 0 <= n <= len(inputs[0][\"considered\"]) and n == int(n)",
+  "def claiming_records_requires_touching_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.put\", \"state-rw.get\") for c in calls)",
+  "def published_items_are_looked_up_or_written(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    if not digest[\"published\"] or len(digest[\"considered\"]) == 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.put\", \"state-rw.get\") for c in calls)",
+  "def all_claimed_without_reading_means_all_ids_written(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    if out[\"recorded\"] <= 0 or out[\"recorded\"] < len(set(considered)):\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    written = \" \".join([repr(c[\"args\"]) for c in calls if c[\"operation\"] == \"state-rw.put\"])\n    plain = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_\"\n    return all(i in written for i in considered if all(ch in plain for ch in i))"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "92765c9481bec2a4b0632fab396a879a8a2ffe357c18d05509648607a2a2d494",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "The statements below are limited to what the description forces. I left these open because a correct implementation could go either way:\n\n- **Unpublished digests:** it may record the items or skip them when `published` is false.\n- **What `recorded` counts:** it could be every considered item, the distinct ids, or only the newly added ones.\n- **State layout:** the key names and value format are free.\n\nOne check rests on an assumption: ids are stored as written, not hashed or otherwise transformed. It only looks at ids made of ASCII letters, digits, `-` and `_`, so that escaping can't cause a false failure.\n\n```python\ndef report_carries_the_digest_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef recorded_is_a_whole_count_within_the_considered_items(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return 0 <= n <= len(inputs[0][\"considered\"]) and n == int(n)\n\n\ndef claiming_records_requires_touching_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.put\", \"state-rw.get\") for c in calls)\n\n\ndef published_items_are_looked_up_or_written(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    if not digest[\"published\"] or len(digest[\"considered\"]) == 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.put\", \"state-rw.get\") for c in calls)\n\n\ndef all_claimed_without_reading_means_all_ids_written(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    if out[\"recorded\"] <= 0 or out[\"recorded\"] < len(set(considered)):\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    written = \" \".join([repr(c[\"args\"]) for c in calls if c[\"operation\"] == \"state-rw.put\"])\n    plain = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_\"\n    return all(i in written for i in considered if all(ch in plain for ch in i))\n```"
+ ],
+ "seconds": 23.9,
+ "set_name": "F1",
+ "sha256": "9cf869283e894f7e3af82ecfe557dc29906034cdb25aca9238febecf639d747e",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3292,
+   "duration_ms": 23170,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0319852,
+   "output_tokens": 2998,
+   "seven_day": 0.05
+  }
+ ]
+}

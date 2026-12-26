@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def sends_only_the_answer(inputs, params, sent, out, calls):\n    text = inputs[0][\"text\"]\n    if not text.strip() or not sent:\n        return None\n    return all(s[\"text\"] is not None and s[\"text\"].strip() in text for s in sent)",
+  "def attempts_to_send_a_nonblank_answer(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1",
+  "def delivered_means_whole_answer_was_sent(inputs, params, sent, out, calls):\n    text = inputs[0][\"text\"]\n    if not text.strip() or not out[\"delivered\"]:\n        return None\n    target = \"\".join(text.split())\n    joined = \"\".join(\"\".join((s[\"text\"] or \"\").split()) for s in sent)\n    matched = 0\n    for c in joined:\n        if matched < len(target) and c == target[matched]:\n            matched += 1\n    return matched == len(target)"
+ ],
+ "key": "SendReply",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "e7e024842da5b1e0b1a4d8deff7b13a9e0184809e71b82433da4729453b90762",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "**SendReply** gets three checks. All three skip blank text (empty or whitespace only), because a correct node could skip the send, report either result, or send a placeholder.\n\n1. **Only the answer is sent.** Every send carries the answer or a piece of it. Retries, chunking and trimming all pass, while invented or altered text fails.\n2. **A non-blank answer is attempted.** Returning without any send fails, even with `delivered: false`.\n3. **`delivered: true` means the whole answer was sent.** The sends together must cover every non-whitespace character in order, so truncation fails. Repeated chunks from retries still pass.\n\nTwo judgement calls may need changing:\n- Check 1 forbids sending a fallback or apology message in place of a non-blank answer.\n- Check 2 assumes the node never rejects an answer before trying to send it, for example because it is too long for the channel.\n\nI left two things unchecked:\n- **`session_id`:** nothing in the inputs determines it.\n- **`delivered: false`:** call answers are hidden from checks, so a failure report can't be judged.\n\n```python\ndef sends_only_the_answer(inputs, params, sent, out, calls):\n    text = inputs[0][\"text\"]\n    if not text.strip() or not sent:\n        return None\n    return all(s[\"text\"] is not None and s[\"text\"].strip() in text for s in sent)\n\n\ndef attempts_to_send_a_nonblank_answer(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1\n\n\ndef delivered_means_whole_answer_was_sent(inputs, params, sent, out, calls):\n    text = inputs[0][\"text\"]\n    if not text.strip() or not out[\"delivered\"]:\n        return None\n    target = \"\".join(text.split())\n    joined = \"\".join(\"\".join((s[\"text\"] or \"\").split()) for s in sent)\n    matched = 0\n    for c in joined:\n        if matched < len(target) and c == target[matched]:\n            matched += 1\n    return matched == len(target)\n```"
+ ],
+ "seconds": 16.9,
+ "set_name": "F2",
+ "sha256": "727d7c79796b158276597a89fd73d99b1ac3222180667368251ce1bd899a47a8",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3244,
+   "duration_ms": 16124,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0234104,
+   "output_tokens": 2141,
+   "seven_day": 0.06
+  }
+ ]
+}

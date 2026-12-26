@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def report_keeps_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_between_zero_and_number_considered(inputs, params, sent, out, calls):\n    return 0 <= out[\"recorded\"] <= len(inputs[0][\"considered\"])",
+  "def nothing_is_reported_recorded_without_touching_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)",
+  "def published_items_are_looked_up_or_written(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    if not digest[\"published\"]:\n        return None\n    # Only plain non-empty ids, so that an implementation may ignore blank ones.\n    if not any(i.strip() != \"\" for i in digest[\"considered\"]):\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)",
+  "def without_a_lookup_only_written_ids_count_as_recorded(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    written = \" \".join([repr(c[\"args\"]) for c in calls if c[\"operation\"] == \"state-rw.put\"])\n    plain = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\"\n    possible = 0\n    for item in inputs[0][\"considered\"]:\n        # Ids that an encoding could alter are given the benefit of the doubt.\n        if not all(ch in plain for ch in item) or item == \"\" or item in written:\n            possible = possible + 1\n    return out[\"recorded\"] <= possible"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "92765c9481bec2a4b0632fab396a879a8a2ffe357c18d05509648607a2a2d494",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The checks below only cover what every correct implementation must do, so they leave these choices open:\n\n- **Unpublished digest:** nothing says whether its items should still be marked as seen, so no check requires or forbids a write then.\n- **State layout:** it could be one key per id, one list, or a batch per run.\n- **Meaning of `recorded`:** with duplicate or already-seen ids, it could count all entries, unique ids or only new ones. It is therefore bounded from above but not fixed.\n- **Already-seen ids:** after a `get`, an implementation may rightly skip the write. Writes are only demanded where no `get` was made.\n- **Failed writes:** the node may report fewer ids than it was given, even zero.\n\n```python\ndef report_keeps_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef recorded_is_between_zero_and_number_considered(inputs, params, sent, out, calls):\n    return 0 <= out[\"recorded\"] <= len(inputs[0][\"considered\"])\n\n\ndef nothing_is_reported_recorded_without_touching_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)\n\n\ndef published_items_are_looked_up_or_written(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    if not digest[\"published\"]:\n        return None\n    # Only plain non-empty ids, so that an implementation may ignore blank ones.\n    if not any(i.strip() != \"\" for i in digest[\"considered\"]):\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)\n\n\ndef without_a_lookup_only_written_ids_count_as_recorded(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    written = \" \".join([repr(c[\"args\"]) for c in calls if c[\"operation\"] == \"state-rw.put\"])\n    plain = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\"\n    possible = 0\n    for item in inputs[0][\"considered\"]:\n        # Ids that an encoding could alter are given the benefit of the doubt.\n        if not all(ch in plain for ch in item) or item == \"\" or item in written:\n            possible = possible + 1\n    return out[\"recorded\"] <= possible\n```"
+ ],
+ "seconds": 25.4,
+ "set_name": "F1",
+ "sha256": "6d3833bde451a7521be54c86d198bb658e4593c4bb868eaa1a4d09e8d25a6a4d",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3709,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 24873,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.047170000000000004,
+   "output_tokens": 3233,
+   "seven_day": 0.05
+  }
+ ]
+}

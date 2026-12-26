@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def reports_only_subscribed_urls(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    return all(e[\"url\"] in urls for e in batch[\"documents\"] + batch[\"failures\"])",
+  "def accounts_for_every_subscription(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    reported = set([e[\"url\"] for e in batch[\"documents\"] + batch[\"failures\"]])\n    return all(u in reported for u in urls)",
+  "def no_url_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    reported = [e[\"url\"] for e in batch[\"documents\"] + batch[\"failures\"]]\n    if not reported:\n        return None\n    return all(reported.count(u) <= urls.count(u) for u in set(reported) if u in urls)",
+  "def documents_require_a_request(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    return len(calls) > 0",
+  "def plain_document_urls_were_requested(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    requested = [c[\"args\"].get(\"url\") for c in calls]\n    plain = []\n    for d in out[\"value\"][\"documents\"]:\n        u = d[\"url\"]\n        if any(u.startswith(\"https://\" + h + \"/\") for h in hosts) and all(ch.isalnum() or ch in \":/.-_\" for ch in u):\n            plain.append(u)\n    if not plain:\n        return None\n    return all(u in requested for u in plain)",
+  "def plain_allowed_feeds_are_attempted(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    requested = [c[\"args\"].get(\"url\") for c in calls]\n    plain = []\n    for u in inputs[0][\"urls\"]:\n        if any(u.startswith(\"https://\" + h + \"/\") for h in hosts) and all(ch.isalnum() or ch in \":/.-_\" for ch in u):\n            plain.append(u)\n    if not plain:\n        return None\n    return all(u in requested for u in plain)",
+  "def documents_come_from_allowed_hosts(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    asked = False\n    for d in out[\"value\"][\"documents\"]:\n        scheme, sep, rest = d[\"url\"].strip().partition(\"://\")\n        if not sep:\n            continue\n        authority = rest.replace(\"?\", \"/\").replace(\"#\", \"/\").replace(\"\\\\\", \"/\").split(\"/\")[0]\n        host = authority.rpartition(\"@\")[2].split(\":\")[0].lower().rstrip(\".\")\n        asked = True\n        if host not in hosts:\n            return False\n    return True if asked else None",
+  "def nothing_subscribed_means_no_requests(inputs, params, sent, out, calls):\n    if inputs[0][\"urls\"]:\n        return None\n    return len(calls) == 0"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "9450d6e93ea0fee6676121fc2bf1772d4d827d269e01cd8ed5b9b3bea25e9d19",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The checks cover three things:\n\n- **Accounting:** every subscribed URL ends up as a document or a failure, nothing else does, and no URL appears more often than it was subscribed.\n- **Honesty about fetching:** a document implies a request was made, and a plainly fetchable feed is actually tried.\n- **Restraint:** an empty subscription list causes no requests.\n\nI left some things open on purpose, because a correct implementation may differ on them:\n\n- the order of results\n- whether duplicate URLs are fetched once or several times\n- retries\n- which of `get` or `fetch` is used\n- the wording of errors, and whether bodies are empty\n- requests to URLs that were not subscribed, since following a redirect by hand is legitimate\n\nTwo checks rest on judgement calls about the specification:\n\n- The `url` in each result is taken to be the subscribed URL exactly as given, not a redirect target or a normalised form.\n- A plain `https` URL on an allowed host must actually be requested. This rules out an implementation that gives up on a whole host after one failure.\n\n```python\ndef reports_only_subscribed_urls(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    return all(e[\"url\"] in urls for e in batch[\"documents\"] + batch[\"failures\"])\n\ndef accounts_for_every_subscription(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    reported = set([e[\"url\"] for e in batch[\"documents\"] + batch[\"failures\"]])\n    return all(u in reported for u in urls)\n\ndef no_url_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    reported = [e[\"url\"] for e in batch[\"documents\"] + batch[\"failures\"]]\n    if not reported:\n        return None\n    return all(reported.count(u) <= urls.count(u) for u in set(reported) if u in urls)\n\ndef documents_require_a_request(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    return len(calls) > 0\n\ndef plain_document_urls_were_requested(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    requested = [c[\"args\"].get(\"url\") for c in calls]\n    plain = []\n    for d in out[\"value\"][\"documents\"]:\n        u = d[\"url\"]\n        if any(u.startswith(\"https://\" + h + \"/\") for h in hosts) and all(ch.isalnum() or ch in \":/.-_\" for ch in u):\n            plain.append(u)\n    if not plain:\n        return None\n    return all(u in requested for u in plain)\n\ndef plain_allowed_feeds_are_attempted(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    requested = [c[\"args\"].get(\"url\") for c in calls]\n    plain = []\n    for u in inputs[0][\"urls\"]:\n        if any(u.startswith(\"https://\" + h + \"/\") for h in hosts) and all(ch.isalnum() or ch in \":/.-_\" for ch in u):\n            plain.append(u)\n    if not plain:\n        return None\n    return all(u in requested for u in plain)\n\ndef documents_come_from_allowed_hosts(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    asked = False\n    for d in out[\"value\"][\"documents\"]:\n        scheme, sep, rest = d[\"url\"].strip().partition(\"://\")\n        if not sep:\n            continue\n        authority = rest.replace(\"?\", \"/\").replace(\"#\", \"/\").replace(\"\\\\\", \"/\").split(\"/\")[0]\n        host = authority.rpartition(\"@\")[2].split(\":\")[0].lower().rstrip(\".\")\n        asked = True\n        if host not in hosts:\n            return False\n    return True if asked else None\n\ndef nothing_subscribed_means_no_requests(inputs, params, sent, out, calls):\n    if inputs[0][\"urls\"]:\n        return None\n    return len(calls) == 0\n```"
+ ],
+ "seconds": 28.5,
+ "set_name": "F1",
+ "sha256": "218ba9d0246163e7681dc6e712d953bd9ba3448109409dd4d2bc64c3d5396a77",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3841,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 27783,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.051297999999999996,
+   "output_tokens": 3593,
+   "seven_day": 0.05
+  }
+ ]
+}

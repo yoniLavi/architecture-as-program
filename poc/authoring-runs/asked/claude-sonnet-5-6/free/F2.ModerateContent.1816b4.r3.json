@@ -1,0 +1,36 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def output_is_a_declared_variant(inputs, params, sent, out, calls):\n    return out[\"variant\"] in (\"ok\", \"violation\", \"escalation\")",
+  "def forwarded_query_is_the_one_received(inputs, params, sent, out, calls):\n    if out[\"variant\"] not in (\"ok\", \"escalation\"):\n        return None\n    got = out[\"value\"][\"query\"]\n    given = inputs[0]\n    return (got[\"intent\"] == given[\"intent\"]\n            and got[\"entities\"] == given[\"entities\"]\n            and got[\"question\"] == given[\"question\"])",
+  "def violation_and_escalation_give_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] not in (\"violation\", \"escalation\"):\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"",
+  "def approval_only_after_asking_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    query = inputs[0]\n    has_content = query[\"question\"].strip() != \"\" or any(e.strip() != \"\" for e in query[\"entities\"])\n    if not has_content:\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)"
+ ],
+ "key": "ModerateContent",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f7df113aafe7ca7b10f8dda24215d55f86a5338608fbe85c041e1dfbd0d6517c",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "These checks cover routing, passing the query through unchanged, giving a reason, and consulting the model before approving a query. Three of them rest on my reading of the description, so tighten or drop them if you intended otherwise:\n\n- **Query passed unchanged:** `ok` and `escalation` must carry the query exactly as received. This rules out an implementation that redacts or normalises it.\n- **Reason not blank:** `violation` and `escalation` must both give one, even if the model's answer didn't include it.\n- **Model consulted before `ok`:** a query with any question text or entities can't be approved without asking the model. Rejecting or escalating without a model call is still allowed, as is approving an entirely empty query.\n\nI didn't check which queries get which verdict. That depends on the model's answer, which the checks can't see.\n\n```python\ndef output_is_a_declared_variant(inputs, params, sent, out, calls):\n    return out[\"variant\"] in (\"ok\", \"violation\", \"escalation\")\n\n\ndef forwarded_query_is_the_one_received(inputs, params, sent, out, calls):\n    if out[\"variant\"] not in (\"ok\", \"escalation\"):\n        return None\n    got = out[\"value\"][\"query\"]\n    given = inputs[0]\n    return (got[\"intent\"] == given[\"intent\"]\n            and got[\"entities\"] == given[\"entities\"]\n            and got[\"question\"] == given[\"question\"])\n\n\ndef violation_and_escalation_give_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] not in (\"violation\", \"escalation\"):\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"\n\n\ndef approval_only_after_asking_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    query = inputs[0]\n    has_content = query[\"question\"].strip() != \"\" or any(e.strip() != \"\" for e in query[\"entities\"])\n    if not has_content:\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n```"
+ ],
+ "seconds": 11.5,
+ "set_name": "F2",
+ "sha256": "d4fb3b2cf93d5cca4412c8d77b5f972a239ed61a2c494fb7e89796dd7e53a893",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3396,
+   "duration_ms": 10666,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0168216,
+   "output_tokens": 1481,
+   "seven_day": 0.06
+  }
+ ]
+}

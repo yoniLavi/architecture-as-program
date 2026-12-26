@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in reported for u in urls)",
+  "def reports_only_subscribed_feeds(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in urls for u in reported)",
+  "def no_more_outcomes_than_subscriptions_of_a_feed(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    if not reported:\n        return None\n    return all(reported.count(u) <= urls.count(u) for u in urls)",
+  "def every_document_was_requested(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    requested = [str(c[\"args\"].get(\"url\")).strip() for c in calls\n                 if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    return all(d[\"url\"].strip() in requested for d in documents)",
+  "def requests_only_subscribed_feeds(inputs, params, sent, out, calls):\n    requested = [str(c[\"args\"].get(\"url\")).strip() for c in calls\n                 if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    if not requested:\n        return None\n    subscribed = [u.strip() for u in inputs[0][\"urls\"]]\n    return all(u in subscribed for u in requested)",
+  "def documents_come_only_from_allowed_hosts(inputs, params, sent, out, calls):\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    asked = False\n    for d in out[\"value\"][\"documents\"]:\n        url = d[\"url\"].strip()\n        if \"://\" not in url:\n            continue\n        asked = True\n        rest = url.partition(\"://\")[2]\n        for mark in [\"/\", \"?\", \"#\", \"\\\\\"]:\n            rest = rest.partition(mark)[0]\n        host = rest.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if not any(host == a or host.endswith(\".\" + a) for a in allowed):\n            return False\n    return True if asked else None"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "9450d6e93ea0fee6676121fc2bf1772d4d827d269e01cd8ed5b9b3bea25e9d19",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "These checks rest on three readings of the spec:\n\n- **Feed identity:** the `url` in a document or failure is the subscribed URL, unchanged.\n- **Duplicates:** a URL subscribed more than once may be fetched and reported once or once per listing, so both are accepted.\n- **Disallowed hosts:** the node may refuse such a URL itself or let the client refuse it. The checks therefore only require that no document comes from such a host. Subdomains of allowed hosts are not flagged, because the spec doesn't say how the grant matches them.\n\nI left out the order of results, the wording of errors, and empty bodies, since correct implementations may differ on them.\n\n```python\ndef every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in reported for u in urls)\n\n\ndef reports_only_subscribed_feeds(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in urls for u in reported)\n\n\ndef no_more_outcomes_than_subscriptions_of_a_feed(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    if not reported:\n        return None\n    return all(reported.count(u) <= urls.count(u) for u in urls)\n\n\ndef every_document_was_requested(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    requested = [str(c[\"args\"].get(\"url\")).strip() for c in calls\n                 if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    return all(d[\"url\"].strip() in requested for d in documents)\n\n\ndef requests_only_subscribed_feeds(inputs, params, sent, out, calls):\n    requested = [str(c[\"args\"].get(\"url\")).strip() for c in calls\n                 if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    if not requested:\n        return None\n    subscribed = [u.strip() for u in inputs[0][\"urls\"]]\n    return all(u in subscribed for u in requested)\n\n\ndef documents_come_only_from_allowed_hosts(inputs, params, sent, out, calls):\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    asked = False\n    for d in out[\"value\"][\"documents\"]:\n        url = d[\"url\"].strip()\n        if \"://\" not in url:\n            continue\n        asked = True\n        rest = url.partition(\"://\")[2]\n        for mark in [\"/\", \"?\", \"#\", \"\\\\\"]:\n            rest = rest.partition(mark)[0]\n        host = rest.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if not any(host == a or host.endswith(\".\" + a) for a in allowed):\n            return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 18.6,
+ "set_name": "F1",
+ "sha256": "b5bd1b39e2d7effcce43838c7860131261ee7be41a4fd9c32773d642ed442ae6",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3423,
+   "duration_ms": 18014,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.04592460000000001,
+   "output_tokens": 2096,
+   "seven_day": 0.05
+  }
+ ]
+}

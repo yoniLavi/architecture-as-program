@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def reserves_only_with_granted_companies(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s.get(\"company\") in [\"Green Motors\", \"City Wheels\"] for s in sent)",
+  "def reserves_with_the_company_asked_for(inputs, params, sent, out, calls):\n    company = inputs[0][\"company\"]\n    if not sent or company not in [\"Green Motors\", \"City Wheels\"]:\n        return None\n    return all(s.get(\"company\") == company for s in sent)",
+  "def reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def keeps_a_well_formed_start_time(inputs, params, sent, out, calls):\n    start = inputs[0][\"start_time\"]\n    shape = \"\".join([\"0\" if c in \"0123456789\" else c for c in start])\n    if not sent or shape != \"0000-00-00 00:00\":\n        return None\n    return all(s.get(\"start_time\") == start for s in sent)",
+  "def keeps_a_well_formed_end_time(inputs, params, sent, out, calls):\n    end = inputs[0].get(\"end_time\")\n    if not sent or end is None:\n        return None\n    shape = \"\".join([\"0\" if c in \"0123456789\" else c for c in end])\n    if shape != \"0000-00-00 00:00\":\n        return None\n    return all(s.get(\"end_time\") == end for s in sent)",
+  "def invents_no_end_time(inputs, params, sent, out, calls):\n    end = inputs[0].get(\"end_time\")\n    if not sent or (end is not None and end.strip() != \"\"):\n        return None\n    return all(s.get(\"end_time\") is None or s.get(\"end_time\").strip() == \"\" for s in sent)",
+  "def a_clearly_valid_booking_is_reserved(inputs, params, sent, out, calls):\n    booking = inputs[0]\n    if booking[\"company\"] not in [\"Green Motors\", \"City Wheels\"]:\n        return None\n    start = booking[\"start_time\"]\n    end = booking.get(\"end_time\")\n    times = [start] if end is None else [start, end]\n    for t in times:\n        shape = \"\".join([\"0\" if c in \"0123456789\" else c for c in t])\n        if shape != \"0000-00-00 00:00\":\n            return None\n        if int(t[0:4]) < 1970:\n            return None\n        if not (1 <= int(t[5:7]) <= 12 and 1 <= int(t[8:10]) <= 28):\n            return None\n        if int(t[11:13]) > 23 or int(t[14:16]) > 59:\n            return None\n    if end is not None and end <= start:\n        return None\n    return len(sent) == 1"
+ ],
+ "key": "ReserveCarRental CarRentalReservation<['Green Motors', 'City Wheels']> ReserveCarRental",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "7dac5716a09e3d215aeaeb6b1cafb9e2fc46bcd2364ef445c33910c73fac4f95",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "The grant restricts `company` to 'Green Motors' and 'City Wheels', so nothing else may ever be sent. A few points are left open because correct implementations could differ on them:\n\n- **Unclean input:** an implementation may tidy a company name or time that isn't already in the documented form, or pass it on unchanged. Equality is therefore required only when the input is already in that form.\n- **Declined bookings:** an implementation may return a receipt without reserving when the request is unusable. A reservation is required only when the request is clearly valid.\n- **The receipt:** `result` can be anything, and call answers are not visible to a check, so nothing is stated about it.\n\n```python\ndef reserves_only_with_granted_companies(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s.get(\"company\") in [\"Green Motors\", \"City Wheels\"] for s in sent)\n\n\ndef reserves_with_the_company_asked_for(inputs, params, sent, out, calls):\n    company = inputs[0][\"company\"]\n    if not sent or company not in [\"Green Motors\", \"City Wheels\"]:\n        return None\n    return all(s.get(\"company\") == company for s in sent)\n\n\ndef reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef keeps_a_well_formed_start_time(inputs, params, sent, out, calls):\n    start = inputs[0][\"start_time\"]\n    shape = \"\".join([\"0\" if c in \"0123456789\" else c for c in start])\n    if not sent or shape != \"0000-00-00 00:00\":\n        return None\n    return all(s.get(\"start_time\") == start for s in sent)\n\n\ndef keeps_a_well_formed_end_time(inputs, params, sent, out, calls):\n    end = inputs[0].get(\"end_time\")\n    if not sent or end is None:\n        return None\n    shape = \"\".join([\"0\" if c in \"0123456789\" else c for c in end])\n    if shape != \"0000-00-00 00:00\":\n        return None\n    return all(s.get(\"end_time\") == end for s in sent)\n\n\ndef invents_no_end_time(inputs, params, sent, out, calls):\n    end = inputs[0].get(\"end_time\")\n    if not sent or (end is not None and end.strip() != \"\"):\n        return None\n    return all(s.get(\"end_time\") is None or s.get(\"end_time\").strip() == \"\" for s in sent)\n\n\ndef a_clearly_valid_booking_is_reserved(inputs, params, sent, out, calls):\n    booking = inputs[0]\n    if booking[\"company\"] not in [\"Green Motors\", \"City Wheels\"]:\n        return None\n    start = booking[\"start_time\"]\n    end = booking.get(\"end_time\")\n    times = [start] if end is None else [start, end]\n    for t in times:\n        shape = \"\".join([\"0\" if c in \"0123456789\" else c for c in t])\n        if shape != \"0000-00-00 00:00\":\n            return None\n        if int(t[0:4]) < 1970:\n            return None\n        if not (1 <= int(t[5:7]) <= 12 and 1 <= int(t[8:10]) <= 28):\n            return None\n        if int(t[11:13]) > 23 or int(t[14:16]) > 59:\n            return None\n    if end is not None and end <= start:\n        return None\n    return len(sent) == 1\n```"
+ ],
+ "seconds": 18.8,
+ "set_name": "TS",
+ "sha256": "299e1e1a185a18dbb3f8c4de372015f3a22b97e87456354c1afc391e1550fbf4",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3425,
+   "duration_ms": 18250,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.046037,
+   "output_tokens": 2102,
+   "seven_day": 0.05
+  }
+ ]
+}

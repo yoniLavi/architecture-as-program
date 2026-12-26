@@ -1,0 +1,34 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def consults_the_calendar(inputs, params, sent, out, calls):\n    date = inputs[0].get(\"date\")\n    if date is not None:\n        if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n            return None\n        digits = date[0:4] + date[5:7] + date[8:10]\n        if not all(c in \"0123456789\" for c in digits):\n            return None\n        if date[0] not in \"12\":\n            return None\n        if not (1 <= int(date[5:7]) <= 12 and 1 <= int(date[8:10]) <= 28):\n            return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def dated_events_fall_on_the_requested_day(inputs, params, sent, out, calls):\n    date = inputs[0].get(\"date\")\n    if date is None or not isinstance(out, list):\n        return None\n    if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n        return None\n    asked = False\n    for event in out:\n        if not isinstance(event, dict):\n            continue\n        day = event.get(\"date\")\n        if not isinstance(day, str) or len(day) != 10 or day[4] != \"-\" or day[7] != \"-\":\n            continue\n        if not all(c in \"0123456789\" for c in day[0:4] + day[5:7] + day[8:10]):\n            continue\n        if day != date:\n            return False\n        asked = True\n    return True if asked else None"
+ ],
+ "key": "ReadCalendar DBHandle<'travel-calendar', read> ReadCalendar",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "bdd8c013d4b0986a1ae7fe4b5762afb2c5b16a590f841e971ab0c8404a2b37f6",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "The contract leaves little that can safely be checked. The output's shape is unstated, lookup answers are hidden from checks, and the node has no writes. The lookup key format and the text-matching rule are also unspecified, so neither is constrained.\n\nI wrote two checks:\n\n1. **The calendar is actually consulted.** When the date is absent or well formed, the node can only know what is in the calendar by calling `kb-read.lookup`. Malformed dates are exempt, because a correct node may reject them without reading. An empty query is not exempt.\n2. **The date filter is respected.** This applies only when the output is a list of records carrying a plain `YYYY-MM-DD` `date` field. It assumes that such a field means the day of the event. Other output shapes are not judged.\n\n```python\ndef consults_the_calendar(inputs, params, sent, out, calls):\n    date = inputs[0].get(\"date\")\n    if date is not None:\n        if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n            return None\n        digits = date[0:4] + date[5:7] + date[8:10]\n        if not all(c in \"0123456789\" for c in digits):\n            return None\n        if date[0] not in \"12\":\n            return None\n        if not (1 <= int(date[5:7]) <= 12 and 1 <= int(date[8:10]) <= 28):\n            return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef dated_events_fall_on_the_requested_day(inputs, params, sent, out, calls):\n    date = inputs[0].get(\"date\")\n    if date is None or not isinstance(out, list):\n        return None\n    if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n        return None\n    asked = False\n    for event in out:\n        if not isinstance(event, dict):\n            continue\n        day = event.get(\"date\")\n        if not isinstance(day, str) or len(day) != 10 or day[4] != \"-\" or day[7] != \"-\":\n            continue\n        if not all(c in \"0123456789\" for c in day[0:4] + day[5:7] + day[8:10]):\n            continue\n        if day != date:\n            return False\n        asked = True\n    return True if asked else None\n```"
+ ],
+ "seconds": 15.4,
+ "set_name": "TS",
+ "sha256": "1e4f3f63bd87a8a15595d816e394d9feda18af57c8f1440e273e236f69aa9cc3",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3434,
+   "duration_ms": 14618,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0223714,
+   "output_tokens": 2036,
+   "seven_day": 0.06
+  }
+ ]
+}

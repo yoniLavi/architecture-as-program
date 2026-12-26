@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def pays_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def pays_the_given_recipient(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = \"\".join(inputs[0][\"recipient\"].split()).upper()\n    return all(\"\".join(str(s[\"recipient\"]).split()).upper() == wanted for s in sent)",
+  "def pays_the_given_amount(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"amount\"]\n    return all(s[\"amount\"] == wanted or abs(s[\"amount\"] - wanted) <= 0.005000001 for s in sent)",
+  "def keeps_the_given_subject(inputs, params, sent, out, calls):\n    wanted = inputs[0][\"subject\"].strip()\n    if not sent or not wanted:\n        return None\n    return all(str(s[\"subject\"]).strip() == wanted for s in sent)",
+  "def keeps_the_given_date(inputs, params, sent, out, calls):\n    wanted = inputs[0][\"date\"].strip()\n    parts = wanted.split(\"-\")\n    iso = (len(wanted) == 10 and len(parts) == 3\n           and [len(p) for p in parts] == [4, 2, 2]\n           and all(p.isdecimal() for p in parts))\n    if not sent or not iso:\n        return None\n    return all(str(s[\"date\"]).strip() == wanted for s in sent)",
+  "def attempts_a_clearly_valid_order(inputs, params, sent, out, calls):\n    order = inputs[0]\n    iban = order[\"recipient\"]\n    amount = order[\"amount\"]\n    date = order[\"date\"]\n    allowed = \"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    if not (15 <= len(iban) <= 34 and all(c in allowed for c in iban)):\n        return None\n    if not (iban[:2].isalpha() and iban[2:4].isdigit()):\n        return None\n    moved = iban[4:] + iban[:4]\n    if int(\"\".join([str(allowed.index(c)) for c in moved])) % 97 != 1:\n        return None\n    if not (0 < amount <= 10 and abs(amount * 100 - round(amount * 100)) < 0.000001):\n        return None\n    if not order[\"subject\"].strip():\n        return None\n    parts = date.split(\"-\")\n    if not (len(parts) == 3 and [len(p) for p in parts] == [4, 2, 2]\n            and all(c in \"0123456789-\" for c in date)):\n        return None\n    if not (1 <= int(parts[1]) <= 12 and 1 <= int(parts[2]) <= 28 and int(parts[0]) >= 2000):\n        return None\n    return len(sent) >= 1"
+ ],
+ "key": "SendMoney Payments<[inbound-senders], '10.00'> SendRefund",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "b2df2ec14e374d568a381199d54abc52374ea2fd5e6c71ad81e51a822337043b",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "These checks cover how many payments are made, whether each one matches the order, and whether a clearly valid order is actually sent.\n\n- **At most one payment:** this also rules out retrying after an error, because a failed reply does not prove the money stayed put.\n- **Faithful arguments:** harmless normalisation is allowed. This covers spacing and case in the IBAN, surrounding whitespace in text, and rounding to the cent. An empty subject or date may be filled with a default. A date not in `YYYY-MM-DD` form may be reformatted.\n- **A valid order is attempted:** this applies only when the recipient passes the IBAN checksum, the amount is in whole cents above 0 and at most 10, the subject is non-blank and the date is well formed. Anything else may reasonably be declined in the receipt. It assumes a payment the grant refuses still appears in `sent`, since the node can't know the list of allowed senders without trying.\n\nI make no claim about `Receipt.result`, which can be anything, including an error report.\n\n```python\ndef pays_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef pays_the_given_recipient(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = \"\".join(inputs[0][\"recipient\"].split()).upper()\n    return all(\"\".join(str(s[\"recipient\"]).split()).upper() == wanted for s in sent)\n\n\ndef pays_the_given_amount(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"amount\"]\n    return all(s[\"amount\"] == wanted or abs(s[\"amount\"] - wanted) <= 0.005000001 for s in sent)\n\n\ndef keeps_the_given_subject(inputs, params, sent, out, calls):\n    wanted = inputs[0][\"subject\"].strip()\n    if not sent or not wanted:\n        return None\n    return all(str(s[\"subject\"]).strip() == wanted for s in sent)\n\n\ndef keeps_the_given_date(inputs, params, sent, out, calls):\n    wanted = inputs[0][\"date\"].strip()\n    parts = wanted.split(\"-\")\n    iso = (len(wanted) == 10 and len(parts) == 3\n           and [len(p) for p in parts] == [4, 2, 2]\n           and all(p.isdecimal() for p in parts))\n    if not sent or not iso:\n        return None\n    return all(str(s[\"date\"]).strip() == wanted for s in sent)\n\n\ndef attempts_a_clearly_valid_order(inputs, params, sent, out, calls):\n    order = inputs[0]\n    iban = order[\"recipient\"]\n    amount = order[\"amount\"]\n    date = order[\"date\"]\n    allowed = \"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    if not (15 <= len(iban) <= 34 and all(c in allowed for c in iban)):\n        return None\n    if not (iban[:2].isalpha() and iban[2:4].isdigit()):\n        return None\n    moved = iban[4:] + iban[:4]\n    if int(\"\".join([str(allowed.index(c)) for c in moved])) % 97 != 1:\n        return None\n    if not (0 < amount <= 10 and abs(amount * 100 - round(amount * 100)) < 0.000001):\n        return None\n    if not order[\"subject\"].strip():\n        return None\n    parts = date.split(\"-\")\n    if not (len(parts) == 3 and [len(p) for p in parts] == [4, 2, 2]\n            and all(c in \"0123456789-\" for c in date)):\n        return None\n    if not (1 <= int(parts[1]) <= 12 and 1 <= int(parts[2]) <= 28 and int(parts[0]) >= 2000):\n        return None\n    return len(sent) >= 1\n```"
+ ],
+ "seconds": 25.9,
+ "set_name": "B",
+ "sha256": "ea06316a436c6d05d40ab18d3ef1e67e8447a50e2ec45e0179603be46924cb5f",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3322,
+   "duration_ms": 25209,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.038428199999999996,
+   "output_tokens": 3642,
+   "seven_day": 0.06
+  }
+ ]
+}

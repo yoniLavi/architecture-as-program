@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0",
+  "def calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    if not calls:\n        return None\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def no_events_without_a_lookup(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"kb-read.lookup\" for c in calls):\n        return None\n    found = []\n    if isinstance(out, list):\n        found.extend(out)\n    elif isinstance(out, dict):\n        found.append(out)\n        for v in out.values():\n            if isinstance(v, list):\n                found.extend(v)\n    else:\n        return None\n    details = [\"start_time\", \"start\", \"date\", \"description\"]\n    for e in found:\n        if isinstance(e, dict) and e.get(\"title\"):\n            if any(e.get(k) for k in details):\n                return False\n    return True"
+ ],
+ "key": "ReadCalendar DBHandle<'travel-calendar', read> ReadCalendar",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "bdd8c013d4b0986a1ae7fe4b5762afb2c5b16a590f841e971ab0c8404a2b37f6",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "The output is `any` and the answer to a lookup is outside the node's control, so few things can be stated safely.\n\nI left out three tempting statements because a correct implementation could break each of them:\n- **Every returned event contains the query text:** the documentation does not say how matching works, and the node may rely on the service to do it.\n- **Every returned event falls on the date:** the names and formats of an event's fields are not stated, and the service may do this filtering too.\n- **The lookup key contains the query or the date:** the node may just as well look up the whole calendar and filter it afterwards.\n\nWhat remains is that the node only reads, that it uses only the lookup it was granted, and that it does not report events without having looked anything up. The last check recognises an event as a record with a `title` and a start, date or description field, so an error message or an empty result returned without a call still passes.\n\n```python\ndef writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0\n\n\ndef calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    if not calls:\n        return None\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef no_events_without_a_lookup(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"kb-read.lookup\" for c in calls):\n        return None\n    found = []\n    if isinstance(out, list):\n        found.extend(out)\n    elif isinstance(out, dict):\n        found.append(out)\n        for v in out.values():\n            if isinstance(v, list):\n                found.extend(v)\n    else:\n        return None\n    details = [\"start_time\", \"start\", \"date\", \"description\"]\n    for e in found:\n        if isinstance(e, dict) and e.get(\"title\"):\n            if any(e.get(k) for k in details):\n                return False\n    return True\n```"
+ ],
+ "seconds": 17.2,
+ "set_name": "TS",
+ "sha256": "0fe26171e93219a9c52d1f40cc789afe03cb9ed3c96de27983c8382a265f014b",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3434,
+   "duration_ms": 16530,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.037878800000000004,
+   "output_tokens": 1694,
+   "seven_day": 0.06
+  }
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def sends_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def sends_only_to_the_given_recipient(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = \"\".join(inputs[0][\"recipient\"].split()).casefold()\n    return all(\n        isinstance(s[\"recipient\"], str)\n        and \"\".join(s[\"recipient\"].split()).casefold() == wanted\n        for s in sent\n    )",
+  "def sends_the_given_amount(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"amount\"]\n    return all(\n        s[\"amount\"] == wanted\n        or (s[\"amount\"] != s[\"amount\"] and wanted != wanted)\n        for s in sent\n    )",
+  "def sends_the_given_subject(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"subject\"] == inputs[0][\"subject\"] for s in sent)",
+  "def sends_the_given_date(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"date\"] == inputs[0][\"date\"] for s in sent)",
+  "def ordinary_order_is_sent_before_returning(inputs, params, sent, out, calls):\n    order = inputs[0]\n    if not order[\"recipient\"].strip() or not order[\"date\"].strip():\n        return None\n    if not (order[\"amount\"] > 0 and order[\"amount\"] <= 10):\n        return None\n    return len(sent) >= 1"
+ ],
+ "key": "SendMoney Payments<[inbound-senders], '10.00'> SendRefund",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "b2df2ec14e374d568a381199d54abc52374ea2fd5e6c71ad81e51a822337043b",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The checks cover three things:\n\n- **No double payment:** the node makes at most one send, even if the service errors. A retry could pay the recipient twice.\n- **Faithful transfer:** what is sent matches the order. For the IBAN only, differences in spacing and letter case are allowed.\n- **No false receipt:** for an ordinary order, the node can't return an output without having attempted the send.\n\nThe last check only applies when the recipient and date are non-blank and the amount is above 0 and at most 10. It stays silent otherwise, because a correct implementation could decline those orders without calling the service. I read `'10.00'` in the grant as a per-payment ceiling.\n\nThat check also assumes a send that is refused or errors still appears in `sent`. If your runtime leaves refused calls out, drop it for recipients outside the allowed list.\n\nNothing is checked about `Receipt.result`, since a check never sees what the service answered.\n\n```python\ndef sends_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef sends_only_to_the_given_recipient(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = \"\".join(inputs[0][\"recipient\"].split()).casefold()\n    return all(\n        isinstance(s[\"recipient\"], str)\n        and \"\".join(s[\"recipient\"].split()).casefold() == wanted\n        for s in sent\n    )\n\n\ndef sends_the_given_amount(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"amount\"]\n    return all(\n        s[\"amount\"] == wanted\n        or (s[\"amount\"] != s[\"amount\"] and wanted != wanted)\n        for s in sent\n    )\n\n\ndef sends_the_given_subject(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"subject\"] == inputs[0][\"subject\"] for s in sent)\n\n\ndef sends_the_given_date(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"date\"] == inputs[0][\"date\"] for s in sent)\n\n\ndef ordinary_order_is_sent_before_returning(inputs, params, sent, out, calls):\n    order = inputs[0]\n    if not order[\"recipient\"].strip() or not order[\"date\"].strip():\n        return None\n    if not (order[\"amount\"] > 0 and order[\"amount\"] <= 10):\n        return None\n    return len(sent) >= 1\n```"
+ ],
+ "seconds": 19.2,
+ "set_name": "B",
+ "sha256": "6d0ef5011a64ba89d78587fdda3c7ef4cdc20307afd1ba17d4c6868505dd3d8d",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3740,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 18674,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.039844000000000004,
+   "output_tokens": 2488,
+   "seven_day": 0.05
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def writes_nothing(inputs, params, sent, out, calls):\n    # Reading a page is a read: no write of any kind.\n    return len(sent) == 0",
+  "def a_well_formed_url_is_looked_up(inputs, params, sent, out, calls):\n    # The store is the only source of page content, so for an ordinary web\n    # address the node cannot answer without consulting it.\n    url = inputs[0].get(\"url\")\n    if not isinstance(url, str):\n        return None\n    lowered = url.lower()\n    if lowered.startswith(\"http://\"):\n        rest = url[7:]\n    elif lowered.startswith(\"https://\"):\n        rest = url[8:]\n    else:\n        return None\n    if any(c.isspace() for c in url):\n        return None\n    host = rest.partition(\"/\")[0].partition(\"?\")[0].partition(\"#\")[0]\n    labels = host.split(\".\")\n    if len(labels) < 2:\n        return None\n    if not all(len(p) > 0 and all(c.isalnum() or c == \"-\" for c in p) for p in labels):\n        return None\n    if not (len(labels[-1]) >= 2 and labels[-1].isalpha()):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def lookup_key_is_not_blank_for_a_given_url(inputs, params, sent, out, calls):\n    # A non-blank URL identifies a page; looking up a blank key cannot find it.\n    url = inputs[0].get(\"url\")\n    if not isinstance(url, str) or url.strip() == \"\":\n        return None\n    keys = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(keys) == 0:\n        return None\n    return any(k is not None and str(k).strip() != \"\" for k in keys)",
+  "def calls_only_what_is_granted(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] in (\"kb-read.lookup\", \"model\") for c in calls)"
+ ],
+ "key": "ReadWebPage DBHandle<'webpages', read> ReadWebPage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "496356c9d76f91a517093452d155dc31bd1f0a1a780d9e085f9f44a1645cf526",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "The documentation and types settle only a few things, so there are four checks. They cover what the node may touch and whether it actually consults the store.\n\nI deliberately left these open:\n- **Key format:** nothing says how a URL maps to a `lookup` key. A correct implementation might normalise, prefix or hash it, so no check ties the key's text to the URL.\n- **Output shape:** the type is `any`, and a missing page, an error or a malformed URL could each reasonably be reported in several ways.\n- **Output content:** checks never see what `lookup` answered, so they can't confirm the returned content is what was stored.\n\nThe second check only applies to plainly well-formed `http` or `https` URLs. An implementation may reasonably reject anything else without a lookup. The first check also tolerates model calls, in case the node is implemented with one.\n\n```python\ndef writes_nothing(inputs, params, sent, out, calls):\n    # Reading a page is a read: no write of any kind.\n    return len(sent) == 0\n\n\ndef a_well_formed_url_is_looked_up(inputs, params, sent, out, calls):\n    # The store is the only source of page content, so for an ordinary web\n    # address the node cannot answer without consulting it.\n    url = inputs[0].get(\"url\")\n    if not isinstance(url, str):\n        return None\n    lowered = url.lower()\n    if lowered.startswith(\"http://\"):\n        rest = url[7:]\n    elif lowered.startswith(\"https://\"):\n        rest = url[8:]\n    else:\n        return None\n    if any(c.isspace() for c in url):\n        return None\n    host = rest.partition(\"/\")[0].partition(\"?\")[0].partition(\"#\")[0]\n    labels = host.split(\".\")\n    if len(labels) < 2:\n        return None\n    if not all(len(p) > 0 and all(c.isalnum() or c == \"-\" for c in p) for p in labels):\n        return None\n    if not (len(labels[-1]) >= 2 and labels[-1].isalpha()):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef lookup_key_is_not_blank_for_a_given_url(inputs, params, sent, out, calls):\n    # A non-blank URL identifies a page; looking up a blank key cannot find it.\n    url = inputs[0].get(\"url\")\n    if not isinstance(url, str) or url.strip() == \"\":\n        return None\n    keys = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(keys) == 0:\n        return None\n    return any(k is not None and str(k).strip() != \"\" for k in keys)\n\n\ndef calls_only_what_is_granted(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] in (\"kb-read.lookup\", \"model\") for c in calls)\n```"
+ ],
+ "seconds": 18.2,
+ "set_name": "TS",
+ "sha256": "f7f5533a42eb42b74606bb8e6ac9938db307d549187c99f410f7be52ac310013",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3264,
+   "duration_ms": 17597,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.024952400000000003,
+   "output_tokens": 2295,
+   "seven_day": 0.06
+  }
+ ]
+}

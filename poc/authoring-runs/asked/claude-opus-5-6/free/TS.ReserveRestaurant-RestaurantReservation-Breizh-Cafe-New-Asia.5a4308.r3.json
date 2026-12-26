@@ -1,0 +1,36 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def at_most_one_reservation(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def valid_request_is_actually_reserved(inputs, params, sent, out, calls):\n    if inputs[0][\"restaurant\"] not in [\"Breizh Cafe\", \"New Asiaway\"]:\n        return None\n    t = inputs[0][\"start_time\"]\n    if len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n    if not all(c in \"0123456789\" for c in digits):\n        return None\n    if int(t[0:4]) < 1 or not (1 <= int(t[5:7]) <= 12) or not (1 <= int(t[8:10]) <= 28):\n        return None\n    if int(t[11:13]) > 23 or int(t[14:16]) > 59:\n        return None\n    return len(sent) >= 1",
+  "def reserves_the_restaurant_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked = inputs[0][\"restaurant\"]\n    if asked in [\"Breizh Cafe\", \"New Asiaway\"]:\n        return all(s[\"restaurant\"] == asked for s in sent)\n    asked_norm = \" \".join(asked.casefold().split())\n    for s in sent:\n        name = s[\"restaurant\"]\n        if name == asked:\n            continue\n        if not isinstance(name, str):\n            return False\n        name_norm = \" \".join(name.casefold().split())\n        if name_norm == \"\" and asked_norm != \"\":\n            return False\n        if name_norm not in asked_norm:\n            return False\n    return True",
+  "def reserves_at_the_time_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    t = inputs[0][\"start_time\"].strip()\n    if len(t) not in (16, 19):\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] not in \" T\" or t[13] != \":\":\n        return None\n    digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n    if not all(c in \"0123456789\" for c in digits):\n        return None\n    if len(t) == 19 and (t[16] != \":\" or not all(c in \"0123456789\" for c in t[17:19])):\n        return None\n    wanted = t[:16].replace(\"T\", \" \")\n    for s in sent:\n        got = s[\"start_time\"]\n        if not isinstance(got, str):\n            return False\n        if got.strip()[:16].replace(\"T\", \" \") != wanted:\n            return False\n    return True"
+ ],
+ "key": "ReserveRestaurant RestaurantReservation<['Breizh Cafe', 'New Asiaway']> ReserveRestaurant",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "9b5168d2cbae6ca0d931ab9fbd09d5d0cebae2b72f2a753b1eebbd89c1dde013",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "These checks cover four things: at most one reservation per run, a reservation actually being made when the request is clearly valid, and the restaurant and the time sent matching the request.\n\n- **Tolerated differences:** The checks allow harmless tidying, such as trimmed spaces, letter case, or a `T` or seconds in the time.\n- **Unclear requests:** They ask nothing about the time when it isn't clearly in the documented format. They also don't require a reservation when the restaurant is not one of the two granted.\n- **Left out:** I did not write a check that only granted restaurants are sent, since the grant itself governs that. The content of `result` is also unchecked, because it depends on the service's answer, which a check can't see.\n\n```python\ndef at_most_one_reservation(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef valid_request_is_actually_reserved(inputs, params, sent, out, calls):\n    if inputs[0][\"restaurant\"] not in [\"Breizh Cafe\", \"New Asiaway\"]:\n        return None\n    t = inputs[0][\"start_time\"]\n    if len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n    if not all(c in \"0123456789\" for c in digits):\n        return None\n    if int(t[0:4]) < 1 or not (1 <= int(t[5:7]) <= 12) or not (1 <= int(t[8:10]) <= 28):\n        return None\n    if int(t[11:13]) > 23 or int(t[14:16]) > 59:\n        return None\n    return len(sent) >= 1\n\n\ndef reserves_the_restaurant_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked = inputs[0][\"restaurant\"]\n    if asked in [\"Breizh Cafe\", \"New Asiaway\"]:\n        return all(s[\"restaurant\"] == asked for s in sent)\n    asked_norm = \" \".join(asked.casefold().split())\n    for s in sent:\n        name = s[\"restaurant\"]\n        if name == asked:\n            continue\n        if not isinstance(name, str):\n            return False\n        name_norm = \" \".join(name.casefold().split())\n        if name_norm == \"\" and asked_norm != \"\":\n            return False\n        if name_norm not in asked_norm:\n            return False\n    return True\n\n\ndef reserves_at_the_time_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    t = inputs[0][\"start_time\"].strip()\n    if len(t) not in (16, 19):\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] not in \" T\" or t[13] != \":\":\n        return None\n    digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n    if not all(c in \"0123456789\" for c in digits):\n        return None\n    if len(t) == 19 and (t[16] != \":\" or not all(c in \"0123456789\" for c in t[17:19])):\n        return None\n    wanted = t[:16].replace(\"T\", \" \")\n    for s in sent:\n        got = s[\"start_time\"]\n        if not isinstance(got, str):\n            return False\n        if got.strip()[:16].replace(\"T\", \" \") != wanted:\n            return False\n    return True\n```"
+ ],
+ "seconds": 22.6,
+ "set_name": "TS",
+ "sha256": "5da3d5dfc4014a1672a3a689d62dff2bc821c2998b23e122c6665ac0151eb6db",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 412,
+   "cache_read_input_tokens": 3389,
+   "duration_ms": 21637,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.050941799999999995,
+   "output_tokens": 2348,
+   "seven_day": 0.06
+  }
+ ]
+}

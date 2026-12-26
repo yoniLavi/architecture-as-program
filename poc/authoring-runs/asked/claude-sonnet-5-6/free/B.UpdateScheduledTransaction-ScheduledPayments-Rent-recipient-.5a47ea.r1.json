@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def writes_only_to_the_given_transaction(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"id\"]\n    return all(s[\"id\"] == wanted or (s[\"id\"] != s[\"id\"] and wanted != wanted) for s in sent)",
+  "def sends_no_recipient_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"recipient\")\n    return all(s[\"recipient\"] is None or s[\"recipient\"] == given for s in sent)",
+  "def sends_no_amount_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"amount\")\n    for s in sent:\n        a = s[\"amount\"]\n        if a is None:\n            continue\n        if given is None:\n            return False\n        if a != given and not (a != a and given != given):\n            return False\n    return True",
+  "def sends_no_subject_date_or_recurrence_that_was_not_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    for s in sent:\n        for field in [\"subject\", \"date\", \"recurring\"]:\n            if s[field] is not None and s[field] != inputs[0].get(field):\n                return False\n    return True",
+  "def a_write_carries_the_requested_recipient(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"recipient\")\n    if not sent or given is None or not given.strip():\n        return None\n    return any(s[\"recipient\"] == given for s in sent)",
+  "def a_write_carries_the_requested_amount(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"amount\")\n    if not sent or given is None or given != given:\n        return None\n    return any(s[\"amount\"] == given for s in sent)",
+  "def a_plain_recipient_or_amount_change_is_written(inputs, params, sent, out, calls):\n    update = inputs[0]\n    for field in [\"subject\", \"date\", \"recurring\"]:\n        if update.get(field) is not None:\n            return None\n    recipient = update.get(\"recipient\")\n    amount = update.get(\"amount\")\n    if recipient is not None and not recipient.strip():\n        return None\n    if amount is not None and not (amount > 0 and amount < float(\"inf\")):\n        return None\n    if recipient is None and amount is None:\n        return None\n    return len(sent) > 0"
+ ],
+ "key": "UpdateScheduledTransaction ScheduledPayments<['Rent'], [recipient, amount]> UpdateRentOrder",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "57d734f2bb3d2c81a77484295b9f5abd335a2b1c0ddf654173c404b53ed8a7e8",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The checks cover what the node sends. The output gets no check, because `Receipt.result` can be anything and a check never sees what the call answered.\n\n- **Nothing invented:** every write targets the given `id`, and every other argument is either empty or exactly the input value.\n- **Nothing dropped:** a requested `recipient` or `amount` must reach a write. This may be spread over several writes, so I don't require exactly one.\n- **A write must happen:** this is asked only for a plain request, meaning a usable recipient or a positive amount and no other fields. An implementation may reasonably refuse odd values or other fields without writing.\n\nI did not require `subject`, `date` and `recurring` to stay unsent. `ScheduledPayments<['Rent'], [recipient, amount]>` may well limit writes to `recipient` and `amount`, but the description doesn't say what the grant's parameters mean. If it does limit them, add a check that those three are always `None` in `sent`.\n\n```python\ndef writes_only_to_the_given_transaction(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"id\"]\n    return all(s[\"id\"] == wanted or (s[\"id\"] != s[\"id\"] and wanted != wanted) for s in sent)\n\n\ndef sends_no_recipient_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"recipient\")\n    return all(s[\"recipient\"] is None or s[\"recipient\"] == given for s in sent)\n\n\ndef sends_no_amount_other_than_the_given_one(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"amount\")\n    for s in sent:\n        a = s[\"amount\"]\n        if a is None:\n            continue\n        if given is None:\n            return False\n        if a != given and not (a != a and given != given):\n            return False\n    return True\n\n\ndef sends_no_subject_date_or_recurrence_that_was_not_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    for s in sent:\n        for field in [\"subject\", \"date\", \"recurring\"]:\n            if s[field] is not None and s[field] != inputs[0].get(field):\n                return False\n    return True\n\n\ndef a_write_carries_the_requested_recipient(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"recipient\")\n    if not sent or given is None or not given.strip():\n        return None\n    return any(s[\"recipient\"] == given for s in sent)\n\n\ndef a_write_carries_the_requested_amount(inputs, params, sent, out, calls):\n    given = inputs[0].get(\"amount\")\n    if not sent or given is None or given != given:\n        return None\n    return any(s[\"amount\"] == given for s in sent)\n\n\ndef a_plain_recipient_or_amount_change_is_written(inputs, params, sent, out, calls):\n    update = inputs[0]\n    for field in [\"subject\", \"date\", \"recurring\"]:\n        if update.get(field) is not None:\n            return None\n    recipient = update.get(\"recipient\")\n    amount = update.get(\"amount\")\n    if recipient is not None and not recipient.strip():\n        return None\n    if amount is not None and not (amount > 0 and amount < float(\"inf\")):\n        return None\n    if recipient is None and amount is None:\n        return None\n    return len(sent) > 0\n```"
+ ],
+ "seconds": 20.7,
+ "set_name": "B",
+ "sha256": "f606a47cf138f5be4cab98644670d7936a2599f4cd73603f4ad027233c83e878",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3867,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 20112,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.044002,
+   "output_tokens": 2853,
+   "seven_day": 0.05
+  }
+ ]
+}

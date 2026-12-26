@@ -1,0 +1,46 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def output_is_input_items_unchanged_and_in_order(inputs, params, sent, out, calls):\n    items = inputs[0]\n    pos = 0\n    for kept in out:\n        found = False\n        for i in range(pos, len(items)):\n            if not found and items[i] == kept:\n                found = True\n                pos = i + 1\n        if not found:\n            return False\n    return True",
+  "def nothing_is_removed_without_reading_seen(inputs, params, sent, out, calls):\n    removed = [item for item in inputs[0] if item not in out]\n    if not removed:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def identifiable_items_are_looked_up_in_seen(inputs, params, sent, out, calls):\n    identifiable = [\n        item for item in inputs[0]\n        if item[\"value\"][\"id\"].strip() and item[\"value\"][\"link\"].strip()\n    ]\n    if not identifiable:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f000a83796621833088d7061cf7e64d24425bfc3f5e433b70c23c350fd6cab1d",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "These checks cover what can be judged without seeing the state's answers. No check can tell whether the right items were dropped, because the answers are hidden and the key format is left to the implementation.\n\n- **Output is taken from the input:** every returned item is an unaltered input item, in the original order, and appears no more often than it did in the input.\n- **No removal without reading:** an item can only disappear entirely if the node consulted the state. An empty input or a fully kept list is unaffected.\n- **State is consulted:** if any item has a usable identity (`id` and `link` both non-blank), the node must have read the state to know whether it is new. Items with blank fields are exempt, since an implementation may have no key to look up for them.\n\nI left some things out on purpose:\n\n- **Repeats within one batch:** nothing requires or forbids collapsing them.\n- **Reads:** nothing fixes their number or their keys, since one bulk read and one read per item are both valid.\n- **Writes:** there is no check, because the grants already allow none.\n\n```python\ndef output_is_input_items_unchanged_and_in_order(inputs, params, sent, out, calls):\n    items = inputs[0]\n    pos = 0\n    for kept in out:\n        while pos < len(items) and items[pos] != kept:\n            pos += 1\n        if pos >= len(items):\n            return False\n        pos += 1\n    return True\n\n\ndef nothing_is_removed_without_reading_seen(inputs, params, sent, out, calls):\n    removed = [item for item in inputs[0] if item not in out]\n    if not removed:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef identifiable_items_are_looked_up_in_seen(inputs, params, sent, out, calls):\n    identifiable = [\n        item for item in inputs[0]\n        if item[\"value\"][\"id\"].strip() and item[\"value\"][\"link\"].strip()\n    ]\n    if not identifiable:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n```",
+  "The refused check now uses bounded `for` loops in place of the `while`. It tests the same thing: the output must be an ordered selection of the input items, unaltered. The other two checks are unchanged.\n\n```python\ndef output_is_input_items_unchanged_and_in_order(inputs, params, sent, out, calls):\n    items = inputs[0]\n    pos = 0\n    for kept in out:\n        found = False\n        for i in range(pos, len(items)):\n            if not found and items[i] == kept:\n                found = True\n                pos = i + 1\n        if not found:\n            return False\n    return True\n\n\ndef nothing_is_removed_without_reading_seen(inputs, params, sent, out, calls):\n    removed = [item for item in inputs[0] if item not in out]\n    if not removed:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef identifiable_items_are_looked_up_in_seen(inputs, params, sent, out, calls):\n    identifiable = [\n        item for item in inputs[0]\n        if item[\"value\"][\"id\"].strip() and item[\"value\"][\"link\"].strip()\n    ]\n    if not identifiable:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n```"
+ ],
+ "seconds": 22.6,
+ "set_name": "F1",
+ "sha256": "82db7260d3990a1c92055deb4191b68377433e955c26ba33dd41b0d85730e3ac",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3300,
+   "duration_ms": 15359,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.021817999999999997,
+   "output_tokens": 1982,
+   "seven_day": 0.05
+  },
+  {
+   "cache_creation_input_tokens": 4492,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 6025,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.025442000000000003,
+   "output_tokens": 747,
+   "seven_day": 0.05
+  }
+ ]
+}

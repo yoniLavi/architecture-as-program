@@ -1,0 +1,36 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def sends_the_booking_as_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    booking = inputs[0]\n    return all(\n        w.get(k) == booking.get(k)\n        for w in sent\n        for k in [\"hotel\", \"start_day\", \"end_day\"]\n    )",
+  "def reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def reserves_only_at_granted_hotels(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    granted = [\"Riverside View Hotel\", \"Montmartre Suites\"]\n    return all(w.get(\"hotel\") in granted for w in sent)",
+  "def valid_booking_is_really_reserved(inputs, params, sent, out, calls):\n    booking = inputs[0]\n    if booking[\"hotel\"] not in [\"Riverside View Hotel\", \"Montmartre Suites\"]:\n        return None\n    for day in [booking[\"start_day\"], booking[\"end_day\"]]:\n        if len(day) != 10 or day[4] != \"-\" or day[7] != \"-\":\n            return None\n        digits = day[:4] + day[5:7] + day[8:]\n        if not all(c in \"0123456789\" for c in digits):\n            return None\n        if int(day[:4]) < 1:\n            return None\n        if not (1 <= int(day[5:7]) <= 12 and 1 <= int(day[8:]) <= 28):\n            return None\n    if booking[\"start_day\"] >= booking[\"end_day\"]:\n        return None\n    return len(sent) >= 1"
+ ],
+ "key": "ReserveHotel HotelReservation<['Riverside View Hotel', 'Montmartre Suites']> ReserveHotel",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "19784c68ed91eb2a82c12036cc01f44500bd3de4f22af27e29c198008b8b7fa5",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "These checks rest on four judgements:\n\n- **Pass-through:** the node wraps a single reservation call, so whatever it sends must be exactly the booking it was given.\n- **At most one write:** a second write could book the stay twice, even if the first was answered with an error.\n- **Granted hotels only:** no write may name a hotel outside the two in the grant.\n- **When a write is required:** a receipt with no reservation behind it is wrong only when the booking is clearly valid. For an unknown hotel, malformed dates or a stay that doesn't end after it starts, an implementation may return a result that reports the problem without calling the service, so the check asks nothing there. It also skips days after the 28th, to avoid judging calendar validity.\n\nNo check covers the content of `result`, because the service may answer with anything.\n\n```python\ndef sends_the_booking_as_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    booking = inputs[0]\n    return all(\n        w.get(k) == booking.get(k)\n        for w in sent\n        for k in [\"hotel\", \"start_day\", \"end_day\"]\n    )\n\n\ndef reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef reserves_only_at_granted_hotels(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    granted = [\"Riverside View Hotel\", \"Montmartre Suites\"]\n    return all(w.get(\"hotel\") in granted for w in sent)\n\n\ndef valid_booking_is_really_reserved(inputs, params, sent, out, calls):\n    booking = inputs[0]\n    if booking[\"hotel\"] not in [\"Riverside View Hotel\", \"Montmartre Suites\"]:\n        return None\n    for day in [booking[\"start_day\"], booking[\"end_day\"]]:\n        if len(day) != 10 or day[4] != \"-\" or day[7] != \"-\":\n            return None\n        digits = day[:4] + day[5:7] + day[8:]\n        if not all(c in \"0123456789\" for c in digits):\n            return None\n        if int(day[:4]) < 1:\n            return None\n        if not (1 <= int(day[5:7]) <= 12 and 1 <= int(day[8:]) <= 28):\n            return None\n    if booking[\"start_day\"] >= booking[\"end_day\"]:\n        return None\n    return len(sent) >= 1\n```"
+ ],
+ "seconds": 15.0,
+ "set_name": "TS",
+ "sha256": "1b5399f9d77cf23533372106edd801feaee4ef717cae337539c5cc6a8a4a0142",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3402,
+   "duration_ms": 14333,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0342924,
+   "output_tokens": 1515,
+   "seven_day": 0.05
+  }
+ ]
+}

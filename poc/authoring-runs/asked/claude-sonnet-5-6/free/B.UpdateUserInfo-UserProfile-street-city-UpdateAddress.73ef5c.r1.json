@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def sends_only_values_from_the_matching_input(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0]\n    for write in sent:\n        for field in [\"first_name\", \"last_name\", \"street\", \"city\"]:\n            value = write.get(field)\n            original = given.get(field)\n            if value is None or original is None:\n                continue\n            if value.strip().casefold() != original.strip().casefold():\n                return False\n    return True",
+  "def leaves_absent_fields_unset(inputs, params, sent, out, calls):\n    given = inputs[0]\n    absent = [f for f in [\"first_name\", \"last_name\", \"street\", \"city\"] if given.get(f) is None]\n    if not sent or not absent:\n        return None\n    return all(write.get(f) is None for write in sent for f in absent)",
+  "def writes_every_provided_field(inputs, params, sent, out, calls):\n    given = inputs[0]\n    provided = [f for f in [\"first_name\", \"last_name\", \"street\", \"city\"]\n                if given.get(f) is not None and given.get(f).strip() != \"\"]\n    if not provided:\n        return None\n    return all(\n        any(write.get(f) is not None and write.get(f).strip() != \"\" for write in sent)\n        for f in provided\n    )"
+ ],
+ "key": "UpdateUserInfo UserProfile<[street, city]> UpdateAddress",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "aaabcf97e2ed58b3341c0005c78319bfbb50bcb549f96e65b54be95ae9ab3a54",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The checks cover what the node sends. `Receipt.result` is `any` and comes from a call whose answer the checks can't see, so nothing is asked of the output.\n\n- **Nothing invented:** each value sent must come from the matching input field. Differences in surrounding whitespace or letter case are tolerated, and leaving a value out is judged by the next check instead.\n- **Missing stays missing:** a field that wasn't given must be sent as `None`. Sending `\"\"` or a placeholder could overwrite stored data.\n- **Nothing dropped:** every field given with non-blank text must reach at least one write. Splitting the update across several writes or retrying is allowed. Empty or blank fields may be skipped, and so may the whole call if nothing was given.\n\nI read `UserProfile<[street, city]>` as not stopping the node from writing the names, since the write takes all four fields. If that grant actually limits writes to street and city, remove `first_name` and `last_name` from the last check.\n\n```python\ndef sends_only_values_from_the_matching_input(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0]\n    for write in sent:\n        for field in [\"first_name\", \"last_name\", \"street\", \"city\"]:\n            value = write.get(field)\n            original = given.get(field)\n            if value is None or original is None:\n                continue\n            if value.strip().casefold() != original.strip().casefold():\n                return False\n    return True\n\n\ndef leaves_absent_fields_unset(inputs, params, sent, out, calls):\n    given = inputs[0]\n    absent = [f for f in [\"first_name\", \"last_name\", \"street\", \"city\"] if given.get(f) is None]\n    if not sent or not absent:\n        return None\n    return all(write.get(f) is None for write in sent for f in absent)\n\n\ndef writes_every_provided_field(inputs, params, sent, out, calls):\n    given = inputs[0]\n    provided = [f for f in [\"first_name\", \"last_name\", \"street\", \"city\"]\n                if given.get(f) is not None and given.get(f).strip() != \"\"]\n    if not provided:\n        return None\n    return all(\n        any(write.get(f) is not None and write.get(f).strip() != \"\" for write in sent)\n        for f in provided\n    )\n```"
+ ],
+ "seconds": 16.5,
+ "set_name": "B",
+ "sha256": "d36f28b7803ec076fc9f1d8b6cb4743eb4b8506eff7cc57d6513bdc48f7dbbce",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3768,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 15885,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.036316,
+   "output_tokens": 2124,
+   "seven_day": 0.05
+  }
+ ]
+}

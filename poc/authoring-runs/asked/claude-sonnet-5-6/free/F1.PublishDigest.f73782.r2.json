@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def keeps_the_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def passes_on_considered_ids(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])",
+  "def published_only_if_notified(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) >= 1",
+  "def attempts_to_send_when_there_is_something_to_report(inputs, params, sent, out, calls):\n    wanted = [e for e in inputs[0][\"entries\"] if e[\"kept\"] and e[\"importance\"] != \"skip\"]\n    if not wanted:\n        return None\n    return len(sent) >= 1",
+  "def no_blank_messages(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(str(s.get(\"message\") or \"\").strip() != \"\" for s in sent)",
+  "def short_digest_carries_its_entries(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    entries = digest[\"entries\"]\n    if not sent or len(entries) > 3:\n        return None\n    size = len(digest[\"overview\"]) + sum([len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in entries])\n    if size > 600:\n        return None\n    text = \" \".join(\" \".join([str(s.get(\"message\") or \"\") for s in sent]).split()).casefold()\n    asked = False\n    for e in entries:\n        title = \" \".join(e[\"title\"].split()).casefold()\n        if not e[\"kept\"] or e[\"importance\"] == \"skip\":\n            continue\n        if not title or not all(c.isalnum() or c == \" \" for c in title):\n            continue\n        asked = True\n        link = e[\"link\"].strip().casefold()\n        summary = \" \".join(e[\"summary\"].split()).casefold()\n        if title not in text and not (link and link in text) and not (summary and summary in text):\n            return False\n    return True if asked else None",
+  "def short_digest_carries_its_overview(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    overview = \" \".join(digest[\"overview\"].split()).casefold()\n    if not sent or not overview or len(overview) > 300 or len(digest[\"entries\"]) > 3:\n        return None\n    if not all(c.isalnum() or c == \" \" for c in overview):\n        return None\n    size = sum([len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in digest[\"entries\"]])\n    if size > 600:\n        return None\n    text = \" \".join(\" \".join([str(s.get(\"message\") or \"\") for s in sent]).split()).casefold()\n    return overview in text"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "cd24cac8ef6b4a8e97a0df9943a95845e64248ae4e414f234a5106fc2a3e99cb",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "The contract leaves the message format open, so the content checks only apply where formatting, escaping or length limits can't plausibly explain a miss. That means a short digest, plain-text titles and overview, and matching that ignores case and whitespace.\n\nThe checks rest on these readings of the node's description:\n\n- **`considered`** is passed through unchanged, whether or not publishing succeeded.\n- **`published`** can't be true if `notify` was never called. A `false` after a call is always allowed, since the call may have failed.\n- **Sending is required** only when at least one entry is `kept` and not marked `skip`. Skipping the notification for an otherwise empty digest is allowed.\n- **Retries and splitting** a digest across several messages are allowed, so nothing limits the number of calls.\n\n```python\ndef keeps_the_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef passes_on_considered_ids(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])\n\n\ndef published_only_if_notified(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) >= 1\n\n\ndef attempts_to_send_when_there_is_something_to_report(inputs, params, sent, out, calls):\n    wanted = [e for e in inputs[0][\"entries\"] if e[\"kept\"] and e[\"importance\"] != \"skip\"]\n    if not wanted:\n        return None\n    return len(sent) >= 1\n\n\ndef no_blank_messages(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(str(s.get(\"message\") or \"\").strip() != \"\" for s in sent)\n\n\ndef short_digest_carries_its_entries(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    entries = digest[\"entries\"]\n    if not sent or len(entries) > 3:\n        return None\n    size = len(digest[\"overview\"]) + sum([len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in entries])\n    if size > 600:\n        return None\n    text = \" \".join(\" \".join([str(s.get(\"message\") or \"\") for s in sent]).split()).casefold()\n    asked = False\n    for e in entries:\n        title = \" \".join(e[\"title\"].split()).casefold()\n        if not e[\"kept\"] or e[\"importance\"] == \"skip\":\n            continue\n        if not title or not all(c.isalnum() or c == \" \" for c in title):\n            continue\n        asked = True\n        link = e[\"link\"].strip().casefold()\n        summary = \" \".join(e[\"summary\"].split()).casefold()\n        if title not in text and not (link and link in text) and not (summary and summary in text):\n            return False\n    return True if asked else None\n\n\ndef short_digest_carries_its_overview(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    overview = \" \".join(digest[\"overview\"].split()).casefold()\n    if not sent or not overview or len(overview) > 300 or len(digest[\"entries\"]) > 3:\n        return None\n    if not all(c.isalnum() or c == \" \" for c in overview):\n        return None\n    size = sum([len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in digest[\"entries\"]])\n    if size > 600:\n        return None\n    text = \" \".join(\" \".join([str(s.get(\"message\") or \"\") for s in sent]).split()).casefold()\n    return overview in text\n```"
+ ],
+ "seconds": 22.1,
+ "set_name": "F1",
+ "sha256": "3b08d7d8317a373cf66bf0a4aa746da799223f5492881e73208e82c4ca4d6cce",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3398,
+   "duration_ms": 21558,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0321218,
+   "output_tokens": 3011,
+   "seven_day": 0.05
+  }
+ ]
+}

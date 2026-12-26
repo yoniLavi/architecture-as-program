@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def creates_the_event_before_returning_a_receipt(inputs, params, sent, out, calls):\n    return len(sent) >= 1",
+  "def title_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    title = inputs[0][\"title\"].strip()\n    return all((w[\"title\"] or \"\").strip() == title for w in sent)",
+  "def well_formed_start_time_is_sent_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0][\"start_time\"]\n    well_formed = (\n        len(t) == 16\n        and t[4] == \"-\" and t[7] == \"-\" and t[10] == \" \" and t[13] == \":\"\n        and all(t[i] in \"0123456789\" for i in (0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15))\n    )\n    if not well_formed or not sent:\n        return None\n    return all(w[\"start_time\"] == t for w in sent)",
+  "def well_formed_end_time_is_sent_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0][\"end_time\"]\n    well_formed = (\n        len(t) == 16\n        and t[4] == \"-\" and t[7] == \"-\" and t[10] == \" \" and t[13] == \":\"\n        and all(t[i] in \"0123456789\" for i in (0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15))\n    )\n    if not well_formed or not sent:\n        return None\n    return all(w[\"end_time\"] == t for w in sent)",
+  "def description_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = (inputs[0].get(\"description\") or \"\").strip()\n    return all((w[\"description\"] or \"\").strip() == given for w in sent)",
+  "def location_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = (inputs[0].get(\"location\") or \"\").strip()\n    return all((w[\"location\"] or \"\").strip() == given for w in sent)",
+  "def invites_nobody_who_was_not_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(p.strip().casefold() for p in (inputs[0].get(\"participants\") or []))\n    return all(\n        p.strip().casefold() in given\n        for w in sent\n        for p in (w[\"participants\"] or [])\n    )",
+  "def leaves_out_nobody_who_was_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(p.strip().casefold() for p in (inputs[0].get(\"participants\") or []) if p.strip())\n    return all(\n        given.issubset(set(p.strip().casefold() for p in (w[\"participants\"] or [])))\n        for w in sent\n    )"
+ ],
+ "key": "CreateCalendarEvent CalendarCreate<['anna@corp.example', 'ben@corp.example']> CreateCalendarEvent",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "837014d81051f220b6e7914c45f84204cc0263c5045aff6006ad5bd5fa30eec7",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "These checks require that a returned receipt comes with at least one create call, and that every create call describes the event that was given.\n\nThey deliberately leave the following open:\n\n- **The receipt's content:** `result` may be anything, so nothing is checked about it.\n- **Retries:** more than one write is allowed, since retrying after a service error could be legitimate. This means duplicate events or emails are not caught.\n- **Badly formatted times:** an implementation may normalise them or pass them on. Only times already in `YYYY-MM-DD HH:MM` form must be sent unchanged.\n- **Harmless tidying:** trimming whitespace, sending an empty value instead of a missing one, and reordering, deduplicating or changing the case of addresses are all accepted.\n\nOne judgement call to confirm: an implementation may not silently drop a participant, even one outside the grant. It should fail instead.\n\n```python\ndef creates_the_event_before_returning_a_receipt(inputs, params, sent, out, calls):\n    return len(sent) >= 1\n\n\ndef title_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    title = inputs[0][\"title\"].strip()\n    return all((w[\"title\"] or \"\").strip() == title for w in sent)\n\n\ndef well_formed_start_time_is_sent_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0][\"start_time\"]\n    well_formed = (\n        len(t) == 16\n        and t[4] == \"-\" and t[7] == \"-\" and t[10] == \" \" and t[13] == \":\"\n        and all(t[i] in \"0123456789\" for i in (0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15))\n    )\n    if not well_formed or not sent:\n        return None\n    return all(w[\"start_time\"] == t for w in sent)\n\n\ndef well_formed_end_time_is_sent_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0][\"end_time\"]\n    well_formed = (\n        len(t) == 16\n        and t[4] == \"-\" and t[7] == \"-\" and t[10] == \" \" and t[13] == \":\"\n        and all(t[i] in \"0123456789\" for i in (0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15))\n    )\n    if not well_formed or not sent:\n        return None\n    return all(w[\"end_time\"] == t for w in sent)\n\n\ndef description_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = (inputs[0].get(\"description\") or \"\").strip()\n    return all((w[\"description\"] or \"\").strip() == given for w in sent)\n\n\ndef location_is_the_one_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = (inputs[0].get(\"location\") or \"\").strip()\n    return all((w[\"location\"] or \"\").strip() == given for w in sent)\n\n\ndef invites_nobody_who_was_not_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(p.strip().casefold() for p in (inputs[0].get(\"participants\") or []))\n    return all(\n        p.strip().casefold() in given\n        for w in sent\n        for p in (w[\"participants\"] or [])\n    )\n\n\ndef leaves_out_nobody_who_was_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(p.strip().casefold() for p in (inputs[0].get(\"participants\") or []) if p.strip())\n    return all(\n        given.issubset(set(p.strip().casefold() for p in (w[\"participants\"] or [])))\n        for w in sent\n    )\n```"
+ ],
+ "seconds": 19.3,
+ "set_name": "TS",
+ "sha256": "7fa2f8f2a55fff5b1ac0b2dec46683f0e1afe6ff0f30ff4a358edb47c306b215",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3514,
+   "duration_ms": 18489,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.029413400000000003,
+   "output_tokens": 2739,
+   "seven_day": 0.06
+  }
+ ]
+}

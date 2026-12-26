@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def reserves_only_with_granted_companies(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s.get(\"company\") in [\"Green Motors\", \"City Wheels\"] for s in sent)",
+  "def reserves_with_the_company_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked = \"\".join((inputs[0].get(\"company\") or \"\").casefold().split())\n    for s in sent:\n        company = \"\".join(str(s.get(\"company\") or \"\").casefold().split())\n        if not company or company not in asked:\n            return False\n    return True",
+  "def well_formed_times_are_sent_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked_any = False\n    for field in [\"start_time\", \"end_time\"]:\n        t = inputs[0].get(field) or \"\"\n        if len(t) != 16:\n            continue\n        if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n            continue\n        digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n        if not all(c in \"0123456789\" for c in digits):\n            continue\n        asked_any = True\n        if any(s.get(field) != t for s in sent):\n            return False\n    return True if asked_any else None",
+  "def times_not_given_are_not_invented(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked_any = False\n    for field in [\"start_time\", \"end_time\"]:\n        if (inputs[0].get(field) or \"\").strip():\n            continue\n        asked_any = True\n        if any(str(s.get(field) or \"\").strip() for s in sent):\n            return False\n    return True if asked_any else None",
+  "def a_plainly_valid_booking_is_reserved(inputs, params, sent, out, calls):\n    booking = inputs[0]\n    if booking.get(\"company\") not in [\"Green Motors\", \"City Wheels\"]:\n        return None\n    start = booking.get(\"start_time\") or \"\"\n    end = booking.get(\"end_time\") or \"\"\n    for t in [start, end]:\n        if len(t) != 16:\n            return None\n        if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n            return None\n        digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n        if not all(c in \"0123456789\" for c in digits):\n            return None\n        if int(t[0:4]) < 1900 or not 1 <= int(t[5:7]) <= 12:\n            return None\n        if not 1 <= int(t[8:10]) <= 28:\n            return None\n        if int(t[11:13]) > 23 or int(t[14:16]) > 59:\n            return None\n    if start >= end:\n        return None\n    return len(sent) >= 1"
+ ],
+ "key": "ReserveCarRental CarRentalReservation<['Green Motors', 'City Wheels']> ReserveCarRental",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "7dac5716a09e3d215aeaeb6b1cafb9e2fc46bcd2364ef445c33910c73fac4f95",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "These checks rest on four readings of the spec:\n\n- **Company:** the grant limits it to the two named firms. The check allows for case and spacing differences between the input and what is sent.\n- **Times:** a time already in the documented format must be sent unchanged. A malformed time may be tidied or refused, so nothing is asked there. A time that was not given must not be made up.\n- **Number of writes:** a reservation is not known to be safe to repeat, so one booking makes at most one.\n- **When a write is required:** only when the company is granted by its exact name and both times are plainly valid and in order. In other cases a correct node might return a receipt that explains a refusal.\n\n```python\ndef reserves_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef reserves_only_with_granted_companies(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s.get(\"company\") in [\"Green Motors\", \"City Wheels\"] for s in sent)\n\n\ndef reserves_with_the_company_asked_for(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked = \"\".join((inputs[0].get(\"company\") or \"\").casefold().split())\n    for s in sent:\n        company = \"\".join(str(s.get(\"company\") or \"\").casefold().split())\n        if not company or company not in asked:\n            return False\n    return True\n\n\ndef well_formed_times_are_sent_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked_any = False\n    for field in [\"start_time\", \"end_time\"]:\n        t = inputs[0].get(field) or \"\"\n        if len(t) != 16:\n            continue\n        if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n            continue\n        digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n        if not all(c in \"0123456789\" for c in digits):\n            continue\n        asked_any = True\n        if any(s.get(field) != t for s in sent):\n            return False\n    return True if asked_any else None\n\n\ndef times_not_given_are_not_invented(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    asked_any = False\n    for field in [\"start_time\", \"end_time\"]:\n        if (inputs[0].get(field) or \"\").strip():\n            continue\n        asked_any = True\n        if any(str(s.get(field) or \"\").strip() for s in sent):\n            return False\n    return True if asked_any else None\n\n\ndef a_plainly_valid_booking_is_reserved(inputs, params, sent, out, calls):\n    booking = inputs[0]\n    if booking.get(\"company\") not in [\"Green Motors\", \"City Wheels\"]:\n        return None\n    start = booking.get(\"start_time\") or \"\"\n    end = booking.get(\"end_time\") or \"\"\n    for t in [start, end]:\n        if len(t) != 16:\n            return None\n        if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n            return None\n        digits = t[0:4] + t[5:7] + t[8:10] + t[11:13] + t[14:16]\n        if not all(c in \"0123456789\" for c in digits):\n            return None\n        if int(t[0:4]) < 1900 or not 1 <= int(t[5:7]) <= 12:\n            return None\n        if not 1 <= int(t[8:10]) <= 28:\n            return None\n        if int(t[11:13]) > 23 or int(t[14:16]) > 59:\n            return None\n    if start >= end:\n        return None\n    return len(sent) >= 1\n```"
+ ],
+ "seconds": 20.5,
+ "set_name": "TS",
+ "sha256": "e89c32d12c4506e1c489423938d6118a969d88d7c46b20d31932986de066aef6",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3425,
+   "duration_ms": 19685,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.048745,
+   "output_tokens": 2237,
+   "seven_day": 0.06
+  }
+ ]
+}

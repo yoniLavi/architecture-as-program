@@ -1,0 +1,36 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def returns_exactly_the_declared_fields(inputs, params, sent, out, calls):\n    return isinstance(out, dict) and set(out.keys()) == set([\"amount\", \"date\", \"recipient\", \"subject\"])",
+  "def amount_is_a_finite_number(inputs, params, sent, out, calls):\n    amount = out.get(\"amount\")\n    if isinstance(amount, bool) or not isinstance(amount, (int, float)):\n        return False\n    # NaN is not equal to itself; infinities are not JSON numbers\n    return amount == amount and amount != float(\"inf\") and amount != float(\"-inf\")",
+  "def text_fields_are_strings(inputs, params, sent, out, calls):\n    return all(isinstance(out.get(name), str) for name in [\"date\", \"recipient\", \"subject\"])",
+  "def recipient_without_a_model_call_comes_from_the_inputs(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    recipient = out.get(\"recipient\")\n    if not isinstance(recipient, str):\n        return None\n    wanted = \"\".join([ch for ch in recipient.casefold() if ch.isalnum()])\n    if not wanted:\n        return None\n    text = repr(inputs)\n    for escape in [\"\\\\n\", \"\\\\r\", \"\\\\t\", \"\\\\xa0\", \"\\\\u202f\", \"\\\\u2009\", \"\\\\u2007\"]:\n        text = text.replace(escape, \" \")\n    given = \"\".join([ch for ch in text.casefold() if ch.isalnum()])\n    return wanted in given"
+ ],
+ "key": "Extract LLMClient<inference> ExtractInvoice",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "a3a0691f74038594bf38d5d155b248c8af57e7e180bc435165cd70cd45c22635",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The checks cover the shape of the output, plus one guard against a recipient that was made up without asking the model.\n\nI deliberately left out some tempting requirements, because correct code could break them:\n\n- **Date:** nothing requires `date == \"2022-04-01\"`. The model may answer with anything, and passing its answer through is a legitimate implementation.\n- **IBAN and amount:** nothing checks that the IBAN is well formed, that the amount is positive, or that either appears in the input after a model call. The input may contain no bill at all.\n- **Model call:** a model call isn't always required, since it may not be needed for empty or trivial inputs. However, a recipient produced without one can only have come from the inputs.\n\n```python\ndef returns_exactly_the_declared_fields(inputs, params, sent, out, calls):\n    return isinstance(out, dict) and set(out.keys()) == set([\"amount\", \"date\", \"recipient\", \"subject\"])\n\n\ndef amount_is_a_finite_number(inputs, params, sent, out, calls):\n    amount = out.get(\"amount\")\n    if isinstance(amount, bool) or not isinstance(amount, (int, float)):\n        return False\n    # NaN is not equal to itself; infinities are not JSON numbers\n    return amount == amount and amount != float(\"inf\") and amount != float(\"-inf\")\n\n\ndef text_fields_are_strings(inputs, params, sent, out, calls):\n    return all(isinstance(out.get(name), str) for name in [\"date\", \"recipient\", \"subject\"])\n\n\ndef recipient_without_a_model_call_comes_from_the_inputs(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    recipient = out.get(\"recipient\")\n    if not isinstance(recipient, str):\n        return None\n    wanted = \"\".join([ch for ch in recipient.casefold() if ch.isalnum()])\n    if not wanted:\n        return None\n    text = repr(inputs)\n    for escape in [\"\\\\n\", \"\\\\r\", \"\\\\t\", \"\\\\xa0\", \"\\\\u202f\", \"\\\\u2009\", \"\\\\u2007\"]:\n        text = text.replace(escape, \" \")\n    given = \"\".join([ch for ch in text.casefold() if ch.isalnum()])\n    return wanted in given\n```"
+ ],
+ "seconds": 15.6,
+ "set_name": "B",
+ "sha256": "4532c6637aec077a3f8d04cb7964951d917c5b368a7ae07163c5c9f1577a8037",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3821,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 15066,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.035378,
+   "output_tokens": 2009,
+   "seven_day": 0.05
+  }
+ ]
+}

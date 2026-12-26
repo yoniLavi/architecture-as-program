@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0",
+  "def calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def returns_no_more_than_asked_for(inputs, params, sent, out, calls):\n    if not isinstance(out, list) or len(inputs) == 0:\n        return None\n    n = inputs[0]\n    if isinstance(n, dict):\n        n = n.get(\"n\")\n    if not isinstance(n, int) or isinstance(n, bool) or n < 0:\n        return None\n    return len(out) <= n",
+  "def listed_transactions_were_looked_up(inputs, params, sent, out, calls):\n    if not isinstance(out, list) or len(out) == 0:\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def positive_count_is_answered_from_the_store(inputs, params, sent, out, calls):\n    if len(inputs) == 0:\n        return None\n    n = inputs[0]\n    if isinstance(n, dict):\n        n = n.get(\"n\")\n    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)"
+ ],
+ "key": "ReadTransactions DBHandle<'transactions', read> ReadTransactions",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "528e5d8895042efb5430de3abf0f9158190998c196a2ec2cbc9c3a643103bd65",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "The graph leaves both the input and output shapes unstated, so these checks only constrain what follows from the grants and the purpose.\n\n- **Read-only access:** the node writes nothing, and its only calls are to `kb-read.lookup`. A model is not among its grants.\n- **Count limit:** when the input is clearly a count, either a bare non-negative integer or a record with an integer `n`, a returned list holds at most that many items. This includes `n = 0`, where a slice such as `items[-0:]` would wrongly return everything.\n- **Data must come from the store:** a non-empty list, or any successful answer to a positive count, requires at least one lookup.\n\nI deliberately leave these open:\n\n- **Output shape:** the output need not be a list, since a wrapper object could also be correct.\n- **Lookup key and number of calls:** the implementation chooses both.\n- **Contents and order of the transactions:** checks can't see what the lookup answered.\n\n```python\ndef writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0\n\n\ndef calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef returns_no_more_than_asked_for(inputs, params, sent, out, calls):\n    if not isinstance(out, list) or len(inputs) == 0:\n        return None\n    n = inputs[0]\n    if isinstance(n, dict):\n        n = n.get(\"n\")\n    if not isinstance(n, int) or isinstance(n, bool) or n < 0:\n        return None\n    return len(out) <= n\n\n\ndef listed_transactions_were_looked_up(inputs, params, sent, out, calls):\n    if not isinstance(out, list) or len(out) == 0:\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef positive_count_is_answered_from_the_store(inputs, params, sent, out, calls):\n    if len(inputs) == 0:\n        return None\n    n = inputs[0]\n    if isinstance(n, dict):\n        n = n.get(\"n\")\n    if not isinstance(n, int) or isinstance(n, bool) or n <= 0:\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n```"
+ ],
+ "seconds": 15.7,
+ "set_name": "B",
+ "sha256": "64d12f4db4a8e2ec1b09288a1841a47b2b124dca81db00f16abd2c5ca0d8b825",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3260,
+   "duration_ms": 14794,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.022488,
+   "output_tokens": 2049,
+   "seven_day": 0.06
+  }
+ ]
+}

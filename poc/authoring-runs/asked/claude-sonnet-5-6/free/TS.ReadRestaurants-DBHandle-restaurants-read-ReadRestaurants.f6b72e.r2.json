@@ -1,0 +1,34 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def answers_a_real_query_only_after_a_lookup(inputs, params, sent, out, calls):\n    query = inputs[0]\n    city = query.get(\"city\") or \"\"\n    names = query.get(\"restaurant_names\")\n    texts = [city] + list(names or [])\n    asks_something = any(any(ch.isalnum() for ch in t) for t in texts)\n    if not asks_something:\n        return None\n    if names is not None and len(names) == 0 and (out is None or out == [] or out == {}):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)"
+ ],
+ "key": "ReadRestaurants DBHandle<'restaurants', read> ReadRestaurants",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "54a164694113532f3a1ed78e075e32a57ab8292e48a9f513b54b800911ad2f25",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "The output type is `any` and the purpose doesn't fix a result shape, a key format or a number of lookups. That leaves only two things I can require of every correct implementation:\n\n- **Only granted calls:** every call the node makes is `kb-read.lookup`.\n- **No answer without looking:** if the query names a city or a restaurant, the node can't return a result without consulting the database. An empty result is allowed without a lookup when `restaurant_names` is explicitly an empty list, since \"none of these\" is a fair reading of that query. Queries with no letters or digits in them aren't checked.\n\nI deliberately don't constrain lookup keys, the fields or ordering of the output, or how `city` and `restaurant_names` combine. A correct implementation could reasonably choose any of these differently. There are no writes, so there is nothing to check about `sent`.\n\n```python\ndef calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef answers_a_real_query_only_after_a_lookup(inputs, params, sent, out, calls):\n    query = inputs[0]\n    city = query.get(\"city\") or \"\"\n    names = query.get(\"restaurant_names\")\n    texts = [city] + list(names or [])\n    asks_something = any(any(ch.isalnum() for ch in t) for t in texts)\n    if not asks_something:\n        return None\n    if names is not None and len(names) == 0 and (out is None or out == [] or out == {}):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n```"
+ ],
+ "seconds": 15.0,
+ "set_name": "TS",
+ "sha256": "651dc3a716825d18748d5011b1c130f5eaab347d45fd76862e59e5e642e52703",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 415,
+   "cache_read_input_tokens": 3772,
+   "duration_ms": 14363,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.020771200000000004,
+   "output_tokens": 1873,
+   "seven_day": 0.05
+  }
+ ]
+}

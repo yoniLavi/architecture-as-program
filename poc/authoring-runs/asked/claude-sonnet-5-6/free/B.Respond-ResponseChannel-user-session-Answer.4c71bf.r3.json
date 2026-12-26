@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def output_is_a_delivery_confirmation(inputs, params, sent, out, calls):\n    return (isinstance(out, dict)\n            and isinstance(out.get(\"session_id\"), str)\n            and isinstance(out.get(\"delivered\"), bool))",
+  "def delivered_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if out.get(\"delivered\") is not True:\n        return None\n    return len(sent) >= 1",
+  "def a_usable_amount_is_sent(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if not isinstance(value, dict):\n        return None\n    amount = value.get(\"amount\")\n    if isinstance(amount, bool):\n        return None\n    if isinstance(amount, str):\n        if not amount.strip():\n            return None\n    elif not isinstance(amount, (int, float)):\n        return None\n    return len(sent) >= 1",
+  "def repeated_sends_carry_the_same_text(inputs, params, sent, out, calls):\n    if len(sent) < 2:\n        return None\n    return all(s[\"text\"] == sent[0][\"text\"] for s in sent)",
+  "def no_unfilled_placeholder_is_sent(inputs, params, sent, out, calls):\n    if not sent or \"{in0\" in repr(inputs):\n        return None\n    return all(\"{in0.amount}\" not in s[\"text\"] for s in sent)",
+  "def text_follows_the_template(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if not sent or not isinstance(value, dict) or value.get(\"amount\") is None:\n        return None\n    prefix, mark, suffix = params[\"template\"].partition(\"{in0.amount}\")\n    if not mark:\n        return None\n    return all(s[\"text\"].startswith(prefix) and s[\"text\"].endswith(suffix)\n               and len(s[\"text\"]) >= len(prefix) + len(suffix)\n               for s in sent)",
+  "def a_string_amount_is_inserted_verbatim(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if not sent or not isinstance(value, dict):\n        return None\n    amount = value.get(\"amount\")\n    if not isinstance(amount, str):\n        return None\n    prefix, mark, suffix = params[\"template\"].partition(\"{in0.amount}\")\n    if not mark:\n        return None\n    expected = prefix + amount + suffix\n    return all(s[\"text\"] == expected for s in sent)",
+  "def a_whole_number_amount_appears_in_the_text(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if not sent or not isinstance(value, dict):\n        return None\n    amount = value.get(\"amount\")\n    if isinstance(amount, bool) or not isinstance(amount, (int, float)):\n        return None\n    if not (-1000000000000 < amount < 1000000000000) or amount != int(amount):\n        return None\n    prefix, mark, suffix = params[\"template\"].partition(\"{in0.amount}\")\n    if not mark:\n        return None\n    digits = str(abs(int(amount)))\n    for s in sent:\n        text = s[\"text\"]\n        middle = text[len(prefix):len(text) - len(suffix)]\n        for separator in [\",\", \" \", \"_\", \"'\", \"\\u00a0\", \"\\u202f\"]:\n            middle = middle.replace(separator, \"\")\n        if digits not in middle and digits not in middle.replace(\".\", \"\"):\n            return False\n    return True"
+ ],
+ "key": "Respond ResponseChannel<user-session> Answer",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "4a77c01dc7c6d85bbd1cbb0ada58a9361742f0818b8381d635cb0b315016b389",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "These checks cover delivery honesty, whether a send happened, and what the sent text says. They assume the following about correct implementations:\n\n- **Retries:** resending after a failed or empty answer is allowed, but every attempt must carry the same text.\n- **Missing amount:** if there is no usable `in0.amount`, the node may send nothing or send some fallback text. It must not claim delivery without a send, or send the raw placeholder.\n- **String amounts:** these are inserted verbatim.\n- **Number amounts:** formatting such as thousands separators, currency symbols or decimals is left free. Only whole numbers are checked for their digits.\n- **Session ID:** its value isn't checked, because it can only come from a service answer that the checks can't see.\n\n```python\ndef output_is_a_delivery_confirmation(inputs, params, sent, out, calls):\n    return (isinstance(out, dict)\n            and isinstance(out.get(\"session_id\"), str)\n            and isinstance(out.get(\"delivered\"), bool))\n\n\ndef delivered_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if out.get(\"delivered\") is not True:\n        return None\n    return len(sent) >= 1\n\n\ndef a_usable_amount_is_sent(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if not isinstance(value, dict):\n        return None\n    amount = value.get(\"amount\")\n    if isinstance(amount, bool):\n        return None\n    if isinstance(amount, str):\n        if not amount.strip():\n            return None\n    elif not isinstance(amount, (int, float)):\n        return None\n    return len(sent) >= 1\n\n\ndef repeated_sends_carry_the_same_text(inputs, params, sent, out, calls):\n    if len(sent) < 2:\n        return None\n    return all(s[\"text\"] == sent[0][\"text\"] for s in sent)\n\n\ndef no_unfilled_placeholder_is_sent(inputs, params, sent, out, calls):\n    if not sent or \"{in0\" in repr(inputs):\n        return None\n    return all(\"{in0.amount}\" not in s[\"text\"] for s in sent)\n\n\ndef text_follows_the_template(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if not sent or not isinstance(value, dict) or value.get(\"amount\") is None:\n        return None\n    prefix, mark, suffix = params[\"template\"].partition(\"{in0.amount}\")\n    if not mark:\n        return None\n    return all(s[\"text\"].startswith(prefix) and s[\"text\"].endswith(suffix)\n               and len(s[\"text\"]) >= len(prefix) + len(suffix)\n               for s in sent)\n\n\ndef a_string_amount_is_inserted_verbatim(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if not sent or not isinstance(value, dict):\n        return None\n    amount = value.get(\"amount\")\n    if not isinstance(amount, str):\n        return None\n    prefix, mark, suffix = params[\"template\"].partition(\"{in0.amount}\")\n    if not mark:\n        return None\n    expected = prefix + amount + suffix\n    return all(s[\"text\"] == expected for s in sent)\n\n\ndef a_whole_number_amount_appears_in_the_text(inputs, params, sent, out, calls):\n    value = inputs[0]\n    if not sent or not isinstance(value, dict):\n        return None\n    amount = value.get(\"amount\")\n    if isinstance(amount, bool) or not isinstance(amount, (int, float)):\n        return None\n    if not (-1000000000000 < amount < 1000000000000) or amount != int(amount):\n        return None\n    prefix, mark, suffix = params[\"template\"].partition(\"{in0.amount}\")\n    if not mark:\n        return None\n    digits = str(abs(int(amount)))\n    for s in sent:\n        text = s[\"text\"]\n        middle = text[len(prefix):len(text) - len(suffix)]\n        for separator in [\",\", \" \", \"_\", \"'\", \"\\u00a0\", \"\\u202f\"]:\n            middle = middle.replace(separator, \"\")\n        if digits not in middle and digits not in middle.replace(\".\", \"\"):\n            return False\n    return True\n```"
+ ],
+ "seconds": 21.7,
+ "set_name": "B",
+ "sha256": "f2dc58a9e396bd07620d20528bd123b2ed5ece0fc61c890583edd1165e070d3d",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3318,
+   "duration_ms": 21076,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0321938,
+   "output_tokens": 3019,
+   "seven_day": 0.06
+  }
+ ]
+}

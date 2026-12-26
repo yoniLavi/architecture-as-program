@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def output_has_exactly_the_query_fields(inputs, params, sent, out, calls):\n    return set(out.keys()) == set([\"intent\", \"entities\", \"question\"])",
+  "def intent_is_one_of_the_allowed_values(inputs, params, sent, out, calls):\n    allowed = [\"billing_question\", \"technical_support\", \"account_change\",\n               \"general_inquiry\", \"unknown\"]\n    return out.get(\"intent\") in allowed",
+  "def entities_is_a_list_of_strings(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    return isinstance(entities, list) and all(isinstance(e, str) for e in entities)",
+  "def question_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"question\"), str)",
+  "def a_real_message_is_not_classified_without_the_model(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    if not text.strip():\n        return None\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    return out.get(\"intent\") == \"unknown\"",
+  "def a_blank_message_without_the_model_yields_nothing_invented(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    if text.strip():\n        return None\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    return (out.get(\"intent\") in [\"unknown\", \"general_inquiry\"]\n            and len(out.get(\"entities\")) == 0)"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "d147ea75829c1db4f332076d9caa980dd3561dd94e9f58f72d6e6fee920e1e12",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 2,
+ "replies": [
+  "The checks cover the output's shape, plus what the node may claim when it never asked the model.\n\nI deliberately left these out, because a correct implementation could break them:\n\n- **Entities appearing in the raw text:** a model may normalise or rephrase them, and nothing requires the node to filter them out.\n- **A non-empty question or non-empty entity strings:** empty input, or a fallback after a bad model answer, can legitimately produce empty values.\n- **Always calling the model, or calling it exactly once:** blank text needs no call, a node may fall back to `unknown`, and retries are fine.\n- **A particular intent for blank text once the model was asked:** the model may answer anything.\n\nNo check can verify that the node classified the message correctly, since checks never see the model's answer.\n\n```python\ndef output_has_exactly_the_query_fields(inputs, params, sent, out, calls):\n    return set(out.keys()) == set([\"intent\", \"entities\", \"question\"])\n\n\ndef intent_is_one_of_the_allowed_values(inputs, params, sent, out, calls):\n    allowed = [\"billing_question\", \"technical_support\", \"account_change\",\n               \"general_inquiry\", \"unknown\"]\n    return out.get(\"intent\") in allowed\n\n\ndef entities_is_a_list_of_strings(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    return isinstance(entities, list) and all(isinstance(e, str) for e in entities)\n\n\ndef question_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"question\"), str)\n\n\ndef a_real_message_is_not_classified_without_the_model(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    if not text.strip():\n        return None\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    return out.get(\"intent\") == \"unknown\"\n\n\ndef a_blank_message_without_the_model_yields_nothing_invented(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    if text.strip():\n        return None\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    return (out.get(\"intent\") in [\"unknown\", \"general_inquiry\"]\n            and len(out.get(\"entities\")) == 0)\n```"
+ ],
+ "seconds": 15.9,
+ "set_name": "F2",
+ "sha256": "2329e6c428221db3c870f8858cb50b1eba9b0ea45e407df356d4b993675c53a3",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 415,
+   "cache_read_input_tokens": 3345,
+   "duration_ms": 15238,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0210285,
+   "output_tokens": 1903,
+   "seven_day": 0.05
+  }
+ ]
+}

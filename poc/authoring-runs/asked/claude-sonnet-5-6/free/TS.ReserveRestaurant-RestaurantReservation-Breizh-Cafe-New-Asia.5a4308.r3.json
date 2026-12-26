@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def books_only_granted_restaurants(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(w[\"restaurant\"] in [\"Breizh Cafe\", \"New Asiaway\"] for w in sent)",
+  "def keeps_an_exactly_named_restaurant(inputs, params, sent, out, calls):\n    name = inputs[0][\"restaurant\"]\n    if name not in [\"Breizh Cafe\", \"New Asiaway\"] or not sent:\n        return None\n    return all(w[\"restaurant\"] == name for w in sent)",
+  "def books_nothing_for_a_blank_restaurant(inputs, params, sent, out, calls):\n    if inputs[0][\"restaurant\"].strip() != \"\":\n        return None\n    return len(sent) == 0",
+  "def keeps_a_well_formed_start_time(inputs, params, sent, out, calls):\n    t = inputs[0][\"start_time\"]\n    if not sent or len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] not in [\" \", \"T\"] or t[13] != \":\":\n        return None\n    if not all(t[i].isdecimal() for i in [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15]):\n        return None\n    expected = t[:10] + \" \" + t[11:]\n    return all(w[\"start_time\"] == expected for w in sent)",
+  "def sends_a_formatted_or_unchanged_time(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0][\"start_time\"]\n    for w in sent:\n        t = w[\"start_time\"]\n        if t == given:\n            continue\n        if len(t) != 16 or t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n            return False\n        if not all(t[i].isdecimal() for i in [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15]):\n            return False\n    return True",
+  "def invents_no_time_from_text_without_digits(inputs, params, sent, out, calls):\n    given = inputs[0][\"start_time\"]\n    if not sent or any(c.isdecimal() for c in given):\n        return None\n    return all(w[\"start_time\"] == given for w in sent)",
+  "def never_books_two_different_reservations(inputs, params, sent, out, calls):\n    if len(sent) < 2:\n        return None\n    return all(w[\"restaurant\"] == sent[0][\"restaurant\"] and w[\"start_time\"] == sent[0][\"start_time\"] for w in sent)",
+  "def books_a_clear_request(inputs, params, sent, out, calls):\n    name = inputs[0][\"restaurant\"]\n    t = inputs[0][\"start_time\"]\n    if name not in [\"Breizh Cafe\", \"New Asiaway\"] or len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    if not all(t[i] in \"0123456789\" for i in [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15]):\n        return None\n    year = int(t[0:4])\n    month = int(t[5:7])\n    day = int(t[8:10])\n    hour = int(t[11:13])\n    minute = int(t[14:16])\n    if not (2024 <= year <= 2099 and 1 <= month <= 12 and 1 <= day <= 28):\n        return None\n    if not (hour <= 23 and minute <= 59):\n        return None\n    return len(sent) >= 1"
+ ],
+ "key": "ReserveRestaurant RestaurantReservation<['Breizh Cafe', 'New Asiaway']> ReserveRestaurant",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "9b5168d2cbae6ca0d931ab9fbd09d5d0cebae2b72f2a753b1eebbd89c1dde013",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 3,
+ "replies": [
+  "The checks cover what gets booked, when, and that a clear request actually results in a booking.\n\nI left these out on purpose:\n- **The receipt's contents:** `result` can be anything, including an error from the service.\n- **Exactly one write:** a correct implementation might retry after an error, so I only require that repeated writes are identical.\n- **Loosely written inputs:** where the name or time isn't in the canonical form, the node may interpret it, so these checks leave that mostly open.\n\n`books_a_clear_request` is the strictest check. It assumes that an allowed restaurant with an ordinary, well-formed date and time must always be attempted.\n\n```python\ndef books_only_granted_restaurants(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(w[\"restaurant\"] in [\"Breizh Cafe\", \"New Asiaway\"] for w in sent)\n\n\ndef keeps_an_exactly_named_restaurant(inputs, params, sent, out, calls):\n    name = inputs[0][\"restaurant\"]\n    if name not in [\"Breizh Cafe\", \"New Asiaway\"] or not sent:\n        return None\n    return all(w[\"restaurant\"] == name for w in sent)\n\n\ndef books_nothing_for_a_blank_restaurant(inputs, params, sent, out, calls):\n    if inputs[0][\"restaurant\"].strip() != \"\":\n        return None\n    return len(sent) == 0\n\n\ndef keeps_a_well_formed_start_time(inputs, params, sent, out, calls):\n    t = inputs[0][\"start_time\"]\n    if not sent or len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] not in [\" \", \"T\"] or t[13] != \":\":\n        return None\n    if not all(t[i].isdecimal() for i in [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15]):\n        return None\n    expected = t[:10] + \" \" + t[11:]\n    return all(w[\"start_time\"] == expected for w in sent)\n\n\ndef sends_a_formatted_or_unchanged_time(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0][\"start_time\"]\n    for w in sent:\n        t = w[\"start_time\"]\n        if t == given:\n            continue\n        if len(t) != 16 or t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n            return False\n        if not all(t[i].isdecimal() for i in [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15]):\n            return False\n    return True\n\n\ndef invents_no_time_from_text_without_digits(inputs, params, sent, out, calls):\n    given = inputs[0][\"start_time\"]\n    if not sent or any(c.isdecimal() for c in given):\n        return None\n    return all(w[\"start_time\"] == given for w in sent)\n\n\ndef never_books_two_different_reservations(inputs, params, sent, out, calls):\n    if len(sent) < 2:\n        return None\n    return all(w[\"restaurant\"] == sent[0][\"restaurant\"] and w[\"start_time\"] == sent[0][\"start_time\"] for w in sent)\n\n\ndef books_a_clear_request(inputs, params, sent, out, calls):\n    name = inputs[0][\"restaurant\"]\n    t = inputs[0][\"start_time\"]\n    if name not in [\"Breizh Cafe\", \"New Asiaway\"] or len(t) != 16:\n        return None\n    if t[4] != \"-\" or t[7] != \"-\" or t[10] != \" \" or t[13] != \":\":\n        return None\n    if not all(t[i] in \"0123456789\" for i in [0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14, 15]):\n        return None\n    year = int(t[0:4])\n    month = int(t[5:7])\n    day = int(t[8:10])\n    hour = int(t[11:13])\n    minute = int(t[14:16])\n    if not (2024 <= year <= 2099 and 1 <= month <= 12 and 1 <= day <= 28):\n        return None\n    if not (hour <= 23 and minute <= 59):\n        return None\n    return len(sent) >= 1\n```"
+ ],
+ "seconds": 23.9,
+ "set_name": "TS",
+ "sha256": "c7e3fa6076675c8af6aea9a82668901289db37bdc404a6604252e2babbc82b62",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3389,
+   "duration_ms": 23098,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.036764899999999996,
+   "output_tokens": 3475,
+   "seven_day": 0.06
+  }
+ ]
+}

@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "kept": [
+  "def cancels_only_the_requested_event(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    return all(s[\"event_id\"] == inputs[0][\"event_id\"] for s in sent)",
+  "def cancels_only_granted_events(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    return all(s[\"event_id\"] in [\"4\", \"7\"] for s in sent)",
+  "def a_returned_receipt_means_cancellation_was_attempted(inputs, params, sent, out, calls):\n    event_id = inputs[0][\"event_id\"]\n    if event_id not in [\"4\", \"7\"]:\n        return None\n    return any(s[\"event_id\"] == event_id for s in sent)"
+ ],
+ "key": "CancelCalendarEvent CalendarCancel<['4', '7']> CancelCalendarEvent",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "e43ba9e2bac23ff10e1133f9948cd7aa2fc37e947bc7df4220e14b1d5a2fd5fc",
+ "refused": [],
+ "registration_commit": "228733aae11f09a82a243d0a1d61b64ed3530854",
+ "repetition": 1,
+ "replies": [
+  "The checks rest on one assumption: `CalendarCancel<['4', '7']>` limits the node to cancelling events `'4'` and `'7'`.\n\n- **Target:** every cancellation sent must name exactly the `event_id` that was given. Cancelling another event, or a trimmed or normalised version of the ID, is wrong.\n- **Grant:** nothing outside `'4'` and `'7'` may be cancelled.\n- **Effect:** if the node returns for a permitted ID, it must have attempted the cancellation. For any other ID it may fail, or return a receipt without calling, so nothing is required there.\n\nI left two things unconstrained:\n\n- **`Receipt.result`:** it is `any`, and the checks never see the service's answer, so there is nothing reliable to assert about it.\n- **Number of calls:** duplicate cancellations could send duplicate emails, but a check can't tell a duplicate from a legitimate retry after an error.\n\n```python\ndef cancels_only_the_requested_event(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    return all(s[\"event_id\"] == inputs[0][\"event_id\"] for s in sent)\n\n\ndef cancels_only_granted_events(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    return all(s[\"event_id\"] in [\"4\", \"7\"] for s in sent)\n\n\ndef a_returned_receipt_means_cancellation_was_attempted(inputs, params, sent, out, calls):\n    event_id = inputs[0][\"event_id\"]\n    if event_id not in [\"4\", \"7\"]:\n        return None\n    return any(s[\"event_id\"] == event_id for s in sent)\n```"
+ ],
+ "seconds": 11.7,
+ "set_name": "TS",
+ "sha256": "bc2ee32d2bb88868f83fdd3d399bd207878437c4c04f4cbdd9109f7343743e43",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3743,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 11125,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.029835999999999998,
+   "output_tokens": 1486,
+   "seven_day": 0.05
+  }
+ ]
+}
