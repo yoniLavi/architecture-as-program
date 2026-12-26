@@ -192,14 +192,13 @@ def fetch_feeds_spec : Prop :=
       out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2 ∧
       out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2 ⦄
 
-/-- HandleLLMError: one message, the apology and the error's text, and the channel's answer to
-it. All of it the gate's. -/
+/-- HandleLLMError: one message, the apology, whatever the error says, and the channel's
+answer to it. All of it the gate's. -/
 def handle_llm_error_spec : Prop :=
   ∀ {H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32),
     (∀ h t, ∃ res, inst.send h t = ok res) →
-    message.val.length + 25 ≤ Std.Usize.max →
     handle_llm_error (Statements.replying inst) (host, []) message ⦃ out =>
-      (∃ text, text.val = Statements.apology ++ message.val ∧ out.2.2 = [text.val] ∧
+      (out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧
         inst.send host text = ok (out.1, out.2.1)) ⦄
 
 /-- NotifyUser: one message, the refusal and its reason, and the channel's answer to it. All

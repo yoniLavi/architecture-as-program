@@ -1451,24 +1451,29 @@ def fetch_feeds
   ok ({ documents, failures }, host1)
 
 /-- [cores::handle_llm_error]:
-    Source: 'src/lib.rs', lines 695:0-700:1
+    Source: 'src/lib.rs', lines 696:0-700:1
     Visibility: public -/
 def handle_llm_error
   {H : Type _} (ChannelInst : Channel H) (host : H)
-  (message : alloc.vec.Vec Std.U32) :
+  (_message : alloc.vec.Vec Std.U32) :
   Result (Confirmation × H)
   := do
   let s ←
     lift (Array.to_slice
-      (Array.make 25#usize [
+      (Array.make 79#usize [
         83#u32, 111#u32, 114#u32, 114#u32, 121#u32, 32#u32, 8212#u32, 32#u32,
-        119#u32, 101#u32, 32#u32, 104#u32, 105#u32, 116#u32, 32#u32, 97#u32,
-        110#u32, 32#u32, 101#u32, 114#u32, 114#u32, 111#u32, 114#u32, 58#u32,
-        32#u32
+        115#u32, 111#u32, 109#u32, 101#u32, 116#u32, 104#u32, 105#u32, 110#u32,
+        103#u32, 32#u32, 119#u32, 101#u32, 110#u32, 116#u32, 32#u32, 119#u32,
+        114#u32, 111#u32, 110#u32, 103#u32, 32#u32, 111#u32, 110#u32, 32#u32,
+        111#u32, 117#u32, 114#u32, 32#u32, 115#u32, 105#u32, 100#u32, 101#u32,
+        44#u32, 32#u32, 97#u32, 110#u32, 100#u32, 32#u32, 119#u32, 101#u32,
+        32#u32, 99#u32, 111#u32, 117#u32, 108#u32, 100#u32, 32#u32, 110#u32,
+        111#u32, 116#u32, 32#u32, 97#u32, 110#u32, 115#u32, 119#u32, 101#u32,
+        114#u32, 32#u32, 121#u32, 111#u32, 117#u32, 114#u32, 32#u32, 109#u32,
+        101#u32, 115#u32, 115#u32, 97#u32, 103#u32, 101#u32, 46#u32
         ]))
   let text ← push_word (alloc.vec.Vec.new Std.U32) s
-  let text1 ← push_all text message
-  ChannelInst.send host text1
+  ChannelInst.send host text
 
 /-- [cores::notify_user]:
     Source: 'src/lib.rs', lines 707:0-712:1

@@ -51,7 +51,7 @@
   - **`PublishDigest` changed where a link leads**: `?tag[]=x` was sent as `?tag()=x`, and a `)` could end the link early. In a link these are now percent-encoded, in both bodies and in the statement.
   - **An overview could pose as a heading or an entry**, since it had a line to itself. It is now sent after `Overview: `. The attacker's words still arrive, and the residual case stays pinned as succeeding.
   - **The queue's and the notifier's answers are not read**, so a `no` would still give a ticket, or mark items seen. Every host here answers yes or stops the run. The statements now say that the answer is not read. *Not changed:* that is a field on a record, so a design change.
-  - **What a person receives may be too little or too much.** The escalation names a ticket and a reason, and not the question; an internal error or a moderation reason goes to the customer whole. The proofs hold the nodes to exactly that. *Not changed, and put to the author.*
+  - **What a person receives may be too little or too much.** The escalation names a ticket and a reason, and not the question; an internal error or a moderation reason goes to the customer whole. The proofs hold the nodes to exactly that. *Put to the author, who decided on 27 December 2026:* **the escalation stays**, as an example of what no proof settles, which is whether the statement is the right one. **The error's own text is no longer sent**: `HandleLLMError` now sends one fixed apology whatever the error says, proved again, with a new component. A moderation reason is still sent whole; the code only ever gives the fixed words "content policy".
   - *Not taken:* links other than http and https (the parser and the page's renderer both refuse them, with tests); other Markdown and HTML in a field (the statement now says it is sent as it is; the renderer escapes it).
   - Nothing found for `SendReply`, `RecordSeen` alone, or `FetchFeeds`.
 - [x] 4.3 `SendReply`, `RecordSeen`, `FetchFeeds`: cores, differential tests, proofs. Verify: `make proofs` accepts; planted mutations fail (`make mutations`).
@@ -77,7 +77,7 @@
 
 ## 6. Close
 
-- [ ] 6.1 The Purpose of `contract-composition` and the docstring of `poc/contracts.py` no longer say that implication is unchecked. AGENTS.md, `docs/ROADMAP.md` and `proofs/README.md` say what is now required and what is not. `measure-change-review` is revised to stand on this, and goes back to the author.
+- [x] 6.1 The Purpose of `contract-composition` and the docstring of `poc/contracts.py` no longer say that implication is unchecked. AGENTS.md, `docs/ROADMAP.md` and `proofs/README.md` say what is now required and what is not. `measure-change-review` is revised to stand on this, and goes back to the author.
 - [x] 6.2 Two read-only subagents, conformance and adversarial. The second is asked by name to get a bad change past the build. Verify: findings and what was done are recorded here; a change of claim goes to the author.
 - [ ] 6.3 `make build`, `make proofs` and `make spec-check` pass, the author gives the go, and the change is archived with the new spec's Purpose in the same commit.
 

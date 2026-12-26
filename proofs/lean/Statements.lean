@@ -264,15 +264,13 @@ def fetch_feeds_spec : Prop :=
 
 /-- **HandleLLMError.**
 - Assumed (stated at the gate): the channel's calls return.
-- Assumed (stated at the gate): the message's length fits in a machine word (running out of memory is not modelled).
 - Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.
-- Ensures (added at the gate): it sends exactly one message, `Sorry — we hit an error: ` and then the error's own text, whole and unaltered, and returns the channel's own answer to it. -/
+- Ensures (added at the gate): it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it. -/
 def handle_llm_error_spec : Prop :=
   ∀ {H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32),
     (∀ h t, ∃ res, inst.send h t = ok res) →
-    message.val.length + 25 ≤ Std.Usize.max →
     handle_llm_error (Statements.replying inst) (host, []) message ⦃ out =>
-      (∃ text, text.val = Statements.apology ++ message.val ∧ out.2.2 = [text.val] ∧
+      (out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧
         inst.send host text = ok (out.1, out.2.1)) ⦄
 
 /-- **NotifyUser.**

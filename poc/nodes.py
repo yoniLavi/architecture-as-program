@@ -105,7 +105,10 @@ def send_reply(resp: AgentResponse, channel: ResponseChannel) -> DeliveryConfirm
 
 
 def handle_llm_error(err: LLMError, channel: ResponseChannel) -> DeliveryConfirmation:
-    return channel.send(f"Sorry — we hit an error: {err.message}")
+    """The customer is told that it failed, and not how: the error's text is for the trace."""
+    return channel.send(
+        "Sorry — something went wrong on our side, and we could not answer your message."
+    )
 
 
 def notify_user(violation: PolicyViolation, channel: ResponseChannel) -> DeliveryConfirmation:

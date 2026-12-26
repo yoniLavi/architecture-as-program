@@ -34,6 +34,8 @@ pytestmark = pytest.mark.skipif(not available(), reason="needs wasmtime (the `po
 
 ODD = ["", "a", "é", "\x00", "\x1c", "\n# x", "[l](u)", "\U0001f600", "\U0010ffff", "x" * 3000]
 
+APOLOGY = "Sorry — something went wrong on our side, and we could not answer your message."
+
 
 def _texts(seed: int, n: int = 40) -> list[str]:
     rng = random.Random(seed)
@@ -70,7 +72,10 @@ def test_both_tiers_send_the_same_message(name, value):
             channel = ResponseChannel("s-1")
             answer = registry[name](value(text), channel)
             sent.append((channel.sent, answer))
-        assert sent[0] == sent[1] and len(sent[0][0]) == 1 and sent[0][0][0].endswith(text)
+        assert sent[0] == sent[1] and len(sent[0][0]) == 1
+        said = sent[0][0][0]
+        # The customer is told the reason for a refusal, and never an error's own text.
+        assert said.endswith(text) if name == "NotifyUser" else said == APOLOGY
 
 
 def test_both_tiers_raise_the_same_ticket():
@@ -94,6 +99,12 @@ def test_a_ticket_is_the_same_in_two_processes():
         for seed in ("1", "2")
     }  # fmt: skip
     assert said == {f"{ticket_number('Where is my refund?')}\n"}
+
+
+def test_a_customer_is_not_shown_an_errors_own_text():
+    channel = ResponseChannel("s-1")
+    REGISTRY["HandleLLMError"](LLMError("KeyError at db.internal:5432"), channel)
+    assert channel.sent == [APOLOGY]
 
 
 def _batch(rng: random.Random, n: int) -> tuple[Untrusted[FeedItem], ...]:

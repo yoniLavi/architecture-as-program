@@ -646,7 +646,7 @@ fn messages_agree() {
         let (text, delivered) = (r.text(30), r.below(2) == 0);
         let mut channel = Replies(Vec::new(), delivered);
         let c = handle_llm_error(&mut channel, &units(&text));
-        assert_eq!(channel.0, [units(&format!("Sorry — we hit an error: {text}"))]);
+        assert_eq!(channel.0, [units("Sorry — something went wrong on our side, and we could not answer your message.")]);
         assert_eq!((string(&c.session).as_str(), c.delivered), ("s-1", delivered));
         let mut channel = Replies(Vec::new(), delivered);
         let c = notify_user(&mut channel, &units(&text));

@@ -122,7 +122,8 @@ This file's diff is also the list of what a person must review in a change. That
 | Node | What is proved, for every input, if the host's calls return | What it takes |
 |---|---|---|
 | `SendReply` | One message, whose text is its input's; the channel's answer is returned | Like the banking writers |
-| `HandleLLMError`, `NotifyUser` | One message: fixed wording around the text it was given | Written in Rust first |
+| `HandleLLMError` | One message, always the same apology; the error's own text is not sent (the author, 27 December 2026; first proved with the text in it) | Written in Rust first |
+| `NotifyUser` | One message: fixed wording around the text it was given | Written in Rust first |
 | `EscalateToHuman` | One event, naming the ticket it returns and the reason it was given | Written in Rust first; its ticket number changes, below |
 | `RecordSeen` | One write per id considered, in order, each with the run's date, and nothing else; the count returned is right | A loop. Assumes fewer than 2^32 ids, since the count is cut to 32 bits |
 | `FetchFeeds` | One request per URL listed, in order, and nothing else; each answer or failure is filed under its URL | A loop. A URL off the allowlist stops the node, which is outside the assumption |
