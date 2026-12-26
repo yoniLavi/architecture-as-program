@@ -1,7 +1,8 @@
 # Measure the review of a change
 
 **Status: proposed 26 December 2026, not approved.** The author asked for this proposal after Paper 1
-was reread against everything built since. Nothing is implemented before task 0.1, and the measured run
+was reread against everything built since. Its claims about existing code were checked against the code the same
+day, and the design corrected (design, "What the code can and cannot do"). Nothing is implemented before task 0.1, and the measured run
 needs the author's approval of its registration as well (task 5.6).
 
 ## Why
@@ -34,7 +35,8 @@ controlled comparison of the two (design, "Prior work").
   developer model write the bodies.
 - **Each change exists clean and with one planted fault**, of four kinds: authority, flow, contract,
   and body only. A fault that the validator or the import gate stops is not put to a reviewer.
-- **Three views of the same change**: the graph's change with its decisions, the code's change, and both.
+- **Three views of the same change**: the graph's change, the code's change, and both, each
+  with the same request and decisions.
 - **Reviewer models report findings and a verdict.** A catch is decided by where the fault is, by rule,
   and false alarms on clean changes are counted beside it.
 - **The architect's own contracts are run** against the faulty bodies. That is what the graph side has
@@ -45,7 +47,7 @@ controlled comparison of the two (design, "Prior work").
 
 | Result | What it says |
 |---|---|
-| The graph view catches graph faults at least as often as the code view, with no more false alarms | Paper 1's sentence holds, for model reviewers, for what the graph states |
+| The graph view catches graph faults about as often as the code view or more (within a margin fixed at registration), with no more false alarms | Paper 1's sentence holds, for model reviewers, for what the graph states |
 | The code view catches them more often | The graph is not the better place to review even what it states, and the sentence needs withdrawing or narrowing |
 | Both together beat either | The graph adds to code review and does not replace it |
 | The architect's contracts catch few body faults that the code view catches | Behaviour still has to be reviewed in the code, whatever the first row says |
@@ -70,11 +72,13 @@ controlled comparison of the two (design, "Prior work").
 
 ### Modified Capabilities
 
-None. The architect, the validator, the import gate and the seeder are used as they are.
+None. The validator, the import gate and the mutation tool are used as they are. The architect is not: today's
+writes graphs from the AgentDojo node library and writes no contracts, so the edit step is new code.
 
 ## Impact
 
-- New modules and records under `poc/`, reusing `poc/architect/`, `poc/generation/pipeline.py`,
+- New modules and records under `poc/`: an architect's edit step, a developer step that takes nodes and records
+  nobody has built, and cases for them. Reused in parts: `poc/architect/`, `poc/generation/`, `poc/slice/developer.py`,
   `poc/sandbox/interfaces.py`, `poc/{seeder,observe,authoring_judge,belief,withheld,records,llm}.py`.
 - Changed copies of the two graphs, kept with the experiment's records.
 - A registration file and `notebook/05-…/`.

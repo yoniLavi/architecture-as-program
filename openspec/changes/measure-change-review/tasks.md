@@ -8,8 +8,10 @@
 ## 1. One change by hand, and what it shows
 
 - [ ] 1.1 Take one invented request on a pilot graph through every step of D1 by hand: a new node, a new record field, a body
-  built and gated, cases to run it on. Verify: what the developer pipeline could not take is written into the design, with the
-  cost of mending it. **If it cannot take new nodes, the design goes back to the author before anything else is built.**
+  built and gated, cases to run it on. That `poc/generation/pipeline.py` cannot take a new node is already known from reading it (design,
+  "What the code can and cannot do"), so this tries the proposed way round: a JSON boundary and record shapes in a file. Verify: what it
+  could not take is written into the design, with the cost of mending it. **If the way round fails, the design goes back to the
+  author before anything else is built.**
 - [ ] 1.2 Show the same change in the three views. Verify: the author sees one example of each.
 - [ ] 1.3 Open the sources in the design's "Prior work", and search once more for a controlled comparison. Verify: each is
   confirmed, corrected or struck out, and `docs/PRIOR-ART.md` has an entry.
@@ -18,12 +20,13 @@
 
 - [ ] 2.1 The architect's edit of an existing graph, with decisions and contracts (D1). Verify: a test rebuilds its request from
   the allowed pieces alone; the withheld check fails on a planted body or kind of fault.
-- [ ] 2.2 The developer's step for new and changed nodes. Verify: a body that over-reaches is stopped by the gate; the record holds
-  the hash of the graph it was given.
+- [ ] 2.2 The developer's step for new and changed nodes. Verify: a body that over-reaches is stopped by the gate, and so is one
+  that leaves a grant unused; the record holds the hash of the graph it was given; a body whose brief a fault does not change is
+  the clean one, byte for byte.
 - [ ] 2.3 The fault table and its planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
   recorded as stopped, and changes exactly the place recorded.
-- [ ] 2.4 Body faults from the seeder, kept only where running them breaks the request or a decision (D7). Verify: fixtures for one kept and
-  one left out.
+- [ ] 2.4 Body faults from the seeder, kept only where running them breaks an acceptance check (D7). Verify: fixtures for one kept and
+  one left out; the withheld check fails if the checks' author is shown a body or a contract.
 
 ## 3. Showing and scoring them
 
@@ -43,8 +46,8 @@
 
 ## 5. Registration (AGENTS.md's five steps)
 
-- [ ] 5.1 The requests, by a blind agent and checked by another (D7); the changes and their faults made from them; the clean edits checked against
-  their requests (D1). Verify: what each agent was shown is recorded, and the dropped are counted.
+- [ ] 5.1 The requests, by a blind agent and checked by another (D7); the changes and their faults made from them; the clean edits and clean bodies checked
+  against their requests (D1). Verify: what each agent was shown is recorded, and the dropped are counted.
 - [ ] 5.2 Draft it: hashes, models by full ID, outcomes with labels and units, priors with reasons, what holds by construction, and a simulation
   of what a run of this size can tell (D6).
 - [ ] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name about the
