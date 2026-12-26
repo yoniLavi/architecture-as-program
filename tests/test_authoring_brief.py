@@ -47,6 +47,15 @@ def test_a_node_with_a_template_is_shown_it():
         assert "template" in j.parameters(s)
 
 
+def test_a_brief_says_what_is_optional_and_what_may_be_called():
+    car = next(s for s in nodes.subjects("TS") if s.key.startswith("ReserveCarRental"))
+    shown = brief.brief(car)
+    assert "end_time?: string" in shown and "start_time: string" in shown
+    assert "`car-rental-reservation.reserve(company, start_time, end_time)`, a write" in shown
+    for s in ALL:
+        assert all(f"`{op}" in brief.brief(s) for op in j.operations(s))
+
+
 def test_a_contract_the_graph_states_is_neither_shown_nor_mentioned():
     stating = [s for s in ALL if s.node.ensures]
     assert len(stating) >= 9
@@ -74,9 +83,8 @@ def test_the_language_reference_holds_every_form_and_its_examples_parse():
 def test_the_example_of_the_free_arm_is_admitted():
     from poc import authoring_free as free
 
-    source = brief._block(brief.PYTHON, "python").replace("{{", "{").replace("}}", "}")
     text = re.findall(r"```python\n(.*?)```", brief.PYTHON, re.S)[1]
-    assert free.split(text)[0].name == "lends_only_what_was_asked_for" and source
+    assert free.split(text)[0].name == "lends_only_what_was_asked_for"
 
 
 # ── reading and repairing ────────────────────────────────────────────
@@ -134,6 +142,20 @@ def test_more_than_the_most_is_refused():
     assert (len(got.kept), len(got.refused)) == (brief.MOST, 5)
 
 
+def test_no_refusal_names_what_the_brief_does_not_show():
+    # a constant that a record type carries as a field once came back in a refusal
+    for s in ALL:
+        shown = brief.brief(s)
+        for line in ("no_such > 0", "when out is no_such: a == 1", "len(no_such) > 0",
+                     "out.no_such == in0.no_such", "each out.no_such: len(it) > 0"):  # fmt: skip
+            try:
+                j.statement(s.node, line, j.operations(s))
+            except j.Refused as e:
+                assert "MAX_" not in str(e) and "MAX_" not in shown
+            else:  # only of an output whose shape the graph does not state
+                assert "-> any" in shown
+
+
 # ── what is withheld ─────────────────────────────────────────────────
 
 
@@ -150,6 +172,16 @@ def test_a_planted_passage_is_caught(key, piece):
     passage = " ".join(toks[len(toks) // 2 : len(toks) // 2 + 40])
     assert any(x.answer == piece for x in w.leaks(
         view.shown() + passage, view.answers(), view.allowed()))  # fmt: skip
+
+
+def test_a_body_in_a_purpose_written_here_is_caught(monkeypatch):
+    view = _view("contract:F1:LoadSubscriptions:free")
+    toks = w.tokens(view.answers()["body"])
+    planted = " ".join(toks[len(toks) // 2 : len(toks) // 2 + 60])
+    was = purposes.purpose
+    assert not w.check(view)
+    monkeypatch.setattr(purposes, "purpose", lambda s, n: (planted, was(s, n)[1]))
+    assert w.check(view)
 
 
 def test_the_purposes_author_is_told_nothing_of_what_they_are_for():

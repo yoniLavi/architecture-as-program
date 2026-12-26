@@ -12,7 +12,7 @@ import re
 
 from . import observe as o
 from . import sets, widened
-from .authoring_views import MEASURED, PILOTS, Subject, committed, writes_text
+from .authoring_views import MEASURED, PILOTS, Subject, committed, without_constants, writes_text
 
 SETS = ("C", *PILOTS, *MEASURED)
 
@@ -27,7 +27,7 @@ def subjects(name: str) -> tuple[Subject, ...]:
     out = []
     for component, made in sets.cases(name).items():
         for g in sets.groups(name, made):
-            node = widened.widen(g.node, g.site, name)
+            node = without_constants(widened.widen(g.node, g.site, name))
             out.append(writes_text(Subject(name, g.key, component, node, [], g.site)))
     return tuple(out)
 

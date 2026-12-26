@@ -329,9 +329,11 @@ def _authoring_views() -> list[View]:
                     lambda s=s, arm=arm: (
                         authoring_brief.SYSTEM + "\n" + authoring_brief.prompt(s, arm)),
                     lambda s=s: nodes.answers(s),
-                    # the signature, which a body's first comment repeats, and a tool's own text
-                    lambda s=s: [authoring_brief.describe(s).signature,
-                                 authoring_brief.describe(s).purpose],
+                    # the signature, which a body's first comment repeats, and a tool's own
+                    # text; never a purpose written here
+                    lambda s=s: [
+                        n.signature, *([n.purpose] if n.source == "AgentDojo" else [])
+                    ] if (n := authoring_brief.describe(s)) else [],
                 ))  # fmt: skip
     measured = [s for name in nodes.MEASURED for s in nodes.subjects(name)]
     out.append(View(
@@ -394,6 +396,10 @@ BUILDERS: dict[str, str] = {
     "poc/developer_agent.py:prompt": "view developer:",
     "poc/authoring_brief.py:brief": "view contract:",
     "poc/authoring_brief.py:prompt": "view contract:",
+    "poc/authoring_brief.py:repair_prompt": (
+        "exempt: a shown prompt (held by its view) plus the model's own reply and the parser's "
+        "reasons, which a test holds to the names the brief shows"
+    ),
     "poc/authoring_purposes.py:prompt": "view purposes:",
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"

@@ -163,6 +163,39 @@ def observe(name: str, log=sys.stderr) -> Views:
     return Views(name, subjects, defects)
 
 
+# `values.CustomerQuery` carries a constant, `MAX_QUESTION_LEN`, as a field. It is no data: the
+# case generator fills it at random, a component returns the default, and Python's own equality
+# leaves it out. Left in, `out.query == in0` was false of a body that copies the query, for the
+# language alone, and a refusal named the constant to the author. (Review, 26 December 2026.)
+def without_constants(node: v.Node) -> v.Node:
+    def kept(paths: tuple[v.Path, ...]) -> tuple[v.Path, ...]:
+        return tuple(p for p in paths if not p[0].rpartition(".")[2].isupper())
+
+    return dataclasses.replace(
+        node, outputs=kept(node.outputs), inputs=tuple(map(kept, node.inputs)),
+        variants={k: kept(p) for k, p in node.variants.items()},
+        elements={k: kept(p) for k, p in node.elements.items()},
+    )  # fmt: skip
+
+
+def settled(value: Any) -> Any:
+    """`value` with every such constant at its default."""
+    if isinstance(value, tuple | list):
+        return type(value)(settled(x) for x in value)
+    if isinstance(value, dict):
+        return {k: settled(x) for k, x in value.items()}
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return dataclasses.replace(value, **{
+            f.name: f.default if f.name.isupper() else settled(getattr(value, f.name))
+            for f in dataclasses.fields(value)
+        })  # fmt: skip
+    return value
+
+
+def _settled_view(x: v.View) -> v.View:
+    return v.View(settled(x.inputs), dataclasses.replace(x.obs, output=settled(x.obs.output)))
+
+
 def writes_text(s: Subject) -> Subject:
     """A responder writes its `text`, and a contract may say so (`WRITE_OPERATIONS`); entry
     03's view of the library gave `sent` to its writers alone. The strongest specification does
@@ -210,6 +243,11 @@ def load(name: str) -> Views:
     views = pickle.loads(data)
     for s in views.subjects.values():
         writes_text(s)
+        s.node = without_constants(s.node)
+        s.reference = [_settled_view(x) for x in s.reference]
+    for d in views.defects:
+        d.shown = [Shown(x.key, *({i: _settled_view(y) for i, y in side.items()}
+                                  for side in (x.silent, x.loud))) for x in d.shown]  # fmt: skip
     return views
 
 

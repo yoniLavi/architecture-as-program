@@ -84,7 +84,9 @@ def statement(node: v.Node, source: str, operations: Sequence[str]) -> v.Atom:
     source = " ".join(source.split())
     if m := _CALLS.match(source):
         if m[1] not in operations:
-            raise Refused(f"{source!r}: this node's operations are {', '.join(operations)}")
+            raise Refused(
+                f"{source!r}: this node's operations are {', '.join(operations) or 'none'}"
+            )
         return v.Atom("budget", source, bound=(m[1], int(m[2])))
     if m := _ALONE.match(source):
         if m[1] != m[2] or not _has(node.pays, m[1]):
@@ -226,13 +228,19 @@ def _answered(views: Mapping[int, v.View]) -> dict[int, v.View]:
     return {i: x for i, x in views.items() if x.obs.output is not None}
 
 
+def _asked(s: free.Check, cases: list[dict[str, Any]]) -> list[str]:
+    """What a check says, asked once more if it ran over: a machine can stall."""
+    said = free.run(s, cases)
+    return free.run(s, cases) if free.OVER in said else said
+
+
 def _breaks(s: Statement, subject: Subject, views: Mapping[int, v.View]) -> tuple[int, set[int]]:
     """How many of these cases asked something of the statement, and those that broke it.
     A free check that failed raises `free.Refused`."""
     views = _answered(views)
     at = list(views)
     if isinstance(s, free.Check):
-        said = free.run(s, [case(subject, views[i]) for i in at])
+        said = _asked(s, [case(subject, views[i]) for i in at])
         if bad := [x for x in said if x in (free.RAISED, free.OVER)]:
             raise free.Refused(bad[0])
         return (sum(x != free.NOT_ASKED for x in said),
@@ -283,7 +291,8 @@ def _free_breaks(
 ) -> dict[str, set[tuple[str, int]]]:
     at = [(d.id, i, view) for d in defects for shown in d.shown if shown.key == subject.key
           for i, view in _answered(shown.silent).items()]  # fmt: skip
-    said = free.run(s, [case(subject, view) for _, _, view in at])
+    cases = [case(subject, view) for _, _, view in at]
+    said = _asked(s, cases)
     out: dict[str, set[tuple[str, int]]] = {}
     for (d, i, _), x in zip(at, said, strict=True):
         if x == free.FALSE:  # one that raises here has not said the case is wrong

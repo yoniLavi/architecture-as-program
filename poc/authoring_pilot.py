@@ -1,6 +1,6 @@
 """Two pilot nodes that compute, and what their bodies do (measure-stated-contracts 3.1a, D7).
 
-The other pilots (`P`, `PA`, `T`) copy fields or format one string, so nothing piloted would
+The other pilots (`P`, `PA`) copy fields or format one string, so nothing piloted would
 have reached a guard on a variant, a filter or a sum. These two do. They were written for the
 pilot, after no measured node: `RouteTicket` chooses a variant and sends a message, and
 `OverdueInvoices` joins a list with a date, filters, sorts and adds up.

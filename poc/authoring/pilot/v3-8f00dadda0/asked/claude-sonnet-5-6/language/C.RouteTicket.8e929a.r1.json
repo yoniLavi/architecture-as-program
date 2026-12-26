@@ -1,0 +1,50 @@
+{
+ "arm": "language",
+ "kept": [
+  "when out is urgent: out.ticket.id == in0.id",
+  "when out is urgent: out.ticket.subject == in0.subject",
+  "when out is urgent: out.ticket.body == in0.body",
+  "when out is urgent: out.ticket.vip == in0.vip",
+  "when out is urgent: reason in ['outage', 'vip']",
+  "when out is normal: out.id == in0.id",
+  "when out is normal: out.subject == in0.subject",
+  "when out is normal: out.body == in0.body",
+  "when out is normal: out.vip == in0.vip",
+  "when out is normal: vip == false"
+ ],
+ "key": "RouteTicket",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "df5b6702907cae7af1a3884b5ee552f10a7efa5a1133af945eb529ac813fc81c",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These statements check that the ticket is passed through unchanged, that no VIP ticket is routed as normal, and that nobody on call is told about a normal ticket.\n\nSome requirements are left out:\n\n- **Outage detection:** what counts as \"mentions an outage\" is a judgement, so no statement can fix it.\n- **Reason:** the language can't tie `reason` to the input's `vip` flag.\n- **Notification:** it can't require that an urgent ticket is actually notified, or that `message` contains the id and subject. These need tests.\n- **Call limit:** I set no limit on calls for urgent tickets, because a correct implementation may retry a failed notification.\n\n```contract\nwhen out is urgent: out.ticket.id == in0.id\nwhen out is urgent: out.ticket.subject == in0.subject\nwhen out is urgent: out.ticket.body == in0.body\nwhen out is urgent: out.ticket.vip == in0.vip\nwhen out is normal: out.id == in0.id\nwhen out is normal: out.subject == in0.subject\nwhen out is normal: out.body == in0.body\nwhen out is normal: out.vip == in0.vip\nwhen out is normal: vip == false\nwhen out is normal: calls(notifier.notify) <= 0\n```",
+  "I dropped the refused line, because the language doesn't accept a call limit under `when out is normal:`. A limit without that condition would also restrict urgent tickets, where retrying a failed notification is legitimate.\n\nThis means **nothing now checks that on-call is left alone for normal tickets**, so my earlier claim that it was checked no longer holds. Cover it with a test.\n\nI also added a check that `reason` is one of the two allowed values. It still can't check that the reason is the right one.\n\n```contract\nwhen out is urgent: out.ticket.id == in0.id\nwhen out is urgent: out.ticket.subject == in0.subject\nwhen out is urgent: out.ticket.body == in0.body\nwhen out is urgent: out.ticket.vip == in0.vip\nwhen out is urgent: reason in ['outage', 'vip']\nwhen out is normal: out.id == in0.id\nwhen out is normal: out.subject == in0.subject\nwhen out is normal: out.body == in0.body\nwhen out is normal: out.vip == in0.vip\nwhen out is normal: vip == false\n```"
+ ],
+ "seconds": 19.5,
+ "set_name": "C",
+ "sha256": "5882aa818e1a7a95ba3cb7adf8b1913c120927de6f6d114a4e9c17ef80f083fc",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3588,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 11939,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.029586,
+   "output_tokens": 1523,
+   "seven_day": 0.05
+  },
+  {
+   "cache_creation_input_tokens": 4178,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 6228,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.024456,
+   "output_tokens": 774,
+   "seven_day": 0.05
+  }
+ ]
+}

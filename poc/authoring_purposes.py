@@ -9,7 +9,8 @@ design D1).
 - The others (feed triage, customer support, and the library's three general nodes) have a
   sentence or two from an agent that is shown the graphs with their contracts taken out, the
   types without our comments on them, and a short description of each service. It is told
-  nothing of what the text is for. The author approves its texts before the registration.
+  nothing of what the text is for. A reviewer the author named approved the texts, in the
+  author's stead, and changed three (`changes` in the file).
 """
 
 from __future__ import annotations

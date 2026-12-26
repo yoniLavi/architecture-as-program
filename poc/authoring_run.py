@@ -69,18 +69,24 @@ def subject(job: Job) -> Subject:
     return next(s for s in nodes.subjects(job.set_name) if s.key == job.key)
 
 
-def ask(job: Job, run: Any = None, backend: Any = None) -> dict:
-    """One contract. A measured node needs the registered `run`."""
+def ask(
+    job: Job, run: Any = None, backend: Any = None, windows: dict[str, float] | None = None
+) -> dict:
+    """One contract. A measured node needs the registered `run`. `windows` is the usage last
+    read, shared by a whole session, so that its ceiling holds from one contract to the next."""
     if job.set_name in MEASURED:
         if run is None:
             raise o.HarnessFault(f"{job.set_name} is not asked about before the registration")
         run.before_trial()
-    model = backend or ClaudeCLIBackend(model=job.model)
+    model = backend or ClaudeCLIBackend(model=job.model, windows={} if windows is None else windows)
     s = subject(job)
     t0 = time.monotonic()
     made = brief.write(
         s, job.arm, lambda p: model.generate(LLMRequest(system=brief.SYSTEM, prompt=p)).text
     )
+    usage = getattr(model, "usage", [])
+    if other := {u["model"] for u in usage} - {job.model}:
+        raise o.HarnessFault(f"{job.model} was asked and {sorted(other)} answered")
     return {
         **dataclasses.asdict(job),
         "prompt_sha256": hashlib.sha256(brief.prompt(s, job.arm).encode()).hexdigest(),
@@ -89,7 +95,7 @@ def ask(job: Job, run: Any = None, backend: Any = None) -> dict:
         "refused": [list(x) for x in made.final.refused],
         "malformed": made.final.malformed,
         "seconds": round(time.monotonic() - t0, 1),
-        "usage": getattr(model, "usage", []),
+        "usage": usage,
     }
 
 
@@ -97,13 +103,14 @@ def ask_all(jobs: Sequence[Job], store: Store, run: Any = None, log=sys.stderr) 
     """Every contract not yet written. Returns how many are left."""
     todo = [x for x in jobs if store.get(x.name) is None]
     t0, done, failed, stopped = time.monotonic(), 0, 0, False
+    windows: dict[str, float] = {}
 
     def one(job: Job) -> tuple[Job, dict | Exception]:
         if stopped:
             return job, UsageLimitReached("stopped")
         try:
-            return job, ask(job, run)
-        except (ModelCallError, o.HarnessFault) as e:
+            return job, ask(job, run, windows=windows)
+        except Exception as e:  # raised below, once the calls not yet made are called off
             return job, e
 
     print(f"{len(jobs) - len(todo)} written already, {len(todo)} to ask", file=log, flush=True)
@@ -113,7 +120,9 @@ def ask_all(jobs: Sequence[Job], store: Store, run: Any = None, log=sys.stderr) 
                 stopped = True
                 failed += 1
                 continue
-            if isinstance(got, o.HarnessFault):
+            if isinstance(got, Exception) and not isinstance(got, ModelCallError):
+                stopped = True
+                pool.shutdown(wait=True, cancel_futures=True)
                 raise got
             if isinstance(got, Exception):
                 failed += 1
@@ -193,6 +202,11 @@ def pilot_jobs(repetitions: int = 1) -> list[Job]:
         out += [Job(name, found[0], arm, model, r) for arm in j.ARMS for model in MODELS
                 for r in range(1, repetitions + 1)]  # fmt: skip
     return out
+
+
+def pilot_versions() -> dict[str, tuple[Store, Store]]:
+    """Every version of the prompts tried, by the name of its directory."""
+    return {x.name: (Store(x / "asked"), Store(x / "judged")) for x in sorted(PILOT.glob("v*-*"))}
 
 
 def pilot_stores() -> tuple[Store, Store]:

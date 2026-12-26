@@ -179,6 +179,8 @@ def test_the_measured_sets_give_the_proposals_table():
         assert x["rule, optional fields too"]["absent_only"] == false
         assert (x["rule"]["caught"], x["ceiling"]["caught"]) == (caught, reach)
         assert x["ceiling"]["is_what_entry_03_covers"] is True
+        if av._path(name).exists():  # made again, where the builds were observed
+            assert j.baselines(av.load(name)) == x
     # what taking absent and empty as one is worth, before any model is asked
     assert [held[n]["free rule"]["caught"] for n in ("TS", "B", "F1", "F2")] == [29, 6, 0, 0]
 
@@ -187,7 +189,9 @@ def test_the_measured_sets_give_the_proposals_table():
 
 
 def test_adding_a_true_statement_never_lowers_a_catch_and_a_false_one_never_raises_it():
-    kept = [j.judge(OVERDUE, SILENT, a) for a in j.ceiling(OVERDUE)[:6]]
+    # every statement of the strongest specification of both nodes, and so of every form
+    kept = [x for s in (ROUTE, OVERDUE) for x in (j.judge(s, SILENT, a) for a in j.ceiling(s))]
+    assert {x.kind for x in kept} >= {"output", "budget", "guarded", "element"}
     false = check(OVERDUE, "out['total'] > 0")
     before: dict = {}
     for k in range(len(kept) + 1):
@@ -197,8 +201,54 @@ def test_adding_a_true_statement_never_lowers_a_catch_and_a_false_one_never_rais
         before = now
 
 
-def test_both_arms_are_judged_on_the_same_cases():
-    # the same thing said in each form breaks on the same defects and the same cases
-    a = say(ROUTE, "calls(notifier.notify) <= 1")
-    b = check(ROUTE, "len(sent) <= 1")
-    assert a.breaks == b.breaks and a.breaks
+def test_both_arms_see_a_record_passed_on_as_equal():
+    """`CustomerQuery` carries a constant, filled at random in the cases and not in outputs."""
+    from poc.values import CustomerQuery, EscalationRequest, Intent, ModeratedQuery
+
+    given = CustomerQuery(Intent.UNKNOWN, ("a",), "q", 1791547200)
+    back = CustomerQuery(Intent.UNKNOWN, ("a",), "q")
+    ran = [v.View((given,), o.Observation(variant="ok", output=ModeratedQuery(back))),
+           v.View((given,), o.Observation(variant="escalation",
+                                          output=EscalationRequest(back, "r")))]  # fmt: skip
+    base = next(s for s in nodes.subjects("F2") if s.key == "ModerateContent")
+    s = av.Subject("F2", base.key, base.component, base.node, [av._settled_view(x) for x in ran])
+    for role in ("ok", "escalation"):
+        got = j.judge(s, [], j.statement(s.node, f"when out is {role}: out.query == in0", ()))
+        assert got.verdict == j.TRUE
+    same = free.admit(CHECK + "None if out['variant'] == 'violation' "
+                      "else out['value']['query'] == inputs[0]")  # fmt: skip
+    assert j.judge(s, [], same).verdict == j.TRUE
+
+
+@pytest.mark.parametrize(("s", "text", "body"), [
+    (ROUTE, "calls(notifier.notify) <= 1", "len(sent) <= 1"),
+    (ROUTE, "calls(notifier.notify) <= 1", "len(calls) <= 1"),
+    (ROUTE, "when out is normal: out.body == in0.body",
+     "None if out['variant'] == 'urgent' else out['value']['body'] == inputs[0]['body']"),
+    (ROUTE, "when out is urgent: out.ticket == in0",
+     "None if out['variant'] == 'normal' else out['value']['ticket'] == inputs[0]"),
+    (OVERDUE, "each out.invoices: it.paid == false",
+     "all(not x['paid'] for x in out['invoices']) if out['invoices'] else None"),
+    (OVERDUE, "each out.invoices: it in in0", "all(x in inputs[0] for x in out['invoices'])"),
+    (OVERDUE, "total > 0", "out['total'] > 0"),
+])  # fmt: skip
+def test_both_arms_are_judged_on_the_same_cases(s, text, body):
+    """The same thing said in each form is as true, and breaks on the same cases."""
+    a, b = say(s, text), check(s, body)
+    assert (a.verdict, a.broken_on, a.breaks) == (b.verdict, b.broken_on, b.breaks)
+
+
+def test_behaviour_that_is_missing_or_not_as_recorded_is_refused(monkeypatch, tmp_path):
+    monkeypatch.setattr(av, "_path", lambda name: tmp_path / f"{name}.pickle")
+    with pytest.raises(o.HarnessFault, match="not observed"):
+        av.load.__wrapped__("F2")
+    (tmp_path / "F2.pickle").write_bytes(b"something else")
+    with pytest.raises(o.HarnessFault, match="not the one recorded"):
+        av.load.__wrapped__("F2")
+
+
+def test_the_pilot_that_computes_leaves_the_rules_nothing():
+    assert len(SILENT) == 18
+    for rule in (j.rule, j.free_rule):
+        judged = [x for k in j.all_judged(VIEWS, rule).values() for x in k]
+        assert not any(x["caught"] for x in j.caught(SILENT, judged).values())

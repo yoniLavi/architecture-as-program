@@ -181,7 +181,9 @@ of it: what it returns, what it sends, and how these relate to what it was given
 are checked while the node runs. One that a correct implementation breaks stops correct code, \
 which is worse than not having it, so think of the inputs it will meet: empty text, an empty list, \
 a missing optional field, a call that was not needed. One that no wrong implementation could break \
-is of no use. The node may also fail and return nothing; nothing is asked of it then.
+is of no use. Its inputs may be any values of their types, whatever the nodes before it are for, \
+so do not count on them for anything the types do not say. The node may also fail and return \
+nothing; nothing is asked of it then.
 
 Write as many as are worth having, at most {most}, or none if there is nothing you can be sure of.
 """
@@ -211,7 +213,7 @@ the same `a`.
 
 In the first four forms a path starts at the output's own field, `title` and not `out.title`. In \
 every form that names two sides it is rooted: `out.title`, `in0.title`. After `when out is V:` the \
-fields are V's.
+fields are V's. Where the output is itself a list, it is `out`: `each out: it in in0`.
 
 **A value that is missing or null equals nothing**, not even another missing value. So \
 `sent.note == in0.note` is false whenever the note is missing.
@@ -249,16 +251,17 @@ def name_of_the_check(inputs, params, sent, out, calls):
 - `params`: the node's parameters, as a dict; empty if it has none.
 - `sent`: one dict of arguments for each write the node made, in order.
 - `out`: the output. If it is one of several variants, `{{"variant": "granted", "value": …}}`.
-- `calls`: every call the node made, in order, as \
+- `calls`: every call the node made, as \
 `{{"operation": "ledger.record", "args": {{…}}}}`. A call of a language \
 model is `{{"operation": "model", "args": {{}}}}`: neither its text nor any \
-call's answer is shown to a check.
+call's answer is shown to a check. The other calls come in the order they were made, and those of \
+a model after them all, wherever they were made.
 
 Return `True` if the run is right, `False` if it is wrong, and `None` if the check has nothing to \
 ask of this run.
 
 An optional field may be missing from its dict, or `None`. What a write sends always has every \
-argument, `None` where nothing was given.
+argument, with `None` or an empty list where nothing was given.
 
 Only plain computation is admitted: no `import`, `while`, `try`, `**`, function inside a function, \
 or name that starts with an underscore. These may be called: {builtins}; and these methods: \
@@ -352,7 +355,7 @@ def _functions(text: str) -> list[str] | str:
     return [ast.get_source_segment(text, part) or "" for part in tree.body]
 
 
-def again(first: str, reply: str, got: Read) -> str:
+def repair_prompt(first: str, reply: str, got: Read) -> str:
     """The next prompt: the same, the reply, and what was refused in it."""
     if got.malformed:
         why = f"It could not be read: {got.malformed}."
@@ -380,6 +383,6 @@ def write(s: Subject, arm: str, ask: Callable[[str], str]) -> Attempt:
     replies = [ask(first)]
     got = read(s, arm, replies[-1])
     while (got.refused or got.malformed) and len(replies) <= REPAIRS:
-        replies.append(ask(again(first, replies[-1], got)))
+        replies.append(ask(repair_prompt(first, replies[-1], got)))
         got = read(s, arm, replies[-1])
     return Attempt(replies, got)

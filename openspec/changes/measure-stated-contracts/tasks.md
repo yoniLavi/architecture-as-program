@@ -23,7 +23,7 @@
   change to one is recorded here.
   *Done 26 December 2026.* `poc/authoring_purposes.py`, one call to Opus 5.6. The author had no time to approve the
   texts by hand and asked for a subagent in their stead, so this approval is **delegated**, by a
-  reviewer that had read the bodies. It approved 14 as written and changed 3, by deletion, because
+  reviewer that had read the bodies. It approved 14 as written and changed 3, by deletion or rewording, because
   they said something false of the reference: PublishDigest, RecordSeen, GenerateResponse. The
   originals and reasons are in `poc/authoring/purposes.json`. The changes can only lower the share
   of false statements, on 3 of the 14 primary nodes; the entry says so. It also found that two
@@ -85,24 +85,46 @@
   about what a model's answer would hold; the brief had not said that an answer is not in the node's
   hands. **v2** says so, to both arms: 6 of 157. What is left is the writer's (a fixed address asked of a
   model's answer) but for two: the workspace handle also lets the owner's own address through,
-  which the brief does not say and no measured node has. v2 is kept; no third version was tried.
-- [ ] 3.3 Measure the time and the usage per call. Verify: an estimate for the run, with how it was
+  which the brief does not say and no measured node has. **v3** (`v3-8f00dadda0`, the
+  one kept) corrects what the adversarial review found untrue or unsaid in v2, and was not made
+  for its figures: 1 of 158 false, none of the language arm's 66.
+- [x] 3.3 Measure the time and the usage per call. Verify: an estimate for the run, with how it was
   measured, is in the registration draft.
+  *Done 26 December 2026.* 600 contracts at the pilot's rate (32 in 115 s, four at a time): about 36 minutes; 5 to 20 points of the weekly window, about 10.
 
 ## 4. Registration (AGENTS.md's five steps)
 
-- [ ] 4.1 Draft it: nodes, primary and secondary, models by full ID, hashes of prompts and purposes,
+- [x] 4.1 Draft it: nodes, primary and secondary, models by full ID, hashes of prompts and purposes,
   what a run of this size can teach about S1, outcomes with labels and units,
   priors with reasons, what holds by construction, and what each result would mean.
-- [ ] 4.2 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft.
+  *Done 26 December 2026.* `registration-draft.md` and `poc/authoring_registration.py`.
+- [x] 4.2 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft.
   Verify: findings and what was done are recorded here.
-- [ ] 4.3 Falsifiability: a model-free case for each outcome coming out the other way.
-- [ ] 4.4 Invariants as property tests: a false statement never catches; adding a true statement
+  **Adversarial review, 26 December 2026: "do not register yet".** Fixed before the registration:
+  A1, `CustomerQuery`'s constant field made `out.query == in0` false of a body that copies the query, in
+  the language arm alone (now removed from the values and paths of both arms; no baseline catch moved); A2, a
+  refusal named that constant to the author; A3, the free prompt said calls come in order and absent
+  arguments are always `None`, and neither was so; A4, neither arm was told that inputs are any
+  values of their types; A5, the checker did not read type annotations, which run (now refused); A6,
+  S1 pooled a node's repetitions where its unit says they are averaged; A7, the limit on a case was wall
+  time (now CPU time, and a check that runs over is asked once more). Part B went into the draft's limits;
+  the tests of part C were mended. The prompt changed, so the pilot was run again (3.2).
+  **Conformance review, the same day: "do not register yet".** Fixed: the usage ceiling now holds across
+  contracts and not within one; a reply from another model stops the run; the leak check no longer
+  passes a purpose written here; the figures without the two travel nodes that D7 promises are made;
+  and tests now fail for each of the one-line changes that its 23 mutations found unguarded (groups, rules, `strictly`,
+  `tool`, the ceiling, the priors, what the registration fixes). Loud defects are left out, and D3 says so.
+- [x] 4.3 Falsifiability: a model-free case for each outcome coming out the other way.
+  *Done 26 December 2026.* `tests/test_authoring_report.py`: S1 to S5, the ceiling, the rule and the priors' agreement, each both ways.
+- [x] 4.4 Invariants as property tests: a false statement never catches; adding a true statement
   never lowers a catch; both arms are judged on the same cases.
-- [ ] 4.5 The stress pass: malformed replies and odd checks through the whole harness. Verify: no
+  *Done 26 December 2026.* `tests/test_authoring_judge.py`, over every statement of both computing pilots' strongest specifications, and seven pairs said in both arms.
+- [x] 4.5 The stress pass: malformed replies and odd checks through the whole harness. Verify: no
   exception.
-- [ ] 4.6 Pilot path coverage: every outcome, refusal and form the registration counts on was
+  *Done 26 December 2026.* 13 odd replies, over every pilot and measured node, in both arms, through writing and judging: no exception.
+- [x] 4.6 Pilot path coverage: every outcome, refusal and form the registration counts on was
   reached. Verify: a committed coverage report.
+  *Done 26 December 2026.* `poc/authoring/pilot-coverage.json`, by version of the prompt. A false statement of the language was reached under v1 and v2 only.
 - [ ] 4.7 The author approves the registration. Verify: recorded here, at a commit.
 
 ## 5. The run

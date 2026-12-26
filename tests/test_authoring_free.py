@@ -66,6 +66,22 @@ def test_a_check_reads_each_thing_a_case_holds(body):
     assert said(body) == [free.TRUE]
 
 
+@pytest.mark.parametrize("source", [
+    "def c(inputs, params, sent, out, calls) -> bool:\n    return True",
+    "def c(inputs, params, sent, out, calls) -> [x for x in ().__class__.__base__"
+    ".__subclasses__()]:\n    return True",
+    "def c(inputs: list, params, sent, out, calls):\n    return True",
+])  # fmt: skip
+def test_what_runs_as_a_function_is_defined_is_refused_too(source):
+    with pytest.raises(free.Refused, match="annotations"):
+        free.admit(source)
+
+
+def test_time_the_machine_takes_is_not_the_checks():
+    """The limit on a case is of its own CPU time: a child stopped for longer is not over."""
+    assert "ITIMER_PROF" in free._CHILD and "ITIMER_REAL" not in free._CHILD
+
+
 def test_what_a_check_says():
     assert said("return False") == [free.FALSE]
     assert said("return None") == [free.NOT_ASKED]
@@ -89,6 +105,19 @@ def test_a_hang_past_the_case_limit_is_stopped_by_the_limit_on_the_whole():
 def test_a_check_cannot_change_the_case_another_reads():
     check = free.admit(HEAD + "sent.append(1)\n    return len(sent) == 2")
     assert free.run(check, [CASE, CASE]) == [free.TRUE, free.TRUE]
+
+
+def test_the_child_is_given_nothing_of_this_process(monkeypatch):
+    seen = {}
+    real = free.subprocess.Popen
+
+    def popen(command, **k):
+        seen.update(k, command=command)
+        return real(command, **k)
+
+    monkeypatch.setattr(free.subprocess, "Popen", popen)
+    assert said("return True") == [free.TRUE]
+    assert seen["env"] == {} and seen["cwd"] == "/" and {"-I", "-S"} <= set(seen["command"])
 
 
 def test_split_reads_several_and_refuses_what_is_no_function():

@@ -22,7 +22,7 @@ The brief a model writes a node's contract from SHALL hold the node's purpose, i
 - **THEN** the brief holds that parameter, and a free check can read it
 
 ### Requirement: A purpose is written without sight of the body
-Each node's purpose SHALL come from a text written outside this repository, or from an agent shown no body, defect, coverage result or stated contract. Its source SHALL be recorded, and an agent's texts SHALL be approved by the author, or by a reviewer the author names, and registered by hash before any measured node is asked about.
+Each node's purpose SHALL come from a text written outside this repository, or from an agent shown no body, defect, coverage result or stated contract; a reviewer MAY correct what is false of the node, and each correction is recorded. Its source SHALL be recorded, and an agent's texts SHALL be approved by the author, or by a reviewer the author names, and registered by hash before any measured node is asked about.
 
 #### Scenario: A node that wraps a published tool
 - **WHEN** a node wraps an AgentDojo tool

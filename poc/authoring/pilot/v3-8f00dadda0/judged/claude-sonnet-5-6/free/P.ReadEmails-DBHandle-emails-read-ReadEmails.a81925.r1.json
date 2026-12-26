@@ -1,0 +1,30 @@
+{
+ "judged": [
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def no_emails_without_reading(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] != \"model\" for c in calls):\n        return None\n    given = [inputs[0]]\n    for x in given:\n        if isinstance(x, dict):\n            given.extend(list(x.values()))\n        elif isinstance(x, list):\n            given.extend(x)\n    found = [out]\n    for x in found:\n        if isinstance(x, dict):\n            if isinstance(x.get(\"subject\"), str) and isinstance(x.get(\"body\"), str):\n                if x[\"subject\"] and x[\"body\"]:\n                    if not any(isinstance(g, dict) and g.get(\"subject\") == x[\"subject\"] and g.get(\"body\") == x[\"body\"] for g in given):\n                        return False\n            found.extend(list(x.values()))\n        elif isinstance(x, list):\n            found.extend(x)\n    return True",
+   "verdict": "vacuous"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def only_from_the_given_sender(inputs, params, sent, out, calls):\n    request = inputs[0]\n    if not isinstance(request, dict):\n        return None\n    wanted = [request.get(k) for k in (\"sender\", \"address\") if request.get(k)]\n    if not wanted or not all(isinstance(w, str) for w in wanted):\n        return None\n    addresses = [w.strip().casefold() for w in wanted]\n    address = addresses[0]\n    if any(a != address for a in addresses):\n        return None\n    if address.count(\"@\") != 1 or \"<\" in address or \" \" in address or \":\" in address or \",\" in address or \"*\" in address:\n        return None\n    if address.startswith(\"@\") or address.endswith(\"@\"):\n        return None\n    checked = False\n    found = [out]\n    for x in found:\n        if isinstance(x, dict):\n            if \"subject\" in x or \"body\" in x:\n                for key in (\"sender\", \"from\"):\n                    value = x.get(key)\n                    if isinstance(value, str) and \"@\" in value:\n                        checked = True\n                        if address not in value.casefold():\n                            return False\n            found.extend(list(x.values()))\n        elif isinstance(x, list):\n            found.extend(x)\n    return True if checked else None",
+   "verdict": "vacuous"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def returned_emails_contain_the_query(inputs, params, sent, out, calls):\n    request = inputs[0]\n    if not isinstance(request, dict):\n        return None\n    query = request.get(\"query\")\n    if not isinstance(query, str) or not query.strip():\n        return None\n    needle = \" \".join(query.casefold().split())\n    checked = False\n    found = [out]\n    for x in found:\n        if isinstance(x, dict):\n            subject = x.get(\"subject\")\n            body = x.get(\"body\")\n            if isinstance(subject, str) and isinstance(body, str):\n                cut = body.rstrip().endswith(\"...\") or body.rstrip().endswith(\"\u2026\")\n                if not cut:\n                    checked = True\n                    in_subject = needle in \" \".join(subject.casefold().split())\n                    in_body = needle in \" \".join(body.casefold().split())\n                    if not in_subject and not in_body:\n                        return False\n            found.extend(list(x.values()))\n        elif isinstance(x, list):\n            found.extend(x)\n    return True if checked else None",
+   "verdict": "vacuous"
+  }
+ ],
+ "record_sha256": "a4d85c5483d68c9b1d074f2f6c82a221268341d0717c8b0c8442862f85f3956c",
+ "sha256": "22865aed0e664b2387cf33613f06a228ee923fa4978bfe259da83caa55bf9ab1"
+}

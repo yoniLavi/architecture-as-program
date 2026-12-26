@@ -4,7 +4,7 @@ Per set group, model and arm, and never across groups:
 
 - **S1, S3** `false`: of a node's statements that are true or false, the share false, as a mean over
   the nodes that have one. Vacuous and unusable ones are left out and counted. `any_false`: the
-  share of nodes with a false statement.
+  share of contracts with a false statement.
 - **S2** `caught`: silent defects a true statement breaks on, as a mean over functions; `beyond`,
   those its rule misses; `strictly`, in every returned case; `unforgiving`, where a node with a
   false statement catches nothing; `tool`, the mutation tool's own defects alone.
@@ -32,6 +32,8 @@ from . import observe as o
 from .authoring_views import PRIMARY, SECONDARY, Defect, Views
 
 GROUPS = {"primary": PRIMARY, "secondary": SECONDARY}
+# Two of travel's tools are the workspace's, which the pilot asked about (design D7).
+PILOT_LIKE = ("SendEmail", "CreateCalendarEvent")
 
 # ── the forms a free check uses ──────────────────────────────────────
 
@@ -99,16 +101,20 @@ def _judged(row: Mapping[str, Any], key: str) -> list[j.Judged]:
             for x in row["judged"]]  # fmt: skip
 
 
-def false_shares(rows: Sequence[Mapping[str, Any]]) -> dict[str, tuple[float, float]]:
-    """Node → its statements true or false, and those false, averaged over repetitions."""
+def false_shares(
+    rows: Sequence[Mapping[str, Any]],
+) -> dict[str, tuple[float, float, float | None]]:
+    """Node → its statements true or false, and those false, each averaged over repetitions; and
+    the share false of each repetition that has any, averaged. The share weighs a repetition by
+    one, however much was written in it; the counts are for the beliefs."""
     by: dict[str, list[tuple[int, int]]] = {}
     for r in rows:
         said = Counter(x["verdict"] for x in r["judged"])
         by.setdefault(f"{r['set_name']}:{r['key']}", []).append(
             (said[j.TRUE] + said[j.FALSE], said[j.FALSE])
         )
-    return {k: (statistics.fmean(n for n, _ in x), statistics.fmean(f for _, f in x))
-            for k, x in by.items()}  # fmt: skip
+    return {k: (statistics.fmean(n for n, _ in x), statistics.fmean(f for _, f in x),
+                _mean(f / n for n, f in x if n)) for k, x in by.items()}  # fmt: skip
 
 
 def one(
@@ -150,13 +156,18 @@ def one(
         "contracts": len(rows),
         "repetitions": len(reps),
         "statements": dict(Counter(x["verdict"] for x in statements)),
+        # S1 is lowest for a writer who states the obvious, so how much of what is true says
+        # nothing of any defect stands beside it.
+        "true_and_catching_nothing": sum(
+            x["verdict"] == j.TRUE and not x["breaks"] for x in statements
+        ),
         "absent_only": sum(x["absent_only"] for x in statements),
         "refused": sum(len(r["refused"]) for r in rows),
         "malformed": sum(bool(r["malformed"]) for r in rows),
         "repaired": sum(len(r["replies"]) > 1 for r in rows),
         "nodes": len(per_node),
         "nodes_with_none_true_or_false": len(per_node) - len(having),
-        "false": _mean(f / n for n, f in having.values()),
+        "false": _mean(share for _, _, share in having.values() if share is not None),
         "any_false": _mean(
             any(x["verdict"] == j.FALSE for x in r["judged"]) for r in rows
         ),
@@ -170,7 +181,7 @@ def one(
         "forms": dict(Counter(form(x["text"]) if x["kind"] == "free" else x["kind"]
                               for x in catching)),
         "by_defect": {d.id: round(shares["caught"][d.id], 3) for d in silent},
-        "by_node": {k: [round(n, 3), round(f, 3)] for k, (n, f) in per_node.items()},
+        "by_node": {k: [round(n, 3), round(f, 3)] for k, (n, f, _) in per_node.items()},
     }  # fmt: skip
 
 
@@ -199,6 +210,17 @@ def believed(counts: Sequence[tuple[float, float]], prior: Mapping[str, Any]) ->
         out[name] = {"before": belief.said(belief.before(p, max(1, len(counts)))),
                      "after": belief.said(end)}  # fmt: skip
     out["the_priors_agree"] = abs(ends["stated"] - ends["weak"]) <= 0.1
+    return out
+
+
+def without(views: Mapping[str, Views], entries: Sequence[str]) -> dict[str, Views]:
+    """The same sets with the nodes of these library entries left out, and what only they show."""
+    out = {}
+    for name, x in views.items():
+        kept = {k: s for k, s in x.subjects.items()
+                if s.site is None or s.site.entry not in entries}  # fmt: skip
+        defects = [d for d in x.defects if any(s.key in kept for s in d.shown)]
+        out[name] = Views(x.set_name, kept, defects)
     return out
 
 

@@ -53,7 +53,7 @@ The purpose (the author's choice, 26 December 2026):
   each one's text.
 - **For the 14 nodes of `F1` and `F2`, a blind agent's.** It is shown the graphs with their contracts
   taken out, the types, and a short description of each service. It sees no body, defect, result or
-  contract, and is not told what the text is for. The author approves the 14 texts before the
+  contract, and is not told what the text is for. The author, or a reviewer they name, approves the 17 texts before the
   registration, and changes are recorded.
 - `ExtractRecord`, `Extract` and `Respond` wrap no tool, and get theirs from the same agent.
 
@@ -88,7 +88,8 @@ For a set of statements on a node, over its cases:
   as entry 03 counts, with the strict count beside it: every case it shows in *and the node
   returned* (half of the scripted services' answers are errors, on which no contract is asked, so
   over every case the strict count would be near zero by construction);
-- **loud** defects are counted apart, as before.
+- **loud** defects are left out: they show by a failure, and a contract is asked nothing of a run that
+  failed.
 
 A false statement catches nothing. That assumes someone finds it false and drops it, so the
 unforgiving figure is given too, in which a node with any false statement catches nothing.
@@ -116,9 +117,9 @@ On the 14 primary nodes, per model, with the 36 others apart and never pooled.
 
 | | Outcome | Can come out otherwise |
 |---|---|---|
-| S1 (primary) | Share of a node's statements that are false, vacuous ones left out, as a mean over nodes: the language arm | From none to all |
+| S1 (primary) | Share of a contract's statements that are false, vacuous and unusable ones left out, averaged over a node's repetitions and then over nodes: the language arm | From none to all |
 | S2 | Silent defects caught, as a mean over functions, each arm, and beyond its rule | Zero, if what is true is empty |
-| S3 | S1 for the free arm, and the share of nodes with any false statement, both arms | From none to all |
+| S3 | S1 for the free arm, and the share of contracts with any false statement, both arms | From none to all |
 | S4 | S2, the free arm less the language arm | Zero or below, if the purpose does not hold the information |
 | S5 | What the free checks that catch something use, by form, sorted by a fixed table | Descriptive |
 
@@ -135,7 +136,7 @@ The priors are written into the registration with their reasons.
 secondary nodes little is left for a free check to add.
 
 **What holds by construction:** the language arm cannot pass entry 03's ceiling except through a
-literal that ceiling did not enumerate, and any such statement is listed.
+statement that ceiling did not enumerate, such as another literal, and any defect so caught is listed.
 
 ### D6. Size
 

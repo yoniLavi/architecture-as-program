@@ -98,6 +98,9 @@ def admit(source: str) -> Check:
         raise Refused(f"`{fn.name}` must be `def {fn.name}({', '.join(ARGUMENTS)}):`")
     if fn.name.startswith("_"):
         raise Refused(f"`{fn.name}`: a name does not start with an underscore")
+    # Both are run when the function is defined, outside what is read below.
+    if fn.returns or any(x.annotation for x in a.args) or getattr(fn, "type_params", None):
+        raise Refused(f"`{fn.name}`: leave out type annotations")
     inside = [n for part in fn.body for n in ast.walk(part)]
     called = {id(n.func) for n in inside if isinstance(n, ast.Call)}
     own = {n.id for n in inside if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
@@ -133,7 +136,8 @@ job = json.load(sys.stdin)
 allowed = {n: getattr(builtins, n) for n in job["builtins"]}
 class Over(BaseException): pass
 def late(*_): raise Over()
-signal.signal(signal.SIGALRM, late)
+# Time on the CPU, so that a stall of the machine is not charged to the check.
+signal.signal(signal.SIGPROF, late)
 space = {"__builtins__": allowed}
 exec(compile(job["source"], "check", "exec"), space)
 fn = space[job["name"]]
@@ -142,15 +146,15 @@ write, flush = sys.stdout.write, sys.stdout.flush
 for text in cases:
     case = json.loads(text)
     try:
-        signal.setitimer(signal.ITIMER_REAL, job["seconds"])
+        signal.setitimer(signal.ITIMER_PROF, job["seconds"])
         got = fn(*[case[a] for a in job["arguments"]])
-        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.setitimer(signal.ITIMER_PROF, 0)
         said = {True: "true", False: "false", None: "not asked"}[got] \
             if got is None or isinstance(got, bool) else "raised"
     except Over:
         said = "ran over"
     except BaseException:
-        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.setitimer(signal.ITIMER_PROF, 0)
         said = "raised"
     write(said + "\n"); flush()
 """

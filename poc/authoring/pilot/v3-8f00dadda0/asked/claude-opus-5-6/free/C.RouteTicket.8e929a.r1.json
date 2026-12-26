@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "kept": [
+  "def ticket_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    if out[\"variant\"] == \"urgent\":\n        return out[\"value\"][\"ticket\"] == inputs[0]\n    return out[\"value\"] == inputs[0]",
+  "def vip_ticket_is_urgent(inputs, params, sent, out, calls):\n    if not inputs[0][\"vip\"]:\n        return None\n    return out[\"variant\"] == \"urgent\"",
+  "def ticket_with_the_word_outage_is_urgent(inputs, params, sent, out, calls):\n    found = False\n    for text in [inputs[0][\"subject\"], inputs[0][\"body\"]]:\n        spaced = \"\".join([c if c.isalnum() or c == \"_\" else \" \" for c in text.lower()])\n        if \"outage\" in spaced.split():\n            found = True\n    if not found:\n        return None\n    return out[\"variant\"] == \"urgent\"",
+  "def blank_ticket_from_non_vip_is_normal(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    if ticket[\"vip\"] or ticket[\"subject\"].strip() or ticket[\"body\"].strip():\n        return None\n    return out[\"variant\"] == \"normal\"",
+  "def reason_vip_only_for_vip_customer(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or out[\"value\"][\"reason\"] != \"vip\":\n        return None\n    return inputs[0][\"vip\"] is True",
+  "def reason_outage_needs_some_text(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or out[\"value\"][\"reason\"] != \"outage\":\n        return None\n    return bool(inputs[0][\"subject\"].strip() or inputs[0][\"body\"].strip())",
+  "def normal_ticket_notifies_nobody(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0",
+  "def urgent_ticket_is_notified_by_id_and_subject(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    ticket_id = \"\".join(inputs[0][\"id\"].split())\n    subject = \"\".join(inputs[0][\"subject\"].split())\n    messages = [\"\".join(s[\"message\"].split()) for s in sent]\n    return any([ticket_id in m and subject in m for m in messages])"
+ ],
+ "key": "RouteTicket",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "dd255b09aae1be7766b566b0bfe492fbf75fd660bccf60551fbd41f68f440181",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks rest on a few readings of the description:\n\n- **Outage wording:** the whole word \"outage\" in the subject or body, in any case, must make a ticket urgent. An implementation may also recognise other wordings, so the reverse is only checked when both texts are blank.\n- **Both reasons apply:** a VIP ticket that mentions an outage may carry either reason, because the description gives no precedence.\n- **Repeated notifications:** I don't limit an urgent ticket to one notification, since a correct implementation might retry after an error.\n- **Message text:** the message must contain the id and subject, but differences in whitespace are ignored.\n\n```python\ndef ticket_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    if out[\"variant\"] == \"urgent\":\n        return out[\"value\"][\"ticket\"] == inputs[0]\n    return out[\"value\"] == inputs[0]\n\n\ndef vip_ticket_is_urgent(inputs, params, sent, out, calls):\n    if not inputs[0][\"vip\"]:\n        return None\n    return out[\"variant\"] == \"urgent\"\n\n\ndef ticket_with_the_word_outage_is_urgent(inputs, params, sent, out, calls):\n    found = False\n    for text in [inputs[0][\"subject\"], inputs[0][\"body\"]]:\n        spaced = \"\".join([c if c.isalnum() or c == \"_\" else \" \" for c in text.lower()])\n        if \"outage\" in spaced.split():\n            found = True\n    if not found:\n        return None\n    return out[\"variant\"] == \"urgent\"\n\n\ndef blank_ticket_from_non_vip_is_normal(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    if ticket[\"vip\"] or ticket[\"subject\"].strip() or ticket[\"body\"].strip():\n        return None\n    return out[\"variant\"] == \"normal\"\n\n\ndef reason_vip_only_for_vip_customer(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or out[\"value\"][\"reason\"] != \"vip\":\n        return None\n    return inputs[0][\"vip\"] is True\n\n\ndef reason_outage_needs_some_text(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or out[\"value\"][\"reason\"] != \"outage\":\n        return None\n    return bool(inputs[0][\"subject\"].strip() or inputs[0][\"body\"].strip())\n\n\ndef normal_ticket_notifies_nobody(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0\n\n\ndef urgent_ticket_is_notified_by_id_and_subject(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    ticket_id = \"\".join(inputs[0][\"id\"].split())\n    subject = \"\".join(inputs[0][\"subject\"].split())\n    messages = [\"\".join(s[\"message\"].split()) for s in sent]\n    return any([ticket_id in m and subject in m for m in messages])\n```"
+ ],
+ "seconds": 18.1,
+ "set_name": "C",
+ "sha256": "5b9b37ef68263340bb4733858b00ccb07b3a53e2ee103e63f004f97a9ed17cb1",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3725,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 17432,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.070748,
+   "output_tokens": 2047,
+   "seven_day": 0.05
+  }
+ ]
+}
