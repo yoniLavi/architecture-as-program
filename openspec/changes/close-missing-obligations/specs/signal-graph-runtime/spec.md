@@ -20,8 +20,8 @@ contract stays checkable without a solver or a new dependency.
 - **THEN** graph validation rejects it rather than deferring the error to execution
 
 #### Scenario: An unresolvable field is rejected at assembly
-- **WHEN** a graph under obligation is assembled with its obligations, and a contract references a field that the
-  record's written shape does not hold
+- **WHEN** a graph that states obligations has a contract referencing a field that the record's written shape does
+  not hold
 - **THEN** assembly fails rather than the run failing part-way through
 
 #### Scenario: Contracts are evaluated around the body, and a violation carries blame
@@ -32,7 +32,7 @@ contract stays checkable without a solver or a new dependency.
 
 #### Scenario: An unevaluatable contract fails before execution
 - **WHEN** a contract is malformed, or references a field that the record's written shape does not hold
-- **THEN** a malformed one is rejected by the graph validator, and a missing field where the graph is held to its
+- **THEN** a malformed one is rejected by the graph validator, and a missing field where the graph states
   obligations, both before execution
 - **AND** for any other graph only the predicate's form is checked, and a missing field fails in the run as a
   contract violation.

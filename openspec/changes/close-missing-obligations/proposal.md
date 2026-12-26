@@ -26,16 +26,17 @@ confined component publish a forged section. No feed can do this today: `ParseFe
 date comes from the clock. But nothing says that `PublishDigest` needs either, so a change upstream could open the hole and pass every check.
 
 **The cost to existing graphs is small, but not nothing.** Of 895 distinct graphs committed in the repository, 6 state any contract, and the contract
-comparison refuses none. Two things do collide with published evidence, found by trying them on a copy: contracts added to the canonical graphs move
-a pinned case of Paper 2 and the registered task hashes of Paper 3, and a validator rule on untrusted sources reverses a verdict that Paper 3
-reports. So the obligations live **beside** the graphs, and that rule is not the validator's (design D1, D9).
+comparison refuses none. But contracts added to the canonical graphs do move published evidence: on a copy with trial contracts, 46 tests failed that pass
+without them, among them a pinned case of Paper 2, the task hashes that Paper 3 registered, and the tools of entries 02 to 04. With that closed work reading a stored copy of the graphs as
+published, 7 of the 46 were left, all of them proofs and statements to be made again (design D9).
 
 ## What changes
 
 - **Contracts are compared along edges.** A contradiction is refused. A need that nothing upstream guarantees is listed, and refused where
   the graph says it must be guaranteed. A promise can pass through a node that hands a value on.
-- **Each graph under obligation gets a file beside it** with its contracts, its properties and what comes from outside.
-- **Two kinds of property of a whole graph can be stated there**: that a node runs only after another has let the value through, and that a node's need is
+- **A graph states its own obligations**, in the graph file: its contracts, its properties and what comes from outside. The validator holds it to them, so nothing assembles that breaks one.
+- **Published and closed work reads the graphs as they were**, from a stored copy checked against the commit that Paper 3 describes.
+- **Two kinds of property of a whole graph can be stated**: that a node runs only after another has let the value through, and that a node's need is
   guaranteed upstream.
 - **What is in a record is written down**, and a contract naming a field that is not there is refused before anything runs.
 - **What comes from outside must be marked untrusted**, whether it arrives through an HTTP client or as an input declared to be from outside, in graphs under obligation.
@@ -51,7 +52,8 @@ reports. So the obligations live **beside** the graphs, and that rule is not the
 - Any claim that a statement says what a request meant, that a used grant is justified, or that a model judged well.
 - A solver, arithmetic, or a contract relating two lists.
 - Metering of budgets, and a route for a developer's request for authority.
-- An edit to the canonical graphs in `graphs/`, or to any verdict of the validator that a paper reports.
+- Any change to a verdict of the validator that a paper reports.
+- Any change to the wiring, types or grants of the canonical graphs. They gain contracts and obligations only.
 - Obligations on the agent-written graphs, the banking library or the frozen travel and Slack library.
 - A model call, an experiment, or a figure for a paper. No figure of Papers 2 to 4 and no closed entry moves.
 
@@ -65,12 +67,14 @@ reports. So the obligations live **beside** the graphs, and that rule is not the
 
 - `contract-composition`: contracts are compared along edges; a whole list's length can be bounded; the fields a contract names must exist.
 - `trust-typing`: what comes from outside must be marked untrusted.
+- `feed-triage-service`: the live graph's lost label is refused by the validator; the corpus keeps the published verdict.
 - `signal-graph-runtime`: where a contract naming a missing field is refused.
 
 ## Impact
 
-- `scripts/graph_validator.py` and a new stdlib-only module beside it, from `spikes/specified-architecture/s2/implication.py`; a
-  file of record shapes; a file of obligations for each of `CustomerSupport`, `FeedTriage` and `TriageItem`.
+- `scripts/graph_validator.py` and a new stdlib-only module beside it, from `spikes/specified-architecture/s2/implication.py`; `graphs/schema.json`; a
+  file of record shapes; contracts and obligations in `graphs/customer-support.json`, `graphs/feed-triage.json` and `graphs/triage-item.json`; the stored copy of the four graphs, and the few
+  places that load them for closed work.
 - `poc/contracts.py`, `poc/graph.py`, `poc/statements.py`, `poc/proved.py`, `poc/receipts.py`, and a new `poc/obligations.py`.
 - `proofs/`: seven cores, statements and proofs. Three confined components, with their types in a WIT file of their own and never in `caps.wit`.
 - `PublishDigest`'s bodies, and `EscalateToHuman`'s ticket number, which today differs from one process to the next.

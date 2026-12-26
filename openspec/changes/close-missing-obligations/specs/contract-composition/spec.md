@@ -54,11 +54,11 @@ The vocabulary SHALL accept `len(out) <op> integer` in a promise and `len(in0) <
 - **THEN** validation refuses it
 
 ### Requirement: A contract names only fields that exist
-The shape of every record named by a graph under obligation SHALL be written in one committed file, and the check SHALL refuse a contract path that the shapes do not hold in every variant it applies to. A test SHALL hold the file equal to the types that both tiers run with.
+The shape of every record named by a graph under obligation SHALL be written in one committed file, and validation SHALL refuse a contract path that the shapes do not hold in every variant it applies to. A test SHALL hold the file equal to the types that both tiers run with.
 
 #### Scenario: A field that is not there
 - **WHEN** a node emitting a `Selection` ensures `len(nothing) <= 12`
-- **THEN** the check refuses the graph, naming the path and the record
+- **THEN** validation refuses the graph, naming the path and the record
 
 #### Scenario: A graph whose records have no shape
 - **WHEN** a graph names a record that the file does not hold, and is not under obligation

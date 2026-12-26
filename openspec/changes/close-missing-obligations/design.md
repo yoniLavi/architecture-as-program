@@ -22,15 +22,14 @@ P1 to P7 are the gaps as listed in `measure-change-review`'s design.
 
 ### D1. Two strengths, and which graphs
 
-**The validator, for every graph**, gains only what finds a contract that cannot work: a contradiction between two contracts, and one that cannot be satisfied.
+**For every graph**, the validator gains only what finds a contract that cannot work: a contradiction between two contracts, and one that cannot be satisfied.
 
-**A separate check, for the graphs in a committed list**, finds a *missing* obligation: `CustomerSupport`, `FeedTriage` and `TriageItem`. It reads the graph together with its obligations
-(D9), and `make build` runs it. Asking it of every graph would refuse the 889 committed ones that state no contract, most of them records of closed experiments.
+**For a graph that states obligations**, in a new block of the graph file, the validator also refuses a broken property, a need named as guaranteed that is not, a contract on a field that does not exist, and
+an unmarked value from outside. `CustomerSupport`, `FeedTriage` and `TriageItem` state them. Assembly runs the validator, so a graph that breaks one does not run. A graph with no such block is judged as today, and
+889 of the 895 committed ones state no contract at all, most of them records of closed experiments.
 
-The rule on what comes from outside (D6) belongs to the second. In the validator it would reject `fetched_content_unlabelled`, a case that Paper 3's pinned figures and the main spec
-`feed-triage-service` record as accepted by the validator and refused by the service's own check.
-
-*What this costs:* a graph assembled without its obligations is not held to them. The feed service's driver assembles the graph with them. The harnesses of Papers 2 and 3 do not.
+What the validator cannot know, whether a node is proved, exempt or changed since it was last accepted, is a separate check in `make build`. That check is also what stops the block from being deleted: its record names the graphs
+that had one (D7).
 
 `SupportPlatform` is not in the list. Two of its nodes are graphs that do not exist, so they cannot be proved. The report says it is outside.
 
@@ -52,7 +51,7 @@ The spike moves into `scripts/`, stdlib-only, with its verdicts. Two additions:
 
 ### D3. Properties of the graph (P3)
 
-Two forms, in the graph's obligations file (D9):
+Two forms, in the graph's obligations:
 
 - `after(ModerateContent.ok): SendReply` — the node runs only after that port delivers. Decided by a fixpoint: a node is after the port if some *data* position
   is fed by **at least one** edge, and every edge feeding that position comes from the port or from a node that is after it. Some position, because a node waits for all of them. Every edge,
@@ -76,7 +75,7 @@ on a node whose value is a list. It is a literal bound like the others, needs no
 ### D5. What is in a record (P7)
 
 One file, `graphs/records/records.json`, in a directory of its own because the build treats every `graphs/*.json` as a graph. It names each record's fields and their
-types, enums and optional fields. A test holds it to the WIT types and to the Python classes. The check for graphs under obligation reads it.
+types, enums and optional fields. A test holds it to the WIT types and to the Python classes. The validator reads it for a graph that states obligations.
 
 *Alternative:* the shapes inside each graph. That is nearer to "the graph is the source of truth", but the three graphs share records, and `measure-change-review`
 needs one place to show that a field was added. The file counts as part of the graph for D7. A promise on a sum with no guard applies to every variant,
@@ -87,6 +86,7 @@ The main spec says today that assembly refuses a missing field. It does not. The
 ### D6. What comes from outside (P5)
 
 By capability kind: `HTTPClient`. By declaration: the obligations say of every data input whether it is from outside.
+The rule applies only to a graph that states obligations, so the feed corpus's case `fetched_content_unlabelled`, which Paper 3 and a main spec record as accepted by the validator, stays as it is: that corpus reads the stored graphs (D9).
 **Every variant** of the node's output must be marked, or a sum with one marked variant would let the others leave clean. There is no exception for a declared discharger: the validator already refuses that mark on a node with no
 untrusted input. `Tick` is not. `CustomerRequest` is.
 
@@ -95,7 +95,7 @@ would send the knowledge base through a discharger that has nothing to check. Th
 
 ### D7. Weakening (P4)
 
-One committed file holds, for each graph under obligation, everything last accepted: the graph, its obligations and the record shapes. The build compares, and **any difference stops unless it is in this list**:
+One committed file holds, for each graph under obligation, everything last accepted: the graph with its obligations, and the record shapes. The build compares, and **any difference stops unless it is in this list**:
 
 | | Allowed without acceptance |
 |---|---|
@@ -133,9 +133,8 @@ This file's diff is also the list of what a person must review in a change. That
   made to agree. "Line" means the code points that `ComposeDigest`'s statement already lists.
 - **`EscalateToHuman`'s ticket number** comes from Python's `hash`, which is seeded afresh in each process, so the same request gets another number after a restart. It becomes a
   digest of the question, which a proof can speak of. Two questions may still share a number, as now, and the statement does not say otherwise.
-- **`LimitBatch`** promises at most 20 items (D3) and is Python, so its promise is enforced in the run and the property that rests on it is reported so. Proving it
-  means a Rust body for it as well. It is not one of the seven. See question 3.
-- **What links the proof to what runs.** The three new components are built as shells around the proved core, so what is proved is what runs. They go in a registry of their own, since a Paper 2 test holds
+- **`LimitBatch`** is an eighth. It acts on nothing outside, but promises at most 20 items (D3), and is Python today. It is written in Rust and proved to return the first 20 items it was given, in order.
+- **What links the proof to what runs.** The four new components are built as shells around the proved core, so what is proved is what runs. They go in a registry of their own, since a Paper 2 test holds
   the first registry equal to that paper's rows. The other four have shipped
   components, one of them Paper 2's evidence. They keep them, and the differential test links the two, over the inputs it tries.
 - **On the host tier** none of this is a proof of the Python body that runs there. The report says so on each line.
@@ -143,20 +142,31 @@ This file's diff is also the list of what a person must review in a change. That
 
 The proofs are written by an agent, and the gate trusts neither the core nor the proof.
 
-### D9. Where the obligations live
+### D9. In the graph, with a stored copy for closed work
 
-In a file beside each graph, `graphs/obligations/<graph>.json`: contracts, properties, and which inputs are from outside. It is merged with the graph to check it, to generate a proof's statement, and to run the service.
+The author, 26 December 2026: contracts and properties live in the graph file, which stays the one source of truth. The recommendation had been a file beside it, because contracts in the graph move published evidence.
+How much was then measured, on a copy with trial contracts and an obligations block, over the whole suite with its slow tests:
 
-*Why not in the graph*, where they belong. It was tried on a copy, 26 December 2026:
-- `when out is ok: out.query == in0` on `ModerateContent` makes a pinned case of Paper 2 fail, because its mutation then breaks two things;
-- contracts are part of the task hashes that Paper 3 registered, and any new one moves them;
-- tests of entry 02's tools fail as well.
+| | Tests failing |
+|---|---|
+| Copy without the edit | 0 |
+| Copy with it | 46: Paper 2's corpus and figures, Paper 3's registration, the tools of entries 02 to 04, and proofs gone stale |
+| The same, with closed work reading the graphs as published (the failing files run again) | 7, all proofs and statements to be made again |
 
-Each could be mended by checking old evidence at its own commit. That is a change to what guards published work, and is not hidden inside this one. *The cost is real:* the graph alone says less than is held of it, and a reader needs both files. A
-reviewer in `measure-change-review` would be shown the two merged.
+**So closed work reads a stored copy.** The four graphs as they are today are stored under `poc/`, and four modules load them from there: Paper 2's corpus, the registered generation tasks (which entries 02 to 04 build on), and two of entry 04's.
+Paper 3's feed corpus does too, for the rule in D6. This is how published papers are already served: from what was published, not from what the source has become. It fits the author's rule of
+19 December 2026, that a closed registration is held to its commit and not to the tree.
 
-The lines of `proofs/overlay.json` for these graphs' nodes move into the new files, so a contract has one home. On the copy, that made two proofs stale, `ComposeDigest` and `SummariseItem`, by the wording of where a line comes from. They are
-accepted again with `make proofs`.
+Two tests keep the copy honest:
+- it is byte for byte the graphs at `6d432ef`, the commit Paper 3 describes. Customer support and the platform are the same there as at Paper 2's commit;
+- the live graphs differ from it **in contracts and obligations only**. When the wiring of a live graph is meant to change, that test is changed on purpose, and what it says is that the papers no longer describe the live graph.
+
+What a paper reports of components, that their imports are what the graph's grants derive, still reads the live graphs.
+
+*What this costs:* Paper 2's pinned corpus no longer guards the validator on the live customer support graph. D10's corpus does, on the live ones.
+
+The lines of `proofs/overlay.json` for these graphs' nodes move into the graphs, so a contract has one home. Call budgets stay there. That makes the proofs of `ComposeDigest` and `SummariseItem` stale, by the wording of where a line
+comes from, and they are accepted again with `make proofs`.
 
 ### D10. How it is shown to work
 
@@ -181,14 +191,14 @@ state their obligations.
 - **The code grows** by the spike's 300 lines, and by the check for missing obligations, each in a module of its own.
 - **It delays Paper 5 and entry 05.** The author has said there is no rush.
 
-## Open questions for the author
+## The author's answers, 26 December 2026
 
-1. **Which graphs are held to this?** Recommended: customer support, feed triage and its child. The contradiction check applies to every graph, and refuses none of the 895 committed. The alternative adds the banking library's graphs, whose
-   writers are proved already, at the cost of touching closed experiments.
-2. **Do the obligations go beside the graphs or in them?** Recommended: beside (D9), because in them they move pinned evidence of Papers 2 and 3. The alternative is truer to Paper 1's one source of truth, and needs the old evidence
-   checked at its own commit first.
-3. **Is `LimitBatch` written in Rust and proved too?** Recommended: yes. Without it the one property about a number of items rests on a run-time check. It is pure and small, and its proof is a
-   loop with a counter.
-4. **What happens to an outward node whose proof does not come out?** Recommended: it is exempt, with the reason in the report. The alternative is that the change stays open until it is proved.
-5. **Is a check of the graph enough for its properties, or are they to be proved in Lean?** Recommended: the check, fuzzed against runs, and called checked. The alternative is stronger, new to us, and could
-   outweigh the rest of the change.
+1. Contracts and properties live **in the graph** (against the recommendation; D9 is built on this answer).
+2. `LimitBatch` is written in Rust and proved.
+3. An outward node whose proof does not come out is exempt, with the reason in the report.
+4. Properties of a graph are decided by a check on it, fuzzed against runs, and called checked.
+
+## Open question for the author
+
+- **Which graphs are held to this?** Recommended: customer support, feed triage and its child. The contradiction check applies to every graph, and refuses none of the 895 committed. The alternative adds the banking library's graphs, whose
+  writers are proved already, at the cost of touching closed experiments.

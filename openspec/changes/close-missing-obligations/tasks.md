@@ -2,18 +2,19 @@
 
 ## 0. Approval
 
-- [ ] 0.1 The author approves the proposal and answers the design's five open questions. Verify: recorded here, with the date.
+- [ ] 0.1 The author approves the proposal and answers the design's open questions (four answered 26 December 2026; one is left). Verify: recorded here, with the date.
 
 ## 1. Before anything rests on it
 
 - [ ] 1.1 Pin the faults of D10 as they behave today: each accepted by the validator, or refused and by what. Verify: a committed table, made by running them.
-- [ ] 1.2 The obligations file, its schema and the merge (D9), with nothing in it yet but the lines moved from the proof overlay. Verify: the whole suite passes with no pin of Papers 2 and 3 touched; the two stale proofs are accepted again;
-  the service's driver runs the merged graph and the papers' harnesses the plain one.
+- [ ] 1.2 The stored copy of the four graphs, the loaders of closed work pointed at it, and the two tests that keep it honest (D9). Verify: with trial contracts in the live graphs, only proofs and statements fail in the whole suite; a changed
+  edge, type or grant in a live graph fails the second test.
+- [ ] 1.3 The obligations block in the schema, and the overlay's lines moved into the graphs. Verify: the diagrams and pseudocode are unchanged; no pin of Papers 2 and 3 moves; the two stale proofs are accepted again.
 
 ## 2. Contracts that mean something (P7, P2)
 
 - [ ] 2.1 The record shapes and their tests against WIT and Python (D5). Verify: removing a field from any of the three fails the test.
-- [ ] 2.2 The check for graphs under obligation refuses a path that the shapes do not hold, under a guard, an `each`, a join's `in1`, and `sent`. Verify: the four forms tried in the proposal are refused; the validator's verdicts on every committed graph are unchanged.
+- [ ] 2.2 The validator refuses, in a graph that states obligations, a path that the shapes do not hold, under a guard, an `each`, a join's `in1`, and `sent`. Verify: the four forms tried in the proposal are refused; the validator's verdicts on every committed graph are unchanged.
 - [ ] 2.3 `len(out)` and `len(in0)` on lists, in both parsers and the evaluator (D4). Verify: both tiers; refused on a record; the generated inputs of `contracts.strategy` honour it.
 - [ ] 2.4 The comparison along edges, with its fuzz over every verdict (D2). Verify: contradicted and unsatisfiable are refused, open is listed; every committed graph gives the verdict it gave when measured.
 - [ ] 2.5 Facts that travel through an equality, by variant and by join position. Verify: the wrapped question is implied; the same need on another variant is not; the fuzz runs chains of three nodes, merges, and a clean value on an untrusted input.
@@ -24,7 +25,7 @@
 - [ ] 3.2 `after` and `guaranteed` (D3). Verify: joins, merges, per-item nodes and nested graphs each have a case that holds and one that does not; an entry node, and a node whose capability has no edge, do not hold;
   a guarantee whose need is dropped, loosened or on an entry node is refused.
 - [ ] 3.3 Fuzz both against the runtime. Verify: on random small graphs, no run reaches a node that `after` said it could not, and planting a wrong rule in the check is found.
-- [ ] 3.4 Write the contracts and properties of the three graphs (D3, D9). Verify: each property holds of the graph as it is and fails when its cause is removed; `graphs/*.json` are unchanged by hash.
+- [ ] 3.4 Write the contracts and properties of the three graphs (D3, D9). Verify: each property holds of the graph as it is and fails when its cause is removed; the live graphs differ from the stored copy in contracts and obligations only.
 
 ## 4. The outward nodes (P1)
 
@@ -34,7 +35,7 @@
 - [ ] 4.3 `SendReply`, `RecordSeen`, `FetchFeeds`: cores, differential tests, proofs. Verify: `make proofs` accepts; planted mutations fail (`make mutations`).
 - [ ] 4.4 `HandleLLMError`, `NotifyUser`, `EscalateToHuman`: components built as shells, with types in their own WIT file, then proofs. Verify: `caps.wit` and Paper 2's components unchanged by hash; the new ones are in a registry of their own; imports equal the clause's; both tiers agree
   on the same inputs.
-- [ ] 4.5 `LimitBatch`, if question 3 is answered so. Verify: as 4.4.
+- [ ] 4.5 `LimitBatch`. Verify: as 4.4.
 - [ ] 4.6 `PublishDigest`. Verify: accepted, or exempt with what was tried and where it stopped.
 
 ## 5. Asking for it, and seeing it (P4, the report)
@@ -54,7 +55,7 @@
 
 26 December 2026, one read-only agent, on the first draft, with trial contracts run on a copy. Fourteen findings, all taken:
 
-- Moved pinned evidence of Papers 2 and 3: contracts in the canonical graphs, and the outside rule in the validator. Both now stand beside (D1, D9).
+- Moved pinned evidence of Papers 2 and 3: contracts in the canonical graphs, and the outside rule in the validator. First moved to files beside the graphs; since the author's answer, met by the stored copy (D9).
 - Unsound as worded: `after` held of every node, and facts at a merge were joined (D2, D3).
 - Could be evaded: a guarantee emptied by dropping its need, a rewiring, an edited exemption or list. The comparison now stops on anything not known harmless (D7).
 - Untrue: that only the link is unflattened; that contracts can say most of the seven statements; "for every answer" with no assumption; a discharger exception that the validator forbids; 10 graphs with contracts,
