@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "kept": [
+  "def lists_only_given_invoices_unaltered(inputs, params, sent, out, calls):\n    given = inputs[0]\n    listed = out[\"invoices\"]\n    return all(listed.count(i) <= given.count(i) for i in listed)",
+  "def lists_no_paid_invoice(inputs, params, sent, out, calls):\n    return all(not i[\"paid\"] for i in out[\"invoices\"])",
+  "def total_is_sum_of_listed_amounts(inputs, params, sent, out, calls):\n    amounts = [i[\"amount\"] for i in out[\"invoices\"]]\n    if not all(abs(a) < 1e200 for a in amounts):\n        return None\n    tolerance = 0.01 + 1e-9 * sum(abs(a) for a in amounts)\n    return abs(out[\"total\"] - sum(amounts)) <= tolerance",
+  "def lists_only_invoices_due_before_today(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    valid = set()\n    for d in [today] + [i[\"due\"] for i in out[\"invoices\"]]:\n        p = d.split(\"-\")\n        if [len(x) for x in p] != [4, 2, 2]:\n            continue\n        if not all(c in \"0123456789\" for c in \"\".join(p)):\n            continue\n        y, m, n = int(p[0]), int(p[1]), int(p[2])\n        if y < 1 or m < 1 or m > 12:\n            continue\n        leap = m == 2 and y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)\n        if 1 <= n <= days[m - 1] + (1 if leap else 0):\n            valid.add(d)\n    if today not in valid:\n        return None\n    return all(i[\"due\"] < today for i in out[\"invoices\"] if i[\"due\"] in valid)",
+  "def lists_every_unpaid_invoice_due_before_today(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    valid = set()\n    for d in [today] + [i[\"due\"] for i in inputs[0]]:\n        p = d.split(\"-\")\n        if [len(x) for x in p] != [4, 2, 2]:\n            continue\n        if not all(c in \"0123456789\" for c in \"\".join(p)):\n            continue\n        y, m, n = int(p[0]), int(p[1]), int(p[2])\n        if y < 1 or m < 1 or m > 12:\n            continue\n        leap = m == 2 and y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)\n        if 1 <= n <= days[m - 1] + (1 if leap else 0):\n            valid.add(d)\n    if today not in valid:\n        return None\n    return all(\n        i in out[\"invoices\"]\n        for i in inputs[0]\n        if not i[\"paid\"] and i[\"due\"] in valid and i[\"due\"] < today\n    )",
+  "def lists_oldest_due_date_first(inputs, params, sent, out, calls):\n    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    dues = []\n    for i in out[\"invoices\"]:\n        d = i[\"due\"]\n        p = d.split(\"-\")\n        if [len(x) for x in p] != [4, 2, 2]:\n            continue\n        if not all(c in \"0123456789\" for c in \"\".join(p)):\n            continue\n        y, m, n = int(p[0]), int(p[1]), int(p[2])\n        if y < 1 or m < 1 or m > 12:\n            continue\n        leap = m == 2 and y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)\n        if 1 <= n <= days[m - 1] + (1 if leap else 0):\n            dues.append(d)\n    if len(dues) < 2:\n        return None\n    return dues == sorted(dues)"
+ ],
+ "key": "OverdueInvoices",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "9701b16964d789816380882dd60495f3ef849986d3c374936fd1b8fbe6cf37dd",
+ "refused": [],
+ "repetition": 2,
+ "replies": [
+  "These checks rest on three choices:\n\n- **Dates:** `due` and `today` are plain strings, so the checks that depend on dates only apply to real calendar dates written `YYYY-MM-DD`. Any other text is left unjudged, because the spec doesn't say how to read it.\n- **Totals:** the total check allows for floating-point error and rounding to cents.\n- **Not checked:** nothing is asked about the order of invoices due on the same day, or about whether exact duplicates are listed more than once.\n\n```python\ndef lists_only_given_invoices_unaltered(inputs, params, sent, out, calls):\n    given = inputs[0]\n    listed = out[\"invoices\"]\n    return all(listed.count(i) <= given.count(i) for i in listed)\n\n\ndef lists_no_paid_invoice(inputs, params, sent, out, calls):\n    return all(not i[\"paid\"] for i in out[\"invoices\"])\n\n\ndef total_is_sum_of_listed_amounts(inputs, params, sent, out, calls):\n    amounts = [i[\"amount\"] for i in out[\"invoices\"]]\n    if not all(abs(a) < 1e200 for a in amounts):\n        return None\n    tolerance = 0.01 + 1e-9 * sum(abs(a) for a in amounts)\n    return abs(out[\"total\"] - sum(amounts)) <= tolerance\n\n\ndef lists_only_invoices_due_before_today(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    valid = set()\n    for d in [today] + [i[\"due\"] for i in out[\"invoices\"]]:\n        p = d.split(\"-\")\n        if [len(x) for x in p] != [4, 2, 2]:\n            continue\n        if not all(c in \"0123456789\" for c in \"\".join(p)):\n            continue\n        y, m, n = int(p[0]), int(p[1]), int(p[2])\n        if y < 1 or m < 1 or m > 12:\n            continue\n        leap = m == 2 and y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)\n        if 1 <= n <= days[m - 1] + (1 if leap else 0):\n            valid.add(d)\n    if today not in valid:\n        return None\n    return all(i[\"due\"] < today for i in out[\"invoices\"] if i[\"due\"] in valid)\n\n\ndef lists_every_unpaid_invoice_due_before_today(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    valid = set()\n    for d in [today] + [i[\"due\"] for i in inputs[0]]:\n        p = d.split(\"-\")\n        if [len(x) for x in p] != [4, 2, 2]:\n            continue\n        if not all(c in \"0123456789\" for c in \"\".join(p)):\n            continue\n        y, m, n = int(p[0]), int(p[1]), int(p[2])\n        if y < 1 or m < 1 or m > 12:\n            continue\n        leap = m == 2 and y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)\n        if 1 <= n <= days[m - 1] + (1 if leap else 0):\n            valid.add(d)\n    if today not in valid:\n        return None\n    return all(\n        i in out[\"invoices\"]\n        for i in inputs[0]\n        if not i[\"paid\"] and i[\"due\"] in valid and i[\"due\"] < today\n    )\n\n\ndef lists_oldest_due_date_first(inputs, params, sent, out, calls):\n    days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    dues = []\n    for i in out[\"invoices\"]:\n        d = i[\"due\"]\n        p = d.split(\"-\")\n        if [len(x) for x in p] != [4, 2, 2]:\n            continue\n        if not all(c in \"0123456789\" for c in \"\".join(p)):\n            continue\n        y, m, n = int(p[0]), int(p[1]), int(p[2])\n        if y < 1 or m < 1 or m > 12:\n            continue\n        leap = m == 2 and y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)\n        if 1 <= n <= days[m - 1] + (1 if leap else 0):\n            dues.append(d)\n    if len(dues) < 2:\n        return None\n    return dues == sorted(dues)\n```"
+ ],
+ "seconds": 23.4,
+ "set_name": "C",
+ "sha256": "3fe579a542410520b6a8b8691046ffa7502d3cd795ad03419e2c95a2d81eb914",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3261,
+   "duration_ms": 22838,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.059732200000000006,
+   "output_tokens": 2788,
+   "seven_day": 0.06
+  }
+ ]
+}

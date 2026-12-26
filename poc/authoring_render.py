@@ -245,10 +245,14 @@ def kind(text: str) -> str:
 
 
 # The functions whose defects lie in how a node reads what a model or a service answered. Neither
-# form is shown an answer. Sorted by reading the bodies: a judgement, made after the run.
+# form is shown an answer. Sorted by reading the bodies: a judgement, made after the run. By
+# function and not by node: `parse_message::entities` reads the customer's own message, and
+# `classify_item::run` decides from an importance that the output shows.
 READS_AN_ANSWER = {
-    "parse_message", "classify_item", "load_subscriptions", "moderate_content",
-    "summarise_item", "compose_digest", "generate_response",
+    ("parse_message", "classify"), ("classify_item", "category_of"),
+    ("classify_item", "importance_of"), ("load_subscriptions", "run"),
+    ("moderate_content", "run"), ("summarise_item", "one_line"), ("compose_digest", "one_line"),
+    ("generate_response", "run"),
 }  # fmt: skip
 
 
@@ -324,7 +328,9 @@ def _after(report: Mapping[str, Any], held: Mapping[str, Any]) -> dict[str, Any]
             sum((f["ceiling"] - long[n]) / f["defects"] for n, f in x.items()) / len(x)
         ),
         "untried": held["untried"],
-        "read_an_answer": sum(r["defects"] for r in rows if r["node"] in READS_AN_ANSWER),
+        "read_an_answer": sum(
+            r["defects"] for r in rows if (r["node"], r["function"]) in READS_AN_ANSWER
+        ),
         "free_reaches": {
             "functions": sum(float(r["opus_free"]) + float(r["sonnet_free"]) > 0 for r in rows),
             "nodes": len(

@@ -229,10 +229,10 @@ def save(views: Views) -> dict:
 @functools.cache
 def load(name: str) -> Views:
     """A set's behaviour, or a refusal where it is missing or is not what was recorded."""
-    if name == "C":  # the pilot nodes that compute, which are made and not observed
+    if name in ("C", "D"):  # the pilot nodes that compute, which are made and not observed
         from . import authoring_pilot
 
-        return authoring_pilot.views()
+        return authoring_pilot.views(name)
     path = _path(name)
     held = RECORDS / f"views.{name}.json"
     if not held.exists() or not path.exists():

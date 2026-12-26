@@ -159,6 +159,30 @@ It is text from a model, so it is parsed, held to a list of allowed syntax, and 
 process with a time limit and no inherited environment. This is discipline and not a sandbox,
 and the entry says so.
 
+### D9. The follow-up: told what was decided, shown what was answered
+
+*Added 26 December 2026, after the first run was read. The author asked for it before entry 04 closes, and
+chose its three parts.* The first run's low catch had two causes that were ours. A writer was not told what a
+node's architect had decided, such as how a date is written. And no check was shown what a call was answered,
+though 23 of the 44 defects outside the date routine are in how an answer is read, and the date itself comes of the
+clock's answer.
+
+- **Six conditions**, on the 14 primary nodes: the language form without and with the decisions; and free
+  checks without either, with the decisions, with the answers, and with both. The language has no word for an
+  answer, so it is not asked for in that condition.
+- **The decisions** are written by a fresh agent that reads each node's body and brief, and no defect, case,
+  statement or result (`poc/authoring/decisions.json`). They are nearly a specification of the body. So this
+  measures what a writer can do who is told all of it: an upper bound, and not how much architects write down.
+- **The answers** are not observed again. Each recorded call is put to the same handles over the same script
+  (`poc/authoring_answers.py`), and a test holds that to what the shipped components are told.
+- **Both sides are asked again**, in one session, 3 repetitions each: 504 contracts. A prompt without the
+  additions is the first run's to the byte.
+- **Primary outcome (T1):** defects caught in the language form with the decisions less without. The language's
+  because those are the contracts a graph can carry. T2 is the same for free checks, T3 the false statements in
+  each condition, T4 what each condition catches and what none does.
+- **A registration of its own**, `poc/authoring-followup-registration.json`, under the first run's guards. The
+  two runs are never pooled. Entry 04 closes both.
+
 ## Risks / Trade-offs
 
 - **Few primary nodes.** 14, of which 11 have a silent defect. S1 rests on 14 shares; the registration

@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "kept": [
+  "def lists_only_invoices_it_was_given(inputs, params, sent, out, calls):\n    given = inputs[0]\n    listed = out[\"invoices\"]\n    return all(listed.count(i) <= given.count(i) for i in listed)",
+  "def lists_no_paid_invoice(inputs, params, sent, out, calls):\n    return all(not i[\"paid\"] for i in out[\"invoices\"])",
+  "def lists_no_invoice_due_today(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    return all(i[\"due\"] != today for i in out[\"invoices\"])",
+  "def lists_no_invoice_due_later(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    texts = [today] + [i[\"due\"] for i in out[\"invoices\"]]\n    dates = [\n        s for s in texts\n        if len(s) == 10 and s[4] == \"-\" and s[7] == \"-\"\n        and all(c in \"0123456789\" for c in s[:4] + s[5:7] + s[8:])\n        and s[:4] != \"0000\"\n        and \"01\" <= s[5:7] <= \"12\"\n        and \"01\" <= s[8:] <= (\"28\" if s[5:7] == \"02\" else \"30\" if s[5:7] in (\"04\", \"06\", \"09\", \"11\") else \"31\")\n    ]\n    if today not in dates:\n        return None\n    return all(d <= today for d in dates)",
+  "def lists_every_unpaid_invoice_past_due(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    texts = [today] + [i[\"due\"] for i in inputs[0]]\n    dates = [\n        s for s in texts\n        if len(s) == 10 and s[4] == \"-\" and s[7] == \"-\"\n        and all(c in \"0123456789\" for c in s[:4] + s[5:7] + s[8:])\n        and s[:4] != \"0000\"\n        and \"01\" <= s[5:7] <= \"12\"\n        and \"01\" <= s[8:] <= (\"28\" if s[5:7] == \"02\" else \"30\" if s[5:7] in (\"04\", \"06\", \"09\", \"11\") else \"31\")\n    ]\n    if today not in dates:\n        return None\n    return all(\n        i in out[\"invoices\"]\n        for i in inputs[0]\n        if not i[\"paid\"] and i[\"due\"] in dates and i[\"due\"] < today\n    )",
+  "def lists_oldest_due_date_first(inputs, params, sent, out, calls):\n    texts = [i[\"due\"] for i in out[\"invoices\"]]\n    dates = [\n        s for s in texts\n        if len(s) == 10 and s[4] == \"-\" and s[7] == \"-\"\n        and all(c in \"0123456789\" for c in s[:4] + s[5:7] + s[8:])\n        and s[:4] != \"0000\"\n        and \"01\" <= s[5:7] <= \"12\"\n        and \"01\" <= s[8:] <= (\"28\" if s[5:7] == \"02\" else \"30\" if s[5:7] in (\"04\", \"06\", \"09\", \"11\") else \"31\")\n    ]\n    if len(dates) < 2:\n        return None\n    return dates == sorted(dates)",
+  "def total_is_the_sum_of_the_listed_amounts(inputs, params, sent, out, calls):\n    amounts = [i[\"amount\"] for i in out[\"invoices\"]]\n    size = sum(abs(a) for a in amounts)\n    if size - size != 0:\n        return None\n    return abs(out[\"total\"] - sum(amounts)) <= 0.01 + size * 1e-9"
+ ],
+ "key": "OverdueInvoices",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "d9a345dd481a312ec4b2f5cdb861f9d075b3f74d3e05dc58e61b6f5a2bdeb807",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks cover where the listed invoices come from, which ones must and must not appear, their order, and the total.\n\n- **Dates:** `due` and `today` are plain strings, and nothing says how a malformed date should be treated. The checks that compare dates therefore only apply to well-formed `YYYY-MM-DD` values. They skip 29 February, to stay on the safe side. The \"due today\" check applies to any text, because equal strings are the same day.\n- **Total:** it is compared with a small tolerance, so both float summation and rounding to cents pass.\n- **Identical invoices:** if the input repeats exactly the same record, the checks don't require it to be listed more than once, because the specification doesn't decide this.\n\n```python\ndef lists_only_invoices_it_was_given(inputs, params, sent, out, calls):\n    given = inputs[0]\n    listed = out[\"invoices\"]\n    return all(listed.count(i) <= given.count(i) for i in listed)\n\n\ndef lists_no_paid_invoice(inputs, params, sent, out, calls):\n    return all(not i[\"paid\"] for i in out[\"invoices\"])\n\n\ndef lists_no_invoice_due_today(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    return all(i[\"due\"] != today for i in out[\"invoices\"])\n\n\ndef lists_no_invoice_due_later(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    texts = [today] + [i[\"due\"] for i in out[\"invoices\"]]\n    dates = [\n        s for s in texts\n        if len(s) == 10 and s[4] == \"-\" and s[7] == \"-\"\n        and all(c in \"0123456789\" for c in s[:4] + s[5:7] + s[8:])\n        and s[:4] != \"0000\"\n        and \"01\" <= s[5:7] <= \"12\"\n        and \"01\" <= s[8:] <= (\"28\" if s[5:7] == \"02\" else \"30\" if s[5:7] in (\"04\", \"06\", \"09\", \"11\") else \"31\")\n    ]\n    if today not in dates:\n        return None\n    return all(d <= today for d in dates)\n\n\ndef lists_every_unpaid_invoice_past_due(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    texts = [today] + [i[\"due\"] for i in inputs[0]]\n    dates = [\n        s for s in texts\n        if len(s) == 10 and s[4] == \"-\" and s[7] == \"-\"\n        and all(c in \"0123456789\" for c in s[:4] + s[5:7] + s[8:])\n        and s[:4] != \"0000\"\n        and \"01\" <= s[5:7] <= \"12\"\n        and \"01\" <= s[8:] <= (\"28\" if s[5:7] == \"02\" else \"30\" if s[5:7] in (\"04\", \"06\", \"09\", \"11\") else \"31\")\n    ]\n    if today not in dates:\n        return None\n    return all(\n        i in out[\"invoices\"]\n        for i in inputs[0]\n        if not i[\"paid\"] and i[\"due\"] in dates and i[\"due\"] < today\n    )\n\n\ndef lists_oldest_due_date_first(inputs, params, sent, out, calls):\n    texts = [i[\"due\"] for i in out[\"invoices\"]]\n    dates = [\n        s for s in texts\n        if len(s) == 10 and s[4] == \"-\" and s[7] == \"-\"\n        and all(c in \"0123456789\" for c in s[:4] + s[5:7] + s[8:])\n        and s[:4] != \"0000\"\n        and \"01\" <= s[5:7] <= \"12\"\n        and \"01\" <= s[8:] <= (\"28\" if s[5:7] == \"02\" else \"30\" if s[5:7] in (\"04\", \"06\", \"09\", \"11\") else \"31\")\n    ]\n    if len(dates) < 2:\n        return None\n    return dates == sorted(dates)\n\n\ndef total_is_the_sum_of_the_listed_amounts(inputs, params, sent, out, calls):\n    amounts = [i[\"amount\"] for i in out[\"invoices\"]]\n    size = sum(abs(a) for a in amounts)\n    if size - size != 0:\n        return None\n    return abs(out[\"total\"] - sum(amounts)) <= 0.01 + size * 1e-9\n```"
+ ],
+ "seconds": 24.1,
+ "set_name": "C",
+ "sha256": "e11a7d8de36d12484c0646d79800df2329646a2f270c569cfe386ff2b45eabb9",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3646,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 23560,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.087096,
+   "output_tokens": 2896,
+   "seven_day": 0.06
+  }
+ ]
+}

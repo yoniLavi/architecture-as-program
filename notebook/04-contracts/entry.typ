@@ -59,7 +59,7 @@ Three things stand behind the low catch, worked out after the run:
 
 - *Much of what was stated could not have caught anything.* Mostly it says that values are passed on unchanged, which no defect here breaks, or repeats what the types already promise.
 - *A fact was kept from the writers.* The feed-triage graph itself states that the date has ten characters, and that one line catches #own.caught of the #p.opus.free.defects. By design the writers were not told of it. Neither model wrote it, and Opus said each time that the format was not given.
-- *Some defects neither form could see.* About #h.read_an_answer lie in how a node reads what a model or a service answered, and no check is shown an answer.
+- *Some defects neither form could see.* About #h.read_an_answer more lie in how a node reads what a model or a service answered, and no check is shown an answer.
 
 On the thin wrappers, where a defect is often a changed value, both forms caught much more, and most of what the language form caught a mechanical rule catches too.
 
@@ -191,7 +191,7 @@ This section was worked out after the results were seen.
 
 *Two free checks got round the missing fact by guessing at it.* In two of Opus's attempts a check worked the date out again from the start time. Each says nothing unless the text looks like a date written year first, so a wrong guess would have cost nothing. The language has neither the arithmetic nor, for this, the condition.
 
-*Some defects neither form could see.* By our reading of the bodies, #h.read_an_answer of the #h.elsewhere.defects defects outside that function are in how a node reads what a model or a service answered: which intent a reply means, which address a stored list holds. A check is shown that a call was made and not what came back, so most of these look like correct behaviour to it. That was a choice in the harness, and it bounds both forms. So #h.elsewhere.opus_free and #h.elsewhere.sonnet_free of #h.elsewhere.defects are not a measure of the writers alone.
+*Some defects neither form could see.* By our reading of the bodies, #h.read_an_answer of the #h.elsewhere.defects defects outside that function are in how a node reads what a model or a service answered: which intent a reply means, which address a stored list holds. A check is shown that a call was made and not what came back, so most of these look like correct behaviour to it. That was a choice in the harness, and it bounds both forms. The other #(h.elsewhere.defects - h.read_an_answer) are in how a node treats what a check is shown, though the rule it follows was often not in the brief: which words of a message count as names, say. So #h.elsewhere.opus_free and #h.elsewhere.sonnet_free of #h.elsewhere.defects are not a measure of the writers alone.
 
 *One thing the language could not say.* In all #h.membership.asked_for_it contracts for the node that fetches feeds, the first reply stated that each document's address is one of those subscribed to, `it.url in in0.urls`. The language can say this of a whole element and not of its field, so it was refused and dropped. No defect was seeded in that node, so no figure shows it.
 

@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "kept": [
+  "def urgent_exactly_when_outage_or_vip(inputs, params, sent, out, calls):\n    t = inputs[0]\n    outage = \"outage\" in t[\"subject\"].lower() or \"outage\" in t[\"body\"].lower()\n    return (out[\"variant\"] == \"urgent\") == (outage or t[\"vip\"])",
+  "def reason_is_outage_if_mentioned_else_vip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    t = inputs[0]\n    outage = \"outage\" in t[\"subject\"].lower() or \"outage\" in t[\"body\"].lower()\n    expected = \"outage\" if outage else \"vip\"\n    return out[\"value\"][\"reason\"] == expected",
+  "def ticket_is_passed_through_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0]\n    if out[\"variant\"] == \"urgent\":\n        got = out[\"value\"][\"ticket\"]\n    else:\n        got = out[\"value\"]\n    return all(got.get(k) == t[k] for k in (\"id\", \"subject\", \"body\", \"vip\"))",
+  "def normal_ticket_notifies_nobody(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0",
+  "def urgent_ticket_is_notified(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    return len(sent) >= 1",
+  "def every_message_is_id_colon_subject(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    t = inputs[0]\n    expected = t[\"id\"] + \": \" + t[\"subject\"]\n    return all(s[\"message\"] == expected for s in sent)",
+  "def nothing_more_is_sent_after_a_successful_notify(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers:\n        return None\n    return all(a is not True for a in answers[:-1])"
+ ],
+ "key": "RouteTicket",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "e19d27c2e0084c458bcd97227b11ec91d8a3b0ab7e1806029ee0fb1975adab2f",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks cover the routing decision, the reason given, the ticket passed through, and what the person on call is told.\n\nOne judgement call affects the send count. The node is not made to retry, but a correct implementation might call `notify` again if the first call was not answered `True`. The checks therefore allow repeats of the same message after a failed or odd answer, and reject a second send once one has been answered `True`. If \"one is sent\" means one attempt whatever the answer, replace the last check with `len(sent) == 1` for urgent tickets.\n\nThe outage test looks at the subject and body separately, so a word split across the two does not count.\n\n```python\ndef urgent_exactly_when_outage_or_vip(inputs, params, sent, out, calls):\n    t = inputs[0]\n    outage = \"outage\" in t[\"subject\"].lower() or \"outage\" in t[\"body\"].lower()\n    return (out[\"variant\"] == \"urgent\") == (outage or t[\"vip\"])\n\n\ndef reason_is_outage_if_mentioned_else_vip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    t = inputs[0]\n    outage = \"outage\" in t[\"subject\"].lower() or \"outage\" in t[\"body\"].lower()\n    expected = \"outage\" if outage else \"vip\"\n    return out[\"value\"][\"reason\"] == expected\n\n\ndef ticket_is_passed_through_unchanged(inputs, params, sent, out, calls):\n    t = inputs[0]\n    if out[\"variant\"] == \"urgent\":\n        got = out[\"value\"][\"ticket\"]\n    else:\n        got = out[\"value\"]\n    return all(got.get(k) == t[k] for k in (\"id\", \"subject\", \"body\", \"vip\"))\n\n\ndef normal_ticket_notifies_nobody(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0\n\n\ndef urgent_ticket_is_notified(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    return len(sent) >= 1\n\n\ndef every_message_is_id_colon_subject(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    t = inputs[0]\n    expected = t[\"id\"] + \": \" + t[\"subject\"]\n    return all(s[\"message\"] == expected for s in sent)\n\n\ndef nothing_more_is_sent_after_a_successful_notify(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers:\n        return None\n    return all(a is not True for a in answers[:-1])\n```"
+ ],
+ "seconds": 17.7,
+ "set_name": "C",
+ "sha256": "d53971ddd831bbc4d9ac9eaff583923dcf7171982c2ef4f98ceb28002269c051",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3906,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 17202,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.039228000000000006,
+   "output_tokens": 2360,
+   "seven_day": 0.06
+  }
+ ]
+}

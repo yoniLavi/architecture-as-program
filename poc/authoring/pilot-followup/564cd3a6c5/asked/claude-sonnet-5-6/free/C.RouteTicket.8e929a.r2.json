@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "kept": [
+  "def vip_ticket_is_urgent(inputs, params, sent, out, calls):\n    if not inputs[0][\"vip\"]:\n        return None\n    return out[\"variant\"] == \"urgent\"",
+  "def ticket_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    if out[\"variant\"] == \"urgent\":\n        return out[\"value\"][\"ticket\"] == inputs[0]\n    return out[\"value\"] == inputs[0]",
+  "def vip_reason_only_for_vip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or out[\"value\"][\"reason\"] != \"vip\":\n        return None\n    return inputs[0][\"vip\"] is True",
+  "def blank_ticket_mentions_no_outage(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    if ticket[\"subject\"].strip() or ticket[\"body\"].strip():\n        return None\n    if out[\"variant\"] != \"urgent\":\n        return True if not ticket[\"vip\"] else None\n    return out[\"value\"][\"reason\"] == \"vip\"",
+  "def on_call_is_told_of_urgent_ticket(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    return len(sent) >= 1",
+  "def normal_ticket_notifies_nobody(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0",
+  "def notification_names_id_and_subject(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or not sent:\n        return None\n    text = \"\".join(\" \".join([s[\"message\"] for s in sent]).split())\n    ticket_id = \"\".join(inputs[0][\"id\"].split())\n    subject = \"\".join(inputs[0][\"subject\"].split())\n    return ticket_id in text and subject in text"
+ ],
+ "key": "RouteTicket",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "dd255b09aae1be7766b566b0bfe492fbf75fd660bccf60551fbd41f68f440181",
+ "refused": [],
+ "repetition": 2,
+ "replies": [
+  "These checks cover the routing rules, pass-through of the ticket, and what the person on call receives. I deliberately left some things unchecked, because a correct implementation could vary on them:\n\n- **Outage detection:** I don't require a ticket containing the word \"outage\" to be urgent, since \"shoutage\" or a quoted auto-signature could reasonably be judged otherwise. I also don't require that word for an outage verdict, since \"the whole site is down\" mentions one. The one certain case is a ticket with a blank subject and body, which mentions nothing.\n- **Which reason wins:** a VIP ticket that also mentions an outage may give either reason.\n- **Notification count and wording:** retries may send more than once, and the message format is free. Differences in whitespace are ignored.\n\n```python\ndef vip_ticket_is_urgent(inputs, params, sent, out, calls):\n    if not inputs[0][\"vip\"]:\n        return None\n    return out[\"variant\"] == \"urgent\"\n\n\ndef ticket_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    if out[\"variant\"] == \"urgent\":\n        return out[\"value\"][\"ticket\"] == inputs[0]\n    return out[\"value\"] == inputs[0]\n\n\ndef vip_reason_only_for_vip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or out[\"value\"][\"reason\"] != \"vip\":\n        return None\n    return inputs[0][\"vip\"] is True\n\n\ndef blank_ticket_mentions_no_outage(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    if ticket[\"subject\"].strip() or ticket[\"body\"].strip():\n        return None\n    if out[\"variant\"] != \"urgent\":\n        return True if not ticket[\"vip\"] else None\n    return out[\"value\"][\"reason\"] == \"vip\"\n\n\ndef on_call_is_told_of_urgent_ticket(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    return len(sent) >= 1\n\n\ndef normal_ticket_notifies_nobody(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0\n\n\ndef notification_names_id_and_subject(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or not sent:\n        return None\n    text = \"\".join(\" \".join([s[\"message\"] for s in sent]).split())\n    ticket_id = \"\".join(inputs[0][\"id\"].split())\n    subject = \"\".join(inputs[0][\"subject\"].split())\n    return ticket_id in text and subject in text\n```"
+ ],
+ "seconds": 16.4,
+ "set_name": "C",
+ "sha256": "595bddef7e1e05edeb115864bd9a1a9136b26ee38d1bf87074e280811a1bca4c",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3311,
+   "duration_ms": 15788,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0241371,
+   "output_tokens": 2213,
+   "seven_day": 0.06
+  }
+ ]
+}

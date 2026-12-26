@@ -174,9 +174,9 @@ def design() -> dict:
     }))  # fmt: skip
 
 
-def incomplete(registered: Mapping[str, Any]) -> list[str]:
+def incomplete(registered: Mapping[str, Any], wanted: Callable[[], dict] = design) -> list[str]:
     """What differs from the registration this file defines, `approved` and `fixed` aside."""
-    want = design()
+    want = wanted()
     keys = sorted({*want, *registered} - {"approved", "fixed", "approval"})
     return [f"not so: {k}" for k in keys if registered.get(k) != want.get(k)]
 
@@ -186,31 +186,36 @@ def ready(
     *,
     current: Callable[[], dict] = fixed,
     pilot: Callable[[], dict] | None = None,
+    at: str | None = None,
+    wanted: Callable[[], dict] | None = None,
+    kind: type[Run] = Run,
 ) -> Run:
-    """The run a registration allows, or `Refused`."""
-    path = root / REGISTRATION
+    """The run a registration allows, or `Refused`. The follow-up run (`authoring_followup`)
+    is held by the same guards, with a file, a design and a store of its own."""
+    where = at or REGISTRATION
+    path = root / where
     if not path.exists():
-        raise Refused(f"no registration at {REGISTRATION}")
+        raise Refused(f"no registration at {where}")
     repo = repo_git.at(root)
-    commit = repo.last_commit(REGISTRATION)
-    if not commit or not repo.tracked(REGISTRATION):
-        raise Refused(f"{REGISTRATION} is not committed")
-    if repo.diff_head(REGISTRATION):
-        raise Refused(f"{REGISTRATION} differs from its committed version")
+    commit = repo.last_commit(where)
+    if not commit or not repo.tracked(where):
+        raise Refused(f"{where} is not committed")
+    if repo.diff_head(where):
+        raise Refused(f"{where} differs from its committed version")
     registered = json.loads(path.read_text())
     if registered.get("approved") is not True:
-        raise Refused(f"{REGISTRATION} is not approved by the author")
+        raise Refused(f"{where} is not approved by the author")
     if drifted := e._drift(registered.get("fixed", {}), current()):
         raise Refused(f"what would run is not what was registered: {', '.join(drifted[:10])}")
-    if wrong := incomplete(registered):
-        raise Refused(f"{REGISTRATION}: {'; '.join(wrong)}")
-    if not e.named_by_an_entry(root, REGISTRATION):
-        raise Refused(f"no open notebook entry names {REGISTRATION}")
+    if wrong := incomplete(registered, wanted or design):
+        raise Refused(f"{where}: {'; '.join(wrong)}")
+    if not e.named_by_an_entry(root, where):
+        raise Refused(f"no open notebook entry names {where}")
     try:
         coverage.check_registration(registered["counts_on"], (pilot or pilot_coverage)())
     except coverage.UnreachedPath as err:
         raise Refused(str(err)) from err
-    return Run(root, commit, registered)
+    return kind(root, commit, registered)
 
 
 def jobs() -> list[run.Job]:

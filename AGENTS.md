@@ -183,7 +183,7 @@ Entry 02's question asked again, on AgentDojo's travel and Slack tools, with a w
 What Opus 5.6 and Sonnet 5.6 state of a node they know only by purpose and signature; notebook entry 04 (`notebook/04-contracts/`). 600 contracts, run 26 December 2026.
 
 - **Quote the share of false statements only beside the defects caught.** On the primary nodes the language form was false in 7.1% (Opus) and 2.4% (Sonnet), and caught 1 of 106 silent defects for either. Free checks caught 37.7 and 4.7, on 2 of 14 nodes.
-- **Never give the low catch as the language's limit or the models' alone.** The feed-triage graph's own `len(date) == 10` catches 37 of the 106, and was withheld from the writers by design; 34 more lie in how a node reads an answer, which no check is shown; and entry 03's "ceiling" (46) is only what its statements reach.
+- **Never give the low catch as the language's limit or the models' alone.** The feed-triage graph's own `len(date) == 10` catches 37 of the 106, and was withheld from the writers by design; 23 more lie in how a node reads an answer, which no check is shown; and entry 03's "ceiling" (46) is only what its statements reach.
 - `authoring_report.without` counts "strictly" one too low for the secondary nodes without the pilot's; the entry gives the corrected figures, and the registered report stands.
 - `dist/contracts.json` is rendered from committed records (`poc/authoring_render.py`), as part of `make build`.
 

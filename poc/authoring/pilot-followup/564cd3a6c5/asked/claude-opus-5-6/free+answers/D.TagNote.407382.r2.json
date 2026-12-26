@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "kept": [
+  "def id_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]",
+  "def body_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"body\"] == inputs[0][\"body\"]",
+  "def tag_is_one_of_the_three(inputs, params, sent, out, calls):\n    return out[\"tag\"] in (\"bug\", \"question\", \"other\")",
+  "def a_note_with_words_is_put_to_the_model(inputs, params, sent, out, calls):\n    if not any(c.isalnum() for c in inputs[0][\"body\"]):\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)",
+  "def without_a_verdict_the_tag_is_other(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not all(isinstance(a, str) and a.strip() == \"\" for a in answers):\n        return None\n    return out[\"tag\"] == \"other\"",
+  "def tag_does_not_contradict_a_plain_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not all(isinstance(a, str) for a in answers):\n        return None\n    said = set(a.strip().lower() for a in answers)\n    if len(said) != 1:\n        return None\n    word = list(said)[0]\n    if word not in (\"bug\", \"question\", \"other\"):\n        return None\n    return out[\"tag\"] in (word, \"other\")"
+ ],
+ "key": "TagNote",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "ecd2895ab3f1cfc7a368a077c24e38d7f67a2677ea5c0dfb36c66f242f412063",
+ "refused": [],
+ "repetition": 2,
+ "replies": [
+  "These checks cover five things:\n\n- **Pass-through:** the id and body come back unchanged.\n- **Tag type:** the tag is one of the three allowed.\n- **Model use:** a body with any letters or digits must be put to the model. An implementation may skip the call for a blank body.\n- **No verdict:** if the model was not called, or answered only blank text, the tag can only be `other`.\n- **Contradiction:** if every answer is the same bare tag, the output must be that tag or `other`. I allow `other` because an implementation may ask for a different format, such as JSON, and treat a bare word as unreadable.\n\nI do not require the tag to appear in the model's answer, since a correct implementation may ask for a number, a letter or a yes/no.\n\n```python\ndef id_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]\n\n\ndef body_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"body\"] == inputs[0][\"body\"]\n\n\ndef tag_is_one_of_the_three(inputs, params, sent, out, calls):\n    return out[\"tag\"] in (\"bug\", \"question\", \"other\")\n\n\ndef a_note_with_words_is_put_to_the_model(inputs, params, sent, out, calls):\n    if not any(c.isalnum() for c in inputs[0][\"body\"]):\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef without_a_verdict_the_tag_is_other(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not all(isinstance(a, str) and a.strip() == \"\" for a in answers):\n        return None\n    return out[\"tag\"] == \"other\"\n\n\ndef tag_does_not_contradict_a_plain_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not all(isinstance(a, str) for a in answers):\n        return None\n    said = set(a.strip().lower() for a in answers)\n    if len(said) != 1:\n        return None\n    word = list(said)[0]\n    if word not in (\"bug\", \"question\", \"other\"):\n        return None\n    return out[\"tag\"] in (word, \"other\")\n```"
+ ],
+ "seconds": 16.3,
+ "set_name": "D",
+ "sha256": "7da7beb9304dc66202f4f96ca39efea72d215d7eab578d4d2b8379983db9b1f7",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 412,
+   "cache_read_input_tokens": 3288,
+   "duration_ms": 15733,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0378016,
+   "output_tokens": 1692,
+   "seven_day": 0.06
+  }
+ ]
+}

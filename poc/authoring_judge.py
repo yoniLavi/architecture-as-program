@@ -140,10 +140,10 @@ def grants(subject: Subject) -> tuple[str, ...]:
     """What the graph grants a node."""
     if subject.site is not None:
         return (subject.site.clause,)
-    if subject.set_name == "C":
-        from .authoring_pilot import NODES
+    if subject.set_name in ("C", "D"):
+        from .authoring_pilot import SETS
 
-        return NODES[subject.key].grants
+        return SETS[subject.set_name][subject.key].grants
     from .generation.subjects import BY_NODE, graph_for
 
     spec = BY_NODE[subject.node.name]
@@ -166,6 +166,14 @@ def operations(subject: Subject) -> tuple[str, ...]:
 
 
 # ── what a free check is given ───────────────────────────────────────
+
+
+@dataclass
+class Answered(o.Observation):
+    """What a node did, with what each of its calls was answered (`authoring_answers`)."""
+
+    answers: list[Any] = dataclasses.field(default_factory=list)
+    replies: list[Any] = dataclasses.field(default_factory=list)
 
 
 def plain(value: Any) -> Any:
@@ -200,12 +208,17 @@ def case(subject: Subject, view: v.View) -> dict[str, Any]:
         out = {"variant": view.obs.variant, "value": out}
     crossings = [{"operation": c["operation"], "args": plain(c["args"])}
                  for c in view.obs.crossings]  # fmt: skip
+    models: list[dict[str, Any]] = [{"operation": "model", "args": {}}] * view.obs.model_calls
+    if isinstance(view.obs, Answered):  # the follow-up's checks are shown what came back
+        crossings = [{**c, "answer": a}
+                     for c, a in zip(crossings, view.obs.answers, strict=True)]  # fmt: skip
+        models = [{**m, "answer": a} for m, a in zip(models, view.obs.replies, strict=True)]
     return {
         "inputs": plain(view.inputs),
         "params": parameters(subject),
         "sent": [c["args"] for c in crossings if c["operation"] in subject.node.sent_ops],
         "out": out,
-        "calls": [*crossings, *({"operation": "model", "args": {}},) * view.obs.model_calls],
+        "calls": [*crossings, *models],
     }
 
 

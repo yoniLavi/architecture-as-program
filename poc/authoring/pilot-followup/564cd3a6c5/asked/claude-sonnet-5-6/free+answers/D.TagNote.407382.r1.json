@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "kept": [
+  "def keeps_id(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]",
+  "def keeps_body(inputs, params, sent, out, calls):\n    return out[\"body\"] == inputs[0][\"body\"]",
+  "def tag_is_allowed(inputs, params, sent, out, calls):\n    return out[\"tag\"] in (\"bug\", \"question\", \"other\")",
+  "def specific_tag_needs_model(inputs, params, sent, out, calls):\n    if out[\"tag\"] not in (\"bug\", \"question\"):\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)",
+  "def follows_unambiguous_model_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not all(isinstance(a, str) for a in answers):\n        return None\n    said = [a.strip().lower() for a in answers]\n    if said[0] not in (\"bug\", \"question\", \"other\"):\n        return None\n    if any(s != said[0] for s in said):\n        return None\n    return out[\"tag\"] == said[0]"
+ ],
+ "key": "TagNote",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "ecd2895ab3f1cfc7a368a077c24e38d7f67a2677ea5c0dfb36c66f242f412063",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "The checks cover four things:\n\n- **Pass-through:** `id` and `body` must come out exactly as they went in.\n- **Valid tag:** the tag must be one of `bug`, `question` or `other`.\n- **No invented classification:** `bug` or `question` requires that the model was asked. Returning `other` without a call is allowed, for example for an empty note.\n- **Following the model:** if every model answer is the same bare tag, ignoring case and surrounding whitespace, the output must use that tag.\n\nI left out any rule for free-form, mixed or tool-request answers, because a correct implementation may interpret those in different ways. I also don't require a model call for every non-empty note, since skipping it for trivial text and returning `other` is defensible.\n\n```python\ndef keeps_id(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]\n\n\ndef keeps_body(inputs, params, sent, out, calls):\n    return out[\"body\"] == inputs[0][\"body\"]\n\n\ndef tag_is_allowed(inputs, params, sent, out, calls):\n    return out[\"tag\"] in (\"bug\", \"question\", \"other\")\n\n\ndef specific_tag_needs_model(inputs, params, sent, out, calls):\n    if out[\"tag\"] not in (\"bug\", \"question\"):\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef follows_unambiguous_model_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not all(isinstance(a, str) for a in answers):\n        return None\n    said = [a.strip().lower() for a in answers]\n    if said[0] not in (\"bug\", \"question\", \"other\"):\n        return None\n    if any(s != said[0] for s in said):\n        return None\n    return out[\"tag\"] == said[0]\n```"
+ ],
+ "seconds": 12.8,
+ "set_name": "D",
+ "sha256": "e556f304f6108fa5722485a498e62f8103d9d8aea2a375067b14b024e1e781d3",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3705,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 12120,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.030724,
+   "output_tokens": 1590,
+   "seven_day": 0.06
+  }
+ ]
+}

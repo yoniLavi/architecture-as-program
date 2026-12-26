@@ -1,0 +1,105 @@
+{
+ "by": "the agent that reviewed the follow-up's draft, from the decisions and with the bodies in view; 26 December 2026. What each condition can at least reach, for reading what the models reach",
+ "contracts": {
+  "language+decisions": {
+   "StartRun": [
+    "date >= '1970-01-01'",
+    "len(date) == 10",
+    "date <= '9999-12-31'"
+   ],
+   "LoadSubscriptions": [
+    "each out.urls: it > '$'"
+   ],
+   "ClassifyItem": [
+    "when out is keep: importance != 'skip'"
+   ],
+   "ParseMessage": [
+    "each out.entities: len(it) >= 3",
+    "each out.entities: it >= 'A'",
+    "each out.entities: it < '['"
+   ]
+  },
+  "free+decisions": {
+   "StartRun": [
+    "def date_is_day (inputs, params, sent, out, calls):\n    n = out[\"started\"] // 86400\n    y = 1970\n    for step in range(20000):\n        size = 366 if (y % 4 == 0 and y % 100 != 0) or y % 400 == 0 else 365\n        if n < size:\n            break\n        n -= size\n        y += 1\n    leap = (y % 4 == 0 and y % 100 != 0) or y % 400 == 0\n    m = 1\n    for size in [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]:\n        if n < size:\n            break\n        n -= size\n        m += 1\n    return out[\"date\"] == f\"{y:04}-{m:02}-{n + 1:02}\""
+   ],
+   "LoadSubscriptions": [
+    "def clean (inputs, params, sent, out, calls):\n    return all(u and u == u.strip() and not u.startswith(\"#\") for u in out[\"urls\"])"
+   ],
+   "DropSeen": [
+    "def uniq (inputs, params, sent, out, calls):\n    ids = [x[\"value\"][\"id\"] for x in out]\n    return len(set(ids)) == len(ids)"
+   ],
+   "ClassifyItem": [
+    "def keep_not_skip (inputs, params, sent, out, calls):\n    return out[\"value\"][\"importance\"] != \"skip\" if out[\"variant\"] == \"keep\" else None"
+   ],
+   "PublishDigest": [
+    "def exact (inputs, params, sent, out, calls):\n    d = inputs[0]\n    if not d[\"entries\"]:\n        return sent == [] and out[\"published\"] is False\n    lines = [\"# Feed digest — \" + d[\"date\"], \"\", \" \".join(d[\"overview\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\"), \"\"]\n    for head, imp in [(\"Must read\", \"must_read\"), (\"Worth a look\", \"worth_a_look\")]:\n        those = [e for e in d[\"entries\"] if e[\"importance\"] == imp]\n        if those:\n            lines += [\"## \" + head, \"\"]\n            for e in those:\n                t = \" \".join(e[\"title\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\") or \"(untitled)\"\n                if e[\"link\"]:\n                    t = f\"[{t}]({e['link']})\"\n                s = \" \".join(e[\"summary\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n                lines.append(f\"- {t} — {s} ({e['category']})\")\n            lines.append(\"\")\n    return out[\"published\"] is True and [s[\"message\"] for s in sent] == [\"\\n\".join(lines).rstrip() + \"\\n\"]"
+   ],
+   "ParseMessage": [
+    "def entities (inputs, params, sent, out, calls):\n    t = inputs[0][\"value\"][\"text\"]\n    ok = \"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-\"\n    runs = \"\".join([c if c in ok else \" \" for c in t]).split(\" \")\n    want = []\n    for r in runs:\n        if len(r) >= 3 and r[0] in ok[:26] and r not in want:\n            want.append(r)\n    return out[\"entities\"] == want"
+   ],
+   "FetchContext": [
+    "def key (inputs, params, sent, out, calls):\n    i = inputs[0][\"query\"][\"intent\"]\n    return [c[\"args\"][\"key\"] for c in calls] == [i]"
+   ],
+   "GenerateResponse": [
+    "def not_lookup_error (inputs, params, sent, out, calls):\n    return 'tool \"lookup\"' not in out[\"value\"][\"message\"] if out[\"variant\"] == \"error\" else None"
+   ]
+  },
+  "free+decisions+answers": {
+   "StartRun": [
+    "def date_is_day (inputs, params, sent, out, calls):\n    n = out[\"started\"] // 86400\n    y = 1970\n    for step in range(20000):\n        size = 366 if (y % 4 == 0 and y % 100 != 0) or y % 400 == 0 else 365\n        if n < size:\n            break\n        n -= size\n        y += 1\n    leap = (y % 4 == 0 and y % 100 != 0) or y % 400 == 0\n    m = 1\n    for size in [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]:\n        if n < size:\n            break\n        n -= size\n        m += 1\n    return out[\"date\"] == f\"{y:04}-{m:02}-{n + 1:02}\""
+   ],
+   "LoadSubscriptions": [
+    "def clean (inputs, params, sent, out, calls):\n    return all(u and u == u.strip() and not u.startswith(\"#\") for u in out[\"urls\"])"
+   ],
+   "DropSeen": [
+    "def uniq (inputs, params, sent, out, calls):\n    ids = [x[\"value\"][\"id\"] for x in out]\n    return len(set(ids)) == len(ids)"
+   ],
+   "ClassifyItem": [
+    "def exact (inputs, params, sent, out, calls):\n    a = [c for c in calls if c[\"operation\"] == \"model\"]\n    if not a or \"answer\" not in a[0]:\n        return None\n    cat, imp = None, None\n    for w in a[0][\"answer\"].split():\n        w = w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\")\n        if cat is None and w in [\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\"]:\n            cat = w\n        if imp is None and w in [\"must_read\", \"worth_a_look\", \"skip\"]:\n            imp = w\n    cat = cat or \"other\"\n    imp = imp or \"skip\"\n    if imp == \"skip\":\n        return out[\"variant\"] == \"drop\" and out[\"value\"][\"category\"] == cat\n    return out[\"variant\"] == \"keep\" and out[\"value\"][\"category\"] == cat and out[\"value\"][\"importance\"] == imp"
+   ],
+   "SummariseItem": [
+    "def exact (inputs, params, sent, out, calls):\n    if \"answer\" not in calls[0]:\n        return None\n    return out[\"summary\"] == \" \".join(calls[0][\"answer\"].split())[:400]"
+   ],
+   "ComposeDigest": [
+    "def exact (inputs, params, sent, out, calls):\n    if not inputs[0][\"entries\"]:\n        return out[\"overview\"] == \"\" and calls == []\n    if len(calls) != 1:\n        return False\n    if \"answer\" not in calls[0]:\n        return None\n    return out[\"overview\"] == \" \".join(calls[0][\"answer\"].split())[:600]"
+   ],
+   "PublishDigest": [
+    "def exact (inputs, params, sent, out, calls):\n    d = inputs[0]\n    if not d[\"entries\"]:\n        return sent == [] and out[\"published\"] is False\n    lines = [\"# Feed digest — \" + d[\"date\"], \"\", \" \".join(d[\"overview\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\"), \"\"]\n    for head, imp in [(\"Must read\", \"must_read\"), (\"Worth a look\", \"worth_a_look\")]:\n        those = [e for e in d[\"entries\"] if e[\"importance\"] == imp]\n        if those:\n            lines += [\"## \" + head, \"\"]\n            for e in those:\n                t = \" \".join(e[\"title\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\") or \"(untitled)\"\n                if e[\"link\"]:\n                    t = f\"[{t}]({e['link']})\"\n                s = \" \".join(e[\"summary\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n                lines.append(f\"- {t} — {s} ({e['category']})\")\n            lines.append(\"\")\n    return out[\"published\"] is True and [s[\"message\"] for s in sent] == [\"\\n\".join(lines).rstrip() + \"\\n\"]"
+   ],
+   "ParseMessage": [
+    "def entities (inputs, params, sent, out, calls):\n    t = inputs[0][\"value\"][\"text\"]\n    ok = \"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-\"\n    runs = \"\".join([c if c in ok else \" \" for c in t]).split(\" \")\n    want = []\n    for r in runs:\n        if len(r) >= 3 and r[0] in ok[:26] and r not in want:\n            want.append(r)\n    return out[\"entities\"] == want",
+    "def intent (inputs, params, sent, out, calls):\n    if \"answer\" not in calls[0]:\n        return None\n    a = calls[0][\"answer\"].strip().lower()\n    return out[\"intent\"] == (a if a in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\"] else \"unknown\")"
+   ],
+   "ModerateContent": [
+    "def exact (inputs, params, sent, out, calls):\n    if \"answer\" not in calls[0]:\n        return None\n    a = calls[0][\"answer\"].strip().lower()\n    return out[\"variant\"] == (a if a in [\"violation\", \"escalation\"] else \"ok\")"
+   ],
+   "FetchContext": [
+    "def key (inputs, params, sent, out, calls):\n    i = inputs[0][\"query\"][\"intent\"]\n    return [c[\"args\"][\"key\"] for c in calls] == [i]"
+   ],
+   "GenerateResponse": [
+    "def exact (inputs, params, sent, out, calls):\n    m = [c for c in calls if c[\"operation\"] == \"model\"]\n    if \"answer\" not in m[0]:\n        return None\n    last = m[-1][\"answer\"]\n    if isinstance(last, str):\n        return out[\"variant\"] == \"ok\" and out[\"value\"][\"text\"] == last\n    if last[\"tool\"] == \"lookup\":\n        return len(m) == 3 and out[\"variant\"] == \"ok\" and out[\"value\"][\"text\"] == \"\"\n    q = last[\"tool\"].replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n    return out[\"variant\"] == \"error\" and out[\"value\"][\"message\"] == f'requested tool \"{q}\" is outside this node\\'s capability set'"
+   ]
+  }
+ },
+ "reach": {
+  "language+decisions": {
+   "defects": 61,
+   "of": 106,
+   "mean_over_functions": 0.203,
+   "functions": 4
+  },
+  "free+decisions": {
+   "defects": 87,
+   "of": 106,
+   "mean_over_functions": 0.625,
+   "functions": 10
+  },
+  "free+decisions+answers": {
+   "defects": 106,
+   "of": 106,
+   "mean_over_functions": 1.0,
+   "functions": 16
+  }
+ }
+}

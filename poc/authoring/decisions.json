@@ -1,0 +1,196 @@
+{
+ "by": "an agent of Opus shown each node's brief and body, and no defect, case, statement or result; 26 December 2026, after the first run was read",
+ "decisions": {
+  "StartRun": [
+   "The date is written YYYY-MM-DD: a four-digit year, two-digit month and two-digit day, padded with zeros and joined by hyphens.",
+   "The date is the calendar day in UTC, not in any local time zone.",
+   "The start time is in whole seconds since 1 January 1970 UTC; any fraction of a second is dropped.",
+   "The clock's current time is read once per run, and both the date and the start time come from that one reading. The clock's resolution is not asked for.",
+   "The reason given with the timer tick is ignored and has no effect on the result."
+  ],
+  "LoadSubscriptions": [
+   "The list is stored under the key 'feeds', which is read once per run.",
+   "The stored value is plain text with one feed URL on each line.",
+   "Spaces and other white space at the start and end of each line are removed.",
+   "Lines that are empty or hold only white space are skipped.",
+   "A line whose first character, after leading white space is removed, is '#' is a comment and is skipped. A '#' later in a line is kept as part of the URL.",
+   "The URLs are returned in the order they are stored, and a URL listed twice is returned twice.",
+   "Lines are not checked for being valid URLs; every line that is neither blank nor a comment is returned as it stands after trimming.",
+   "If nothing is stored under the key, the result is an empty list, not an error.",
+   "The run's date and start time are ignored."
+  ],
+  "FetchFeeds": [
+   "Every URL in the list is requested once, one after another in list order. A URL listed twice is requested twice and gives two results.",
+   "Feeds are requested with the 'fetch' call, which answers with either the body or an error, and never with 'get'.",
+   "Each URL is requested exactly as written in the list. It is not cleaned up or checked against the allowed hosts first.",
+   "A successful answer becomes a document holding the URL as it was listed and the body exactly as received, even if the body is empty.",
+   "A failed answer becomes a failure holding the URL as it was listed and the error text exactly as the service gave it.",
+   "A failed feed is not tried again, and the remaining feeds are still requested.",
+   "Documents and failures are each kept in the order of the subscription list.",
+   "An empty subscription list makes no requests and gives no documents and no failures."
+  ],
+  "DropSeen": [
+   "An item is looked up in the 'seen' state with its id, exactly as it stands, as the key.",
+   "An item counts as seen if anything at all is stored under its id, whatever the stored value is, even empty text. If nothing is stored, it is new.",
+   "If several items in the list share an id, only the first of them can be kept; the later ones are dropped even when the id is new.",
+   "Ids are compared exactly, including upper and lower case. No other field of an item is considered.",
+   "The state is asked separately for each item, in list order, except that an item whose id matches one already kept is dropped without asking.",
+   "The items kept stay in their original order and are passed on unchanged.",
+   "An empty list gives an empty list, with no lookups."
+  ],
+  "ClassifyItem": [
+   "The model is asked once per item, always, even if the item's text is empty. It is not asked again after a bad answer.",
+   "The request to the model carries the task label 'triage'.",
+   "The model is shown only the item's title, feed and text, unshortened and unaltered, on successive lines beginning 'Title: ', 'Source: ' and 'Text: '. The id, link and publication date are not shown.",
+   "The model is asked for exactly two words: a category (release, security, research, tooling, discussion or other), then an importance (must_read, worth_a_look or skip).",
+   "The answer is split into words at white space. The first word that names a category is the category, and the first word that names an importance is the importance; other words are ignored, and the two may come in either order.",
+   "Before a word is compared, these characters are removed from its start and end: full stop, comma, semicolon, colon, exclamation mark, question mark, round and square brackets, double and single quotes, backtick and asterisk.",
+   "Upper and lower case are treated alike in the answer, and a hyphen counts as an underscore, so 'Must-Read' is read as must_read.",
+   "A word must match a name in full after this cleaning. 'must read' as two separate words, or two names joined by a slash, is not recognised.",
+   "If the answer names no category, the category is 'other'.",
+   "If the answer names no importance, the importance is 'skip'.",
+   "An item whose importance is 'skip' is dropped, whatever its category; one that is 'must_read' or 'worth_a_look' is kept. An empty or unreadable answer therefore drops the item with the category 'other'.",
+   "The item itself is passed on unchanged, whether kept or dropped, and a dropped item still carries the category that was read."
+  ],
+  "SummariseItem": [
+   "The model is asked once per item, always, even if the item's text is empty. It is not asked again after a bad answer.",
+   "The request to the model carries the task label 'summarise'.",
+   "The model is shown only the item's title, feed and text, unshortened and unaltered, on successive lines beginning 'Title: ', 'Source: ' and 'Text: '. The id, link, publication date, category and importance are not shown.",
+   "The model is asked for one or two plain sentences, under fifty words in all, with no markup, links or preamble.",
+   "The model's answer is made into a single line: every run of white space, line breaks included, becomes one space, and white space at the start and end is removed.",
+   "After that, the summary is cut to its first 400 characters, with no regard to word ends and no mark to show the cut.",
+   "Apart from that tidying and cutting, the answer is used as it stands. Markup, links or excess length beyond what was asked for are not otherwise corrected.",
+   "If the answer is empty or only white space, the summary is empty; nothing is put in its place.",
+   "The verdict is always marked as kept.",
+   "The id, feed, title, link, category and importance are copied unchanged from the input."
+  ],
+  "ComposeDigest": [
+   "If no entries are selected, the model is not asked and the overview is empty.",
+   "If there is at least one entry, the model is asked exactly once for the whole digest, and not again after a bad answer.",
+   "The request to the model carries the task label 'digest'.",
+   "The model is shown one line per entry, in the order selected, written '- [category] title: summary', with the category in its lower-case name such as 'security'.",
+   "Every selected entry is shown to the model, with its title and summary unaltered. Its importance, feed, link and id are not shown, and neither are the run's date or the considered ids.",
+   "The model is asked for two or three plain sentences saying what is notable today, with no markup, links or list.",
+   "The model's answer is made into a single line: every run of white space, line breaks included, becomes one space, and white space at the start and end is removed.",
+   "After that, the overview is cut to its first 600 characters, with no regard to word ends and no mark to show the cut.",
+   "If the answer is empty or only white space, the overview is empty; nothing is put in its place.",
+   "The date is copied from the run exactly as given, and the run's start time is not used.",
+   "The entries and the considered ids are carried over unchanged, in the same order and with any repeats, even when no entries are selected."
+  ],
+  "PublishDigest": [
+   "If the digest has no entries, nothing is sent and it is reported as not published, even if it has an overview.",
+   "If the digest has at least one entry, it is sent as one single message, once.",
+   "Whenever a message is sent the digest is reported as published. The notifier's own answer is ignored, even if it says the message was not delivered.",
+   "The message is Markdown text. Its first line is '# Feed digest — ' followed by the date exactly as given, with a long dash between.",
+   "After the first line come a blank line, the overview on one line, and another blank line. If the overview is empty, its line is left blank, unless nothing follows it.",
+   "Entries are grouped under two headings, '## Must read' first and then '## Worth a look', by their importance. Each heading is followed by a blank line, and a blank line separates the two groups.",
+   "A group with no entries is left out, heading included.",
+   "An entry whose importance is 'skip' gets no line in the message. If every entry is 'skip', the message is still sent, with only the title line and overview.",
+   "The mark saying whether an entry was kept is ignored.",
+   "Within a group the entries stay in the digest's order, one per line with no blank lines between them.",
+   "An entry's line is '- [title](link) — summary (category)', with a long dash before the summary and the category in its lower-case name such as 'security'.",
+   "If an entry's link is empty, its title is written as plain text with no link around it. Otherwise the link is written exactly as given.",
+   "An entry whose title is empty or only white space is shown as '(untitled)'.",
+   "If an entry's summary is empty nothing is put in its place; the dash and the category still appear.",
+   "In the overview, titles and summaries, every run of white space, line breaks included, becomes one space, and white space at the start and end is removed.",
+   "In the overview, titles and summaries, square brackets are replaced by round ones. Other Markdown characters are left alone.",
+   "The message ends with exactly one line break, with no blank lines or trailing spaces before it.",
+   "An entry's feed and id, and the considered ids, are not written into the message, though the same characters may occur in it for another reason.",
+   "The date and the considered ids are passed on unchanged, in the same order and with any repeats, whether or not anything was sent."
+  ],
+  "RecordSeen": [
+   "Each considered id is stored under a key that is the id itself, exactly as it stands.",
+   "The value stored for each id is the digest's date, exactly as given.",
+   "There is one write per considered id, in the order given. An id that appears twice is written twice.",
+   "The ids are recorded whether or not the digest was published.",
+   "The state is not read first, so an id already recorded is overwritten with this run's date. Nothing is ever deleted.",
+   "The number reported is the length of the considered list, counting repeats and ids that were already recorded.",
+   "If no ids were considered, nothing is written and the number reported is 0.",
+   "The date in the report is copied unchanged from the input."
+  ],
+  "ParseMessage": [
+   "The model is asked once per message, always, even if the message is empty. It is not asked again after a bad answer.",
+   "The request to the model carries the task label 'classify'.",
+   "The model is shown the whole customer message, unshortened and unaltered, with nothing added around it.",
+   "The model is used only for the intent, and is asked to answer with exactly one of: billing_question, technical_support, account_change, general_inquiry, unknown. The entities and the question are taken directly from the message.",
+   "The model's answer is read with white space at its start and end removed and with upper and lower case treated alike.",
+   "The whole answer must then be exactly one of the intent names. Anything else, such as an empty answer, a name with a full stop after it, a name inside a sentence, or a name with a space for the underscore, gives the intent 'unknown'.",
+   "The question is the first 512 characters of the customer's message, otherwise unaltered: white space and line breaks are kept, and nothing marks a cut.",
+   "An entity is an unbroken run of unaccented English letters, digits, underscores and hyphens that starts with a capital letter A to Z and is at least three characters long. Any other character, accented letters included, ends the run.",
+   "Any run that fits counts as an entity, including an ordinary word capitalised at the start of a sentence. A capital letter in the middle of a run does not start an entity.",
+   "Entities are taken from the whole message, including any part beyond the 512 characters kept as the question.",
+   "Entities are listed in the order they first appear, spelled as in the message, and each only once. Spellings that differ in upper or lower case count as different entities.",
+   "If the message has no such words, the list of entities is empty."
+  ],
+  "ModerateContent": [
+   "The model is asked once per query, always, even if the question is empty. It is not asked again after a bad answer.",
+   "The request to the model carries the task label 'moderate'.",
+   "The model is shown only the question, unaltered. The intent and the entities are not shown.",
+   "The model is asked to answer with exactly one of: ok, violation, escalation.",
+   "The model's answer is read with white space at its start and end removed and with upper and lower case treated alike.",
+   "The query is a violation only if the whole answer is then 'violation', and is escalated only if the whole answer is then 'escalation'.",
+   "Any other answer lets the query through as acceptable, including an empty answer, 'violation' with a full stop after it, or a sentence containing one of the words.",
+   "The reason given for a violation is always the fixed text 'content policy'.",
+   "The reason given for an escalation is always the fixed text 'ambiguous'.",
+   "An acceptable or escalated query is passed on whole and unchanged."
+  ],
+  "FetchContext": [
+   "The knowledge base is looked up by the customer's intent alone. The question and the entities are not used for the lookup.",
+   "The lookup key is the intent's name in lower case with underscores: 'billing_question', 'technical_support', 'account_change', 'general_inquiry' or 'unknown'.",
+   "There is exactly one lookup per query, and it is made even when the intent is 'unknown'.",
+   "Everything the lookup returns is passed on as the knowledge, unchanged, in the same order, with any repeats and with no limit on number.",
+   "If the lookup finds nothing, the knowledge is an empty list; nothing else is tried or put in its place.",
+   "The intent and the question are copied unchanged, and the entities are left out."
+  ],
+  "GenerateResponse": [
+   "The model is first shown only the customer's question, unaltered. The intent and the knowledge already gathered are not shown to it.",
+   "If the model answers with text, that text is returned at once as the reply, exactly as given, even if it is empty.",
+   "If the model asks for the 'lookup' tool, the knowledge base is looked up with the model's query exactly as written, and the model is asked again with the result.",
+   "When asked again, the model is shown the original question, a blank line, and then '[TOOL RESULT lookup] ' followed by the result.",
+   "Several lookup results are joined into one text, in the order returned, with a semicolon and a space between them.",
+   "If a lookup finds nothing, the result shown to the model is 'no knowledge-base match'.",
+   "Only the latest lookup result is shown to the model; results of earlier lookups are not carried along.",
+   "The model is asked at most three times in all for one question.",
+   "If the model asks for a lookup all three times, the third lookup is still made, and the node then returns a normal reply with empty text, not an error.",
+   "If the model asks for any tool not named exactly 'lookup', including one that differs only in upper or lower case, the node stops at once and returns an error, with no lookup for that request.",
+   "The error message is: requested tool \"NAME\" is outside this node's capability set, where NAME is the tool the model asked for, in double quotes, with any double quotes, backslashes or control characters in it written as backslash escapes.",
+   "Asking for a tool other than 'lookup' is the only case in which the node returns an error.",
+   "The knowledge base is read only when the model asks for a lookup, never beforehand."
+  ],
+  "SendReply": [
+   "The answer's text is sent exactly as given, with nothing added, removed or shortened.",
+   "The text is sent exactly once, even if it is empty, and is not sent again if delivery fails.",
+   "The confirmation returned is made from the channel's own answer: its session id is the `session` the channel gives, and whether the reply was delivered is what the channel says, both unchanged."
+  ]
+ },
+ "corrected": {
+  "by": "after a second agent read all 133 against the bodies, before any contract was asked for with them. It found no other that is false or misleading",
+  "changes": [
+   {
+    "node": "PublishDigest",
+    "was": "An entry's feed and id, and the considered ids, do not appear in the message.",
+    "now": "An entry's feed and id, and the considered ids, are not written into the message, though the same characters may occur in it for another reason."
+   },
+   {
+    "node": "PublishDigest",
+    "was": "An entry whose importance is 'skip' does not appear in the message. If every entry is 'skip', the message is still sent, with only the title line and overview.",
+    "now": "An entry whose importance is 'skip' gets no line in the message. If every entry is 'skip', the message is still sent, with only the title line and overview."
+   },
+   {
+    "node": "PublishDigest",
+    "was": "After the first line come a blank line, the overview on one line, and another blank line. If the overview is empty, its line is left blank.",
+    "now": "After the first line come a blank line, the overview on one line, and another blank line. If the overview is empty, its line is left blank, unless nothing follows it."
+   },
+   {
+    "node": "SendReply",
+    "was": "The confirmation returned is the channel's own answer, unchanged: both the session id and whether the reply was delivered come from the channel.",
+    "now": "The confirmation returned is made from the channel's own answer: its session id is the `session` the channel gives, and whether the reply was delivered is what the channel says, both unchanged."
+   },
+   {
+    "node": "GenerateResponse",
+    "was": "The error message is: requested tool \"NAME\" is outside this node's capability set, where NAME is the tool the model asked for, in double quotes, with any quotes, backslashes or control characters in it written as backslash escapes.",
+    "now": "The error message is: requested tool \"NAME\" is outside this node's capability set, where NAME is the tool the model asked for, in double quotes, with any double quotes, backslashes or control characters in it written as backslash escapes."
+   }
+  ]
+ }
+}

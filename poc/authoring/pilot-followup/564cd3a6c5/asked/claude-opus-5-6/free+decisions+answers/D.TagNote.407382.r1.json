@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "kept": [
+  "def id_is_kept(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]",
+  "def body_is_cut_to_first_40_characters(inputs, params, sent, out, calls):\n    body = inputs[0][\"body\"]\n    if any(ord(c) > 0xFFFF for c in body[:40]):\n        # characters may be counted in more than one way here\n        return len(out[\"body\"]) <= 40 and body.startswith(out[\"body\"])\n    return out[\"body\"] == body[:40]",
+  "def tag_is_one_of_the_tags(inputs, params, sent, out, calls):\n    return out[\"tag\"] in (\"bug\", \"question\", \"other\")",
+  "def model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def tag_is_what_the_model_answered(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    accepted = set()\n    # \"spaces\" may mean blanks only or any whitespace\n    for text in (answers[0].strip(), answers[0].strip(\" \")):\n        if text.endswith(\".\"):\n            text = text[:-1]\n        # a space left before the full stop may be ignored or not\n        for reading in (text, text.strip(), text.strip(\" \")):\n            for word in (reading.lower(), reading.casefold()):\n                if word in (\"bug\", \"question\", \"other\"):\n                    accepted.add(word)\n                else:\n                    accepted.add(\"other\")\n    return out[\"tag\"] in accepted"
+ ],
+ "key": "TagNote",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "e3c983355aa289d9a08a78da0d54fe634829ea0957cecb4f5f5669dae66cecac",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks leave room where the decisions allow more than one reading:\n\n- **Tag reading:** if the answer has a line break or tab around it, or a space before its full stop, either reading passes.\n- **Body cut:** if the first 40 characters include any outside the basic Unicode plane, implementations may count them differently. The check then asks only for a prefix of at most 40 characters.\n\nI read \"the body is cut\" as applying to the body in the output. The text sent to the model is not visible, so nothing is checked there.\n\n```python\ndef id_is_kept(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]\n\n\ndef body_is_cut_to_first_40_characters(inputs, params, sent, out, calls):\n    body = inputs[0][\"body\"]\n    if any(ord(c) > 0xFFFF for c in body[:40]):\n        # characters may be counted in more than one way here\n        return len(out[\"body\"]) <= 40 and body.startswith(out[\"body\"])\n    return out[\"body\"] == body[:40]\n\n\ndef tag_is_one_of_the_tags(inputs, params, sent, out, calls):\n    return out[\"tag\"] in (\"bug\", \"question\", \"other\")\n\n\ndef model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef tag_is_what_the_model_answered(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    accepted = set()\n    # \"spaces\" may mean blanks only or any whitespace\n    for text in (answers[0].strip(), answers[0].strip(\" \")):\n        if text.endswith(\".\"):\n            text = text[:-1]\n        # a space left before the full stop may be ignored or not\n        for reading in (text, text.strip(), text.strip(\" \")):\n            for word in (reading.lower(), reading.casefold()):\n                if word in (\"bug\", \"question\", \"other\"):\n                    accepted.add(word)\n                else:\n                    accepted.add(\"other\")\n    return out[\"tag\"] in accepted\n```"
+ ],
+ "seconds": 16.9,
+ "set_name": "D",
+ "sha256": "47f71f144d37daadbd7b897ec29b7e3879648be9f962c09ee933e03a78dc4281",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3784,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 16341,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.06708,
+   "output_tokens": 1840,
+   "seven_day": 0.06
+  }
+ ]
+}

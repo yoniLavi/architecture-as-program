@@ -14,16 +14,16 @@ from . import observe as o
 from . import sets, widened
 from .authoring_views import MEASURED, PILOTS, Subject, committed, without_constants, writes_text
 
-SETS = ("C", *PILOTS, *MEASURED)
+SETS = ("C", "D", *PILOTS, *MEASURED)
 
 
 @functools.cache
 def subjects(name: str) -> tuple[Subject, ...]:
     """A set's nodes, with no behaviour."""
-    if name == "C":
+    if name in ("C", "D"):
         from . import authoring_pilot as pilot
 
-        return tuple(Subject(name, n, n, pilot.node(n), []) for n in pilot.NODES)
+        return tuple(Subject(name, n, n, pilot.node(n), []) for n in pilot.SETS[name])
     out = []
     for component, made in sets.cases(name).items():
         for g in sets.groups(name, made):
@@ -34,13 +34,13 @@ def subjects(name: str) -> tuple[Subject, ...]:
 
 def answers(s: Subject) -> dict[str, str]:
     """What the author of a contract must not be shown."""
-    if s.set_name == "C":
+    if s.set_name in ("C", "D"):
         from pathlib import Path
 
         from . import authoring_pilot as pilot
 
         text = Path(pilot.__file__).read_text()
-        body = "route" if s.key == "RouteTicket" else "overdue"
+        body = {"RouteTicket": "route", "OverdueInvoices": "overdue", "TagNote": "tag"}[s.key]
         found = re.search(rf"^def {body}\(.*?(?=^\S)", text, re.M | re.S)
         assert found
         return {"body": found[0]}

@@ -93,3 +93,22 @@ The prompts of both arms SHALL be settled on pilot nodes alone and registered by
 #### Scenario: A prompt edited after registration
 - **WHEN** a prompt's text no longer matches its registered hash
 - **THEN** the run refuses to start, and calls no model
+
+### Requirement: What a writer is told beyond the brief is a condition of its own
+A run that tells a writer what a node's architect decided, or shows its checks what a call was answered, SHALL register that as a condition apart, and ask the condition without it again in the same run. The decisions SHALL come from an agent shown no defect, case, statement or result, and SHALL be registered by hash. A report SHALL say that decisions written from a body are an upper bound on what an architect would tell.
+
+#### Scenario: A prompt without the additions
+- **WHEN** a node is asked about in a condition that adds nothing
+- **THEN** its prompt is the first run's, byte for byte
+
+#### Scenario: A decision edited after registration
+- **WHEN** the decisions no longer match their registered hash
+- **THEN** the run refuses to start, and calls no model
+
+#### Scenario: An answer shown to a check
+- **WHEN** a check is shown what a call was answered
+- **THEN** it is what the node's component was told in that case, and a condition without answers shows none
+
+#### Scenario: Two runs of one question
+- **WHEN** the first run and the follow-up are both reported
+- **THEN** each has its own figures, and none is made from the two together

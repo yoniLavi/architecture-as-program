@@ -113,7 +113,9 @@ def test_the_headlines_are_pinned(made):
     assert h["elsewhere"]["defects"] == 44 and h["elsewhere"]["opus_free"] == "3.7"
     assert made["run"]["window"] == [5, 6]
     assert h["the_graphs_own"]["caught"] == 37 and h["need_the_length"] == 36
-    assert h["read_an_answer"] == 34
+    assert h["read_an_answer"] == 23
+    named = {(r["node"], r["function"]) for r in h["functions"]}
+    assert named >= ar.READS_AN_ANSWER and ("parse_message", "entities") in named
 
 
 def test_what_no_body_could_break_is_told_apart():

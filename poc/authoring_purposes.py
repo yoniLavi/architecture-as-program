@@ -233,8 +233,8 @@ def digest(text: str) -> str:
 
 def purpose(set_name: str, entry: str) -> tuple[str, str]:
     """A node's purpose, and where it comes from."""
-    if set_name == "C":
-        return authoring_pilot.NODES[entry].purpose, "written for the pilot"
+    if set_name in authoring_pilot.SETS:
+        return authoring_pilot.SETS[set_name][entry].purpose, "written for the pilot"
     if entry in ("FreeText",):
         return "Writes a note about the material it is given.", "written for the pilot"
     if found := wraps(set_name, entry):

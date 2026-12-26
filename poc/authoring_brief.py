@@ -48,7 +48,7 @@ else, and returns its output.
 
 **What it is for.** {purpose}
 
-**Types**
+{decided}**Types**
 
 ```
 {types}
@@ -66,6 +66,33 @@ def _record(name: str, fields: dict[str, str]) -> str:
     made = (f"{f}{'?' if t.endswith('?') else ''}: {_BASE.get(t.rstrip('?'), t.rstrip('?'))}"
             for f, t in fields.items())  # fmt: skip
     return f"{name} = {{ {', '.join(made)} }}"
+
+
+@dataclass(frozen=True)
+class Told:
+    """What an author is given beyond the first run's brief (the follow-up, design D9)."""
+
+    decisions: bool = False  # what the node's architect decided, beside its purpose
+    answers: bool = False  # what each call was answered, in what a free check is given
+
+
+PLAIN = Told()
+DECISIONS = o.REPO / "poc" / "authoring" / "decisions.json"
+
+
+def decisions(s: Subject) -> tuple[str, ...]:
+    if s.set_name in ("C", "D"):
+        from .authoring_pilot import SETS
+
+        return SETS[s.set_name][s.key].decided
+    return tuple(json.loads(DECISIONS.read_text())["decisions"][s.node.name])
+
+
+def _decided(s: Subject) -> str:
+    made = decisions(s)
+    if not made:
+        return ""
+    return "**What has been decided of it**\n\n" + "\n".join(f"- {x}" for x in made) + "\n\n"
 
 
 @dataclass(frozen=True)
@@ -112,10 +139,10 @@ def describe(s: Subject) -> Node:
     if s.site is not None:
         return _library(s)
     text, source = purposes.purpose(s.set_name, s.node.name)
-    if s.set_name == "C":
-        from .authoring_pilot import NODES
+    if s.set_name in ("C", "D"):
+        from .authoring_pilot import SETS
 
-        p = NODES[s.key]
+        p = SETS[s.set_name][s.key]
         shown = purposes.types([*p.inputs, *p.outputs.values()])
         return Node(s.key, text, source, p.signature, shown, {}, p.grants)
     from .generation.subjects import BY_NODE, graph_for
@@ -128,7 +155,24 @@ def describe(s: Subject) -> Node:
                 j.grants(s))  # fmt: skip
 
 
-def _calls(s: Subject) -> str:
+# What each operation answers, for a check that is shown it.
+ANSWERS = {
+    "wall-clock.now": '`{"seconds": number, "nanoseconds": number}`, counted from the start '
+    "of 1970, UTC",
+    "wall-clock.resolution": '`{"seconds": number, "nanoseconds": number}`',
+    "state-read.get": "a text, or `None` where the store has no such key",
+    "state-rw.get": "a text, or `None` where the store has no such key",
+    "state-rw.put": "`None`",
+    "state-rw.delete": "`None`",
+    "http-client.get": "a text",
+    "http-client.fetch": '`{"ok": text}`, or `{"err": text}`',
+    "kb-read.lookup": "a list of texts",
+    "notifier.notify": "`True` or `False`",
+    "response-channel.send": '`{"session": text, "delivered": True or False}`',
+}
+
+
+def _calls(s: Subject, answers: bool = False) -> str:
     found = j.operations(s)
     if not found:
         return "Nothing. It computes its output from its inputs."
@@ -140,7 +184,8 @@ def _calls(s: Subject) -> str:
             continue
         iface, name = op.split(".", 1)
         args = ", ".join(o.ARGS[(iface, name)][0])
-        lines.append(f"- `{op}({args})`" + (", a write" if op in writes else ""))
+        lines.append(f"- `{op}({args})`" + (", a write" if op in writes else "")
+                     + (f"; its answer is {ANSWERS[op]}" if answers else ""))  # fmt: skip
     # Said since the pilot's second version: the first left it out, and a statement of what a
     # model's answer would hold was the commonest false one, in both arms.
     lines += [
@@ -151,7 +196,7 @@ def _calls(s: Subject) -> str:
     return "\n".join(lines)
 
 
-def brief(s: Subject) -> str:
+def brief(s: Subject, told: Told = PLAIN) -> str:
     n = describe(s)
     notes = []
     if "?" in n.types:
@@ -168,7 +213,8 @@ def brief(s: Subject) -> str:
     purpose = f"\n\n{n.purpose}" if "\n" in n.purpose else n.purpose
     return NODE.format(signature=n.signature, purpose=purpose, types=n.types,
                        notes="".join(f"{x}\n\n" for x in notes), params=params,
-                       operations=_calls(s))  # fmt: skip
+                       decided=_decided(s) if told.decisions else "",
+                       operations=_calls(s, told.answers))  # fmt: skip
 
 
 # ── the two arms ─────────────────────────────────────────────────────
@@ -251,11 +297,7 @@ def name_of_the_check(inputs, params, sent, out, calls):
 - `params`: the node's parameters, as a dict; empty if it has none.
 - `sent`: one dict of arguments for each write the node made, in order.
 - `out`: the output. If it is one of several variants, `{{"variant": "granted", "value": …}}`.
-- `calls`: every call the node made, as \
-`{{"operation": "ledger.record", "args": {{…}}}}`. A call of a language \
-model is `{{"operation": "model", "args": {{}}}}`: neither its text nor any \
-call's answer is shown to a check. The other calls come in the order they were made, and those of \
-a model after them all, wherever they were made.
+{calls}
 
 Return `True` if the run is right, `False` if it is wrong, and `None` if the check has nothing to \
 ask of this run.
@@ -286,12 +328,29 @@ and nothing else.
 """
 
 
-def prompt(s: Subject, arm: str) -> str:
+_LAST = """\
+The other calls come in the order they were made, and those of a model after them all, wherever \
+they were made."""
+UNSEEN = f"""\
+- `calls`: every call the node made, as \
+`{{"operation": "ledger.record", "args": {{…}}}}`. A call of a language \
+model is `{{"operation": "model", "args": {{}}}}`: neither its text nor any \
+call's answer is shown to a check. {_LAST}"""
+SEEN = f"""\
+- `calls`: every call the node made, with what it was answered, as \
+`{{"operation": "ledger.record", "args": {{…}}, "answer": …}}`. A call of a language \
+model is `{{"operation": "model", "args": {{}}, "answer": …}}`: the text it was asked with is \
+not shown, and its answer is a text or, where it asked for a tool instead, \
+`{{"tool": "…", "query": "…"}}`. {_LAST}"""
+
+
+def prompt(s: Subject, arm: str, told: Told = PLAIN) -> str:
     """The whole of what the author of one contract is asked."""
     form = LANGUAGE if arm == j.LANGUAGE else PYTHON
     form = form.format(name=describe(s).name, builtins=", ".join(f"`{x}`" for x in free.BUILTINS),
-                       methods=", ".join(f"`{x}`" for x in free.METHODS))  # fmt: skip
-    return f"{brief(s)}\n{_ASK.format(most=MOST)}\n{form}"
+                       methods=", ".join(f"`{x}`" for x in free.METHODS),
+                       calls=SEEN if told.answers else UNSEEN)  # fmt: skip
+    return f"{brief(s, told)}\n{_ASK.format(most=MOST)}\n{form}"
 
 
 # ── reading a reply ──────────────────────────────────────────────────
@@ -377,9 +436,9 @@ class Attempt:
     final: Read
 
 
-def write(s: Subject, arm: str, ask: Callable[[str], str]) -> Attempt:
+def write(s: Subject, arm: str, ask: Callable[[str], str], told: Told = PLAIN) -> Attempt:
     """One contract, from first prompt to last repair. `ask` is the model."""
-    first = prompt(s, arm)
+    first = prompt(s, arm, told)
     replies = [ask(first)]
     got = read(s, arm, replies[-1])
     while (got.refused or got.malformed) and len(replies) <= REPAIRS:

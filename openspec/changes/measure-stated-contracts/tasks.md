@@ -145,12 +145,51 @@
   against its purpose (D3) and re-judges a sample of the others. Verify: findings dealt with, then the entry is closed.
   *Done 26 December 2026.* Three agents. *One read all 16 false statements*: 8 contradict the brief, 8 it does not settle, none it asks for; 4 rest only on cases the real service would not produce; no verdict of a sample of 55 misjudged (`poc/authoring/false-readings.{json,md}`). The entry stays open until the author has seen the change of claim in 7.1.
 
+## 8. The follow-up run (before entry 04 closes)
+
+*Asked for by the author on 26 December 2026, in place of closing the entry: "Add a follow-up first". They
+chose an agent that reads the code as the source of the decisions, answers shown to free checks, and both sides
+asked again.*
+
+- [x] 8.1 The decisions, by an agent shown the bodies and briefs only. Verify: saved as handed back; the
+  withheld check finds no passage of a body in any prompt; a reviewer checks them against the code.
+- [x] 8.2 Answers for a free check, replayed and not observed. Verify: a test holds them to what the shipped
+  components hear, for every primary node.
+- [x] 8.3 The six conditions, their registration, guards and report. Verify: a prompt without the additions is
+  the first run's to the byte; each outcome comes out both ways on stand-ins.
+- [x] 8.4 A pilot on made-up nodes alone, one of which reads a model's answer. Verify: every condition reached a
+  true statement and a catch, and a check that reads an answer caught something.
+- [x] 8.5 Two read-only subagents review the draft before it is put to the author. Verify: findings dealt with.
+  *Done 26 December 2026; neither called a model.* The five steps of AGENTS.md:
+  1. *Reviews.* **Conformance** found no fault in the harness (its own code agreed with `report()` on stand-ins
+     for all 504 contracts, and the first run is untouched). It found T1's prior given for one function and not
+     16, false statements not counted on, and one function's 62 defects not disclosed. **Adversarial** found two
+     decisions from which a correct check would be judged false (`SendReply`, `PublishDigest`), and three with an
+     untrue edge or wording: all five reworded, with the first wording kept in the file. It found that T1 has a
+     floor and a low ceiling, now registered beside it, and that the stated priors lean to a rise where there is
+     none, so the weak one is given first. Both found new wiring that no test held.
+  2. *Falsifiability.* On stand-ins, T1 rises and falls, the answers' contrast rises and falls, false statements
+     come out in one condition and not another, and equal sides leave the weak belief even. On the measured nodes
+     T1 can hardly fall, which the registration says.
+  3. *Invariants.* A replayed answer is what the shipped component heard, on every case of all 14 nodes; a prompt
+     without the additions is the first run's; a measured defect is seen through an answer only where shown.
+  4. *Stress.* All 14 nodes in all six conditions, with a malformed reply first; a stopped run goes on.
+  5. *Pilot.* 72 contracts on three made-up nodes reached every path counted on. No false statement was reached
+     where the decisions were told (0 of 219): put to the author with the registration.
+
+  *Found while doing this:* entry 04 said that 34 of the 44 defects outside the date routine need an answer that
+  no check is shown. It is 23. Corrected there, in design D9 and in AGENTS.md.
+- [ ] 8.6 The author approves the registration. Verify: committed, and entry 04 names it.
+- [ ] 8.7 Ask, judge and report. Verify: the estimate is checked within the first tenth.
+- [ ] 8.8 Entry 04 holds both runs, reviewed again where it changed. Verify: `scripts/check-notebook.py`.
+
 ## 7. Close
 
 - [x] 7.1 Conformance and adversarial subagents check the change against its specs. Verify:
   findings recorded; any that would change a result or a claim goes to the author.
   *Done 26 December 2026.* *Conformance:* the run followed its registration, and S1 to S4 recomputed from the records agree. *One wrong side figure:* `authoring_report.without` keeps the dropped nodes' cases in the strict count, so each is one too low for "secondary, without the pilot's tools". The report and its code are left as registered; the entry gives the corrected figures. Registered figures and limits missing from the entry were added, overstated sentences mended, and a test added that holds the entry's data to the report.
   *Adversarial:* no fault in the harness that moves a registered figure (328 records judged again, none differing). *The entry's explanation was wrong and was rewritten:* the ceiling is what entry 03's statements reach and not the language's limit (`date >= '1970-01-01'` catches 47); the withheld date format explains the count and little of the mean; 34 of the 44 other defects lie in how an answer is read, which no check is shown; 73 of 295 statements could not be false. Found while following this up: the graph's own `len(date) == 10` catches 37 of 106. Tests that pinned too little were mended.
+  *Corrected later that day:* 23 of the 44, not 34. The count had taken whole nodes, and so ten defects in how `ParseMessage` reads the customer's own message, and one that the output shows.
   **For the author:** no registered result changed; the reading of S2 did.
 - [ ] 7.2 `make build` and `make spec-check` green; archive with the author's go, checking
   `contract-authoring`'s Purpose against what was built. Verify: `openspec validate --archived`

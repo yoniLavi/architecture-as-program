@@ -323,11 +323,17 @@ def _authoring_views() -> list[View]:
     out = []
     for name in nodes.SETS:
         for s in nodes.subjects(name):
-            for arm in ("language", "free"):
+            # as the follow-up asks: what was decided is told, and must not quote the body
+            computes = name in ("C", "D", "F1", "F2")
+            told = (
+                authoring_brief.PLAIN,
+                *([authoring_brief.Told(True, True)] if computes else []),
+            )
+            for arm, more in ((a, m) for a in ("language", "free") for m in told):
                 out.append(View(
-                    f"contract:{name}:{s.key}:{arm}",
-                    lambda s=s, arm=arm: (
-                        authoring_brief.SYSTEM + "\n" + authoring_brief.prompt(s, arm)),
+                    f"contract:{name}:{s.key}:{arm}" + (":told" if more.decisions else ""),
+                    lambda s=s, arm=arm, more=more: (
+                        authoring_brief.SYSTEM + "\n" + authoring_brief.prompt(s, arm, more)),
                     lambda s=s: nodes.answers(s),
                     # the signature, which a body's first comment repeats, and a tool's own
                     # text; never a purpose written here

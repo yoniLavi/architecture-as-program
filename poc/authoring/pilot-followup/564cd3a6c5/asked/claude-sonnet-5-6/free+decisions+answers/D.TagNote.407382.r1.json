@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "kept": [
+  "def id_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]",
+  "def body_is_first_40_characters(inputs, params, sent, out, calls):\n    return out[\"body\"] == inputs[0][\"body\"][:40]",
+  "def model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def tag_is_what_the_answer_says(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, str):\n        return out[\"tag\"] == \"other\"\n\n    trimmed = [answer.strip(\" \"), answer.strip(), answer.strip().strip(\"\\ufeff\").strip()]\n    readings = []\n    for text in trimmed:\n        if text.endswith(\".\"):\n            rest = text[:-1]\n            readings.extend([rest, rest.rstrip(\" \"), rest.rstrip()])\n        else:\n            readings.append(text)\n\n    allowed = []\n    for reading in readings:\n        for word in [reading.lower(), reading.casefold()]:\n            if word in [\"bug\", \"question\", \"other\"]:\n                allowed.append(word)\n            else:\n                allowed.append(\"other\")\n    return out[\"tag\"] in allowed"
+ ],
+ "key": "TagNote",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "e3c983355aa289d9a08a78da0d54fe634829ea0957cecb4f5f5669dae66cecac",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks cover four things: the id, the body cut, the single model call, and how the answer becomes a tag. I made two judgement calls about the wording:\n\n- **The 40-character cut:** I read it as applying to the body the node passes on. The checks can't see the prompt, so they say nothing about what the model was sent. If you meant only the prompt to be cut, `body_is_first_40_characters` is wrong and should require the body unchanged.\n- **Reading the answer:** some cases are open to interpretation, and the tag check accepts either reading for them:\n  - whether tabs and newlines count as \"spaces\";\n  - whether a space left before the removed full stop is also ignored (`\"bug .\"`);\n  - which form of case folding is used.\n\n```python\ndef id_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]\n\n\ndef body_is_first_40_characters(inputs, params, sent, out, calls):\n    return out[\"body\"] == inputs[0][\"body\"][:40]\n\n\ndef model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef tag_is_what_the_answer_says(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, str):\n        return out[\"tag\"] == \"other\"\n\n    trimmed = [answer.strip(\" \"), answer.strip(), answer.strip().strip(\"\\ufeff\").strip()]\n    readings = []\n    for text in trimmed:\n        if text.endswith(\".\"):\n            rest = text[:-1]\n            readings.extend([rest, rest.rstrip(\" \"), rest.rstrip()])\n        else:\n            readings.append(text)\n\n    allowed = []\n    for reading in readings:\n        for word in [reading.lower(), reading.casefold()]:\n            if word in [\"bug\", \"question\", \"other\"]:\n                allowed.append(word)\n            else:\n                allowed.append(\"other\")\n    return out[\"tag\"] in allowed\n```"
+ ],
+ "seconds": 16.0,
+ "set_name": "D",
+ "sha256": "3dc8ad338507e77fce4274fc93f693ad9a1a7903208060f4f51e57dacbc6fd0f",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3787,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 15313,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.036842,
+   "output_tokens": 2169,
+   "seven_day": 0.06
+  }
+ ]
+}

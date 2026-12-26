@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "kept": [
+  "def keeps_the_note_id(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]",
+  "def body_is_cut_to_first_40_characters(inputs, params, sent, out, calls):\n    body = inputs[0][\"body\"]\n    if all(ord(c) < 65536 for c in body[:40]):\n        return out[\"body\"] == body[:40]\n    # Languages count these characters differently\n    return body.startswith(out[\"body\"]) and len(out[\"body\"]) <= 40",
+  "def model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def tag_follows_the_model_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, str):\n        return out[\"tag\"] == \"other\"\n\n    # Narrow reading: only space characters are ignored\n    narrow = answer.strip(\" \")\n    if narrow.endswith(\".\"):\n        narrow = narrow[:-1]\n\n    # Wide reading: any whitespace, also before the full stop\n    wide = answer.strip().strip(\"\\ufeff\").strip()\n    if wide.endswith(\".\"):\n        wide = wide[:-1].strip()\n\n    allowed = []\n    for text in [narrow, wide]:\n        for folded in [text.lower(), text.casefold(), text.upper().lower()]:\n            if folded in [\"bug\", \"question\", \"other\"]:\n                allowed.append(folded)\n            else:\n                allowed.append(\"other\")\n    return out[\"tag\"] in allowed"
+ ],
+ "key": "TagNote",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "e3c983355aa289d9a08a78da0d54fe634829ea0957cecb4f5f5669dae66cecac",
+ "refused": [],
+ "repetition": 2,
+ "replies": [
+  "These four checks cover the id, the body, the single model call and the tag. I allow for more than one reading in two places, so that correct code isn't stopped:\n\n- **Reading the answer:** \"Spaces\" may mean only space characters or all whitespace, including any left before a removed full stop. Where these readings give different tags, either tag is accepted.\n- **Cutting the body:** Languages count characters outside the Basic Multilingual Plane (such as most emoji) differently. When one falls within the first 40, the check only requires a prefix of the input body, no longer than 40.\n\nI read \"the body is cut\" as applying to the body the node passes on. The text sent to the model isn't visible, so nothing can be checked about it.\n\n```python\ndef keeps_the_note_id(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"id\"]\n\n\ndef body_is_cut_to_first_40_characters(inputs, params, sent, out, calls):\n    body = inputs[0][\"body\"]\n    if all(ord(c) < 65536 for c in body[:40]):\n        return out[\"body\"] == body[:40]\n    # Languages count these characters differently\n    return body.startswith(out[\"body\"]) and len(out[\"body\"]) <= 40\n\n\ndef model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef tag_follows_the_model_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, str):\n        return out[\"tag\"] == \"other\"\n\n    # Narrow reading: only space characters are ignored\n    narrow = answer.strip(\" \")\n    if narrow.endswith(\".\"):\n        narrow = narrow[:-1]\n\n    # Wide reading: any whitespace, also before the full stop\n    wide = answer.strip().strip(\"\\ufeff\").strip()\n    if wide.endswith(\".\"):\n        wide = wide[:-1].strip()\n\n    allowed = []\n    for text in [narrow, wide]:\n        for folded in [text.lower(), text.casefold(), text.upper().lower()]:\n            if folded in [\"bug\", \"question\", \"other\"]:\n                allowed.append(folded)\n            else:\n                allowed.append(\"other\")\n    return out[\"tag\"] in allowed\n```"
+ ],
+ "seconds": 17.5,
+ "set_name": "D",
+ "sha256": "71cadd36faa764246fe70f8b17edbe980ec7858cc1c1aa6606c0d742ff4c66f2",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3371,
+   "duration_ms": 16882,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0248431,
+   "output_tokens": 2283,
+   "seven_day": 0.06
+  }
+ ]
+}

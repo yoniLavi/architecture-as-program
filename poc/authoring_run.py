@@ -57,12 +57,17 @@ class Job:
     arm: str
     model: str
     repetition: int
+    told: brief.Told = brief.PLAIN
+
+    @property
+    def condition(self) -> str:
+        return "+".join((self.arm, *(k for k in ("decisions", "answers") if getattr(self.told, k))))
 
     @property
     def name(self) -> str:
         slug = re.sub(r"[^A-Za-z0-9]+", "-", self.key).strip("-")[:60]
         tag = hashlib.sha256(self.key.encode()).hexdigest()[:6]
-        return f"{self.model}/{self.arm}/{self.set_name}.{slug}.{tag}.r{self.repetition}"
+        return f"{self.model}/{self.condition}/{self.set_name}.{slug}.{tag}.r{self.repetition}"
 
 
 def subject(job: Job) -> Subject:
@@ -82,14 +87,17 @@ def ask(
     s = subject(job)
     t0 = time.monotonic()
     made = brief.write(
-        s, job.arm, lambda p: model.generate(LLMRequest(system=brief.SYSTEM, prompt=p)).text
+        s,
+        job.arm,
+        lambda p: model.generate(LLMRequest(system=brief.SYSTEM, prompt=p)).text,
+        job.told,
     )
     usage = getattr(model, "usage", [])
     if other := {u["model"] for u in usage} - {job.model}:
         raise o.HarnessFault(f"{job.model} was asked and {sorted(other)} answered")
     return {
         **dataclasses.asdict(job),
-        "prompt_sha256": hashlib.sha256(brief.prompt(s, job.arm).encode()).hexdigest(),
+        "prompt_sha256": hashlib.sha256(brief.prompt(s, job.arm, job.told).encode()).hexdigest(),
         "replies": made.replies,
         "kept": [j.text_of(x) for x in made.final.kept],
         "refused": [list(x) for x in made.final.refused],
@@ -154,6 +162,10 @@ def statements(s: Subject, record: dict) -> list[j.Statement]:
 def judge_record(record: dict) -> dict:
     """What each statement of one record is, and what it breaks on."""
     views = load(record["set_name"])
+    if record.get("told", {}).get("answers"):
+        from .authoring_answers import answered
+
+        views = answered(record["set_name"])
     s = views.subjects[record["key"]]
     silent = views.silent()
     judged = [j.judge(s, silent, x) for x in statements(s, record)]
