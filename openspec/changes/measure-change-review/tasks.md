@@ -1,0 +1,72 @@
+# Tasks
+
+## 0. Approval
+
+- [ ] 0.1 The author approves the proposal and answers the design's five open questions. Verify: the answers are
+  recorded here, with the date.
+
+## 1. One change by hand, and what it shows
+
+- [ ] 1.1 Take one invented request on a pilot graph through every step of D1 by hand: a new node, a new record field, a body
+  built and gated, cases to run it on. Verify: what the developer pipeline could not take is written into the design, with the
+  cost of mending it. **If it cannot take new nodes, the design goes back to the author before anything else is built.**
+- [ ] 1.2 Show the same change in the three views. Verify: the author sees one example of each.
+- [ ] 1.3 Open the sources in the design's "Prior work", and search once more for a controlled comparison. Verify: each is
+  confirmed, corrected or struck out, and `docs/PRIOR-ART.md` has an entry.
+
+## 2. Making the changes
+
+- [ ] 2.1 The architect's edit of an existing graph, with decisions and contracts (D1). Verify: a test rebuilds its request from
+  the allowed pieces alone; the withheld check fails on a planted body or kind of fault.
+- [ ] 2.2 The developer's step for new and changed nodes. Verify: a body that over-reaches is stopped by the gate; the record holds
+  the hash of the graph it was given.
+- [ ] 2.3 The fault table and its planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
+  recorded as stopped, and changes exactly the place recorded.
+- [ ] 2.4 Body faults from the seeder, kept only where running them breaks the request or a decision (D7). Verify: fixtures for one kept and
+  one left out.
+
+## 3. Showing and scoring them
+
+- [ ] 3.1 The three views, and the wiring generated as code (D3). Verify: every authority and flow fault changes both views; the wiring
+  file builds the same graph that it was made from; no view holds a label.
+- [ ] 3.2 The reviewer's prompt, answer format, repairs and scoring (D4). Verify: tests for caught, missed, right verdict with the wrong
+  place, false alarm and unreadable.
+- [ ] 3.3 The architect's contracts run against the faulty bodies (V3). Verify: a contract that the clean body breaks catches nothing.
+- [ ] 3.4 The report: V1 to V6 per model, by request. Verify: on hand-made records, each outcome comes out both ways.
+
+## 4. Pilot
+
+- [ ] 4.1 Stand-in reviewers through the whole harness: one that approves all, one that rejects all, one that knows the answers, one
+  that replies nonsense. Verify: no exception, and each lands where it should.
+- [ ] 4.2 Settle the prompts with real calls on the pilot graphs. Verify: every version and why it changed is recorded; no measured graph is used.
+- [ ] 4.3 Measure time and usage. Verify: an estimate, with how it was measured, is in the registration draft.
+
+## 5. Registration (AGENTS.md's five steps)
+
+- [ ] 5.1 The requests, by a blind agent and checked by another (D7); the changes and their faults made from them; the clean edits checked against
+  their requests (D1). Verify: what each agent was shown is recorded, and the dropped are counted.
+- [ ] 5.2 Draft it: hashes, models by full ID, outcomes with labels and units, priors with reasons, what holds by construction, and a simulation
+  of what a run of this size can tell (D6).
+- [ ] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name about the
+  wiring file and whether the faults are too easy. Verify: findings and what was done are recorded here.
+- [ ] 5.4 Falsifiability for each outcome, invariants as property tests, and a stress pass with malformed replies. Verify: recorded here.
+- [ ] 5.5 Pilot path coverage: every kind, view and outcome counted on was reached. Verify: a committed coverage report.
+- [ ] 5.6 The author approves the registration. Verify: recorded here, at a commit.
+
+## 6. The run
+
+- [ ] 6.1 Review every change in every view, resumable, with progress (done, total, elapsed) to a log. Verify: the estimate is checked within the
+  first tenth and restated if off.
+- [ ] 6.2 Score and report. Verify: every record carries its digest and the registration's; a recount by separate code agrees.
+- [ ] 6.3 An agent that does not know the view reads a sample of catches for the right reason (D4). Verify: reported as described, with nothing re-scored.
+
+## 7. Notebook entry 05
+
+- [ ] 7.1 Write it by the `notebook` skill, every figure interpolated. Verify: `scripts/check-notebook.py` passes.
+- [ ] 7.2 Two read-only subagents review it. Verify: findings dealt with; a change of claim goes to the author.
+
+## 8. Close
+
+- [ ] 8.1 `docs/ROADMAP.md` and AGENTS.md say what was found, and the author decides on Paper 5.
+- [ ] 8.2 `make build` and `make spec-check` pass; two read-only subagents verify the change; the author gives the go; the entry is closed and the
+  change archived, with the new spec's Purpose in the archive commit.
