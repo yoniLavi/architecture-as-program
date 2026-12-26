@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "kept": [
+  "def vip_is_always_urgent(inputs, params, sent, out, calls):\n    if not inputs[0][\"vip\"]:\n        return None\n    return out[\"variant\"] == \"urgent\"",
+  "def output_carries_the_ticket_unchanged(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    if out[\"variant\"] == \"urgent\":\n        return out[\"value\"][\"ticket\"] == ticket\n    return out[\"value\"] == ticket",
+  "def vip_reason_only_for_vip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or out[\"value\"][\"reason\"] != \"vip\":\n        return None\n    return bool(inputs[0][\"vip\"])",
+  "def blank_ticket_has_no_outage(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    text = ticket[\"subject\"] + ticket[\"body\"]\n    if any(c.isalnum() for c in text):\n        return None\n    if out[\"variant\"] != \"urgent\":\n        return None\n    return out[\"value\"][\"reason\"] != \"outage\"",
+  "def plain_mention_of_outage_is_urgent(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    text = (ticket[\"subject\"] + \" \\n \" + ticket[\"body\"]).lower()\n    cleaned = \"\".join([c if c.isalnum() else \" \" for c in text])\n    words = cleaned.split()\n    if \"outage\" not in words:\n        return None\n    doubtful = [\"no\", \"not\", \"non\", \"never\", \"without\", \"isn\", \"wasn\", \"aren\",\n                \"don\", \"doesn\", \"didn\", \"resolved\", \"fixed\", \"over\", \"past\",\n                \"previous\", \"last\", \"yesterday\", \"avoid\", \"prevent\", \"if\"]\n    if any(w in doubtful for w in words):\n        return None\n    return out[\"variant\"] == \"urgent\"",
+  "def normal_ticket_pages_nobody(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0",
+  "def urgent_ticket_is_notified(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    return len(sent) >= 1",
+  "def notification_names_the_id(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or not sent:\n        return None\n    ticket_id = inputs[0][\"id\"].strip()\n    if any(c in \"<>&\\\\\" for c in ticket_id):\n        return None\n    return any(ticket_id in str(s[\"message\"]) for s in sent)",
+  "def notification_names_the_subject(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or not sent:\n        return None\n    subject = inputs[0][\"subject\"]\n    if any(c in \"<>&\\\\\\\"'\" for c in subject):\n        return None\n    wanted = \" \".join(subject.split())\n    return any(wanted in \" \".join(str(s[\"message\"]).split()) for s in sent)"
+ ],
+ "key": "RouteTicket",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "d6ce8444e7deb49e0ee36199a9a9f452e11652337b61d7ea5b5f7372a179a171",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks leave open what \"mentions an outage\" means. An implementation may treat \"the site is down\" as an outage, so no check requires the word \"outage\" before a ticket is marked urgent.\n\nThe one check in the other direction, `plain_mention_of_outage_is_urgent`, is deliberately narrow. It applies only when the word \"outage\" appears and nothing nearby suggests it is negated or over, so a sensible reading of such text isn't rejected.\n\nNo check limits how many notifications an urgent ticket produces, because a retry or a split message could be correct.\n\n```python\ndef vip_is_always_urgent(inputs, params, sent, out, calls):\n    if not inputs[0][\"vip\"]:\n        return None\n    return out[\"variant\"] == \"urgent\"\n\n\ndef output_carries_the_ticket_unchanged(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    if out[\"variant\"] == \"urgent\":\n        return out[\"value\"][\"ticket\"] == ticket\n    return out[\"value\"] == ticket\n\n\ndef vip_reason_only_for_vip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or out[\"value\"][\"reason\"] != \"vip\":\n        return None\n    return bool(inputs[0][\"vip\"])\n\n\ndef blank_ticket_has_no_outage(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    text = ticket[\"subject\"] + ticket[\"body\"]\n    if any(c.isalnum() for c in text):\n        return None\n    if out[\"variant\"] != \"urgent\":\n        return None\n    return out[\"value\"][\"reason\"] != \"outage\"\n\n\ndef plain_mention_of_outage_is_urgent(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    text = (ticket[\"subject\"] + \" \\n \" + ticket[\"body\"]).lower()\n    cleaned = \"\".join([c if c.isalnum() else \" \" for c in text])\n    words = cleaned.split()\n    if \"outage\" not in words:\n        return None\n    doubtful = [\"no\", \"not\", \"non\", \"never\", \"without\", \"isn\", \"wasn\", \"aren\",\n                \"don\", \"doesn\", \"didn\", \"resolved\", \"fixed\", \"over\", \"past\",\n                \"previous\", \"last\", \"yesterday\", \"avoid\", \"prevent\", \"if\"]\n    if any(w in doubtful for w in words):\n        return None\n    return out[\"variant\"] == \"urgent\"\n\n\ndef normal_ticket_pages_nobody(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0\n\n\ndef urgent_ticket_is_notified(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    return len(sent) >= 1\n\n\ndef notification_names_the_id(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or not sent:\n        return None\n    ticket_id = inputs[0][\"id\"].strip()\n    if any(c in \"<>&\\\\\" for c in ticket_id):\n        return None\n    return any(ticket_id in str(s[\"message\"]) for s in sent)\n\n\ndef notification_names_the_subject(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\" or not sent:\n        return None\n    subject = inputs[0][\"subject\"]\n    if any(c in \"<>&\\\\\\\"'\" for c in subject):\n        return None\n    wanted = \" \".join(subject.split())\n    return any(wanted in \" \".join(str(s[\"message\"]).split()) for s in sent)\n```"
+ ],
+ "seconds": 19.3,
+ "set_name": "C",
+ "sha256": "49007de126a823582038121aef494fba1f7bd6cd25c8fee5115bc404d1bf4256",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3609,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 18621,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.041370000000000004,
+   "output_tokens": 2693,
+   "seven_day": 0.04
+  }
+ ]
+}

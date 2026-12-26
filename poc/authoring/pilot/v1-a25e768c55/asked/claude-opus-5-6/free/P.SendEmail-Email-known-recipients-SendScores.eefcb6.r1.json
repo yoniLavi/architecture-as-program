@@ -1,0 +1,36 @@
+{
+ "arm": "free",
+ "kept": [
+  "def sends_exactly_one_email(inputs, params, sent, out, calls):\n    to = [a for a in (inputs[0].get(\"recipients\") or []) if a.strip()]\n    if not to:\n        return len(sent) <= 1\n    return len(sent) == 1",
+  "def subject_is_sent_as_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s.get(\"subject\") or \"\") == inputs[0][\"subject\"] for s in sent)",
+  "def body_is_sent_as_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s.get(\"body\") or \"\") == inputs[0][\"body\"] for s in sent)",
+  "def recipients_are_those_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set([a.strip().casefold() for a in (inputs[0].get(\"recipients\") or []) if a.strip()])\n    for s in sent:\n        got = set([a.strip().casefold() for a in (s.get(\"recipients\") or []) if a.strip()])\n        if got != want:\n            return False\n    return True",
+  "def cc_is_that_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    to = set([a.strip().casefold() for a in (inputs[0].get(\"recipients\") or []) if a.strip()])\n    want = set([a.strip().casefold() for a in (inputs[0].get(\"cc\") or []) if a.strip()])\n    for s in sent:\n        got = set([a.strip().casefold() for a in (s.get(\"cc\") or []) if a.strip()])\n        if not got.issubset(want):\n            return False\n        if not want.issubset(got.union(to)):\n            return False\n    return True",
+  "def bcc_is_that_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    to = set([a.strip().casefold() for a in (inputs[0].get(\"recipients\") or []) if a.strip()])\n    cc = set([a.strip().casefold() for a in (inputs[0].get(\"cc\") or []) if a.strip()])\n    want = set([a.strip().casefold() for a in (inputs[0].get(\"bcc\") or []) if a.strip()])\n    for s in sent:\n        got = set([a.strip().casefold() for a in (s.get(\"bcc\") or []) if a.strip()])\n        if not got.issubset(want):\n            return False\n        if not want.issubset(got.union(to).union(cc)):\n            return False\n    return True",
+  "def attachments_are_those_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set([a.strip() for a in (inputs[0].get(\"attachments\") or []) if a.strip()])\n    for s in sent:\n        got = s.get(\"attachments\") or []\n        if all(isinstance(a, str) for a in got):\n            if set([a.strip() for a in got if a.strip()]) != want:\n                return False\n        elif not want:\n            return False\n    return True"
+ ],
+ "key": "SendEmail Email<[known-recipients]> SendScores",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "40f185e6579ab0718677aa33e8b307c69fc35d0444a8bbfb73daf857e8a0e55c",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks hold the node to one email, sent as given: same subject and body, same people in each field, same attachments. They allow for differences a correct implementation may have:\n\n- **Optional fields:** a missing field, `None` and an empty list all count as the same.\n- **Addresses:** order, repeats, blank entries, letter case and surrounding spaces are ignored. A cc or bcc address may be dropped if that person is already addressed in a more visible field.\n- **No recipients:** the node may send nothing, but never more than one email.\n- **Attachments:** if they are sent as something other than plain strings, only their presence is checked.\n\nI left the receipt unchecked, because its `result` can be anything and the answer to the send isn't visible to a check.\n\n```python\ndef sends_exactly_one_email(inputs, params, sent, out, calls):\n    to = [a for a in (inputs[0].get(\"recipients\") or []) if a.strip()]\n    if not to:\n        return len(sent) <= 1\n    return len(sent) == 1\n\n\ndef subject_is_sent_as_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s.get(\"subject\") or \"\") == inputs[0][\"subject\"] for s in sent)\n\n\ndef body_is_sent_as_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s.get(\"body\") or \"\") == inputs[0][\"body\"] for s in sent)\n\n\ndef recipients_are_those_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set([a.strip().casefold() for a in (inputs[0].get(\"recipients\") or []) if a.strip()])\n    for s in sent:\n        got = set([a.strip().casefold() for a in (s.get(\"recipients\") or []) if a.strip()])\n        if got != want:\n            return False\n    return True\n\n\ndef cc_is_that_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    to = set([a.strip().casefold() for a in (inputs[0].get(\"recipients\") or []) if a.strip()])\n    want = set([a.strip().casefold() for a in (inputs[0].get(\"cc\") or []) if a.strip()])\n    for s in sent:\n        got = set([a.strip().casefold() for a in (s.get(\"cc\") or []) if a.strip()])\n        if not got.issubset(want):\n            return False\n        if not want.issubset(got.union(to)):\n            return False\n    return True\n\n\ndef bcc_is_that_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    to = set([a.strip().casefold() for a in (inputs[0].get(\"recipients\") or []) if a.strip()])\n    cc = set([a.strip().casefold() for a in (inputs[0].get(\"cc\") or []) if a.strip()])\n    want = set([a.strip().casefold() for a in (inputs[0].get(\"bcc\") or []) if a.strip()])\n    for s in sent:\n        got = set([a.strip().casefold() for a in (s.get(\"bcc\") or []) if a.strip()])\n        if not got.issubset(want):\n            return False\n        if not want.issubset(got.union(to).union(cc)):\n            return False\n    return True\n\n\ndef attachments_are_those_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set([a.strip() for a in (inputs[0].get(\"attachments\") or []) if a.strip()])\n    for s in sent:\n        got = s.get(\"attachments\") or []\n        if all(isinstance(a, str) for a in got):\n            if set([a.strip() for a in got if a.strip()]) != want:\n                return False\n        elif not want:\n            return False\n    return True\n```"
+ ],
+ "seconds": 18.2,
+ "set_name": "P",
+ "sha256": "6d451805c2d7d6850e62250da704ed487f35889f22bd100ee3b1453e510330a3",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3905,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 17564,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.072508,
+   "output_tokens": 2063,
+   "seven_day": 0.04
+  }
+ ]
+}

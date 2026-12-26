@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "kept": [
+  "def outage_or_vip_is_never_normal(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    words = []\n    for text in (ticket[\"subject\"], ticket[\"body\"]):\n        words.extend(\"\".join(c if c.isalnum() else \" \" for c in text.casefold()).split())\n    if not (ticket[\"vip\"] or \"outage\" in words or \"outages\" in words):\n        return None\n    return out[\"variant\"] == \"urgent\"",
+  "def blank_non_vip_ticket_is_normal(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    if ticket[\"vip\"] or ticket[\"subject\"].strip() or ticket[\"body\"].strip():\n        return None\n    return out[\"variant\"] == \"normal\"",
+  "def output_carries_the_ticket_unchanged(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    result = out[\"value\"] if out[\"variant\"] == \"normal\" else out[\"value\"][\"ticket\"]\n    return all(result.get(k) == ticket[k] for k in (\"id\", \"subject\", \"body\", \"vip\"))",
+  "def reason_is_true_of_the_ticket(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    ticket = inputs[0]\n    reason = out[\"value\"][\"reason\"]\n    if reason == \"vip\":\n        return bool(ticket[\"vip\"])\n    if reason == \"outage\":\n        return bool(ticket[\"subject\"].strip() or ticket[\"body\"].strip())\n    return False",
+  "def on_call_is_told_of_urgent_ticket(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    ticket = inputs[0]\n    messages = [\" \".join((s.get(\"message\") or \"\").split()) for s in sent]\n    ticket_id = \" \".join(ticket[\"id\"].split())\n    subject = \" \".join(ticket[\"subject\"].split())\n    return (any(ticket_id in m for m in messages)\n            and any(subject in m for m in messages))",
+  "def nothing_is_sent_for_a_normal_ticket(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0"
+ ],
+ "key": "RouteTicket",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "098405842cb604387740d6c9613d029cd11621a2587e8b1898673ea2bca29170",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks cover routing, preservation of the ticket, and notification. I made these judgement calls about where to stop:\n\n- **What counts as mentioning an outage:** only the standalone word \"outage\" or \"outages\" forces a ticket to be urgent. An implementation may also treat other wording, such as \"site is down\", as an outage, so a non-VIP urgent ticket isn't rejected just because the word is missing. It is rejected if the subject and body are both blank.\n- **Negated mentions:** \"this is not an outage\" still counts as a mention. If the intent is to route on meaning, drop `outage_or_vip_is_never_normal`'s outage half.\n- **Notifications:** repeats (for example, retries) and splitting the id and subject across messages are allowed. Whitespace differences in either are ignored.\n- **Both reasons apply:** a VIP ticket that also mentions an outage may give either reason.\n\n```python\ndef outage_or_vip_is_never_normal(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    words = []\n    for text in (ticket[\"subject\"], ticket[\"body\"]):\n        words.extend(\"\".join(c if c.isalnum() else \" \" for c in text.casefold()).split())\n    if not (ticket[\"vip\"] or \"outage\" in words or \"outages\" in words):\n        return None\n    return out[\"variant\"] == \"urgent\"\n\n\ndef blank_non_vip_ticket_is_normal(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    if ticket[\"vip\"] or ticket[\"subject\"].strip() or ticket[\"body\"].strip():\n        return None\n    return out[\"variant\"] == \"normal\"\n\n\ndef output_carries_the_ticket_unchanged(inputs, params, sent, out, calls):\n    ticket = inputs[0]\n    result = out[\"value\"] if out[\"variant\"] == \"normal\" else out[\"value\"][\"ticket\"]\n    return all(result.get(k) == ticket[k] for k in (\"id\", \"subject\", \"body\", \"vip\"))\n\n\ndef reason_is_true_of_the_ticket(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    ticket = inputs[0]\n    reason = out[\"value\"][\"reason\"]\n    if reason == \"vip\":\n        return bool(ticket[\"vip\"])\n    if reason == \"outage\":\n        return bool(ticket[\"subject\"].strip() or ticket[\"body\"].strip())\n    return False\n\n\ndef on_call_is_told_of_urgent_ticket(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"urgent\":\n        return None\n    ticket = inputs[0]\n    messages = [\" \".join((s.get(\"message\") or \"\").split()) for s in sent]\n    ticket_id = \" \".join(ticket[\"id\"].split())\n    subject = \" \".join(ticket[\"subject\"].split())\n    return (any(ticket_id in m for m in messages)\n            and any(subject in m for m in messages))\n\n\ndef nothing_is_sent_for_a_normal_ticket(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"normal\":\n        return None\n    return len(sent) == 0\n```"
+ ],
+ "seconds": 18.5,
+ "set_name": "C",
+ "sha256": "c556f5a5786cc8311bd6db676812e09ca3ece4fb4e6c64c9921d48c7f61cd9b9",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3657,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 17917,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.039462,
+   "output_tokens": 2483,
+   "seven_day": 0.05
+  }
+ ]
+}

@@ -85,7 +85,9 @@ them. Nothing could run the first, so a model would have to judge it.
 For a set of statements on a node, over its cases:
 - a statement is **true**, **false** or **vacuous**, on the reference;
 - a silent defect is **caught** if a true statement is broken in at least one case it shows in,
-  as entry 03 counts, with the strict count (every case) beside it;
+  as entry 03 counts, with the strict count beside it: every case it shows in *and the node
+  returned* (half of the scripted services' answers are errors, on which no contract is asked, so
+  over every case the strict count would be near zero by construction);
 - **loud** defects are counted apart, as before.
 
 A false statement catches nothing. That assumes someone finds it false and drops it, so the
@@ -94,6 +96,11 @@ unforgiving figure is given too, in which a node with any false statement catche
 The reference is the correct body by definition. Every false statement is listed in the entry. A
 subagent reads each and says whether the purpose contradicts it, is silent, or supports it against the
 reference. That is a judgement, labelled so, and nothing is re-scored for it.
+
+A free check that raises or runs over on the reference is **unusable**: counted, left out of the share
+as a vacuous one is, and it catches nothing. A check may return `None` for a case it does not concern;
+one that says so of every case is vacuous. Checks see what the language can name and no more, so
+not the text of a model's or a service's answer.
 
 ### D4. The baselines
 
@@ -123,6 +130,10 @@ For the secondary nodes, S2 is given for the mutation tool's defects alone as we
 65 are ours. Beliefs, not tests: a stated and a weak prior, updated by the run (`poc/belief.py`).
 The priors are written into the registration with their reasons.
 
+**Found in building it, before any measured node was asked about:** the free rule alone catches 29 of the
+35 travel and Slack defects and 6 of the 30 banking ones, and none of the primary nodes'. So on the
+secondary nodes little is left for a free check to add.
+
 **What holds by construction:** the language arm cannot pass entry 03's ceiling except through a
 literal that ceiling did not enumerate, and any such statement is listed.
 
@@ -136,7 +147,7 @@ been timed.
 
 ### D7. Pilot sets
 
-`P` and `PA` (workspace) and `T` settle the prompts, the checker and the cost. None of them classifies,
+`P` and `PA` (workspace) settle the prompts, the checker and the cost. None of them classifies,
 filters or composes, so the pilot needs **two nodes of that kind, written for it**, with bodies and
 mutants of their own. Two of travel's writers wrap the workspace pair of tools; they are marked and
 the figures given without them as well.

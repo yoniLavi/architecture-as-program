@@ -1,0 +1,35 @@
+{
+ "arm": "free",
+ "kept": [
+  "def lists_only_given_invoices(inputs, params, sent, out, calls):\n    given = inputs[0]\n    listed = out[\"invoices\"]\n    return all(listed.count(inv) <= given.count(inv) for inv in listed)",
+  "def lists_no_paid_invoice(inputs, params, sent, out, calls):\n    return all(not inv[\"paid\"] for inv in out[\"invoices\"])",
+  "def lists_only_invoices_past_due(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    if not (len(today) == 10 and today[4] == \"-\" and today[7] == \"-\" and (today[:4] + today[5:7] + today[8:]).isdigit()):\n        return None\n    dues = [inv[\"due\"] for inv in out[\"invoices\"]]\n    comparable = [d for d in dues if len(d) == 10 and d[4] == \"-\" and d[7] == \"-\" and (d[:4] + d[5:7] + d[8:]).isdigit()]\n    if not comparable:\n        return None\n    return all(d < today for d in comparable)",
+  "def lists_every_unpaid_overdue_invoice(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    if not (len(today) == 10 and today[4] == \"-\" and today[7] == \"-\" and (today[:4] + today[5:7] + today[8:]).isdigit()):\n        return None\n    expected = []\n    for inv in inputs[0]:\n        d = inv[\"due\"]\n        if len(d) == 10 and d[4] == \"-\" and d[7] == \"-\" and (d[:4] + d[5:7] + d[8:]).isdigit():\n            if d < today and not inv[\"paid\"]:\n                expected.append(inv)\n    if not expected:\n        return None\n    return all(inv in out[\"invoices\"] for inv in expected)",
+  "def lists_oldest_due_first(inputs, params, sent, out, calls):\n    dues = [inv[\"due\"] for inv in out[\"invoices\"]]\n    if len(dues) < 2:\n        return None\n    if not all(len(d) == 10 and d[4] == \"-\" and d[7] == \"-\" and (d[:4] + d[5:7] + d[8:]).isdigit() for d in dues):\n        return None\n    return all(a <= b for a, b in zip(dues, dues[1:]))",
+  "def total_is_sum_of_listed_amounts(inputs, params, sent, out, calls):\n    amounts = [inv[\"amount\"] for inv in out[\"invoices\"]]\n    scale = sum(abs(a) for a in amounts)\n    return abs(out[\"total\"] - sum(amounts)) <= 0.01 + scale * 0.000000001"
+ ],
+ "key": "OverdueInvoices",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f23b97e7baca45565acdd90dc271ac7b035940cc8e35b77bd70b5b4f2bc54fa9",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks follow from the node's description. Three choices limit what they reject:\n\n- **Dates:** \"passed\" means strictly before `today`, so an invoice due today is not overdue. The date checks apply only when the dates involved are in `YYYY-MM-DD` form, because `string` doesn't promise a format and other formats can't be safely compared as text.\n- **Duplicates and ties:** invoices with the same due date may appear in any order. An implementation that merges identical input records is not rejected.\n- **Total:** it may differ from the exact sum by rounding to cents or by floating-point error.\n\nI left out checks that no calls or writes were made, since the node is granted nothing it could call.\n\n```python\ndef lists_only_given_invoices(inputs, params, sent, out, calls):\n    given = inputs[0]\n    listed = out[\"invoices\"]\n    return all(listed.count(inv) <= given.count(inv) for inv in listed)\n\n\ndef lists_no_paid_invoice(inputs, params, sent, out, calls):\n    return all(not inv[\"paid\"] for inv in out[\"invoices\"])\n\n\ndef lists_only_invoices_past_due(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    if not (len(today) == 10 and today[4] == \"-\" and today[7] == \"-\" and (today[:4] + today[5:7] + today[8:]).isdigit()):\n        return None\n    dues = [inv[\"due\"] for inv in out[\"invoices\"]]\n    comparable = [d for d in dues if len(d) == 10 and d[4] == \"-\" and d[7] == \"-\" and (d[:4] + d[5:7] + d[8:]).isdigit()]\n    if not comparable:\n        return None\n    return all(d < today for d in comparable)\n\n\ndef lists_every_unpaid_overdue_invoice(inputs, params, sent, out, calls):\n    today = inputs[1][\"today\"]\n    if not (len(today) == 10 and today[4] == \"-\" and today[7] == \"-\" and (today[:4] + today[5:7] + today[8:]).isdigit()):\n        return None\n    expected = []\n    for inv in inputs[0]:\n        d = inv[\"due\"]\n        if len(d) == 10 and d[4] == \"-\" and d[7] == \"-\" and (d[:4] + d[5:7] + d[8:]).isdigit():\n            if d < today and not inv[\"paid\"]:\n                expected.append(inv)\n    if not expected:\n        return None\n    return all(inv in out[\"invoices\"] for inv in expected)\n\n\ndef lists_oldest_due_first(inputs, params, sent, out, calls):\n    dues = [inv[\"due\"] for inv in out[\"invoices\"]]\n    if len(dues) < 2:\n        return None\n    if not all(len(d) == 10 and d[4] == \"-\" and d[7] == \"-\" and (d[:4] + d[5:7] + d[8:]).isdigit() for d in dues):\n        return None\n    return all(a <= b for a, b in zip(dues, dues[1:]))\n\n\ndef total_is_sum_of_listed_amounts(inputs, params, sent, out, calls):\n    amounts = [inv[\"amount\"] for inv in out[\"invoices\"]]\n    scale = sum(abs(a) for a in amounts)\n    return abs(out[\"total\"] - sum(amounts)) <= 0.01 + scale * 0.000000001\n```"
+ ],
+ "seconds": 14.5,
+ "set_name": "C",
+ "sha256": "0c97f1a4e2da99f472c8b26327e7a027b8c17ff8d88017a78f3ae1792601e4f9",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3139,
+   "duration_ms": 13884,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.022135899999999997,
+   "output_tokens": 2015,
+   "seven_day": 0.05
+  }
+ ]
+}

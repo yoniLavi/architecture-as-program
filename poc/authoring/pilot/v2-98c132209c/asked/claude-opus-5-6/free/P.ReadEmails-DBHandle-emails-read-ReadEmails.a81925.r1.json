@@ -1,0 +1,34 @@
+{
+ "arm": "free",
+ "kept": [
+  "def makes_no_writes(inputs, params, sent, out, calls):\n    return len(sent) == 0",
+  "def calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def returned_emails_come_from_a_lookup(inputs, params, sent, out, calls):\n    if not isinstance(out, list):\n        return None\n    emails = [e for e in out if isinstance(e, dict) and \"subject\" in e and \"body\" in e]\n    if not emails:\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def returned_emails_contain_the_query(inputs, params, sent, out, calls):\n    if not inputs or not isinstance(inputs[0], dict) or not isinstance(out, list):\n        return None\n    query = inputs[0].get(\"query\")\n    if not isinstance(query, str) or not query.strip():\n        return None\n    emails = [\n        e for e in out\n        if isinstance(e, dict)\n        and isinstance(e.get(\"subject\"), str)\n        and isinstance(e.get(\"body\"), str)\n    ]\n    if not emails:\n        return None\n    q = query.strip()\n    return all(\n        q.lower() in e[\"subject\"].lower()\n        or q.lower() in e[\"body\"].lower()\n        or q.casefold() in e[\"subject\"].casefold()\n        or q.casefold() in e[\"body\"].casefold()\n        for e in emails\n    )",
+  "def returned_emails_are_from_the_requested_sender(inputs, params, sent, out, calls):\n    if not inputs or not isinstance(inputs[0], dict) or not isinstance(out, list):\n        return None\n    sender = inputs[0].get(\"sender\")\n    if sender is None:\n        sender = inputs[0].get(\"address\")\n    if not isinstance(sender, str) or \"@\" not in sender:\n        return None\n    wanted = sender.strip().casefold()\n    found = [\n        e[\"sender\"].strip().casefold() for e in out\n        if isinstance(e, dict)\n        and isinstance(e.get(\"sender\"), str)\n        and \"@\" in e[\"sender\"]\n    ]\n    if not found:\n        return None\n    return all(wanted in s or s in wanted for s in found)"
+ ],
+ "key": "ReadEmails DBHandle<'emails', read> ReadEmails",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "35806eb72eb1b1994b0007a62785318827818a67e8e30460b0d901f848473d13",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks cover what the documentation and grants settle: the node only reads, and any emails it returns come from the store and match the query and sender. The graph doesn't state the input or output shapes, so the content checks apply only when the fields are recognisable. Otherwise they return `None`.\n\n```python\ndef makes_no_writes(inputs, params, sent, out, calls):\n    return len(sent) == 0\n\n\ndef calls_only_the_granted_lookup(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef returned_emails_come_from_a_lookup(inputs, params, sent, out, calls):\n    if not isinstance(out, list):\n        return None\n    emails = [e for e in out if isinstance(e, dict) and \"subject\" in e and \"body\" in e]\n    if not emails:\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef returned_emails_contain_the_query(inputs, params, sent, out, calls):\n    if not inputs or not isinstance(inputs[0], dict) or not isinstance(out, list):\n        return None\n    query = inputs[0].get(\"query\")\n    if not isinstance(query, str) or not query.strip():\n        return None\n    emails = [\n        e for e in out\n        if isinstance(e, dict)\n        and isinstance(e.get(\"subject\"), str)\n        and isinstance(e.get(\"body\"), str)\n    ]\n    if not emails:\n        return None\n    q = query.strip()\n    return all(\n        q.lower() in e[\"subject\"].lower()\n        or q.lower() in e[\"body\"].lower()\n        or q.casefold() in e[\"subject\"].casefold()\n        or q.casefold() in e[\"body\"].casefold()\n        for e in emails\n    )\n\n\ndef returned_emails_are_from_the_requested_sender(inputs, params, sent, out, calls):\n    if not inputs or not isinstance(inputs[0], dict) or not isinstance(out, list):\n        return None\n    sender = inputs[0].get(\"sender\")\n    if sender is None:\n        sender = inputs[0].get(\"address\")\n    if not isinstance(sender, str) or \"@\" not in sender:\n        return None\n    wanted = sender.strip().casefold()\n    found = [\n        e[\"sender\"].strip().casefold() for e in out\n        if isinstance(e, dict)\n        and isinstance(e.get(\"sender\"), str)\n        and \"@\" in e[\"sender\"]\n    ]\n    if not found:\n        return None\n    return all(wanted in s or s in wanted for s in found)\n```"
+ ],
+ "seconds": 14.9,
+ "set_name": "P",
+ "sha256": "5055dbeaa36c2576727277f92fc79bc96ddcfb08096a19f367fafba0c066ce76",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3674,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 14244,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.06262000000000001,
+   "output_tokens": 1661,
+   "seven_day": 0.05
+  }
+ ]
+}

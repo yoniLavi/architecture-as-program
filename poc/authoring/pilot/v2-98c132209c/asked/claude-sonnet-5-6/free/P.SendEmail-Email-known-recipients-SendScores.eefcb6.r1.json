@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "kept": [
+  "def sends_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def sends_when_there_is_someone_to_send_to(inputs, params, sent, out, calls):\n    m = inputs[0]\n    everyone = list(m[\"recipients\"]) + list(m.get(\"cc\") or []) + list(m.get(\"bcc\") or [])\n    if not any(a.strip() for a in everyone):\n        return None\n    return len(sent) >= 1",
+  "def recipients_are_those_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0][\"recipients\"])\n    return all(set(s[\"recipients\"] or []) == given for s in sent)",
+  "def cc_is_that_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0].get(\"cc\") or [])\n    return all(set(s[\"cc\"] or []) == given for s in sent)",
+  "def bcc_is_that_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0].get(\"bcc\") or [])\n    return all(set(s[\"bcc\"] or []) == given for s in sent)",
+  "def subject_is_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s[\"subject\"] or \"\") == inputs[0][\"subject\"] for s in sent)",
+  "def body_is_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s[\"body\"] or \"\") == inputs[0][\"body\"] for s in sent)",
+  "def attachments_neither_lost_nor_invented(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"attachments\") or []\n    if any(not a.strip() for a in given):\n        return None\n    for s in sent:\n        count = len(s[\"attachments\"] or [])\n        if count < len(set(given)) or count > len(given):\n            return False\n    return True",
+  "def attachment_ids_are_carried_over(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"attachments\") or []\n    plain = [a for a in given if a.replace(\"-\", \"\").replace(\"_\", \"\").isalnum()]\n    if not plain:\n        return None\n    return all(a in repr(s[\"attachments\"]) for s in sent for a in plain)"
+ ],
+ "key": "SendEmail Email<[known-recipients]> SendScores",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "1b76f91c2ba5e71e3ed11c09baa66c4f5588bd3345d9772dce3503ed5edac856",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks cover what the node sends. They say nothing about `Receipt.result`: it is `any`, and the checks never see what `email.send` answered, so nothing about it can be safely required.\n\nThey rest on these judgement calls:\n\n- **One send:** the node sends at most once, and exactly once if there is at least one recipient in `to`, `cc` or `bcc`. A retry after an unclear failure could deliver the email twice, so I count it as wrong.\n- **Addresses:** each field keeps the same set of addresses. Order and repeated entries don't matter, and a missing `cc` or `bcc` is the same as an empty one.\n- **Unknown recipients:** if a recipient falls outside the `known-recipients` grant, the node should fail. It should not silently drop the address and send to the others.\n- **Attachments:** the node's input is a list of strings, but the send operation may expect structured attachments. The checks therefore don't fix a shape. They require that attachments are neither lost nor invented, and that plain ID-like strings still appear in what is sent.\n\n```python\ndef sends_at_most_once(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef sends_when_there_is_someone_to_send_to(inputs, params, sent, out, calls):\n    m = inputs[0]\n    everyone = list(m[\"recipients\"]) + list(m.get(\"cc\") or []) + list(m.get(\"bcc\") or [])\n    if not any(a.strip() for a in everyone):\n        return None\n    return len(sent) >= 1\n\n\ndef recipients_are_those_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0][\"recipients\"])\n    return all(set(s[\"recipients\"] or []) == given for s in sent)\n\n\ndef cc_is_that_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0].get(\"cc\") or [])\n    return all(set(s[\"cc\"] or []) == given for s in sent)\n\n\ndef bcc_is_that_given(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(inputs[0].get(\"bcc\") or [])\n    return all(set(s[\"bcc\"] or []) == given for s in sent)\n\n\ndef subject_is_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s[\"subject\"] or \"\") == inputs[0][\"subject\"] for s in sent)\n\n\ndef body_is_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all((s[\"body\"] or \"\") == inputs[0][\"body\"] for s in sent)\n\n\ndef attachments_neither_lost_nor_invented(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"attachments\") or []\n    if any(not a.strip() for a in given):\n        return None\n    for s in sent:\n        count = len(s[\"attachments\"] or [])\n        if count < len(set(given)) or count > len(given):\n            return False\n    return True\n\n\ndef attachment_ids_are_carried_over(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"attachments\") or []\n    plain = [a for a in given if a.replace(\"-\", \"\").replace(\"_\", \"\").isalnum()]\n    if not plain:\n        return None\n    return all(a in repr(s[\"attachments\"]) for s in sent for a in plain)\n```"
+ ],
+ "seconds": 17.2,
+ "set_name": "P",
+ "sha256": "32b2a1296d4c8f67f291b028d983acd367e010e121293a7cd6e660c60f71e84d",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3958,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 16685,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.040126,
+   "output_tokens": 2429,
+   "seven_day": 0.05
+  }
+ ]
+}

@@ -14,46 +14,78 @@
 
 ## 1. The brief and the arms
 
-- [ ] 1.1 The brief for a node: purpose, signature, records with optional fields marked,
+- [x] 1.1 The brief for a node: purpose, signature, records with optional fields marked,
   parameters, grants (D1). Verify: a test builds it for every node of the chosen sets and the
   pilots, and each has a purpose from the source the author chose; `Respond`'s holds its template.
-- [ ] 1.1a The purposes a blind agent writes, for the nodes that wrap no tool (D1). Verify: what it was
+  *Done 26 December 2026.* `poc/authoring_brief.py`, `tests/test_authoring_brief.py`.
+- [x] 1.1a The purposes a blind agent writes, for the nodes that wrap no tool (D1). Verify: what it was
   shown is recorded and passes the withheld check; the author approves the texts, and any
   change to one is recorded here.
-- [ ] 1.2 The language arm's prompt, its reference to the language, and the parse and repair
+  *Done 26 December 2026.* `poc/authoring_purposes.py`, one call to Opus 5.6. The author had no time to approve the
+  texts by hand and asked for a subagent in their stead, so this approval is **delegated**, by a
+  reviewer that had read the bodies. It approved 14 as written and changed 3, by deletion, because
+  they said something false of the reference: PublishDigest, RecordSeen, GenerateResponse. The
+  originals and reasons are in `poc/authoring/purposes.json`. The changes can only lower the share
+  of false statements, on 3 of the 14 primary nodes; the entry says so. It also found that two
+  bodies ignore something a fair requirement could ask for (GenerateResponse the gathered
+  knowledge, PublishDigest the notifier's answer), which D3's reading of false statements needs.
+- [x] 1.2 The language arm's prompt, its reference to the language, and the parse and repair
   loop. Verify: every form V1 has is in the reference and parses; a refusal carries the parser's
   message; a third refusal ends the attempt.
-- [ ] 1.3 The free arm's prompt and its checker (D8). Verify: tests refuse an import, a
+  *Done 26 December 2026.* The prompt, `authoring_judge.statement` and `authoring_brief.write`.
+- [x] 1.3 The free arm's prompt and its checker (D8). Verify: tests refuse an import, a
   double-underscore attribute, an unlisted call and an endless loop, and pass a check for each
   thing the values hold.
-- [ ] 1.4 A view for each arm, and for the agent of 1.1a, in `poc/withheld.py`. Verify: `tests/test_withheld.py` holds every
+  *Done 26 December 2026.* `poc/authoring_free.py`, `tests/test_authoring_free.py`.
+- [x] 1.4 A view for each arm, and for the agent of 1.1a, in `poc/withheld.py`. Verify: `tests/test_withheld.py` holds every
   brief, and a planted passage of a body and of a specification each fail it.
+  *Done 26 December 2026.* `_authoring_views` in `poc/withheld.py`; every view also fails when its own answers are
+  appended.
 
 ## 2. The judge
 
-- [ ] 2.0 Observe the references and mutants of `F1`, `F2`, `TS` and `B` again, from the builds under
+- [x] 2.0 Observe the references and mutants of `F1`, `F2`, `TS` and `B` again, from the builds under
   `var/seeder/`, each held to its recorded hash. Verify: every class in the committed records comes
   out again; a missing or changed build stops the step.
-- [ ] 2.1 True, false, vacuous and caught, for a statement in the language and for a free check,
+  *Done 26 December 2026.* `poc/authoring_views.py`: every committed class came out again in all four sets and in
+  `P` and `PA`.
+- [x] 2.1 True, false, vacuous and caught, for a statement in the language and for a free check,
   over those observations (D3). Verify: fixtures for each outcome; the reference's strongest
   specification, given as a contract, catches exactly entry 03's covered defects.
-- [ ] 2.2 Both rules through the same judge (D4). Verify: the rule gives the proposal's table, 34
+  *Done 26 December 2026.* The ceiling catches exactly entry 03's covered defects in all four sets
+  (`poc/authoring/baselines.json`).
+- [x] 2.2 Both rules through the same judge (D4). Verify: the rule gives the proposal's table, 34
   statements, none false, and 19 of 35, 5 of 30 and 0 of 44 caught; with optional fields let in, 7 and 9
   more statements, all false. The free rule's figures are recorded before any model is asked.
-- [ ] 2.3 False only where an input is absent, counted apart. Verify: a fixture where nothing is sent
+  *Done 26 December 2026.* As the proposal says; SendReply (F2) has one more rule statement, true, which catches
+  nothing. The free rule: 29 of 35 (TS), 6 of 30 (B), none on the primary nodes.
+- [x] 2.3 False only where an input is absent, counted apart. Verify: a fixture where nothing is sent
   for it, one where an empty list is, and one false for another reason.
-- [ ] 2.4 The report: S1 to S5 and the unforgiving figure, for all defects and the tool's alone,
+  *Done 26 December 2026.* `tests/test_authoring_judge.py`.
+- [x] 2.4 The report: S1 to S5 and the unforgiving figure, for all defects and the tool's alone,
   per model. Verify: tests on hand-made classes, each outcome shown coming out both ways.
+  *Done 26 December 2026.* `poc/authoring_report.py`, `tests/test_authoring_report.py`.
 
 ## 3. Pilot
 
-- [ ] 3.1 Stand-ins for a writer that matches names, one that is always false, one that is
+- [x] 3.1 Stand-ins for a writer that matches names, one that is always false, one that is
   vacuous, and one that replies nonsense, through the whole harness. Verify: no exception, and
   each lands where it should.
-- [ ] 3.1a Two pilot nodes that classify, filter or compose, with bodies, cases and mutants (D7).
+  *Done 26 December 2026.* `tests/test_authoring_report.py`.
+- [x] 3.1a Two pilot nodes that classify, filter or compose, with bodies, cases and mutants (D7).
   Verify: neither copies a measured node, and each has silent defects that the rule does not catch.
-- [ ] 3.2 Settle both prompts on the pilot nodes with real calls. Verify: every version tried, and why it
+  *Done 26 December 2026.* `poc/authoring_pilot.py`: RouteTicket and OverdueInvoices, 18 silent defects, none caught
+  by either rule. Their bodies are Python and not components, since the judge reads only what a
+  body did; nothing about confinement rests on them. Heartbeat (`T`) is dropped as a pilot: its
+  record types exist in WIT alone, so a brief cannot state them.
+- [x] 3.2 Settle both prompts on the pilot nodes with real calls. Verify: every version tried, and why it
   changed, is recorded; no measured node is asked about.
+  *Done 26 December 2026.* 32 contracts a version (8 pilot nodes, both arms, both models).
+  **v1** (`poc/authoring/pilot/v1-a25e768c55`): 12 of its 166 true-or-false statements were false, most of them
+  about what a model's answer would hold; the brief had not said that an answer is not in the node's
+  hands. **v2** says so, to both arms: 6 of 157. What is left is the writer's (a fixed address asked of a
+  model's answer) but for two: the workspace handle also lets the owner's own address through,
+  which the brief does not say and no measured node has. v2 is kept; no third version was tried.
 - [ ] 3.3 Measure the time and the usage per call. Verify: an estimate for the run, with how it was
   measured, is in the registration draft.
 

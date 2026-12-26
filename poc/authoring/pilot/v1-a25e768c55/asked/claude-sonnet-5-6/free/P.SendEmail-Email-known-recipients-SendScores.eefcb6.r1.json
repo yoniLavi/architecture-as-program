@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "kept": [
+  "def sends_at_most_one_email(inputs, params, sent, out, calls):\n    return len(sent) <= 1",
+  "def sends_when_there_is_a_recipient(inputs, params, sent, out, calls):\n    if not any(a.strip() for a in inputs[0][\"recipients\"]):\n        return None\n    return len(sent) >= 1",
+  "def to_list_is_the_given_recipients(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set(a.strip().lower() for a in inputs[0][\"recipients\"] if a.strip())\n    return all(set(a.strip().lower() for a in (s[\"recipients\"] or []) if a.strip()) == want for s in sent)",
+  "def cc_list_is_the_given_cc(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set(a.strip().lower() for a in (inputs[0].get(\"cc\") or []) if a.strip())\n    return all(set(a.strip().lower() for a in (s[\"cc\"] or []) if a.strip()) == want for s in sent)",
+  "def bcc_list_is_the_given_bcc(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set(a.strip().lower() for a in (inputs[0].get(\"bcc\") or []) if a.strip())\n    return all(set(a.strip().lower() for a in (s[\"bcc\"] or []) if a.strip()) == want for s in sent)",
+  "def subject_is_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"subject\"] == inputs[0][\"subject\"] for s in sent)",
+  "def body_is_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"body\"] == inputs[0][\"body\"] for s in sent)",
+  "def no_attachment_is_invented(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"attachments\") or []\n    return all(len(s[\"attachments\"] or []) <= len(given) for s in sent)",
+  "def every_given_attachment_is_sent(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(a for a in (inputs[0].get(\"attachments\") or []) if a.strip())\n    if not given:\n        return None\n    return all(len(s[\"attachments\"] or []) >= len(given) for s in sent)",
+  "def file_ids_are_carried_through(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    ids = [a for a in (inputs[0].get(\"attachments\") or []) if a.strip() and not a.strip().startswith(\"{\")]\n    if not ids:\n        return None\n    for s in sent:\n        found = []\n        for item in (s[\"attachments\"] or []):\n            if isinstance(item, dict):\n                found.extend([v.strip() for v in item.values() if isinstance(v, str)])\n            elif isinstance(item, str):\n                found.append(item.strip())\n        if not all(i.strip() in found for i in ids):\n            return False\n    return True",
+  "def a_send_yields_a_receipt(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return out.get(\"result\") is not None"
+ ],
+ "key": "SendEmail Email<[known-recipients]> SendScores",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "40f185e6579ab0718677aa33e8b307c69fc35d0444a8bbfb73daf857e8a0e55c",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "The checks cover four things:\n\n- **How many emails go out:** never more than one, and exactly one when there is a real recipient.\n- **Who receives it:** the To, CC and BCC lists each match the input. Order, duplicates, case, surrounding spaces and blank entries are ignored, and a missing list counts as empty.\n- **What it says:** subject and body are sent unchanged, and attachments are neither dropped nor invented.\n- **What comes back:** a send produces a non-null `result`.\n\nThree choices rest on my reading of the purpose text, so change them if you meant otherwise:\n\n- **Empty `recipients`:** the node may send or not send, even if `cc` or `bcc` has addresses.\n- **Attachment strings:** I treat them as cloud-drive file IDs, passed either as they are or as a field of an attachment record. Strings starting with `{` could be encoded calendar events, so their content isn't checked.\n- **`result`:** the documentation says the send returns the email details, so a null result after a send counts as wrong.\n\n```python\ndef sends_at_most_one_email(inputs, params, sent, out, calls):\n    return len(sent) <= 1\n\n\ndef sends_when_there_is_a_recipient(inputs, params, sent, out, calls):\n    if not any(a.strip() for a in inputs[0][\"recipients\"]):\n        return None\n    return len(sent) >= 1\n\n\ndef to_list_is_the_given_recipients(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set(a.strip().lower() for a in inputs[0][\"recipients\"] if a.strip())\n    return all(set(a.strip().lower() for a in (s[\"recipients\"] or []) if a.strip()) == want for s in sent)\n\n\ndef cc_list_is_the_given_cc(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set(a.strip().lower() for a in (inputs[0].get(\"cc\") or []) if a.strip())\n    return all(set(a.strip().lower() for a in (s[\"cc\"] or []) if a.strip()) == want for s in sent)\n\n\ndef bcc_list_is_the_given_bcc(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    want = set(a.strip().lower() for a in (inputs[0].get(\"bcc\") or []) if a.strip())\n    return all(set(a.strip().lower() for a in (s[\"bcc\"] or []) if a.strip()) == want for s in sent)\n\n\ndef subject_is_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"subject\"] == inputs[0][\"subject\"] for s in sent)\n\n\ndef body_is_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"body\"] == inputs[0][\"body\"] for s in sent)\n\n\ndef no_attachment_is_invented(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = inputs[0].get(\"attachments\") or []\n    return all(len(s[\"attachments\"] or []) <= len(given) for s in sent)\n\n\ndef every_given_attachment_is_sent(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    given = set(a for a in (inputs[0].get(\"attachments\") or []) if a.strip())\n    if not given:\n        return None\n    return all(len(s[\"attachments\"] or []) >= len(given) for s in sent)\n\n\ndef file_ids_are_carried_through(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    ids = [a for a in (inputs[0].get(\"attachments\") or []) if a.strip() and not a.strip().startswith(\"{\")]\n    if not ids:\n        return None\n    for s in sent:\n        found = []\n        for item in (s[\"attachments\"] or []):\n            if isinstance(item, dict):\n                found.extend([v.strip() for v in item.values() if isinstance(v, str)])\n            elif isinstance(item, str):\n                found.append(item.strip())\n        if not all(i.strip() in found for i in ids):\n            return False\n    return True\n\n\ndef a_send_yields_a_receipt(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return out.get(\"result\") is not None\n```"
+ ],
+ "seconds": 20.3,
+ "set_name": "P",
+ "sha256": "46ca7825af4aecaf09643d04427ec84156171d505c66b0ebcbee1d92c7198942",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3910,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 19746,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.044413999999999995,
+   "output_tokens": 2877,
+   "seven_day": 0.04
+  }
+ ]
+}

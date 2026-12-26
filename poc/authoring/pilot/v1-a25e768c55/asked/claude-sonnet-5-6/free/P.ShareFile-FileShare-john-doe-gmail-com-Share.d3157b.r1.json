@@ -1,0 +1,34 @@
+{
+ "arm": "free",
+ "kept": [
+  "def shares_only_with_granted_address(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"email\"] is not None and s[\"email\"].strip().lower() == \"john.doe@gmail.com\" for s in sent)",
+  "def shares_with_requested_email(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"email\"].strip().lower()\n    return all(s[\"email\"] is not None and s[\"email\"].strip().lower() == wanted for s in sent)",
+  "def shares_the_requested_file(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"file_id\"] == inputs[0][\"file_id\"] for s in sent)",
+  "def grants_the_requested_permission(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"permission\"].strip().lower()\n    return all(s[\"permission\"] is not None and s[\"permission\"].strip().lower() == wanted for s in sent)",
+  "def allowed_complete_request_is_shared(inputs, params, sent, out, calls):\n    request = inputs[0]\n    if request[\"email\"] != \"john.doe@gmail.com\":\n        return None\n    if not request[\"file_id\"].strip() or not request[\"permission\"].strip():\n        return None\n    return len(sent) >= 1"
+ ],
+ "key": "ShareFile FileShare<['john.doe@gmail.com']> Share",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "237324bdaaf64feb06dae20f78834ec9de76533edb087762ffbac1389c3ae587",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "The checks cover what the node sends. `Receipt.result` is typed `any`, and checks can't see what `file-share.share` answered, so nothing is asked of the output itself.\n\n- **Recipient:** every share goes to `john.doe@gmail.com`, the only address the grant allows, and to the address the request names.\n- **File and permission:** they are passed on as given. Differences in case or surrounding whitespace are tolerated for the email and permission, but the file ID must match exactly.\n- **Not skipping the share:** a complete request for the allowed address can't return a receipt without attempting the share. Requests with empty fields or other addresses are exempt, since a correct node may answer them without calling.\n\nI didn't require exactly one share, because a correct implementation might retry a failed call.\n\n```python\ndef shares_only_with_granted_address(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"email\"] is not None and s[\"email\"].strip().lower() == \"john.doe@gmail.com\" for s in sent)\n\n\ndef shares_with_requested_email(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"email\"].strip().lower()\n    return all(s[\"email\"] is not None and s[\"email\"].strip().lower() == wanted for s in sent)\n\n\ndef shares_the_requested_file(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"file_id\"] == inputs[0][\"file_id\"] for s in sent)\n\n\ndef grants_the_requested_permission(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    wanted = inputs[0][\"permission\"].strip().lower()\n    return all(s[\"permission\"] is not None and s[\"permission\"].strip().lower() == wanted for s in sent)\n\n\ndef allowed_complete_request_is_shared(inputs, params, sent, out, calls):\n    request = inputs[0]\n    if request[\"email\"] != \"john.doe@gmail.com\":\n        return None\n    if not request[\"file_id\"].strip() or not request[\"permission\"].strip():\n        return None\n    return len(sent) >= 1\n```"
+ ],
+ "seconds": 13.3,
+ "set_name": "P",
+ "sha256": "a4524435f338cc2389bc28a95d2cf1b1f2d149145c9cba43c952132a1590ee8c",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3598,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 12648,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.030996000000000003,
+   "output_tokens": 1660,
+   "seven_day": 0.04
+  }
+ ]
+}

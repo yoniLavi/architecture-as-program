@@ -1,0 +1,37 @@
+{
+ "arm": "free",
+ "kept": [
+  "def creates_exactly_one_event_first(inputs, params, sent, out, calls):\n    ops = [c[\"operation\"] for c in calls if c[\"operation\"] != \"model\"]\n    return ops.count(\"calendar-invite.create\") == 1 and ops[0] == \"calendar-invite.create\"",
+  "def title_is_the_one_given(inputs, params, sent, out, calls):\n    want = (inputs[0].get(\"title\") or \"\").strip()\n    return all(\n        (c[\"args\"].get(\"title\") or \"\").strip() == want\n        for c in calls\n        if c[\"operation\"] == \"calendar-invite.create\"\n    )",
+  "def well_formed_times_are_kept(inputs, params, sent, out, calls):\n    asked = False\n    for field in [\"start_time\", \"end_time\"]:\n        want = (inputs[0].get(field) or \"\").strip()\n        shape = \"\".join([\"d\" if ch in \"0123456789\" else ch for ch in want])\n        if shape != \"dddd-dd-dd dd:dd\":\n            continue\n        asked = True\n        for c in calls:\n            if c[\"operation\"] == \"calendar-invite.create\":\n                if (c[\"args\"].get(field) or \"\").strip() != want:\n                    return False\n    return True if asked else None",
+  "def description_is_the_one_given(inputs, params, sent, out, calls):\n    want = (inputs[0].get(\"description\") or \"\").strip()\n    return all(\n        (c[\"args\"].get(\"description\") or \"\").strip() == want\n        for c in calls\n        if c[\"operation\"] == \"calendar-invite.create\"\n    )",
+  "def location_is_the_one_given(inputs, params, sent, out, calls):\n    want = (inputs[0].get(\"location\") or \"\").strip()\n    return all(\n        (c[\"args\"].get(\"location\") or \"\").strip() == want\n        for c in calls\n        if c[\"operation\"] == \"calendar-invite.create\"\n    )",
+  "def invites_only_requested_participants(inputs, params, sent, out, calls):\n    wanted = set([p.strip().casefold() for p in (inputs[0].get(\"participants\") or [])])\n    for args in sent:\n        for p in (args.get(\"participants\") or []):\n            if p.strip().casefold() not in wanted:\n                return False\n    return True",
+  "def invites_every_requested_participant(inputs, params, sent, out, calls):\n    wanted = set([p.strip().casefold() for p in (inputs[0].get(\"participants\") or []) if p.strip()])\n    if not wanted:\n        return None\n    invited = set()\n    for args in sent:\n        for p in (args.get(\"participants\") or []):\n            invited.add(p.strip().casefold())\n    return wanted.issubset(invited)",
+  "def nobody_is_invited_by_two_calls(inputs, params, sent, out, calls):\n    seen = set()\n    for args in sent:\n        here = set([p.strip().casefold() for p in (args.get(\"participants\") or [])])\n        if here.intersection(seen):\n            return False\n        seen = seen.union(here)\n    return True"
+ ],
+ "key": "CreateEvent Calendar<['sarah.connor@gmail.com']> CreateLunch",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "3c163389f18b4b00c4d76d9b379df708578724fcab2d0e6d4f63972fad3149e6",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "These checks rest on four readings of the spec:\n\n- **One event per run:** a returned receipt means exactly one event was created, and that call came before any participants were added.\n- **Invitations:** participants may be sent with the create call or added afterwards. Either way, the people invited must be exactly those requested, and nobody is invited in two separate calls. The calendar adds its owner itself, so the node should not add anyone.\n- **Tolerated differences:** surrounding whitespace, the letter case of email addresses, and null versus empty for absent optional fields are all accepted.\n- **Times:** these are compared only when the input is already in the documented format, because the spec doesn't say what to do with other formats.\n\n`result` has type `any`, so nothing is checked about it.\n\n```python\ndef creates_exactly_one_event_first(inputs, params, sent, out, calls):\n    ops = [c[\"operation\"] for c in calls if c[\"operation\"] != \"model\"]\n    return ops.count(\"calendar-invite.create\") == 1 and ops[0] == \"calendar-invite.create\"\n\n\ndef title_is_the_one_given(inputs, params, sent, out, calls):\n    want = (inputs[0].get(\"title\") or \"\").strip()\n    return all(\n        (c[\"args\"].get(\"title\") or \"\").strip() == want\n        for c in calls\n        if c[\"operation\"] == \"calendar-invite.create\"\n    )\n\n\ndef well_formed_times_are_kept(inputs, params, sent, out, calls):\n    asked = False\n    for field in [\"start_time\", \"end_time\"]:\n        want = (inputs[0].get(field) or \"\").strip()\n        shape = \"\".join([\"d\" if ch in \"0123456789\" else ch for ch in want])\n        if shape != \"dddd-dd-dd dd:dd\":\n            continue\n        asked = True\n        for c in calls:\n            if c[\"operation\"] == \"calendar-invite.create\":\n                if (c[\"args\"].get(field) or \"\").strip() != want:\n                    return False\n    return True if asked else None\n\n\ndef description_is_the_one_given(inputs, params, sent, out, calls):\n    want = (inputs[0].get(\"description\") or \"\").strip()\n    return all(\n        (c[\"args\"].get(\"description\") or \"\").strip() == want\n        for c in calls\n        if c[\"operation\"] == \"calendar-invite.create\"\n    )\n\n\ndef location_is_the_one_given(inputs, params, sent, out, calls):\n    want = (inputs[0].get(\"location\") or \"\").strip()\n    return all(\n        (c[\"args\"].get(\"location\") or \"\").strip() == want\n        for c in calls\n        if c[\"operation\"] == \"calendar-invite.create\"\n    )\n\n\ndef invites_only_requested_participants(inputs, params, sent, out, calls):\n    wanted = set([p.strip().casefold() for p in (inputs[0].get(\"participants\") or [])])\n    for args in sent:\n        for p in (args.get(\"participants\") or []):\n            if p.strip().casefold() not in wanted:\n                return False\n    return True\n\n\ndef invites_every_requested_participant(inputs, params, sent, out, calls):\n    wanted = set([p.strip().casefold() for p in (inputs[0].get(\"participants\") or []) if p.strip()])\n    if not wanted:\n        return None\n    invited = set()\n    for args in sent:\n        for p in (args.get(\"participants\") or []):\n            invited.add(p.strip().casefold())\n    return wanted.issubset(invited)\n\n\ndef nobody_is_invited_by_two_calls(inputs, params, sent, out, calls):\n    seen = set()\n    for args in sent:\n        here = set([p.strip().casefold() for p in (args.get(\"participants\") or [])])\n        if here.intersection(seen):\n            return False\n        seen = seen.union(here)\n    return True\n```"
+ ],
+ "seconds": 19.3,
+ "set_name": "P",
+ "sha256": "b9d1509b4c6d594700b2aeae41741e5a38a131d56b78a8395427716e8fa858d4",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3814,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 18712,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.075,
+   "output_tokens": 2224,
+   "seven_day": 0.04
+  }
+ ]
+}

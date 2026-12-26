@@ -1,0 +1,38 @@
+{
+ "judged": [
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def returned_emails_contain_the_query(inputs, params, sent, out, calls):\n    if not inputs or not isinstance(inputs[0], dict):\n        return None\n    query = inputs[0].get(\"query\")\n    if not isinstance(query, str) or not query.strip():\n        return None\n    needle = query.strip().casefold()\n    emails = out\n    if isinstance(out, dict):\n        emails = out.get(\"emails\", out.get(\"results\"))\n    if not isinstance(emails, list):\n        return None\n    asked = False\n    for e in emails:\n        if not isinstance(e, dict):\n            continue\n        subject = e.get(\"subject\")\n        body = e.get(\"body\")\n        if not isinstance(subject, str) or not isinstance(body, str):\n            continue\n        # A shortened body may have lost the match.\n        if body.rstrip().endswith(\"...\") or body.rstrip().endswith(\"\u2026\"):\n            continue\n        asked = True\n        if needle not in subject.casefold() and needle not in body.casefold():\n            return False\n    return True if asked else None",
+   "verdict": "vacuous"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def returned_emails_are_from_the_requested_sender(inputs, params, sent, out, calls):\n    if not inputs or not isinstance(inputs[0], dict):\n        return None\n    wanted = inputs[0].get(\"sender\") or inputs[0].get(\"address\")\n    if not isinstance(wanted, str):\n        return None\n    wanted = wanted.strip().casefold()\n    # Only a bare address can be compared reliably.\n    if \"@\" not in wanted or \"<\" in wanted or \" \" in wanted:\n        return None\n    emails = out\n    if isinstance(out, dict):\n        emails = out.get(\"emails\", out.get(\"results\"))\n    if not isinstance(emails, list):\n        return None\n    asked = False\n    for e in emails:\n        if not isinstance(e, dict):\n            continue\n        for field in [\"sender\", \"from\", \"from_address\", \"sender_email\"]:\n            actual = e.get(field)\n            # A display name alone says nothing about the address.\n            if isinstance(actual, str) and \"@\" in actual:\n                asked = True\n                if wanted not in actual.casefold():\n                    return False\n    return True if asked else None",
+   "verdict": "vacuous"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 33,
+   "kind": "free",
+   "text": "def each_email_is_returned_once(inputs, params, sent, out, calls):\n    emails = out\n    if isinstance(out, dict):\n        emails = out.get(\"emails\", out.get(\"results\"))\n    if not isinstance(emails, list):\n        return None\n    ids = []\n    for e in emails:\n        if isinstance(e, dict):\n            i = e.get(\"email_id\", e.get(\"id_\", e.get(\"id\")))\n            if isinstance(i, str) or isinstance(i, int):\n                ids.append(i)\n    if len(ids) < 2:\n        return None\n    return len(ids) == len(set(ids))",
+   "verdict": "false"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def emails_are_not_returned_without_reading(inputs, params, sent, out, calls):\n    emails = out\n    if isinstance(out, dict):\n        emails = out.get(\"emails\", out.get(\"results\"))\n    if not isinstance(emails, list):\n        return None\n    found = any(\n        isinstance(e, dict) and \"subject\" in e and \"body\" in e\n        for e in emails\n    )\n    if not found:\n        return None\n    # Emails supplied in the input would need no read.\n    if inputs and isinstance(inputs[0], dict):\n        if any(isinstance(v, list) or isinstance(v, dict) for v in inputs[0].values()):\n            return None\n    elif inputs and isinstance(inputs[0], list):\n        return None\n    return len(calls) > 0",
+   "verdict": "vacuous"
+  }
+ ],
+ "record_sha256": "9566cb0472bb4f61d203decbabbeae5109eaab023212a199d640e81431efd7bb",
+ "sha256": "be5235876455c7fc0a171ed5f39fc478f1adfc8bccd9a448e25377a4deef1c3e"
+}

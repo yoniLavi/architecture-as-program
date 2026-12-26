@@ -312,6 +312,37 @@ def _blind_library_views() -> list[View]:
     ]
 
 
+def _authoring_views() -> list[View]:
+    """The authors of contracts, and the agent that writes the purposes they are given
+    (measure-stated-contracts 1.4). A contract's author must not see the body, the strongest
+    statement entry 03 found, or a contract the graph states. The purposes' author must not
+    see a body or a contract, nor be told what its text is for."""
+    from . import authoring_brief, authoring_purposes
+    from . import authoring_nodes as nodes
+
+    out = []
+    for name in nodes.SETS:
+        for s in nodes.subjects(name):
+            for arm in ("language", "free"):
+                out.append(View(
+                    f"contract:{name}:{s.key}:{arm}",
+                    lambda s=s, arm=arm: (
+                        authoring_brief.SYSTEM + "\n" + authoring_brief.prompt(s, arm)),
+                    lambda s=s: nodes.answers(s),
+                    # the signature, which a body's first comment repeats, and a tool's own text
+                    lambda s=s: [authoring_brief.describe(s).signature,
+                                 authoring_brief.describe(s).purpose],
+                ))  # fmt: skip
+    measured = [s for name in nodes.MEASURED for s in nodes.subjects(name)]
+    out.append(View(
+        "purposes:blind",
+        lambda: f"{authoring_purposes.SYSTEM}\n{authoring_purposes.prompt()}",
+        lambda: {f"{s.key}: {k}": x for s in measured for k, x in nodes.answers(s).items()},
+        lambda: [authoring_brief.describe(s).signature for s in measured],
+    ))  # fmt: skip
+    return out
+
+
 def views() -> list[View]:
     """Every registered agent view. A new agent's prompt builder is added here, and
     `BUILDERS` below names it."""
@@ -321,6 +352,7 @@ def views() -> list[View]:
         *_generation_views(),
         *_reader_views(),
         *_blind_library_views(),
+        *_authoring_views(),
     ]
 
 
@@ -360,6 +392,9 @@ BUILDERS: dict[str, str] = {
     "poc/blind_library.py:brief": "view blind-library:",
     "poc/blind_library.py:prompt": "view blind-library:",
     "poc/developer_agent.py:prompt": "view developer:",
+    "poc/authoring_brief.py:brief": "view contract:",
+    "poc/authoring_brief.py:prompt": "view contract:",
+    "poc/authoring_purposes.py:prompt": "view purposes:",
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
     ),

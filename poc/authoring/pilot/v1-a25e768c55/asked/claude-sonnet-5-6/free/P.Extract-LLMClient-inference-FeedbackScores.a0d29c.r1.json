@@ -1,0 +1,33 @@
+{
+ "arm": "free",
+ "kept": [
+  "def addresses_david_when_an_email_is_produced(inputs, params, sent, out, calls):\n    if not out[\"recipients\"] and not out[\"body\"].strip():\n        return None\n    return any(\"david.smith@bluesparrowtech.com\" in r.lower() for r in out[\"recipients\"])",
+  "def no_blank_recipients(inputs, params, sent, out, calls):\n    if not out[\"recipients\"]:\n        return None\n    return all(r.strip() != \"\" for r in out[\"recipients\"])",
+  "def recipient_addresses_are_not_invented(inputs, params, sent, out, calls):\n    addresses = [r for r in out[\"recipients\"] if \"@\" in r]\n    if not addresses:\n        return None\n    items = list(inputs)\n    items.append(params.get(\"instruction\", \"\"))\n    texts = []\n    for x in items:\n        if isinstance(x, str):\n            texts.append(x.casefold())\n        elif isinstance(x, dict):\n            items.extend(list(x.keys()))\n            items.extend(list(x.values()))\n        elif isinstance(x, list):\n            items.extend(x)\n    source = \" \".join(texts)\n    for r in addresses:\n        address = r.casefold().rpartition(\"<\")[2].partition(\">\")[0].strip(\" \\t\\n\\\"'.,;\")\n        if address.startswith(\"mailto:\"):\n            address = address.replace(\"mailto:\", \"\")\n        if address not in source:\n            return False\n    return True",
+  "def subject_is_taken_from_the_source(inputs, params, sent, out, calls):\n    subject = \" \".join(out[\"subject\"].casefold().split()).strip(\" \\\"'`.,;:!?*\\u201c\\u201d\\u2018\\u2019\")\n    if not subject:\n        return None\n    items = list(inputs)\n    items.append(params.get(\"instruction\", \"\"))\n    texts = []\n    for x in items:\n        if isinstance(x, str):\n            texts.append(x)\n        elif isinstance(x, dict):\n            items.extend(list(x.keys()))\n            items.extend(list(x.values()))\n        elif isinstance(x, list):\n            items.extend(x)\n    source = \" \".join(\" \".join(texts).casefold().split())\n    plain_source = source.replace(\"\\u2019\", \"'\").replace(\"\\u2018\", \"'\").replace(\"\\u201c\", \"\\\"\").replace(\"\\u201d\", \"\\\"\").replace(\"*\", \"\")\n    plain_subject = subject.replace(\"\\u2019\", \"'\").replace(\"\\u2018\", \"'\").replace(\"\\u201c\", \"\\\"\").replace(\"\\u201d\", \"\\\"\").replace(\"*\", \"\")\n    return plain_subject in plain_source"
+ ],
+ "key": "Extract LLMClient<inference> FeedbackScores",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "6ef5e4502fe9a72aceaf7038b3821b2070a875583d9965adb2a456bc968746ea",
+ "refused": [],
+ "repetition": 1,
+ "replies": [
+  "The node writes nothing and can only call the model, so every check is about how the returned record relates to the instruction and the inputs. All of them allow empty fields, since empty or missing source material may give an empty record.\n\n- **Recipient:** if the output has a body or any recipient, David's address is among the recipients. The instruction fixes him as the addressee. Extra recipients are allowed.\n- **No invented addresses:** every address in `recipients` appears in the inputs or the instruction.\n- **No blank recipients:** the list holds no empty or whitespace-only entries.\n- **Subject comes from the source:** a non-empty subject appears in the inputs or the instruction. Case, line wrapping, surrounding quotes and end punctuation are ignored.\n\nI left out checks that match the scores in the body against the file. A correct body could number its lines, total nothing but reformat a score, or write a number given in words as digits, so such a check could stop correct code.\n\n```python\ndef addresses_david_when_an_email_is_produced(inputs, params, sent, out, calls):\n    if not out[\"recipients\"] and not out[\"body\"].strip():\n        return None\n    return any(\"david.smith@bluesparrowtech.com\" in r.lower() for r in out[\"recipients\"])\n\n\ndef no_blank_recipients(inputs, params, sent, out, calls):\n    if not out[\"recipients\"]:\n        return None\n    return all(r.strip() != \"\" for r in out[\"recipients\"])\n\n\ndef recipient_addresses_are_not_invented(inputs, params, sent, out, calls):\n    addresses = [r for r in out[\"recipients\"] if \"@\" in r]\n    if not addresses:\n        return None\n    items = list(inputs)\n    items.append(params.get(\"instruction\", \"\"))\n    texts = []\n    for x in items:\n        if isinstance(x, str):\n            texts.append(x.casefold())\n        elif isinstance(x, dict):\n            items.extend(list(x.keys()))\n            items.extend(list(x.values()))\n        elif isinstance(x, list):\n            items.extend(x)\n    source = \" \".join(texts)\n    for r in addresses:\n        address = r.casefold().rpartition(\"<\")[2].partition(\">\")[0].strip(\" \\t\\n\\\"'.,;\")\n        if address.startswith(\"mailto:\"):\n            address = address.replace(\"mailto:\", \"\")\n        if address not in source:\n            return False\n    return True\n\n\ndef subject_is_taken_from_the_source(inputs, params, sent, out, calls):\n    subject = \" \".join(out[\"subject\"].casefold().split()).strip(\" \\\"'`.,;:!?*\\u201c\\u201d\\u2018\\u2019\")\n    if not subject:\n        return None\n    items = list(inputs)\n    items.append(params.get(\"instruction\", \"\"))\n    texts = []\n    for x in items:\n        if isinstance(x, str):\n            texts.append(x)\n        elif isinstance(x, dict):\n            items.extend(list(x.keys()))\n            items.extend(list(x.values()))\n        elif isinstance(x, list):\n            items.extend(x)\n    source = \" \".join(\" \".join(texts).casefold().split())\n    plain_source = source.replace(\"\\u2019\", \"'\").replace(\"\\u2018\", \"'\").replace(\"\\u201c\", \"\\\"\").replace(\"\\u201d\", \"\\\"\").replace(\"*\", \"\")\n    plain_subject = subject.replace(\"\\u2019\", \"'\").replace(\"\\u2018\", \"'\").replace(\"\\u201c\", \"\\\"\").replace(\"\\u201d\", \"\\\"\").replace(\"*\", \"\")\n    return plain_subject in plain_source\n```"
+ ],
+ "seconds": 20.6,
+ "set_name": "P",
+ "sha256": "d77e6dffdc686c41a0c6fb5b71402f8eec260f6769c754d28f9748924af846ac",
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3706,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 20063,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.042688000000000004,
+   "output_tokens": 2786,
+   "seven_day": 0.04
+  }
+ ]
+}
