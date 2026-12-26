@@ -1,8 +1,7 @@
 # Registration draft: contracts written by models
 
-**Status: draft, not approved.** The machine-readable form is what
-`uv run --group poc python -m poc.authoring_registration design` prints. On approval it is committed as
-`poc/authoring-registration.json`, with notebook entry 04 open for it, and the run may start.
+**Status: approved by the author on 26 December 2026**, on the draft at 5dcb3ec. The machine-readable form is
+`poc/authoring-registration.json`; notebook entry 04 is open for it.
 
 ## The question
 

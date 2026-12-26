@@ -125,7 +125,8 @@
 - [x] 4.6 Pilot path coverage: every outcome, refusal and form the registration counts on was
   reached. Verify: a committed coverage report.
   *Done 26 December 2026.* `poc/authoring/pilot-coverage.json`, by version of the prompt. A false statement of the language was reached under v1 and v2 only.
-- [ ] 4.7 The author approves the registration. Verify: recorded here, at a commit.
+- [x] 4.7 The author approves the registration. Verify: recorded here, at a commit.
+  *Approved by the author on 26 December 2026*, whole, on the draft at 5dcb3ec: 600 contracts, both groups of nodes.
 
 ## 5. The run
 
