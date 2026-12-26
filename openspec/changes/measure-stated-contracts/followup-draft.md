@@ -1,6 +1,6 @@
 # Registration draft: the follow-up run
 
-**Status: draft, not approved.** The machine-readable form is made by `python -m poc.authoring_followup design`.
+**Status: approved by the author on 26 December 2026**, and registered in `poc/authoring-followup-registration.json`. The machine-readable form is made by `python -m poc.authoring_followup design`.
 Design D9 says why it is run.
 
 ## The question

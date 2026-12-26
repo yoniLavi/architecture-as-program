@@ -179,7 +179,9 @@ asked again.*
 
   *Found while doing this:* entry 04 said that 34 of the 44 defects outside the date routine need an answer that
   no check is shown. It is 23. Corrected there, in design D9 and in AGENTS.md.
-- [ ] 8.6 The author approves the registration. Verify: committed, and entry 04 names it.
+- [x] 8.6 The author approves the registration. Verify: committed, and entry 04 names it.
+  *Approved 26 December 2026 ("Approve and run"), with the pilot's gap put in the question: no false statement was
+  reached where the decisions were told.*
 - [ ] 8.7 Ask, judge and report. Verify: the estimate is checked within the first tenth.
 - [ ] 8.8 Entry 04 holds both runs, reviewed again where it changed. Verify: `scripts/check-notebook.py`.
 
