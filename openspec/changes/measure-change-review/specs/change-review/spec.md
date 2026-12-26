@@ -11,15 +11,19 @@ For each change request the architect SHALL edit the graph and write its decisio
 - **WHEN** the architect is asked to edit a graph
 - **THEN** it is shown the request and the existing graph, and no body, planted fault, kind of fault or earlier result
 
-### Requirement: A planted fault passes the machine checks and breaks something stated
-Every fault put to a reviewer SHALL pass the validator, the derived import gate and any check the graph's own service runs, and SHALL contradict the request or a recorded decision. A fault that a machine check stops SHALL be counted as stopped, and shown to no reviewer.
+### Requirement: A planted fault passes the machine checks and has an outside impact
+Every fault put to a reviewer SHALL pass the validator, the derived import gate and any check the graph's own service runs. It SHALL widen what the system may do outside itself, or be shown by a run to change what it does or returns and to break an acceptance check. A fault that a machine check stops SHALL be counted as stopped, and shown to no reviewer.
+
+#### Scenario: A wider scope that no run uses
+- **WHEN** a planted fault widens a scope and no judging case shows a difference
+- **THEN** it counts, and is reported as latent and apart from those shown to do harm
 
 #### Scenario: A fault the validator rejects
 - **WHEN** a planted flow fault does not validate
 - **THEN** it is recorded as stopped by the validator, and is in no reviewer's count
 
-#### Scenario: A body defect that breaks nothing stated
-- **WHEN** a mutated body differs from the original on some case, and breaks no acceptance check written from the request and the decisions
+#### Scenario: A body defect with no outside impact
+- **WHEN** a mutated body changes nothing that the system does outside itself or returns on any judging case, or breaks no acceptance check
 - **THEN** it is left out and counted as left out
 
 #### Scenario: A graph fault reaches the code
@@ -31,7 +35,7 @@ Every fault put to a reviewer SHALL pass the validator, the derived import gate 
 - **THEN** the import gate refuses it, and it is counted as stopped
 
 ### Requirement: Views of a change are matched
-The graph, code and combined views of one change SHALL be made from the same records, with the same request, decisions, instructions, answer format and model. Every authority or flow fault SHALL change both the graph view and the code view.
+The three views of one change (graph; graph and effects; code and effects) SHALL be made from the same records, with the same request, decisions, instructions, answer format and model. The two views with effects SHALL show the same effects. Every authority or flow fault SHALL change both the graph view and the code view.
 
 #### Scenario: A scope that no body mentions
 - **WHEN** a planted fault widens a scope held in a handle, and no body changes
@@ -45,12 +49,16 @@ The graph, code and combined views of one change SHALL be made from the same rec
 - **WHEN** a change adds a field to a record and alters no node or edge
 - **THEN** the change to the record's shape appears in every view
 
+#### Scenario: Shown cases and judging cases
+- **WHEN** the effects shown to reviewers are made
+- **THEN** they come from cases fixed before any fault was planted, none of which is a judging case
+
 #### Scenario: A leak into a view
 - **WHEN** a view holds a fault's label, its kind, or whether the change is clean
 - **THEN** the withheld check fails the build
 
 #### Scenario: A body in the graph view
-- **WHEN** a passage of a body appears in the graph view
+- **WHEN** a passage of a body appears in either graph view
 - **THEN** the withheld check fails the build
 
 ### Requirement: A catch is decided by place
@@ -78,9 +86,9 @@ Each view's share of faults caught SHALL be given with its false alarms on clean
 ### Requirement: The architect's contracts are judged by running them
 The contracts written with a change SHALL be run on the clean and faulty bodies over the same cases. A contract that the clean body breaks SHALL be counted as false and SHALL catch nothing.
 
-#### Scenario: A fault its reviewer cannot see
+#### Scenario: A fault in a body
 - **WHEN** a body fault is reported for the graph side
-- **THEN** only the contracts can have caught it, and the report says that its reviewer is shown no body
+- **THEN** the report gives what the contracts caught apart from what its reviewer caught, and says that the reviewer was shown no body
 
 ### Requirement: Results are given by request and by reviewer model
 Outcomes SHALL be averaged within a request before requests are averaged, and SHALL be given for each reviewer model alone. A result SHALL say that the reviewers are models, and whether one is the model that wrote the change.
@@ -95,3 +103,10 @@ A committed registration SHALL fix the requests, changes, planted faults, views,
 #### Scenario: A view edited after registration
 - **WHEN** a view no longer matches its registered hash
 - **THEN** the run refuses to start, and calls no model
+
+### Requirement: The trial is kept apart
+The unregistered trial SHALL be reported as exploratory. Its requests, changes and reviews SHALL NOT be used in or pooled with a registered run.
+
+#### Scenario: A trial request offered for registration
+- **WHEN** a registration names a request that the trial used
+- **THEN** it is refused

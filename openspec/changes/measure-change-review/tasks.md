@@ -2,8 +2,9 @@
 
 ## 0. Approval
 
-- [ ] 0.1 The author approves the proposal and answers the design's five open questions. Verify: the answers are
-  recorded here, with the date.
+- [x] 0.1 The author answers the design's open questions. Done 26 December 2026: the five, and two that the first answer raised, are
+  recorded in the design ("The author's answers").
+- [ ] 0.2 The author approves the change as revised by those answers. Verify: recorded here, with the date.
 
 ## 1. One change by hand, and what it shows
 
@@ -25,35 +26,40 @@
   the clean one, byte for byte.
 - [ ] 2.3 The fault table and its planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
   recorded as stopped, and changes exactly the place recorded.
-- [ ] 2.4 Body faults from the seeder, kept only where running them breaks an acceptance check (D7). Verify: fixtures for one kept and
+- [ ] 2.4 What the system did outside itself, by node, from `poc/effects.py`; and the shown and judging cases (D2, D3). Verify: the two sets share no
+  case; a wider scope used by a hostile run is shown to do harm, and one that no run uses is latent.
+- [ ] 2.5 Code faults from the seeder, kept only where running them breaks an acceptance check (D7). Verify: fixtures for one kept and
   one left out; the withheld check fails if the checks' author is shown a body or a contract.
 
 ## 3. Showing and scoring them
 
-- [ ] 3.1 The three views, and the wiring generated as code (D3). Verify: every authority and flow fault changes both views; the wiring
+- [ ] 3.1 The three views, and the wiring generated as code (D3). Verify: every authority and flow fault changes every view; the wiring
   file builds the same graph that it was made from; no view holds a label.
 - [ ] 3.2 The reviewer's prompt, answer format, repairs and scoring (D4). Verify: tests for caught, missed, right verdict with the wrong
   place, false alarm and unreadable.
-- [ ] 3.3 The architect's contracts run against the faulty bodies (V3). Verify: a contract that the clean body breaks catches nothing.
-- [ ] 3.4 The report: V1 to V6 per model, by request. Verify: on hand-made records, each outcome comes out both ways.
+- [ ] 3.3 The architect's contracts run against the faulty bodies (V4). Verify: a contract that the clean body breaks catches nothing.
+- [ ] 3.4 The report: V1 to V5 per model, by request. Verify: on hand-made records, each outcome comes out both ways.
 
-## 4. Pilot
+## 4. The trial (D6, D8)
 
 - [ ] 4.1 Stand-in reviewers through the whole harness: one that approves all, one that rejects all, one that knows the answers, one
   that replies nonsense. Verify: no exception, and each lands where it should.
-- [ ] 4.2 Settle the prompts with real calls on the pilot graphs. Verify: every version and why it changed is recorded; no measured graph is used.
-- [ ] 4.3 Measure time and usage. Verify: an estimate, with how it was measured, is in the registration draft.
+- [ ] 4.2 Settle the prompts with real calls on a graph that is not measured. Verify: every version and why it changed is recorded.
+- [ ] 4.3 Make the trial's 4 requests and 16 changes (D7), and review them: 288 reviews, resumable, with progress to a log. Verify: every kind,
+  view and outcome reached, or not, is in a committed coverage report, with time and usage measured.
+- [ ] 4.4 **The author reads the trial and decides**: a registered run and its size, a changed design, or an end. Verify: recorded here. If it
+  ends, groups 5 and 6 are struck out and entry 05 records the trial.
 
 ## 5. Registration (AGENTS.md's five steps)
 
-- [ ] 5.1 The requests, by a blind agent and checked by another (D7); the changes and their faults made from them; the clean edits and clean bodies checked
+- [ ] 5.1 New requests, none from the trial, by a blind agent and checked by another (D7); the changes and their faults made from them; the clean edits and clean bodies checked
   against their requests (D1). Verify: what each agent was shown is recorded, and the dropped are counted.
 - [ ] 5.2 Draft it: hashes, models by full ID, outcomes with labels and units, priors with reasons, what holds by construction, and a simulation
   of what a run of this size can tell (D6).
 - [ ] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name about the
   wiring file and whether the faults are too easy. Verify: findings and what was done are recorded here.
 - [ ] 5.4 Falsifiability for each outcome, invariants as property tests, and a stress pass with malformed replies. Verify: recorded here.
-- [ ] 5.5 Pilot path coverage: every kind, view and outcome counted on was reached. Verify: a committed coverage report.
+- [ ] 5.5 Trial path coverage: every kind, view and outcome counted on was reached. Verify: a committed coverage report.
 - [ ] 5.6 The author approves the registration. Verify: recorded here, at a commit.
 
 ## 6. The run

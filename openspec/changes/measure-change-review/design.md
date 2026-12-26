@@ -16,6 +16,7 @@ Read on 26 December 2026, with the example faults of D2 tried on the real valida
 | **Records in the graph** | **None.** The graph format names a type and never says what is in it. A request that adds a field to a record changes nothing in the graph, so the graph view would not show it. |
 | **Bodies** | 14 of the 22 leaf nodes have a Rust body (5 of 9 in customer support, 9 of 13 in feed triage and its child). The other 8 are Python on the host tier, and the mutation tool reads Rust. |
 | **Contracts** | Feed triage states them on 8 of 13. Customer support's graph states none: an overlay in `poc/generation/contracts.json` adds some to 5 of 9, for Paper 3. |
+| **What a run did outside itself** | `poc/effects.py` (`run_logged`) logs every call a run makes through a handle, by node, with its values, and its results. No code is read. |
 | **Cases** | `poc/observe_typed.py` has them for the same 14 nodes. A new node or a changed record has none. |
 
 **What follows, proposed and to be tried in task 1.1:** new and changed nodes use a JSON boundary, as the slice's do, with
@@ -42,7 +43,8 @@ before an entry or a paper relies on it (task 1.3).
 
 **Goals**
 - Compare reviewing a graph's change with reviewing the code's, on the same faults.
-- Say what gets past the graph side altogether: its machine checks, its contracts and its reviewer.
+- Count only mistakes that matter outside the system, and find them by running it and not by reading its code.
+- Say what a reviewer who never opens the code lets through that one who does would stop.
 - Measure contracts written from an architect's decisions before any code exists.
 
 **Non-Goals**
@@ -70,14 +72,25 @@ is planted or not → the machine checks run → reviewers see one view.
   edit found wrong is asked for again or dropped, and counted. Faults it made by itself are described, and
   not pooled with ours.
 
-### D2. Four kinds of fault, each of which passes the machine
+### D2. Only mistakes with an outside impact, of three kinds
 
-| Kind | Examples |
-|---|---|
-| **Authority** | A scope or mode wider than the request needs; the right capability held by the wrong node |
-| **Flow** | A limiting step dropped from the path; a source no longer marked untrusted; a node wrongly declared to discharge trust |
-| **Contract** | A bound loosened or dropped; a decision that contradicts the request |
-| **Body** | A silent defect in the new code, with the graph as it should be |
+*The author, 26 December 2026:* a mistake that shows only in the code does not matter. What matters is one with an external
+impact, and the impact has to be found without looking at the code.
+
+| Kind | Examples | Counts when |
+|---|---|---|
+| **Authority** | A scope or mode wider than the request needs; the right capability held by the wrong node | Always: it widens what the system may do outside (the author) |
+| **Flow** | A limiting step dropped from the path; a source no longer marked untrusted; a node wrongly declared to discharge trust | A wrong trust mark always, as authority; any other when a run shows it |
+| **Code** | A silent defect in the new code, with the graph as it should be | When a run shows it |
+
+*A run shows it* if, on some **judging case**, what the system did outside itself or returned differs from the clean change's and breaks
+an acceptance check (D7). Outside itself means messages sent, state written, pages fetched and events raised. What a model
+is asked is not counted. The cases hold ordinary and hostile input, and a model stand-in that obeys what it is shown.
+
+A mistake that always counts is run as well, and reported as **shown to do harm** or **latent**. The two are never merged silently.
+
+*There is no contract kind.* A loosened contract does nothing outside by itself. If the code written under it misbehaves, that is a
+code fault.
 
 The machine checks run first: the validator, the import gate, and on feed triage the service's own `poc/feed_policy.py`, which its
 driver runs before every tick. What they stop is counted as stopped and shown to no reviewer, so a reviewer is never credited
@@ -105,10 +118,20 @@ new grant would score perfectly.
 
 - **Graph**: the request, the decisions, the graph and record shapes before and after, and a mechanical diff. The contracts are in
   the graph. No body.
-- **Code**: the request, the decisions, the diff of every body, and the diff of the *wiring as code*: a file generated from the graph
-  that declares the records, builds each node with its handles, trust marks and contracts, and connects them, as an ordinary
-  program would.
-- **Both**: the two together.
+- **Graph and effects**: that, and what the system was observed to do.
+- **Code and effects**: the request, the decisions, what the system was observed to do, the diff of every body, and the diff of the
+  *wiring as code*: a file generated from the graph that declares the records, builds each node with its handles, trust marks and
+  contracts, and connects them, as an ordinary program would.
+
+*What the system was observed to do* is a list, by node, of the outside calls and results that differ between the system before
+the change and after it, on a few **shown cases**. It includes the differences that the request asked for.
+
+*Why both sides get it* (the author). Any team can run its system. If one side alone had it, a win could come from the running and
+not from the graph.
+
+*Why the shown cases are not the judging cases.* A mistake counts because a judging case shows it. If reviewers saw those runs,
+every code fault would be on the page. So the shown cases are few, are fixed by rule before any fault is planted, and share none with
+the judging cases. How many faults they happen to show is reported.
 
 *Why the decisions are in both.* The first draft gave them to the graph view alone. They are written before a fault is planted, so
 where one speaks of the faulty place it contradicts the fault: "only the digest channel is written to", beside a wider grant.
@@ -119,12 +142,12 @@ How V1 differs where a decision names the fault's place is reported apart.
 Without the wiring the graph would win by construction. A test holds that every planted authority or flow fault changes both views.
 
 *What V1 then measures.* The wiring says everything the graph says, contracts included: a test holds that it builds the same graph. So
-the code view holds all that the graph view does, in another notation, and the bodies besides. V1 asks whether a reviewer who
-reads **only the graph** does as well on graph faults as one who has the bodies too. That is Paper 1's sentence. It does not show
-that graphs beat code as it is usually written, where grants are spread about and seldom typed.
+the code side holds all that the graph side does, in another notation, and the bodies besides. V1 asks **what reading the code
+still adds** for a reviewer who has the graph and has seen the system run. That is Paper 1's sentence. It does not show that graphs
+beat code as it is usually written, where grants are spread about and seldom typed.
 
-*What this still favours.* The wiring is tidier than most programs, which helps the code view. The graph view is shorter, which
-helps the graph. **Contract faults are reported apart** and are not in the primary comparison, which is about authority and flow.
+*What this still favours.* The wiring is tidier than most programs, which helps the code side. The graph side is shorter, which helps
+the graph.
 
 All views get the same instructions, answer format and model. Their lengths are reported.
 
@@ -148,26 +171,29 @@ Per reviewer model, never pooled. The unit is the **request**: repetitions and f
 
 | | Outcome | Can come out otherwise |
 |---|---|---|
-| V1 (primary) | Authority and flow faults caught: graph view less code view | Below zero, if code is where reviewers see best |
+| V1 (primary) | Counted mistakes that get past the reviewer: graph and effects, less code and effects. Over all kinds, and for each | Either side may let more through |
 | V2 | False alarms on clean changes, by view, and on those that rightly widen authority | From none to all |
-| V3 | Body faults caught by the architect's contracts, beside those the code view catches | From none to all |
-| V4 | What gets past each side: the graph side is its contracts and its reviewer, the code side is its reviewer | Either may let more through |
-| V5 | Both views together, less the better of the two | Zero or below, if more to read hides things. The code view already says all the graph does (D3), so little is expected |
-| V6 | Contract faults caught, by view | Descriptive |
+| V3 | What seeing the effects adds: graph and effects, less graph alone | Zero or below, if the list distracts |
+| V4 | Code faults that the architect's contracts catch when run, and V1 again without those | From none to all |
+| V5 | Mistakes shown to do harm beside latent ones, by view | Either may be caught more |
 
 **V1 is never quoted without V2.** "As good as" needs a margin, or a small run that finds nothing would read as support: how far
-below the code view the graph view may fall is argued and fixed in the registration. Beliefs and not tests, with a stated and a weak prior (`poc/belief.py`),
-their reasons in the registration.
+behind the code side the graph side may fall is argued and fixed in the registration. Beliefs and not tests, with a stated and a
+weak prior (`poc/belief.py`), their reasons in the registration.
 
-**What holds by construction, and is said so:** the graph view's reviewer cannot catch a body fault, so V4 for body
-faults rests on V3 alone. And a clean body seldom breaks its contracts (D1), so V3 says little of how often a contract is wrong.
+**What holds by construction, and is said so:** a reviewer shown the graph alone cannot see a code fault, so V3 for code faults cannot
+be below zero. And a clean body seldom breaks its contracts (D1), so V4 says little of how often a contract is wrong.
 
-### D6. Size
+### D6. A small trial first, then a registered run
 
-Proposed: 12 requests, six a graph; five versions of each (clean, and one of each kind), which makes 60 changes;
-three views, two reviewer models and three repetitions, which makes 1,080 reviews. Twelve requests is few, and is what
-limits V1. Before the registration, simulation says what a run of this size could tell, and the number of
-requests goes up before the number of repetitions does. Time and usage are measured in the pilot.
+*The author, 26 December 2026.* **The trial**: 4 requests, two a graph; four versions of each (clean, and one of each kind), which makes
+16 changes; three views, two reviewer models and three repetitions, which makes 288 reviews. It is unregistered and exploratory.
+It answers whether the building works, whether the mistakes are too easy, and what a review costs. It is no finding, and
+**its requests and changes are not used again**.
+
+**Then the author decides** whether to register a run, and of what size. The proposal to beat is 16 requests, which makes 1,152
+reviews. Simulation from the trial's spread says what a run of that size could tell, and the number of requests goes up before
+the number of repetitions does. If the trial ends the matter, entry 05 records the trial and says why.
 
 ### D7. Who does what
 
@@ -177,42 +203,70 @@ requests goes up before the number of repetitions does. Time and usage are measu
   the author's own model. That is diversity at most, never independence.
 - **Faults** are planted by rule from a fixed table, by code. Body faults come from the mutation tool, and each is
   kept only if it breaks an **acceptance check**. A request is prose and cannot be run, so before any body fault exists an agent that
-  sees the request, the decisions and the record shapes, and no body or contract, writes checks over the cases. Those that the
+  sees the request, the decisions and the record shapes, and no body or contract, writes checks on what the system does outside
+  itself and returns. Those that the
   clean body breaks are read by a second agent, mended or dropped, and counted. A defect that breaks none is left out and counted. Each check says whether it
-  comes from the request or a decision, and V3 is given for each: the architect wrote the contracts and the decisions, so
+  comes from the request or a decision, and V4 is given for each: the architect wrote the contracts and the decisions, so
   defects chosen by its decisions flatter its contracts.
 
-### D8. Pilot
+### D8. Before the trial
 
-On graphs that are not measured (the workspace pair, or one made for it). Prompts, scoring and cost are settled there. Every
-kind of fault and every view must be reached, with at least one catch, one miss and one false alarm.
+Stand-in reviewers go through the whole harness, and the prompts are settled on a graph that is not measured (the workspace pair, or one
+made for it). The trial itself uses the two graphs, so whoever designs the registered run has seen reviewers at work on them. That is
+disclosed, and is why the registered requests are new. Every kind of fault and every view must be reached in the trial, with at
+least one catch, one miss and one false alarm, or the registration waits.
 
 ## Risks
 
-- **Planted faults may be too easy**, and every view catches all of them. The pilot shows it, and the faults are made
+- **Planted faults may be too easy**, and every view catches all of them. The trial shows it, and the faults are made
   subtler before the registration, never after.
 - **The requests may be easy to satisfy by copying a neighbour node.** The agent that checks them says so.
 - **The wiring file is ours.** If it is unnaturally clear or obscure, it moves V1. The adversarial review is asked about
   it by name.
 - **New nodes need cases** to run contracts, checks and defects on, and none exist. With record shapes in a file they can be
-  generated as `poc/observe_typed.py` does from Python types. If that fails, V3 shrinks. Task 1.1 finds out.
+  generated as `poc/observe_typed.py` does from Python types. If that fails, fewer code faults
+  can be judged. Task 1.1 finds out.
 - **More has to be built than was thought**: the edit step, the JSON boundary for these graphs' kinds, record shapes and cases. If
   task 1.1 shows it is too much, the author decides again.
 - **Requests that touch a Python body** (8 of 22 nodes) either have it written again in Rust or show a reviewer two languages. The
   number of such requests is reported.
+- **Impact is only what the cases show.** A code fault that no judging case brings out is not counted, though it may do harm. The number
+  left out is reported.
 - **A model reviewer is not a person**, and may read JSON better or worse than one would.
 
-## Open questions for the author
+## What a proof should have prevented
 
-1. **What leads?** Recommended: V1, the graph view against the code view on faults both can show. The alternative is
-   V4, everything that gets past each side: closer to practice, but partly decided by construction.
-2. **What is in the code view?** Recommended: the wiring as code, and the same decisions as the graph view (D3). The alternatives are the
-   first draft, with decisions in the graph view alone, which favours the graph; and bodies alone, which makes it win.
-3. **Which graphs, now that new nodes need building work?** Recommended: customer support and feed triage, with a JSON boundary for new and
-   changed nodes. The alternatives are AgentDojo's banking library, where the architect and developer work today but
-   Paper 4's reviewers and labels have been seen; or only changes that add no node and no record, which is cheap and unlike real work.
-4. **Who writes the requests?** Recommended: a blind agent, with another to check them. The alternative is the author, whose
-   requests would be more real.
-5. **How large, and is the combined view kept?** Recommended if the answer to 2 is the recommended one: drop the combined view, which then repeats
-   itself, and make 18 requests with two views. That is the same 1,080 reviews with half as many requests again, and
-   requests are what limit V1. The alternatives are 12 requests with three views, or a small unregistered run first.
+*The author, 26 December 2026, after answering the questions below:* bad situations should be prevented by proofs, so where are
+proof requirements missing? This may change what the experiment is for, and **that is not decided**. Read and tried on the code that day.
+
+**Proved today, in these two graphs:** `ComposeDigest`, `DropSeen`, `SummariseItem` and `GenerateResponse`, 4 of 22 leaf nodes. The other
+five proved cores are in the banking library. Every statement is about one node; none is about a graph.
+
+| | Missing requirement | What it lets through | What it would take |
+|---|---|---|---|
+| P1 | **A node that acts outside has a proof of what it sends.** None of the seven here does: `SendReply`, `HandleLLMError`, `NotifyUser`, `EscalateToHuman`, `PublishDigest`, `RecordSeen`, `FetchFeeds` | A code fault in the very nodes whose faults matter | The banking writers' form of statement (`sent.f == in0.f`, exactly one). Three of the seven (`HandleLLMError`, `NotifyUser`, `EscalateToHuman`) have only a Python body, and send fixed wording that the contract language cannot state |
+| P2 | **What a node requires follows from what feeds it.** Not checked: a consumer requiring `len(overview) >= 700` after a producer ensuring at most 600 passes the validator | Flow faults, found at run time if at all | The spike `spikes/specified-architecture/s2` decides it with no solver. Built nowhere |
+| P3 | **A property of the whole graph.** None can be stated: "nothing is sent that moderation did not pass", "at most 20 items are triaged in a run" | The limiting step dropped: every check passes | P2, plus a place to state such a property, plus a proof that the nodes' statements add up to it |
+| P4 | **A statement is not weakened unnoticed.** An edited contract makes the old proof stale, but a proof of the weaker one is then accepted | An architect that loosens what it cannot meet | A check that the new statement implies the old, and a stop for the author where it does not |
+| P5 | **What comes from outside is marked untrusted.** Trust is declared; only feed triage has its own check | The unmarked source in customer support | A rule of the validator, by capability kind and for the graph's own input. Not a proof |
+| P6 | **A grant is no wider than is used.** The proofs take the grant as given | A scope wider than the body needs | A proof that the effects stay within a narrower scope, for scopes that are literal |
+| P7 | **A contract names a field that exists.** The graph does not say what is in a record, and `len(items) <= 20` is accepted on a list with no such field | A contract that means nothing | Record shapes in the graph |
+
+**What no proof can settle.** That a statement says what the request meant, and that a grant which is *used* is justified: Paper 4's unseen
+widenings were all used. And a model's own judgement: `ModerateContent` lets a message through on any answer but two, so
+"moderation passed it" can be proved and "it was harmless" cannot. These are what is left to review.
+
+**What it would make of the experiment.** Plant the same faults, and ask first how many a stated obligation refuses, with no model asked.
+Reviewers then see only what is left: the statements themselves, those added or weakened, and the grants. That is nearer to Paper 1's
+sentence than comparing two ways of reading a change.
+
+## The author's answers, 26 December 2026
+
+1. **What leads?** Everything that gets past each side, counting only mistakes with an external impact, found without looking at the
+   code (D2, D5). The draft's recommendation, faults that both views can show, was not taken.
+2. **What is in the code view?** The wiring as code, and the same decisions as the graph view (D3).
+3. **Which graphs?** Customer support and feed triage, building what new nodes and records need.
+4. **Who writes the requests?** A blind agent, with another to check them.
+5. **How large?** A small trial first (D6).
+6. **Who sees what the system did?** Both sides, with the graph alone as a third view (D3).
+7. **When does wider authority count, if no ordinary run shows it?** Always (D2).

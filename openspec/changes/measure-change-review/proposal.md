@@ -5,6 +5,9 @@ was reread against everything built since. Its claims about existing code were c
 day, and the design corrected (design, "What the code can and cannot do"). Nothing is implemented before task 0.1, and the measured run
 needs the author's approval of its registration as well (task 5.6).
 
+**Open since the author's remark of the same day** that bad situations should be prevented by proofs: whether the change
+first closes missing proof requirements (design, "What a proof should have prevented") and only then measures review.
+
 ## Why
 
 Paper 1 says how people would work: "Humans review graph transformations; they do not routinely
@@ -33,24 +36,27 @@ controlled comparison of the two (design, "Prior work").
 - **Change requests on two existing graphs**, customer support and feed triage. For each, an
   architect model edits the graph and writes its decisions and contracts. Only then does a
   developer model write the bodies.
-- **Each change exists clean and with one planted fault**, of four kinds: authority, flow, contract,
-  and body only. A fault that the validator or the import gate stops is not put to a reviewer.
-- **Three views of the same change**: the graph's change, the code's change, and both, each
-  with the same request and decisions.
-- **Reviewer models report findings and a verdict.** A catch is decided by where the fault is, by rule,
+- **Each change exists clean and with one planted mistake**, of three kinds: authority, flow and code. Only mistakes with an
+  impact outside the system count, and that is found by running it, not by reading its code. Wider authority always counts.
+  A mistake that a machine check stops is not put to a reviewer.
+- **Three views of the same change**: the graph's change; that and what the system was observed to do; and the code's change with
+  the same observations. Each has the same request and decisions.
+- **Reviewer models report findings and a verdict.** A catch is decided by where the mistake is, by rule,
   and false alarms on clean changes are counted beside it.
-- **The architect's own contracts are run** against the faulty bodies. That is what the graph side has
-  to offer on a fault its reviewer cannot see.
-- **Registered, then run, then closed in notebook entry 05**, under AGENTS.md's five steps.
+- **The architect's own contracts are run** against the faulty bodies, and what they catch is reported beside the reviewers.
+- **A small unregistered trial first**, of 4 requests. Then the author decides on a registered run, under AGENTS.md's five steps.
+  Either way it is closed in notebook entry 05.
 
 ## What each result would mean
 
 | Result | What it says |
 |---|---|
-| The graph view catches graph faults about as often as the code view or more (within a margin fixed at registration), with no more false alarms | Paper 1's sentence holds, for model reviewers, for what the graph states |
-| The code view catches them more often | The graph is not the better place to review even what it states, and the sentence needs withdrawing or narrowing |
-| Both together beat either | The graph adds to code review and does not replace it |
-| The architect's contracts catch few body faults that the code view catches | Behaviour still has to be reviewed in the code, whatever the first row says |
+| No more gets past the graph side than past the code side (within a margin fixed at registration), with no more false alarms | Paper 1's sentence holds, for model reviewers who have also seen the system run |
+| More gets past the graph side, and it is mostly code faults | Behaviour still has to be reviewed in the code, or seen in more runs, whatever the graph shows |
+| More gets past the graph side, authority and flow included | The graph is not the better place to review even what it states, and the sentence needs withdrawing or narrowing |
+| The graph alone does much worse than the graph with the effects | It is running the system that replaces reading the code, and not the graph by itself |
+
+These are for a registered run. The trial supports none of them.
 
 ## Not in this change
 
