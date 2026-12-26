@@ -178,6 +178,15 @@ Entry 02's question asked again, on AgentDojo's travel and Slack tools, with a w
 - **The library is frozen.** It is the `lib_ts_*` crates and their built components, `ts_common`, `lib_common`, `poc/sandbox/wit/travel-slack.wit` (never `caps.wit`), and the library's manifest and graphs. `poc/agentdojo/references/frozen.json` holds their hashes, and a change needs a dated amendment there.
 - `dist/coverage.json` is rendered from committed records (`poc/coverage_render.py`), as part of `make build`.
 
+### Contracts written by models (`openspec/changes/measure-stated-contracts`)
+
+What Opus 5.6 and Sonnet 5.6 state of a node they know only by purpose and signature; notebook entry 04 (`notebook/04-contracts/`). 600 contracts, run 26 December 2026.
+
+- **Quote the share of false statements only beside the defects caught.** On the primary nodes the language form was false in 7.1% (Opus) and 2.4% (Sonnet), and caught 1 of 106 silent defects for either. Free checks caught 37.7 and 4.7, on 2 of 14 nodes.
+- **Never give the low catch as the language's limit or the models' alone.** The feed-triage graph's own `len(date) == 10` catches 37 of the 106, and was withheld from the writers by design; 34 more lie in how a node reads an answer, which no check is shown; and entry 03's "ceiling" (46) is only what its statements reach.
+- `authoring_report.without` counts "strictly" one too low for the secondary nodes without the pilot's; the entry gives the corrected figures, and the registered report stands.
+- `dist/contracts.json` is rendered from committed records (`poc/authoring_render.py`), as part of `make build`.
+
 The toolchain is **not** the Phase 1 language: it implements no noninterference proof, no soundness argument, and neither a graded nor a decentralised-label lattice (see the paper's research agenda). The sandbox tier makes capability confinement unforgeable *at the WASM boundary* for the nodes ported to it, but not at the memory level (CHERI) and not for host-tier nodes. Typing the boundary closes ambient authority and marshalling ambiguity; it does **not** close the free-text residual (adversarial data in a *permitted* field still reaches the tool-capable node — a test asserts this on the confined tier on purpose, so stronger enforcement is not misread as a stronger claim). It is early evidence that the graph-level analyses and capability confinement are implementable with modest tooling.
 
 ## Spec-driven development (OpenSpec)

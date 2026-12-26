@@ -130,21 +130,28 @@
 
 ## 5. The run
 
-- [ ] 5.1 Ask both arms about every node, resumable, with progress (done, total, elapsed) to a
+- [x] 5.1 Ask both arms about every node, resumable, with progress (done, total, elapsed) to a
   log. Verify: the estimate is checked within the first tenth and restated if off.
-- [ ] 5.2 Judge and report. Verify: every record carries its digest and the registration's.
+  *Done 26 December 2026.* 600 contracts in about 29 minutes, at 228733a. Checked at 178 of 600: ahead of the estimate. About one point of the weekly window, where ten were expected.
+- [x] 5.2 Judge and report. Verify: every record carries its digest and the registration's.
+  *Done 26 December 2026.* Committed at 520a992: `poc/authoring-runs/`.
 
 ## 6. Notebook entry 04
 
-- [ ] 6.1 Write it from the records, every figure interpolated, with the registration, deviations
+- [x] 6.1 Write it from the records, every figure interpolated, with the registration, deviations
   and limits beside the results. Verify: `scripts/check-notebook.py` passes.
-- [ ] 6.2 Two read-only subagents review it before it closes. One reads every false statement
+  *Done 26 December 2026.* `notebook/04-contracts/`, from `poc/authoring_render.py`; `tests/test_authoring_render.py` holds every registered figure to the report.
+- [x] 6.2 Two read-only subagents review it before it closes. One reads every false statement
   against its purpose (D3) and re-judges a sample of the others. Verify: findings dealt with, then the entry is closed.
+  *Done 26 December 2026.* Three agents. *One read all 16 false statements*: 8 contradict the brief, 8 it does not settle, none it asks for; 4 rest only on cases the real service would not produce; no verdict of a sample of 55 misjudged (`poc/authoring/false-readings.{json,md}`). The entry stays open until the author has seen the change of claim in 7.1.
 
 ## 7. Close
 
-- [ ] 7.1 Conformance and adversarial subagents check the change against its specs. Verify:
+- [x] 7.1 Conformance and adversarial subagents check the change against its specs. Verify:
   findings recorded; any that would change a result or a claim goes to the author.
+  *Done 26 December 2026.* *Conformance:* the run followed its registration, and S1 to S4 recomputed from the records agree. *One wrong side figure:* `authoring_report.without` keeps the dropped nodes' cases in the strict count, so each is one too low for "secondary, without the pilot's tools". The report and its code are left as registered; the entry gives the corrected figures. Registered figures and limits missing from the entry were added, overstated sentences mended, and a test added that holds the entry's data to the report.
+  *Adversarial:* no fault in the harness that moves a registered figure (328 records judged again, none differing). *The entry's explanation was wrong and was rewritten:* the ceiling is what entry 03's statements reach and not the language's limit (`date >= '1970-01-01'` catches 47); the withheld date format explains the count and little of the mean; 34 of the 44 other defects lie in how an answer is read, which no check is shown; 73 of 295 statements could not be false. Found while following this up: the graph's own `len(date) == 10` catches 37 of 106. Tests that pinned too little were mended.
+  **For the author:** no registered result changed; the reading of S2 did.
 - [ ] 7.2 `make build` and `make spec-check` green; archive with the author's go, checking
   `contract-authoring`'s Purpose against what was built. Verify: `openspec validate --archived`
   passes.
