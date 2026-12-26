@@ -1,10 +1,12 @@
-## Purpose
+# contract-authoring Specification
 
+## Purpose
 How contracts written by a model from a node's purpose and signature are obtained, judged and
 reported: what they catch, how often they reject correct code, and how both compare with a
-mechanical rule and with the most the contract language could say.
+mechanical rule, with what the contract language is known to reach, and with contracts whose
+writer was also told what had been decided of the node.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: A contract's author is shown only what an architect has
 The brief a model writes a node's contract from SHALL hold the node's purpose, its signature, its input and output types, its parameters and its grants, and the rules of the form it writes in. It SHALL hold no body, defect, test case, reference observation, coverage result, or contract that this repository states for that node.

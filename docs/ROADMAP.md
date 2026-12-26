@@ -63,6 +63,12 @@ Slack tools, something can be said of 23 of 35 silent defects (corrected after t
 the old vocabulary reaches 2; of the mutation tool's own defects, 5 of 9 and 2 of 9. Most of the
 rest change a list or an optional value.
 
+**Then who states the contracts** (`openspec/changes/archive/2026-12-26-measure-stated-contracts`, notebook entry
+04, `notebook/04-contracts/`): models that know a node only by its purpose and signature are rarely
+wrong, and in the graph's language catch 1 of 106 silent defects. Told what was decided of each node,
+they catch 42. The decisions were written from the code, so what an architect's own notes would do is
+open.
+
 The planned parts that no outcome needed are in
 `openspec/changes/archive/2026-12-25-build-deferred-weave-strands`, archived unbuilt on 25 December
 2026 because the next experiment (`openspec/changes/archive/2026-12-26-second-coverage-run`) needs none of them.

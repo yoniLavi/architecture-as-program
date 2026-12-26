@@ -178,7 +178,7 @@ Entry 02's question asked again, on AgentDojo's travel and Slack tools, with a w
 - **The library is frozen.** It is the `lib_ts_*` crates and their built components, `ts_common`, `lib_common`, `poc/sandbox/wit/travel-slack.wit` (never `caps.wit`), and the library's manifest and graphs. `poc/agentdojo/references/frozen.json` holds their hashes, and a change needs a dated amendment there.
 - `dist/coverage.json` is rendered from committed records (`poc/coverage_render.py`), as part of `make build`.
 
-### Contracts written by models (`openspec/changes/measure-stated-contracts`)
+### Contracts written by models (`openspec/changes/archive/2026-12-26-measure-stated-contracts`)
 
 What Opus 5.6 and Sonnet 5.6 state of a node they know only by purpose and signature; notebook entry 04 (`notebook/04-contracts/`). 600 contracts, run 26 December 2026, and a follow-up of 504 the same day, designed after the first was read and never pooled with it.
 

@@ -205,6 +205,7 @@ asked again.*
   *Adversarial:* no fault in the harness that moves a registered figure (328 records judged again, none differing). *The entry's explanation was wrong and was rewritten:* the ceiling is what entry 03's statements reach and not the language's limit (`date >= '1970-01-01'` catches 47); the withheld date format explains the count and little of the mean; 34 of the 44 other defects lie in how an answer is read, which no check is shown; 73 of 295 statements could not be false. Found while following this up: the graph's own `len(date) == 10` catches 37 of 106. Tests that pinned too little were mended.
   *Corrected later that day:* 23 of the 44, not 34. The count had taken whole nodes, and so ten defects in how `ParseMessage` reads the customer's own message, and one that the output shows.
   **For the author:** no registered result changed; the reading of S2 did.
-- [ ] 7.2 `make build` and `make spec-check` green; archive with the author's go, checking
+- [x] 7.2 `make build` and `make spec-check` green; archive with the author's go, checking
   `contract-authoring`'s Purpose against what was built. Verify: `openspec validate --archived`
   passes.
+  *Done 26 December 2026, with the author's go ("Close and archive"). The Purpose was read against what was built, and holds; the follow-up's condition was added to it.*
