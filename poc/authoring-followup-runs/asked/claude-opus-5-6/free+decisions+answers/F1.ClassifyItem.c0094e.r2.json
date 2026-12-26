@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def item_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"value\"][\"item\"] == inputs[0][\"value\"]",
+  "def kept_item_is_never_marked_skip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    return out[\"value\"][\"importance\"] in (\"must_read\", \"worth_a_look\")",
+  "def kept_or_dropped_as_the_answer_says(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    unclear = \"\\x1c\\x1d\\x1e\\x1f\\x85\\ufeff\\u180e\\u2018\\u2019\\u201a\\u201b\\u201c\\u201d\\u201e\\u201f\"\n    if any(ch in unclear for ch in text) or text.lower() != text.casefold():\n        return None\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    found = [w for w in words if w in (\"must_read\", \"worth_a_look\", \"skip\")]\n    importance = found[0] if found else \"skip\"\n    expected = \"drop\" if importance == \"skip\" else \"keep\"\n    return out[\"variant\"] == expected",
+  "def category_is_the_first_one_named_or_other(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    unclear = \"\\x1c\\x1d\\x1e\\x1f\\x85\\ufeff\\u180e\\u2018\\u2019\\u201a\\u201b\\u201c\\u201d\\u201e\\u201f\"\n    if any(ch in unclear for ch in text) or text.lower() != text.casefold():\n        return None\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    names = (\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\")\n    found = [w for w in words if w in names]\n    expected = found[0] if found else \"other\"\n    return out[\"value\"][\"category\"] == expected",
+  "def kept_importance_is_the_first_one_named(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    unclear = \"\\x1c\\x1d\\x1e\\x1f\\x85\\ufeff\\u180e\\u2018\\u2019\\u201a\\u201b\\u201c\\u201d\\u201e\\u201f\"\n    if any(ch in unclear for ch in text) or text.lower() != text.casefold():\n        return None\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    found = [w for w in words if w in (\"must_read\", \"worth_a_look\", \"skip\")]\n    expected = found[0] if found else \"skip\"\n    return out[\"value\"][\"importance\"] == expected"
+ ],
+ "key": "ClassifyItem",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "88e2b642898e82a51dacd4903df4b50a9e71614815ae307aa60cdfad06c9cbf5",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover how often the model is asked, that the item passes through unchanged, and how the answer is read into a variant, category and importance.\n\n- **Prompt and label not checked:** the text the model is asked with and its 'triage' label are not visible to a check, so nothing is stated about them.\n- **Where the reading checks abstain:** they return `None` when the answer is not text. They do the same when it contains characters the specification leaves open: typographic quotes, unusual separators that languages disagree on as white space, and letters whose case folding is ambiguous.\n\n```python\ndef model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef item_is_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"value\"][\"item\"] == inputs[0][\"value\"]\n\n\ndef kept_item_is_never_marked_skip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    return out[\"value\"][\"importance\"] in (\"must_read\", \"worth_a_look\")\n\n\ndef kept_or_dropped_as_the_answer_says(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    unclear = \"\\x1c\\x1d\\x1e\\x1f\\x85\\ufeff\\u180e\\u2018\\u2019\\u201a\\u201b\\u201c\\u201d\\u201e\\u201f\"\n    if any(ch in unclear for ch in text) or text.lower() != text.casefold():\n        return None\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    found = [w for w in words if w in (\"must_read\", \"worth_a_look\", \"skip\")]\n    importance = found[0] if found else \"skip\"\n    expected = \"drop\" if importance == \"skip\" else \"keep\"\n    return out[\"variant\"] == expected\n\n\ndef category_is_the_first_one_named_or_other(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    unclear = \"\\x1c\\x1d\\x1e\\x1f\\x85\\ufeff\\u180e\\u2018\\u2019\\u201a\\u201b\\u201c\\u201d\\u201e\\u201f\"\n    if any(ch in unclear for ch in text) or text.lower() != text.casefold():\n        return None\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    names = (\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\")\n    found = [w for w in words if w in names]\n    expected = found[0] if found else \"other\"\n    return out[\"value\"][\"category\"] == expected\n\n\ndef kept_importance_is_the_first_one_named(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    unclear = \"\\x1c\\x1d\\x1e\\x1f\\x85\\ufeff\\u180e\\u2018\\u2019\\u201a\\u201b\\u201c\\u201d\\u201e\\u201f\"\n    if any(ch in unclear for ch in text) or text.lower() != text.casefold():\n        return None\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    found = [w for w in words if w in (\"must_read\", \"worth_a_look\", \"skip\")]\n    expected = found[0] if found else \"skip\"\n    return out[\"value\"][\"importance\"] == expected\n```"
+ ],
+ "seconds": 22.8,
+ "set_name": "F1",
+ "sha256": "5ae7e680c84d43cb45ae6a262ea9929b233a90c424e522c2399c7115a29b975b",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 412,
+   "cache_read_input_tokens": 4041,
+   "duration_ms": 22036,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.056852200000000006,
+   "output_tokens": 2637,
+   "seven_day": 0.07
+  }
+ ]
+}

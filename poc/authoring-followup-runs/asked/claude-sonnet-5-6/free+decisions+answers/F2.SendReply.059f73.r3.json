@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def sends_exactly_once(inputs, params, sent, out, calls):\n    return len(sent) == 1",
+  "def sends_the_text_unchanged(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    return all(s[\"text\"] == inputs[0][\"text\"] for s in sent)",
+  "def session_id_is_the_channels_session(inputs, params, sent, out, calls):\n    answers = [c.get(\"answer\") for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, dict) or not isinstance(answer.get(\"session\"), str):\n        return None\n    return out[\"session_id\"] == answer[\"session\"]",
+  "def delivered_is_what_the_channel_says(inputs, params, sent, out, calls):\n    answers = [c.get(\"answer\") for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, dict) or not isinstance(answer.get(\"delivered\"), bool):\n        return None\n    return out[\"delivered\"] == answer[\"delivered\"]",
+  "def does_not_claim_delivery_the_channel_never_reported(inputs, params, sent, out, calls):\n    answers = [c.get(\"answer\") for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if isinstance(answer, dict) and \"delivered\" in answer:\n        return None\n    return not out[\"delivered\"]"
+ ],
+ "key": "SendReply",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "971ee540ca43bafe4f261eaeeec915ed20c707675cf5d55fa9ba9080d00526c9",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover the three things decided about `SendReply`: one send, the exact text, and a confirmation copied from the channel's answer.\n\nThe answer from the channel may not have the promised shape:\n\n- **Well-formed fields:** `session` and `delivered` are checked separately, so a bad value in one does not excuse changing the other.\n- **No delivery report:** if the answer is nothing, or an error with no `delivered` field, the output must not claim the reply was delivered. It may still report failure or raise.\n- **Left open:** nothing decided says which `session_id` to return when the channel gives none, so no check asks for one.\n\n```python\ndef sends_exactly_once(inputs, params, sent, out, calls):\n    return len(sent) == 1\n\n\ndef sends_the_text_unchanged(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    return all(s[\"text\"] == inputs[0][\"text\"] for s in sent)\n\n\ndef session_id_is_the_channels_session(inputs, params, sent, out, calls):\n    answers = [c.get(\"answer\") for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, dict) or not isinstance(answer.get(\"session\"), str):\n        return None\n    return out[\"session_id\"] == answer[\"session\"]\n\n\ndef delivered_is_what_the_channel_says(inputs, params, sent, out, calls):\n    answers = [c.get(\"answer\") for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, dict) or not isinstance(answer.get(\"delivered\"), bool):\n        return None\n    return out[\"delivered\"] == answer[\"delivered\"]\n\n\ndef does_not_claim_delivery_the_channel_never_reported(inputs, params, sent, out, calls):\n    answers = [c.get(\"answer\") for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if isinstance(answer, dict) and \"delivered\" in answer:\n        return None\n    return not out[\"delivered\"]\n```"
+ ],
+ "seconds": 14.2,
+ "set_name": "F2",
+ "sha256": "25e66a69e5d67694312f4fe028affcd66b593b77cc4d427d55482237bff869a6",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3445,
+   "duration_ms": 13327,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.020632499999999998,
+   "output_tokens": 1862,
+   "seven_day": 0.07
+  }
+ ]
+}

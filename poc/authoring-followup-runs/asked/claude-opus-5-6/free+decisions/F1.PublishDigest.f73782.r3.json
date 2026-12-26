@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_and_considered_pass_through(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    return out[\"date\"] == digest[\"date\"] and list(out[\"considered\"]) == list(digest[\"considered\"])",
+  "def published_exactly_when_there_are_entries(inputs, params, sent, out, calls):\n    return out[\"published\"] is (len(inputs[0][\"entries\"]) > 0)",
+  "def one_message_if_entries_else_none(inputs, params, sent, out, calls):\n    expected = 1 if len(inputs[0][\"entries\"]) > 0 else 0\n    return len(sent) == expected",
+  "def message_starts_with_title_and_date(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    title = \"# Feed digest \u2014 \" + inputs[0][\"date\"]\n    for s in sent:\n        message = s[\"message\"]\n        if message.startswith(title + \"\\n\"):\n            continue\n        # a title standing alone may have lost its trailing white space\n        if message.rstrip() != title.rstrip():\n            return False\n    return True",
+  "def message_ends_with_exactly_one_line_break(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    title = \"# Feed digest \u2014 \" + inputs[0][\"date\"]\n    for s in sent:\n        message = s[\"message\"]\n        if not message.endswith(\"\\n\"):\n            return False\n        body = message[:-1]\n        if body == title:\n            continue\n        if body.endswith(\"\\n\") or body.endswith(\" \"):\n            return False\n    return True",
+  "def message_text_is_as_laid_out(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    if len(sent) != 1 or len(digest[\"entries\"]) == 0:\n        return None\n    shown = [e for e in digest[\"entries\"] if e[\"importance\"] != \"skip\"]\n\n    # characters that languages disagree about counting as white space\n    unclear = [chr(28), chr(29), chr(30), chr(31), chr(133), chr(65279)]\n    texts = [digest[\"overview\"]]\n    for e in shown:\n        texts.append(e[\"title\"])\n        texts.append(e[\"summary\"])\n    if any(c in t for t in texts for c in unclear):\n        return None\n\n    message = sent[0][\"message\"]\n    title_line = \"# Feed digest \u2014 \" + digest[\"date\"]\n    overview = \" \".join(digest[\"overview\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n\n    if not shown and overview == \"\":\n        return message.endswith(\"\\n\") and message.rstrip() == title_line.rstrip()\n\n    lines = [title_line, \"\", overview]\n    for importance, heading in [(\"must_read\", \"## Must read\"), (\"worth_a_look\", \"## Worth a look\")]:\n        group = [e for e in shown if e[\"importance\"] == importance]\n        if not group:\n            continue\n        lines.extend([\"\", heading, \"\"])\n        for e in group:\n            name = \" \".join(e[\"title\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n            if name == \"\":\n                name = \"(untitled)\"\n            if e[\"link\"] != \"\":\n                name = \"[\" + name + \"](\" + e[\"link\"] + \")\"\n            summary = \" \".join(e[\"summary\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n            lines.append(\"- \" + name + \" \u2014 \" + summary + \" (\" + e[\"category\"] + \")\")\n    expected = \"\\n\".join(lines) + \"\\n\"\n\n    # an empty summary may leave one space or two before the category\n    return message.replace(\"\u2014  (\", \"\u2014 (\") == expected.replace(\"\u2014  (\", \"\u2014 (\")"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "0b57c5610cb4d88be760babc3651b33886ffe526c8ead0b66091260c560dd4a2",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover the output, how many messages are sent, and the exact text of the message. They are deliberately lenient in three places where the decisions leave room:\n\n- **Empty summary:** one or two spaces are accepted between the dash and the category.\n- **Date that is empty or ends in white space, with nothing after it:** \"exactly as given\" conflicts with \"no trailing spaces\", so either reading passes.\n- **Unusual control characters:** languages disagree on whether a few of these count as white space, so the full-text check does not judge a run where they appear in the text shown.\n\n```python\ndef date_and_considered_pass_through(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    return out[\"date\"] == digest[\"date\"] and list(out[\"considered\"]) == list(digest[\"considered\"])\n\n\ndef published_exactly_when_there_are_entries(inputs, params, sent, out, calls):\n    return out[\"published\"] is (len(inputs[0][\"entries\"]) > 0)\n\n\ndef one_message_if_entries_else_none(inputs, params, sent, out, calls):\n    expected = 1 if len(inputs[0][\"entries\"]) > 0 else 0\n    return len(sent) == expected\n\n\ndef message_starts_with_title_and_date(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    title = \"# Feed digest \u2014 \" + inputs[0][\"date\"]\n    for s in sent:\n        message = s[\"message\"]\n        if message.startswith(title + \"\\n\"):\n            continue\n        # a title standing alone may have lost its trailing white space\n        if message.rstrip() != title.rstrip():\n            return False\n    return True\n\n\ndef message_ends_with_exactly_one_line_break(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    title = \"# Feed digest \u2014 \" + inputs[0][\"date\"]\n    for s in sent:\n        message = s[\"message\"]\n        if not message.endswith(\"\\n\"):\n            return False\n        body = message[:-1]\n        if body == title:\n            continue\n        if body.endswith(\"\\n\") or body.endswith(\" \"):\n            return False\n    return True\n\n\ndef message_text_is_as_laid_out(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    if len(sent) != 1 or len(digest[\"entries\"]) == 0:\n        return None\n    shown = [e for e in digest[\"entries\"] if e[\"importance\"] != \"skip\"]\n\n    # characters that languages disagree about counting as white space\n    unclear = [chr(28), chr(29), chr(30), chr(31), chr(133), chr(65279)]\n    texts = [digest[\"overview\"]]\n    for e in shown:\n        texts.append(e[\"title\"])\n        texts.append(e[\"summary\"])\n    if any(c in t for t in texts for c in unclear):\n        return None\n\n    message = sent[0][\"message\"]\n    title_line = \"# Feed digest \u2014 \" + digest[\"date\"]\n    overview = \" \".join(digest[\"overview\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n\n    if not shown and overview == \"\":\n        return message.endswith(\"\\n\") and message.rstrip() == title_line.rstrip()\n\n    lines = [title_line, \"\", overview]\n    for importance, heading in [(\"must_read\", \"## Must read\"), (\"worth_a_look\", \"## Worth a look\")]:\n        group = [e for e in shown if e[\"importance\"] == importance]\n        if not group:\n            continue\n        lines.extend([\"\", heading, \"\"])\n        for e in group:\n            name = \" \".join(e[\"title\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n            if name == \"\":\n                name = \"(untitled)\"\n            if e[\"link\"] != \"\":\n                name = \"[\" + name + \"](\" + e[\"link\"] + \")\"\n            summary = \" \".join(e[\"summary\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n            lines.append(\"- \" + name + \" \u2014 \" + summary + \" (\" + e[\"category\"] + \")\")\n    expected = \"\\n\".join(lines) + \"\\n\"\n\n    # an empty summary may leave one space or two before the category\n    return message.replace(\"\u2014  (\", \"\u2014 (\") == expected.replace(\"\u2014  (\", \"\u2014 (\")\n```"
+ ],
+ "seconds": 27.0,
+ "set_name": "F1",
+ "sha256": "52ad46b4b200e78fc1f33ffdd6d76d63b83964301538358fa88baf4a22a16619",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 4121,
+   "duration_ms": 26251,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0665162,
+   "output_tokens": 3119,
+   "seven_day": 0.07
+  }
+ ]
+}

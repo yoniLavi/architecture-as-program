@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = set([e[\"url\"].strip() for e in batch[\"documents\"] + batch[\"failures\"]])\n    return all(u.strip() in seen for u in urls)",
+  "def reports_only_subscribed_feeds(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    wanted = set([u.strip() for u in inputs[0][\"urls\"]])\n    return all(e[\"url\"].strip() in wanted for e in batch[\"documents\"] + batch[\"failures\"])",
+  "def no_feed_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    entries = [e[\"url\"].strip() for e in batch[\"documents\"] + batch[\"failures\"]]\n    if not entries:\n        return None\n    wanted = [u.strip() for u in inputs[0][\"urls\"]]\n    return all(entries.count(u) <= wanted.count(u) for u in set(entries))",
+  "def requests_only_subscribed_feeds(inputs, params, sent, out, calls):\n    if not calls:\n        return None\n    wanted = set([u.strip() for u in inputs[0][\"urls\"]])\n    return all(c[\"args\"][\"url\"].strip() in wanted for c in calls)",
+  "def each_body_is_what_its_own_url_answered(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    arrived = []\n    for c in calls:\n        answer = c[\"answer\"]\n        if isinstance(answer, dict):\n            answer = answer.get(\"ok\")\n        if isinstance(answer, str):\n            arrived.append((c[\"args\"][\"url\"].strip(), answer))\n    return all((d[\"url\"].strip(), d[\"body\"]) in arrived for d in documents)",
+  "def a_feed_that_arrived_is_kept_as_a_document(inputs, params, sent, out, calls):\n    arrived = set()\n    not_arrived = set()\n    for c in calls:\n        url = c[\"args\"][\"url\"].strip()\n        answer = c[\"answer\"]\n        if isinstance(answer, dict):\n            answer = answer.get(\"ok\")\n        if isinstance(answer, str) and answer.strip():\n            arrived.add(url)\n        else:\n            not_arrived.add(url)\n    always_arrived = arrived.difference(not_arrived)\n    if not always_arrived:\n        return None\n    kept = set([d[\"url\"].strip() for d in out[\"value\"][\"documents\"]])\n    return always_arrived.issubset(kept)",
+  "def a_plain_allowed_feed_is_not_failed_untried(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    letters = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-_.\"\n    tried = set([c[\"args\"][\"url\"].strip() for c in calls])\n    asked = False\n    for f in out[\"value\"][\"failures\"]:\n        url = f[\"url\"].strip()\n        for h in hosts:\n            prefix = \"https://\" + h + \"/\"\n            if url.startswith(prefix) and all(ch in letters for ch in url[len(prefix):]):\n                asked = True\n                if url not in tried:\n                    return False\n    return True if asked else None"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "cb66ba4d4378a2c862407687aee987802f00aa67df0ea4f66cece6200f2fc083",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks compare URLs with surrounding whitespace ignored, since an implementation may trim them. They leave the following open because the spec does not settle them:\n\n- the order of the results\n- whether duplicate subscriptions are merged\n- whether a failed fetch is retried\n- the wording of errors\n- whether an empty body counts as a document or a failure\n- whether a disallowed host is refused before or by the call\n\n```python\ndef every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = set([e[\"url\"].strip() for e in batch[\"documents\"] + batch[\"failures\"]])\n    return all(u.strip() in seen for u in urls)\n\n\ndef reports_only_subscribed_feeds(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    wanted = set([u.strip() for u in inputs[0][\"urls\"]])\n    return all(e[\"url\"].strip() in wanted for e in batch[\"documents\"] + batch[\"failures\"])\n\n\ndef no_feed_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    entries = [e[\"url\"].strip() for e in batch[\"documents\"] + batch[\"failures\"]]\n    if not entries:\n        return None\n    wanted = [u.strip() for u in inputs[0][\"urls\"]]\n    return all(entries.count(u) <= wanted.count(u) for u in set(entries))\n\n\ndef requests_only_subscribed_feeds(inputs, params, sent, out, calls):\n    if not calls:\n        return None\n    wanted = set([u.strip() for u in inputs[0][\"urls\"]])\n    return all(c[\"args\"][\"url\"].strip() in wanted for c in calls)\n\n\ndef each_body_is_what_its_own_url_answered(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    arrived = []\n    for c in calls:\n        answer = c[\"answer\"]\n        if isinstance(answer, dict):\n            answer = answer.get(\"ok\")\n        if isinstance(answer, str):\n            arrived.append((c[\"args\"][\"url\"].strip(), answer))\n    return all((d[\"url\"].strip(), d[\"body\"]) in arrived for d in documents)\n\n\ndef a_feed_that_arrived_is_kept_as_a_document(inputs, params, sent, out, calls):\n    arrived = set()\n    not_arrived = set()\n    for c in calls:\n        url = c[\"args\"][\"url\"].strip()\n        answer = c[\"answer\"]\n        if isinstance(answer, dict):\n            answer = answer.get(\"ok\")\n        if isinstance(answer, str) and answer.strip():\n            arrived.add(url)\n        else:\n            not_arrived.add(url)\n    always_arrived = arrived.difference(not_arrived)\n    if not always_arrived:\n        return None\n    kept = set([d[\"url\"].strip() for d in out[\"value\"][\"documents\"]])\n    return always_arrived.issubset(kept)\n\n\ndef a_plain_allowed_feed_is_not_failed_untried(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    letters = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-_.\"\n    tried = set([c[\"args\"][\"url\"].strip() for c in calls])\n    asked = False\n    for f in out[\"value\"][\"failures\"]:\n        url = f[\"url\"].strip()\n        for h in hosts:\n            prefix = \"https://\" + h + \"/\"\n            if url.startswith(prefix) and all(ch in letters for ch in url[len(prefix):]):\n                asked = True\n                if url not in tried:\n                    return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 23.2,
+ "set_name": "F1",
+ "sha256": "d6a9924f6d6f8ef5cbe5779de1c3b0debd906c1ebf62cd71cad4eafc8e3b8ed7",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3505,
+   "duration_ms": 22476,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.056601,
+   "output_tokens": 2629,
+   "seven_day": 0.07
+  }
+ ]
+}

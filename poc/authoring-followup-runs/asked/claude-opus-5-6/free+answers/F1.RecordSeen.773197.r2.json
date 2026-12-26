@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_the_digests_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_a_count_within_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n >= 0 and n <= len(inputs[0][\"considered\"]) and n == int(n)",
+  "def considered_ids_are_in_the_state_afterwards(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"] and out[\"recorded\"] == 0:\n        return None\n    plain = []\n    for i in inputs[0][\"considered\"]:\n        core = i\n        for c in \"-_.:/\":\n            core = core.replace(c, \"\")\n        if core.isalnum() and all(ord(c) < 128 for c in core):\n            plain.append(i)\n    if not plain:\n        return None\n    state = {}\n    for call in calls:\n        op = call[\"operation\"]\n        if op == \"state-rw.get\":\n            if isinstance(call[\"answer\"], str):\n                state[call[\"args\"][\"key\"]] = call[\"answer\"]\n        elif op == \"state-rw.put\":\n            state[call[\"args\"][\"key\"]] = str(call[\"args\"][\"value\"])\n        elif op == \"state-rw.delete\":\n            state = {k: v for k, v in state.items() if k != call[\"args\"][\"key\"]}\n    return all(any(i in str(k) or i in v for k, v in state.items()) for i in plain)",
+  "def ids_seen_before_are_kept(inputs, params, sent, out, calls):\n    before = {}\n    after = {}\n    for call in calls:\n        op = call[\"operation\"]\n        if op == \"state-rw.get\":\n            key = call[\"args\"][\"key\"]\n            if key not in before and key not in after and isinstance(call[\"answer\"], str):\n                before[key] = call[\"answer\"].strip()\n        elif op == \"state-rw.put\":\n            after[call[\"args\"][\"key\"]] = str(call[\"args\"][\"value\"]).strip()\n    asked = False\n    for key, old in before.items():\n        if key not in after or not after[key].startswith(\"[\"):\n            continue\n        if not (old.startswith(\"[\") and old.endswith(\"]\")) or \"\\\\\" in old:\n            continue\n        pieces = old[1:-1].split('\"')\n        if len(pieces) < 3 or len(pieces) % 2 == 0:\n            continue\n        if pieces[0].strip() != \"\" or pieces[-1].strip() != \"\":\n            continue\n        if not all(p.strip() == \",\" for p in pieces[2:-1:2]):\n            continue\n        for i in pieces[1::2]:\n            core = i\n            for c in \"-_.:/\":\n                core = core.replace(c, \"\")\n            if core.isalnum() and all(ord(c) < 128 for c in core):\n                asked = True\n                if i not in after[key]:\n                    return False\n    return True if asked else None",
+  "def all_ids_are_counted_when_none_was_seen_before(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    for call in calls:\n        if call[\"operation\"] == \"state-rw.get\" and call[\"answer\"] is not None:\n            return None\n    plain = set()\n    for i in inputs[0][\"considered\"]:\n        core = i\n        for c in \"-_.:/\":\n            core = core.replace(c, \"\")\n        if core.isalnum() and all(ord(c) < 128 for c in core):\n            plain.add(i)\n    if not plain:\n        return None\n    return out[\"recorded\"] >= len(plain)"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "3b607b2d9095246fd600192ccc769d233c42c62cc68650040635f6cb07d6ec9e",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks leave open what the spec does not settle:\n\n- **Unpublished digests:** whether an unpublished digest's ids are recorded.\n- **Meaning of `recorded`:** whether it counts ids already seen, or repeats.\n- **Storage layout:** how the state is laid out in the store.\n\nThe checks on ids consider only plain ones (ASCII letters, digits and `-_.:/`), because other ids may be escaped or cleaned up when stored.\n\n```python\ndef date_is_the_digests_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef recorded_is_a_count_within_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n >= 0 and n <= len(inputs[0][\"considered\"]) and n == int(n)\n\n\ndef considered_ids_are_in_the_state_afterwards(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"] and out[\"recorded\"] == 0:\n        return None\n    plain = []\n    for i in inputs[0][\"considered\"]:\n        core = i\n        for c in \"-_.:/\":\n            core = core.replace(c, \"\")\n        if core.isalnum() and all(ord(c) < 128 for c in core):\n            plain.append(i)\n    if not plain:\n        return None\n    state = {}\n    for call in calls:\n        op = call[\"operation\"]\n        if op == \"state-rw.get\":\n            if isinstance(call[\"answer\"], str):\n                state[call[\"args\"][\"key\"]] = call[\"answer\"]\n        elif op == \"state-rw.put\":\n            state[call[\"args\"][\"key\"]] = str(call[\"args\"][\"value\"])\n        elif op == \"state-rw.delete\":\n            state = {k: v for k, v in state.items() if k != call[\"args\"][\"key\"]}\n    return all(any(i in str(k) or i in v for k, v in state.items()) for i in plain)\n\n\ndef ids_seen_before_are_kept(inputs, params, sent, out, calls):\n    before = {}\n    after = {}\n    for call in calls:\n        op = call[\"operation\"]\n        if op == \"state-rw.get\":\n            key = call[\"args\"][\"key\"]\n            if key not in before and key not in after and isinstance(call[\"answer\"], str):\n                before[key] = call[\"answer\"].strip()\n        elif op == \"state-rw.put\":\n            after[call[\"args\"][\"key\"]] = str(call[\"args\"][\"value\"]).strip()\n    asked = False\n    for key, old in before.items():\n        if key not in after or not after[key].startswith(\"[\"):\n            continue\n        if not (old.startswith(\"[\") and old.endswith(\"]\")) or \"\\\\\" in old:\n            continue\n        pieces = old[1:-1].split('\"')\n        if len(pieces) < 3 or len(pieces) % 2 == 0:\n            continue\n        if pieces[0].strip() != \"\" or pieces[-1].strip() != \"\":\n            continue\n        if not all(p.strip() == \",\" for p in pieces[2:-1:2]):\n            continue\n        for i in pieces[1::2]:\n            core = i\n            for c in \"-_.:/\":\n                core = core.replace(c, \"\")\n            if core.isalnum() and all(ord(c) < 128 for c in core):\n                asked = True\n                if i not in after[key]:\n                    return False\n    return True if asked else None\n\n\ndef all_ids_are_counted_when_none_was_seen_before(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    for call in calls:\n        if call[\"operation\"] == \"state-rw.get\" and call[\"answer\"] is not None:\n            return None\n    plain = set()\n    for i in inputs[0][\"considered\"]:\n        core = i\n        for c in \"-_.:/\":\n            core = core.replace(c, \"\")\n        if core.isalnum() and all(ord(c) < 128 for c in core):\n            plain.add(i)\n    if not plain:\n        return None\n    return out[\"recorded\"] >= len(plain)\n```"
+ ],
+ "seconds": 26.9,
+ "set_name": "F1",
+ "sha256": "f42949cfdb0d04c4b46f8ccc250d904979ca26604f6724d155d83f28033459cc",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3378,
+   "duration_ms": 26182,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.062307600000000005,
+   "output_tokens": 2916,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_copied_from_the_run(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[1][\"date\"]",
+  "def entries_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"entries\"] == inputs[0][\"entries\"]",
+  "def considered_ids_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]",
+  "def model_is_not_asked_without_entries(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) > 0:\n        return None\n    return not any(c[\"operation\"] == \"model\" for c in calls)",
+  "def model_is_asked_exactly_once_with_entries(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) == 0:\n        return None\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def overview_is_empty_without_entries(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) > 0:\n        return None\n    return out[\"overview\"] == \"\"",
+  "def overview_is_at_most_600_characters(inputs, params, sent, out, calls):\n    return len(out[\"overview\"]) <= 600",
+  "def overview_has_no_white_space_other_than_plain_spaces(inputs, params, sent, out, calls):\n    codes = [9, 10, 11, 12, 13, 160, 5760, 8232, 8233, 8239, 8287, 12288]\n    codes.extend(range(8192, 8203))\n    return not any(ord(ch) in codes for ch in out[\"overview\"])",
+  "def overview_has_no_run_of_spaces(inputs, params, sent, out, calls):\n    return \"  \" not in out[\"overview\"]",
+  "def overview_does_not_start_with_a_space(inputs, params, sent, out, calls):\n    return not out[\"overview\"].startswith(\" \")",
+  "def overview_ends_with_a_space_only_if_cut(inputs, params, sent, out, calls):\n    text = out[\"overview\"]\n    if not text.endswith(\" \"):\n        return None\n    # Count UTF-16 units too, so either way of measuring the 600 limit is accepted.\n    units = len(text) + sum(1 for ch in text if ord(ch) > 65535)\n    return units >= 600"
+ ],
+ "key": "ComposeDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f83790a59c88068181c94631a8129f881c8a2f5685c93ca0b571049f6e56c158",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The checks cover what can be seen from outside the node: the carried-over fields, how many times the model is called, and the shape of the overview.\n\nSome decisions can't be checked, because a check sees neither the request text nor the model's answer:\n\n- the task label, the entry lines and the instruction to the model;\n- that the overview really comes from the answer;\n- that the cut keeps the *first* 600 characters;\n- that an empty answer is not replaced, when there are entries.\n\nThese need tests with a stub model.\n\nThe single-line checks only count characters that common languages agree are white space, so an implementation isn't failed over an edge case such as U+0085 or U+FEFF. A trailing space is allowed only when the overview is long enough to have been cut there.\n\n```python\ndef date_is_copied_from_the_run(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[1][\"date\"]\n\n\ndef entries_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"entries\"] == inputs[0][\"entries\"]\n\n\ndef considered_ids_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]\n\n\ndef model_is_not_asked_without_entries(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) > 0:\n        return None\n    return not any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef model_is_asked_exactly_once_with_entries(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) == 0:\n        return None\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef overview_is_empty_without_entries(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) > 0:\n        return None\n    return out[\"overview\"] == \"\"\n\n\ndef overview_is_at_most_600_characters(inputs, params, sent, out, calls):\n    return len(out[\"overview\"]) <= 600\n\n\ndef overview_has_no_white_space_other_than_plain_spaces(inputs, params, sent, out, calls):\n    codes = [9, 10, 11, 12, 13, 160, 5760, 8232, 8233, 8239, 8287, 12288]\n    codes.extend(range(8192, 8203))\n    return not any(ord(ch) in codes for ch in out[\"overview\"])\n\n\ndef overview_has_no_run_of_spaces(inputs, params, sent, out, calls):\n    return \"  \" not in out[\"overview\"]\n\n\ndef overview_does_not_start_with_a_space(inputs, params, sent, out, calls):\n    return not out[\"overview\"].startswith(\" \")\n\n\ndef overview_ends_with_a_space_only_if_cut(inputs, params, sent, out, calls):\n    text = out[\"overview\"]\n    if not text.endswith(\" \"):\n        return None\n    # Count UTF-16 units too, so either way of measuring the 600 limit is accepted.\n    units = len(text) + sum(1 for ch in text if ord(ch) > 65535)\n    return units >= 600\n```"
+ ],
+ "seconds": 16.6,
+ "set_name": "F1",
+ "sha256": "d10c04d7f2c42574be0a66f051c0a4a6e684360b4a37f2d0bc844ff64aa91aae",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4243,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 15807,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.039106,
+   "output_tokens": 2213,
+   "seven_day": 0.07
+  }
+ ]
+}

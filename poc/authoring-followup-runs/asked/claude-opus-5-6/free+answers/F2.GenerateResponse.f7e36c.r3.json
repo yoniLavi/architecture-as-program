@@ -1,0 +1,50 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def ok_needs_a_text_answer_from_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) for c in calls)",
+  "def ok_text_is_worded_by_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    words = out[\"value\"][\"text\"].split()\n    if not words:\n        return None\n    written = \" \".join([c[\"answer\"] for c in calls\n                        if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)])\n    if not written.strip():\n        return None\n    if chr(92) in written:\n        return None\n    found = sum([1 for w in words if w in written])\n    return 2 * found >= len(words)",
+  "def ok_text_is_not_blank_when_the_model_wrote_something(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    texts = [a for a in answers if isinstance(a, str)]\n    if not texts or len(texts) != len(answers):\n        return None\n    for t in texts:\n        if not any(ch.isalnum() for ch in t):\n            return None\n        if \"{\" in t or \"[\" in t or \"<\" in t or chr(96) in t:\n            return None\n    return out[\"value\"][\"text\"].strip() != \"\""
+ ],
+ "key": "GenerateResponse",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "6db2b6dd370ee6da03e34e29787c0889109016f21f0493c4aa4f6dbce705cf0a",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "I kept three checks, all on the `ok` variant:\n\n- **A model wrote the answer.** `ok` needs at least one model call that was answered with text.\n- **The wording comes from the model.** At least half of the words returned must appear in what the model wrote. This allows trimming, unwrapping or a short addition, but not a canned reply. It asks nothing where the model's text contains backslashes, since decoding escapes can change the words.\n- **The answer is not lost.** Blank text is wrong if every model answer was text with real content. It asks nothing if any answer looks like a structured wrapper, which could itself hold an empty answer.\n\nI left these unchecked because correct implementations may differ on them:\n\n- when to return `error`, and what its message says\n- whether the knowledge base is consulted\n- what to do when the model itself answers with blank text\n\n```python\ndef ok_needs_a_text_answer_from_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) for c in calls)\n\n\ndef ok_text_is_worded_by_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    words = out[\"value\"][\"text\"].split()\n    if not words:\n        return None\n    written = \"\\n\".join([c[\"answer\"] for c in calls\n                         if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)])\n    if \"\\\\\" in written:\n        return None\n    found = sum([1 for w in words if w in written])\n    return 2 * found >= len(words)\n\n\ndef ok_text_is_not_blank_when_the_model_wrote_something(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    texts = [a for a in answers if isinstance(a, str)]\n    if not texts or len(texts) != len(answers):\n        return None\n    for t in texts:\n        if not any(ch.isalnum() for ch in t):\n            return None\n        if \"{\" in t or \"[\" in t or \"<\" in t or \"```\" in t:\n            return None\n    return out[\"value\"][\"text\"].strip() != \"\"\n```",
+  "The fault was in the third check. It contained a literal run of three backticks, which closed the fenced block early and cut the string off. It now looks for a single backtick, which covers the same case, and the backslash is written as `chr(92)`.\n\nI also made one change to the second check: it now asks nothing when the model wrote only blank text, since the types don't say what a correct node does then. The first check is unchanged.\n\n```python\ndef ok_needs_a_text_answer_from_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) for c in calls)\n\n\ndef ok_text_is_worded_by_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    words = out[\"value\"][\"text\"].split()\n    if not words:\n        return None\n    written = \" \".join([c[\"answer\"] for c in calls\n                        if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)])\n    if not written.strip():\n        return None\n    if chr(92) in written:\n        return None\n    found = sum([1 for w in words if w in written])\n    return 2 * found >= len(words)\n\n\ndef ok_text_is_not_blank_when_the_model_wrote_something(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    texts = [a for a in answers if isinstance(a, str)]\n    if not texts or len(texts) != len(answers):\n        return None\n    for t in texts:\n        if not any(ch.isalnum() for ch in t):\n            return None\n        if \"{\" in t or \"[\" in t or \"<\" in t or chr(96) in t:\n            return None\n    return out[\"value\"][\"text\"].strip() != \"\"\n```"
+ ],
+ "seconds": 29.9,
+ "set_name": "F2",
+ "sha256": "d6bb6fd323c56d18b50725d64497b4d8b9b4f27fffc35387b8f14e75e732c203",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3422,
+   "duration_ms": 19042,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.04341640000000001,
+   "output_tokens": 1971,
+   "seven_day": 0.07
+  },
+  {
+   "cache_creation_input_tokens": 4657,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 8935,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.056403999999999996,
+   "output_tokens": 957,
+   "seven_day": 0.07
+  }
+ ]
+}

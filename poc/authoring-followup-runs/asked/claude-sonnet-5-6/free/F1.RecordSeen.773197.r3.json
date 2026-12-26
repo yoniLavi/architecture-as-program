@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def report_is_for_the_digest_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_within_what_was_considered(inputs, params, sent, out, calls):\n    return 0 <= out[\"recorded\"] <= len(inputs[0][\"considered\"])",
+  "def nothing_claimed_without_touching_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] == 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)",
+  "def blind_recording_writes_every_published_id(inputs, params, sent, out, calls):\n    # With no read, the node cannot know any id is already in 'seen'.\n    if not inputs[0][\"published\"]:\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    plain = [i for i in inputs[0][\"considered\"]\n             if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    if not plain:\n        return None\n    written = \" \".join([repr(c[\"args\"]) for c in calls\n                        if c[\"operation\"] == \"state-rw.put\"])\n    return all(i in written for i in plain)",
+  "def blind_recording_counts_every_published_id(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    plain = [i for i in inputs[0][\"considered\"]\n             if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    if not plain:\n        return None\n    return out[\"recorded\"] >= len(set(plain))"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "92765c9481bec2a4b0632fab396a879a8a2ffe357c18d05509648607a2a2d494",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover the report itself and whether a claimed recording is backed by calls. Three things are deliberately left open, because the description doesn't settle them:\n\n- **Unpublished digests:** an implementation may or may not record ids when `published` is false.\n- **What `recorded` counts:** it may include duplicates or already-seen ids, or leave them out.\n- **State layout:** key names, value shape, and whether deletes are used for housekeeping are all up to the implementation.\n\nThe last two checks assume ids are stored as themselves, not hashed or compressed. That follows from \"adds the ids \u2026 to the 'seen' state\". They only test plain ASCII alphanumeric ids, so escaping in an encoded value can't cause a false failure.\n\n```python\ndef report_is_for_the_digest_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef recorded_is_within_what_was_considered(inputs, params, sent, out, calls):\n    return 0 <= out[\"recorded\"] <= len(inputs[0][\"considered\"])\n\n\ndef nothing_claimed_without_touching_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] == 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)\n\n\ndef blind_recording_writes_every_published_id(inputs, params, sent, out, calls):\n    # With no read, the node cannot know any id is already in 'seen'.\n    if not inputs[0][\"published\"]:\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    plain = [i for i in inputs[0][\"considered\"]\n             if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    if not plain:\n        return None\n    written = \" \".join([repr(c[\"args\"]) for c in calls\n                        if c[\"operation\"] == \"state-rw.put\"])\n    return all(i in written for i in plain)\n\n\ndef blind_recording_counts_every_published_id(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    plain = [i for i in inputs[0][\"considered\"]\n             if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    if not plain:\n        return None\n    return out[\"recorded\"] >= len(set(plain))\n```"
+ ],
+ "seconds": 23.4,
+ "set_name": "F1",
+ "sha256": "47d20044cbbc4ce618f5fcb48e9de8ec2f099d6c5f1ba016b8d8752170a63b81",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3292,
+   "duration_ms": 22752,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0322512,
+   "output_tokens": 3025,
+   "seven_day": 0.07
+  }
+ ]
+}

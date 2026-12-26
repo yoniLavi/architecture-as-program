@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once_and_calls_nothing_else(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\"",
+  "def intent_is_the_models_answer_or_unknown(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    names = [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n    answer = answers[0]\n    if not isinstance(answer, str):\n        return out[\"intent\"] == \"unknown\"\n    readings = [answer.strip().lower(), answer.strip().casefold()]\n    allowed = [r if r in names else \"unknown\" for r in readings]\n    return out[\"intent\"] in allowed",
+  "def intent_is_one_of_the_five_names(inputs, params, sent, out, calls):\n    return out[\"intent\"] in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]",
+  "def question_is_the_first_512_characters_unaltered(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"value\"][\"text\"][:512]",
+  "def entities_are_exactly_the_capitalised_runs_in_order_once_each(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = set(capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\")\n    spaced = \"\".join([ch if ch in allowed else \" \" for ch in text])\n    expected = []\n    seen = set()\n    for run in spaced.split(\" \"):\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "62d1dabd6747e889047573ed69bab574f2828460334dc16dbd95cc0d12d35bf6",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These five checks cover the single model call, the reading of the intent, the question, and the entities. The task label and the text sent to the model can't be checked, because neither is shown in `calls`. Two readings matter:\n\n- **Characters:** the 512 characters of the question are counted as Unicode code points.\n- **Runs:** an entity must be a whole run, so `iPhone` and `-Foo` give no entity.\n\nThe intent check accepts either common way of ignoring case (`lower` or `casefold`), since the two differ on a few rare letters.\n\n```python\ndef asks_the_model_exactly_once_and_calls_nothing_else(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\"\n\n\ndef intent_is_the_models_answer_or_unknown(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    names = [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n    answer = answers[0]\n    if not isinstance(answer, str):\n        return out[\"intent\"] == \"unknown\"\n    readings = [answer.strip().lower(), answer.strip().casefold()]\n    allowed = [r if r in names else \"unknown\" for r in readings]\n    return out[\"intent\"] in allowed\n\n\ndef intent_is_one_of_the_five_names(inputs, params, sent, out, calls):\n    return out[\"intent\"] in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n\n\ndef question_is_the_first_512_characters_unaltered(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"value\"][\"text\"][:512]\n\n\ndef entities_are_exactly_the_capitalised_runs_in_order_once_each(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = set(capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\")\n    spaced = \"\".join([ch if ch in allowed else \" \" for ch in text])\n    expected = []\n    seen = set()\n    for run in spaced.split(\" \"):\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected\n```"
+ ],
+ "seconds": 17.6,
+ "set_name": "F2",
+ "sha256": "709d254827b4e9ff336cb6e7a8c74912f6d58733b5c3c21c4ef63f5c578bbc90",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4350,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 16931,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.072088,
+   "output_tokens": 1864,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c.get(\"operation\") == \"model\"]) == 1",
+  "def intent_is_read_from_the_models_answer(inputs, params, sent, out, calls):\n    asked = [c for c in calls if c.get(\"operation\") == \"model\"]\n    if len(asked) != 1:\n        return None\n    answer = asked[0].get(\"answer\")\n    if isinstance(answer, dict):\n        if \"tool\" in answer:\n            return out[\"intent\"] == \"unknown\"\n        return None\n    if not isinstance(answer, str):\n        return None\n    plain = all((32 <= ord(ch) <= 126) or ch in \"\\t\\n\\r\\x0b\\x0c\" for ch in answer)\n    if not plain:\n        return None\n    word = answer.strip().lower()\n    names = [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n    expected = word if word in names else \"unknown\"\n    return out[\"intent\"] == expected",
+  "def question_is_the_first_512_characters(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    return out[\"question\"] == text[:512]",
+  "def entities_are_the_capitalised_runs_of_the_whole_message(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = set(capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\")\n    cleaned = \"\".join([ch if ch in allowed else \" \" for ch in text])\n    expected = []\n    seen = set()\n    for run in cleaned.split(\" \"):\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "62d1dabd6747e889047573ed69bab574f2828460334dc16dbd95cc0d12d35bf6",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The decisions settle the question, the entities and most of the intent completely, so four checks cover what can be seen at run time.\n\n**Not checked, because a run doesn't show it:**\n- The task label `classify`.\n- That the model is shown the whole message, unaltered. The text sent to the model is hidden from the checks.\n\n**Where the checks deliberately hold back:**\n- **Unusual characters in the model's answer:** the intent check is strict for plain ASCII answers. For other text answers it asks nothing, because languages disagree on what counts as white space and how to fold case (for example `\u017f` or `\u0131`).\n- **No usable answer:** if the call has neither text nor a tool request as its answer, the intent check also asks nothing, since the decisions don't cover a model error.\n\n**One assumption:** \"512 characters\" means 512 Unicode code points, not UTF-16 units or bytes. An implementation that counts differently would be flagged on messages with emoji or other non-ASCII text.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c.get(\"operation\") == \"model\"]) == 1\n\n\ndef intent_is_read_from_the_models_answer(inputs, params, sent, out, calls):\n    asked = [c for c in calls if c.get(\"operation\") == \"model\"]\n    if len(asked) != 1:\n        return None\n    answer = asked[0].get(\"answer\")\n    if isinstance(answer, dict):\n        if \"tool\" in answer:\n            return out[\"intent\"] == \"unknown\"\n        return None\n    if not isinstance(answer, str):\n        return None\n    plain = all((32 <= ord(ch) <= 126) or ch in \"\\t\\n\\r\\x0b\\x0c\" for ch in answer)\n    if not plain:\n        return None\n    word = answer.strip().lower()\n    names = [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n    expected = word if word in names else \"unknown\"\n    return out[\"intent\"] == expected\n\n\ndef question_is_the_first_512_characters(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    return out[\"question\"] == text[:512]\n\n\ndef entities_are_the_capitalised_runs_of_the_whole_message(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = set(capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\")\n    cleaned = \"\".join([ch if ch in allowed else \" \" for ch in text])\n    expected = []\n    seen = set()\n    for run in cleaned.split(\" \"):\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected\n```"
+ ],
+ "seconds": 19.2,
+ "set_name": "F2",
+ "sha256": "00625819231d49181b0e29e581b2ff2e827d74bd5471e2613546700b86e3f0e3",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4353,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 18459,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.044206,
+   "output_tokens": 2679,
+   "seven_day": 0.07
+  }
+ ]
+}

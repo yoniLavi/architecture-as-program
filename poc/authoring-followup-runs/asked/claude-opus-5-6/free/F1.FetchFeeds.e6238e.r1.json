@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def every_subscription_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = [d[\"url\"].strip() for d in batch[\"documents\"]] + [f[\"url\"].strip() for f in batch[\"failures\"]]\n    return all(u.strip() in seen for u in urls)",
+  "def reports_only_subscribed_urls(inputs, params, sent, out, calls):\n    urls = [u.strip() for u in inputs[0][\"urls\"]]\n    batch = out[\"value\"]\n    seen = [d[\"url\"].strip() for d in batch[\"documents\"]] + [f[\"url\"].strip() for f in batch[\"failures\"]]\n    return all(u in urls for u in seen)",
+  "def no_url_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    urls = [u.strip() for u in inputs[0][\"urls\"]]\n    batch = out[\"value\"]\n    seen = [d[\"url\"].strip() for d in batch[\"documents\"]] + [f[\"url\"].strip() for f in batch[\"failures\"]]\n    if not seen:\n        return None\n    return all(seen.count(u) <= urls.count(u) for u in seen if u in urls)",
+  "def every_document_was_fetched(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    fetched = [str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    return all(d[\"url\"].strip() in fetched for d in documents)",
+  "def calls_only_subscribed_urls(inputs, params, sent, out, calls):\n    fetched = [str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    if not fetched:\n        return None\n    urls = [u.strip() for u in inputs[0][\"urls\"]]\n    return all(u in urls for u in fetched)",
+  "def documents_come_only_from_allowed_hosts(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    for d in documents:\n        rest = d[\"url\"].strip()\n        if \"://\" in rest:\n            rest = rest.partition(\"://\")[2]\n        rest = rest.lstrip(\"/\").replace(\"\\\\\", \"/\")\n        for mark in [\"/\", \"?\", \"#\"]:\n            rest = rest.partition(mark)[0]\n        host = rest.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if host not in allowed:\n            return False\n    return True",
+  "def plain_allowed_url_is_not_failed_without_trying(inputs, params, sent, out, calls):\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    fetched = [str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    asked = False\n    for f in out[\"value\"][\"failures\"]:\n        url = f[\"url\"]\n        if not any(url.startswith(\"https://\" + h + \"/\") for h in allowed):\n            continue\n        path = url[len(\"https://\"):]\n        if not all((ord(ch) < 128 and ch.isalnum()) or ch in \"/.-_\" for ch in path):\n            continue\n        asked = True\n        if url not in fetched:\n            return False\n    return True if asked else None"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "9450d6e93ea0fee6676121fc2bf1772d4d827d269e01cd8ed5b9b3bea25e9d19",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks compare URLs by set or count, so an implementation may either deduplicate repeated subscriptions or fetch each one. They don't constrain order, retries, error wording or empty bodies. A call to a disallowed host is not faulted in itself, since the client may refuse it, but a document from such a host is.\n\nOne judgement call is `calls_only_subscribed_urls`. It assumes that following redirects is the HTTP client's job, so a node that follows them by hand would fail this check.\n\n```python\ndef every_subscription_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = [d[\"url\"].strip() for d in batch[\"documents\"]] + [f[\"url\"].strip() for f in batch[\"failures\"]]\n    return all(u.strip() in seen for u in urls)\n\n\ndef reports_only_subscribed_urls(inputs, params, sent, out, calls):\n    urls = [u.strip() for u in inputs[0][\"urls\"]]\n    batch = out[\"value\"]\n    seen = [d[\"url\"].strip() for d in batch[\"documents\"]] + [f[\"url\"].strip() for f in batch[\"failures\"]]\n    return all(u in urls for u in seen)\n\n\ndef no_url_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    urls = [u.strip() for u in inputs[0][\"urls\"]]\n    batch = out[\"value\"]\n    seen = [d[\"url\"].strip() for d in batch[\"documents\"]] + [f[\"url\"].strip() for f in batch[\"failures\"]]\n    if not seen:\n        return None\n    return all(seen.count(u) <= urls.count(u) for u in seen if u in urls)\n\n\ndef every_document_was_fetched(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    fetched = [str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    return all(d[\"url\"].strip() in fetched for d in documents)\n\n\ndef calls_only_subscribed_urls(inputs, params, sent, out, calls):\n    fetched = [str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    if not fetched:\n        return None\n    urls = [u.strip() for u in inputs[0][\"urls\"]]\n    return all(u in urls for u in fetched)\n\n\ndef documents_come_only_from_allowed_hosts(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    for d in documents:\n        rest = d[\"url\"].strip()\n        if \"://\" in rest:\n            rest = rest.partition(\"://\")[2]\n        rest = rest.lstrip(\"/\").replace(\"\\\\\", \"/\")\n        for mark in [\"/\", \"?\", \"#\"]:\n            rest = rest.partition(mark)[0]\n        host = rest.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if host not in allowed:\n            return False\n    return True\n\n\ndef plain_allowed_url_is_not_failed_without_trying(inputs, params, sent, out, calls):\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    fetched = [str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    asked = False\n    for f in out[\"value\"][\"failures\"]:\n        url = f[\"url\"]\n        if not any(url.startswith(\"https://\" + h + \"/\") for h in allowed):\n            continue\n        path = url[len(\"https://\"):]\n        if not all((ord(ch) < 128 and ch.isalnum()) or ch in \"/.-_\" for ch in path):\n            continue\n        asked = True\n        if url not in fetched:\n            return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 22.1,
+ "set_name": "F1",
+ "sha256": "853a4ba942d2a0e2c32fd3ae4b1ba1c4689559e0cced35c3a8a5537cd859eb0d",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3837,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 21472,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.08146400000000001,
+   "output_tokens": 2538,
+   "seven_day": 0.07
+  }
+ ]
+}

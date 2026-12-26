@@ -1,0 +1,41 @@
+{
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "judged": [
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def report_carries_the_date_of_the_digest(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def recorded_is_a_count_within_the_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n >= 0 and n == int(n) and n <= len(inputs[0][\"considered\"])",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def considered_ids_are_in_the_state_afterwards(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    if not considered:\n        return None\n    if not inputs[0][\"published\"] and out[\"recorded\"] != len(considered):\n        return None\n    plain = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:/\"\n    ids = [i for i in considered if i and all(c in plain for c in i)]\n    if not ids:\n        return None\n    store = {}\n    written = set()\n    for c in calls:\n        op = c[\"operation\"]\n        if op == \"state-rw.get\":\n            key = c[\"args\"][\"key\"]\n            if key not in written and isinstance(c[\"answer\"], str):\n                store[key] = c[\"answer\"]\n        elif op == \"state-rw.put\":\n            key = c[\"args\"][\"key\"]\n            written.add(key)\n            store[key] = c[\"args\"][\"value\"]\n        elif op == \"state-rw.delete\":\n            key = c[\"args\"][\"key\"]\n            written.add(key)\n            store[key] = None\n    texts = []\n    for k, v in store.items():\n        if v is not None:\n            texts.append(str(k))\n            texts.append(str(v))\n    return all(any(i in t for t in texts) for i in ids)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def ids_already_seen_are_kept(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    plain = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:/\"\n    before = {}\n    after = {}\n    for c in calls:\n        op = c[\"operation\"]\n        if op == \"state-rw.get\":\n            key = c[\"args\"][\"key\"]\n            if key not in after and isinstance(c[\"answer\"], str):\n                before[key] = c[\"answer\"]\n        elif op == \"state-rw.put\":\n            after[c[\"args\"][\"key\"]] = str(c[\"args\"][\"value\"])\n    asked = False\n    for key, old in before.items():\n        if key not in after or any(i in key for i in considered):\n            continue\n        text = old.strip()\n        if \"\\\\\" in text or not text.startswith('[\"') or not text.endswith('\"]'):\n            continue\n        parts = text[1:-1].split('\"')\n        if len(parts) % 2 == 0:\n            continue\n        separators = [parts[n].strip() for n in range(2, len(parts) - 1, 2)]\n        if parts[0].strip() or parts[-1].strip() or any(s != \",\" for s in separators):\n            continue\n        for n in range(1, len(parts), 2):\n            item = parts[n]\n            if item and all(ch in plain for ch in item):\n                asked = True\n                if not any(item in v for v in after.values()):\n                    return False\n    return True if asked else None",
+   "verdict": "vacuous"
+  }
+ ],
+ "record_sha256": "6939bda262a834fad9886ddda9e78c2556ce06a92f81fa4a8c18db54a5f37c76",
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "sha256": "099e199611a7a60a01a3a48da18b049c066091f0d387f478c04c1ea37835a11b"
+}

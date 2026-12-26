@@ -1,0 +1,44 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on_unchanged(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])",
+  "def published_only_if_a_notification_was_accepted(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" and c[\"answer\"] is True for c in calls)",
+  "def published_if_every_notification_was_accepted(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True",
+  "def a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0",
+  "def an_accepted_message_is_not_sent_again(inputs, params, sent, out, calls):\n    notes = [c for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if len(notes) < 2:\n        return None\n    accepted = []\n    for c in notes:\n        message = c[\"args\"].get(\"message\")\n        if message in accepted:\n            return False\n        if c[\"answer\"] is True:\n            accepted.append(message)\n    return True",
+  "def published_message_carries_the_overview(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    words = [w.casefold() for w in inputs[0][\"overview\"].split() if w.isalnum()]\n    if not words:\n        return None\n    messages = [str(s[\"message\"]) for s in sent]\n    text = (\" \".join(messages) + \"\\n\" + \"\".join(messages)).casefold()\n    return all(w in text for w in words)",
+  "def published_message_carries_the_titles_of_kept_entries(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    words = []\n    for e in inputs[0][\"entries\"]:\n        if e[\"kept\"] and e[\"importance\"] != \"skip\":\n            words.extend([w.casefold() for w in e[\"title\"].split() if w.isalnum()])\n    if not words:\n        return None\n    messages = [str(s[\"message\"]) for s in sent]\n    text = (\" \".join(messages) + \"\\n\" + \"\".join(messages)).casefold()\n    return all(w in text for w in words)"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "7433f4acf927d4b21da2c83ebdb8edf8de2cdcf87074be945cc3530eb298af37",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover what the output passes on, when `published` may be true or false, and what the message must contain. I left some cases open because correct implementations could differ on them:\n\n- **Nothing kept:** whether an empty digest, or one with no kept entries, is sent at all.\n- **Partial success:** what `published` says when only some of several sends succeed.\n- **Layout:** how the message is formatted. The content checks compare only plain alphanumeric words, ignoring case, so escaping, markup and re-wrapping don't break them.\n\n```python\ndef date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on_unchanged(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])\n\n\ndef published_only_if_a_notification_was_accepted(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" and c[\"answer\"] is True for c in calls)\n\n\ndef published_if_every_notification_was_accepted(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True\n\n\ndef a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0\n\n\ndef an_accepted_message_is_not_sent_again(inputs, params, sent, out, calls):\n    notes = [c for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if len(notes) < 2:\n        return None\n    accepted = []\n    for c in notes:\n        message = c[\"args\"].get(\"message\")\n        if message in accepted:\n            return False\n        if c[\"answer\"] is True:\n            accepted.append(message)\n    return True\n\n\ndef published_message_carries_the_overview(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    words = [w.casefold() for w in inputs[0][\"overview\"].split() if w.isalnum()]\n    if not words:\n        return None\n    messages = [str(s[\"message\"]) for s in sent]\n    text = (\" \".join(messages) + \"\\n\" + \"\".join(messages)).casefold()\n    return all(w in text for w in words)\n\n\ndef published_message_carries_the_titles_of_kept_entries(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    words = []\n    for e in inputs[0][\"entries\"]:\n        if e[\"kept\"] and e[\"importance\"] != \"skip\":\n            words.extend([w.casefold() for w in e[\"title\"].split() if w.isalnum()])\n    if not words:\n        return None\n    messages = [str(s[\"message\"]) for s in sent]\n    text = (\" \".join(messages) + \"\\n\" + \"\".join(messages)).casefold()\n    return all(w in text for w in words)\n```"
+ ],
+ "seconds": 21.0,
+ "set_name": "F1",
+ "sha256": "e32f4886c9f15ff3ed134f065c256226ab9e0cef84074ececc9885b971be9f7a",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3461,
+   "duration_ms": 20274,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0475522,
+   "output_tokens": 2177,
+   "seven_day": 0.07
+  }
+ ]
+}

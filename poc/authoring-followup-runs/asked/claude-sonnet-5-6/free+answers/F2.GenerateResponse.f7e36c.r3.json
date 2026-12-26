@@ -1,0 +1,50 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def success_requires_consulting_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)",
+  "def success_requires_the_model_to_have_written_text(inputs, params, sent, out, calls):\n    # A run in which the model only ever asked for tools has no answer written by it.\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) for c in calls)",
+  "def response_text_comes_from_a_model_answer(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    if not answers:\n        return None\n    fence = chr(96) * 3\n    for a in answers:\n        s = a.strip()\n        # A blank answer may justify a fallback; a structured one may need decoding.\n        if not s or s.startswith(\"{\") or s.startswith(\"[\") or fence in s:\n            return None\n    text = \"\".join(ch for ch in out[\"value\"][\"text\"].casefold() if ch.isalnum())\n    for a in answers:\n        said = \"\".join(ch for ch in a.casefold() if ch.isalnum())\n        if text in said or (said and said in text):\n            return True\n    return False"
+ ],
+ "key": "GenerateResponse",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "6db2b6dd370ee6da03e34e29787c0889109016f21f0493c4aa4f6dbce705cf0a",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The description settles only one thing for certain: a successful response has to come from the language model. All three checks apply to `ok` outputs only.\n\nI left the following unconstrained, because a correct implementation could reasonably differ on each:\n\n- **Errors:** when the node returns one, and what its message says.\n- **Lookups:** whether it looks anything up, which keys it uses, and how many calls it makes.\n- **Empty text:** a model may answer with nothing, so an empty response is not necessarily wrong.\n\nThe third check is the one judgement call. It assumes the node may trim, reformat, truncate or add to the model's words, but not replace them with its own. It abstains when a model answer is blank or looks structured (JSON or a code fence), since the node could then legitimately use a fallback or extract a field.\n\n```python\ndef success_requires_consulting_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef success_requires_the_model_to_have_written_text(inputs, params, sent, out, calls):\n    # A run in which the model only ever asked for tools has no answer written by it.\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) for c in calls)\n\n\ndef response_text_comes_from_a_model_answer(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    if not answers:\n        return None\n    for a in answers:\n        s = a.strip()\n        # A blank answer may justify a fallback; a structured one may need decoding.\n        if not s or s.startswith(\"{\") or s.startswith(\"[\") or \"```\" in s:\n            return None\n    text = \"\".join(ch for ch in out[\"value\"][\"text\"].casefold() if ch.isalnum())\n    for a in answers:\n        said = \"\".join(ch for ch in a.casefold() if ch.isalnum())\n        if text in said or (said and said in text):\n            return True\n    return False\n```",
+  "The block couldn't be read because the third check had a literal triple backtick inside a string, which closed the code fence early. I now build that marker with `chr(96) * 3`. The logic of all three checks is unchanged.\n\n```python\ndef success_requires_consulting_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef success_requires_the_model_to_have_written_text(inputs, params, sent, out, calls):\n    # A run in which the model only ever asked for tools has no answer written by it.\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) for c in calls)\n\n\ndef response_text_comes_from_a_model_answer(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    if not answers:\n        return None\n    fence = chr(96) * 3\n    for a in answers:\n        s = a.strip()\n        # A blank answer may justify a fallback; a structured one may need decoding.\n        if not s or s.startswith(\"{\") or s.startswith(\"[\") or fence in s:\n            return None\n    text = \"\".join(ch for ch in out[\"value\"][\"text\"].casefold() if ch.isalnum())\n    for a in answers:\n        said = \"\".join(ch for ch in a.casefold() if ch.isalnum())\n        if text in said or (said and said in text):\n            return True\n    return False\n```"
+ ],
+ "seconds": 24.6,
+ "set_name": "F2",
+ "sha256": "f7015634a8dcaabedc29d05a177a45b0f6dbf894dcc80cf05006214dc11ec047",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3422,
+   "duration_ms": 16093,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0235642,
+   "output_tokens": 2155,
+   "seven_day": 0.07
+  },
+  {
+   "cache_creation_input_tokens": 4629,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 6828,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.027500000000000004,
+   "output_tokens": 898,
+   "seven_day": 0.07
+  }
+ ]
+}

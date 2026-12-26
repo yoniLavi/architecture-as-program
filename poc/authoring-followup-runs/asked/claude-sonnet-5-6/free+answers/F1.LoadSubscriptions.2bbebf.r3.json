@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def nothing_stored_means_no_urls(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and c[\"answer\"] is not None]\n    if texts:\n        return None\n    return len(out[\"urls\"]) == 0",
+  "def every_url_comes_from_stored_text(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any(\"\\\\\" in t or \"&amp;\" in t or \"&#\" in t for t in texts):\n        return None\n    return all(any(u in t for t in texts) for u in out[\"urls\"])",
+  "def no_url_repeated_more_than_stored(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if not texts:\n        return None\n    if any(\"\\\\\" in t or \"&amp;\" in t or \"&#\" in t for t in texts):\n        return None\n    urls = out[\"urls\"]\n    return all(urls.count(u) <= sum(t.count(u) for t in texts) for u in urls if u != \"\")",
+  "def no_blank_url_from_splitting(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any('\"\"' in t or \"''\" in t or \"\\\\\" in t for t in texts):\n        return None\n    return all(u.strip() != \"\" for u in out[\"urls\"])",
+  "def each_url_is_a_single_line(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any(\"\\\\\" in t or \"&#\" in t for t in texts):\n        return None\n    return all(\"\\n\" not in u.strip() and \"\\r\" not in u.strip() for u in out[\"urls\"])"
+ ],
+ "key": "LoadSubscriptions",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "95723af93f27f377fb50f97dacc01e7934b1816fa20f49c37b3cc430dd2d552c",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks cover only what follows from the node's purpose. The spec doesn't say which key is read or how the list is stored, so none of them assumes either one.\n\n- **Returned URLs** must come from what the store answered, and can't appear more often than they do there.\n- **A missing key** must not produce any URLs.\n- **Blank or unsplit entries** are rejected, since these are the typical parsing mistakes.\n\nThe text checks step aside when the stored text uses escapes (`\\`, `&amp;`, `&#`), because a correct decoder could then return strings that don't appear literally in it.\n\nI deliberately left some things out:\n\n- **Order and de-duplication:** a correct implementation could sort the list or remove duplicates.\n- **Non-empty output for non-empty stored text:** without knowing the format, I can't tell whether a text actually holds any subscriptions.\n\n```python\ndef nothing_stored_means_no_urls(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and c[\"answer\"] is not None]\n    if texts:\n        return None\n    return len(out[\"urls\"]) == 0\n\n\ndef every_url_comes_from_stored_text(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any(\"\\\\\" in t or \"&amp;\" in t or \"&#\" in t for t in texts):\n        return None\n    return all(any(u in t for t in texts) for u in out[\"urls\"])\n\n\ndef no_url_repeated_more_than_stored(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if not texts:\n        return None\n    if any(\"\\\\\" in t or \"&amp;\" in t or \"&#\" in t for t in texts):\n        return None\n    urls = out[\"urls\"]\n    return all(urls.count(u) <= sum(t.count(u) for t in texts) for u in urls if u != \"\")\n\n\ndef no_blank_url_from_splitting(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any('\"\"' in t or \"''\" in t or \"\\\\\" in t for t in texts):\n        return None\n    return all(u.strip() != \"\" for u in out[\"urls\"])\n\n\ndef each_url_is_a_single_line(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any(\"\\\\\" in t or \"&#\" in t for t in texts):\n        return None\n    return all(\"\\n\" not in u.strip() and \"\\r\" not in u.strip() for u in out[\"urls\"])\n```"
+ ],
+ "seconds": 17.0,
+ "set_name": "F1",
+ "sha256": "f788f01830f65d478aacd49461900cd0b2e3a545a9fb8d304f081f79f04c33df",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3320,
+   "duration_ms": 16268,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.024839999999999997,
+   "output_tokens": 2284,
+   "seven_day": 0.07
+  }
+ ]
+}

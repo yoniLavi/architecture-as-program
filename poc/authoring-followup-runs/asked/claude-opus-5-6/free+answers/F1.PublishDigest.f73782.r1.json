@@ -1,0 +1,44 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on_unchanged(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])",
+  "def published_only_if_a_notification_was_accepted(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" and c[\"answer\"] is True for c in calls)",
+  "def published_if_every_notification_was_accepted(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True",
+  "def digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" for c in calls)",
+  "def accepted_message_is_not_sent_again(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    size = len(digest[\"overview\"]) + sum(\n        len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in digest[\"entries\"]\n    )\n    if size > 1000:\n        return None\n    accepted = []\n    for c in calls:\n        if c[\"operation\"] != \"notifier.notify\":\n            continue\n        message = c[\"args\"].get(\"message\")\n        if message in accepted:\n            return False\n        if c[\"answer\"] is True:\n            accepted.append(message)\n    if not accepted:\n        return None\n    return True",
+  "def published_short_digest_carries_its_overview(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    overview = digest[\"overview\"]\n    size = len(overview) + sum(\n        len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in digest[\"entries\"]\n    )\n    if out[\"published\"] is not True or size > 1000:\n        return None\n    if \"<\" in overview or \"&\" in overview:\n        return None\n    words = \"\".join([ch if ch.isalnum() else \" \" for ch in overview]).casefold().split()\n    if not words:\n        return None\n    text = \"\\n\".join([str(s.get(\"message\")) for s in sent]).casefold()\n    return all(w in text for w in words)",
+  "def published_short_digest_carries_kept_titles(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    size = len(digest[\"overview\"]) + sum(\n        len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in digest[\"entries\"]\n    )\n    if out[\"published\"] is not True or size > 1000:\n        return None\n    text = \"\\n\".join([str(s.get(\"message\")) for s in sent]).casefold()\n    asked = False\n    for e in digest[\"entries\"]:\n        title = e[\"title\"]\n        if not e[\"kept\"] or e[\"importance\"] == \"skip\" or \"<\" in title or \"&\" in title:\n            continue\n        words = \"\".join([ch if ch.isalnum() else \" \" for ch in title]).casefold().split()\n        if not words:\n            continue\n        asked = True\n        if not all(w in text for w in words):\n            return False\n    return True if asked else None"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "7433f4acf927d4b21da2c83ebdb8edf8de2cdcf87074be945cc3530eb298af37",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover four things:\n\n- **Pass-through:** the date and the considered ids come out unchanged.\n- **The `published` flag:** it must agree with what the notifier answered. If some calls succeeded and others failed, a true flag is accepted and a false one is not judged, since a node may retry or split a message.\n- **Sending:** a digest with kept entries that matter must be sent, and the same message must not be sent again once it has been delivered.\n- **Content:** the overview and the titles of kept entries must reach the owner. This is only asked of short digests without markup characters, because a correct node may shorten a long digest or escape its text.\n\nI left out whether entries that were not kept may be shown, and how the message is laid out, because the specification settles neither.\n\n```python\ndef date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on_unchanged(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])\n\n\ndef published_only_if_a_notification_was_accepted(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" and c[\"answer\"] is True for c in calls)\n\n\ndef published_if_every_notification_was_accepted(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True\n\n\ndef digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" for c in calls)\n\n\ndef accepted_message_is_not_sent_again(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    size = len(digest[\"overview\"]) + sum(\n        len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in digest[\"entries\"]\n    )\n    if size > 1000:\n        return None\n    accepted = []\n    for c in calls:\n        if c[\"operation\"] != \"notifier.notify\":\n            continue\n        message = c[\"args\"].get(\"message\")\n        if message in accepted:\n            return False\n        if c[\"answer\"] is True:\n            accepted.append(message)\n    if not accepted:\n        return None\n    return True\n\n\ndef published_short_digest_carries_its_overview(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    overview = digest[\"overview\"]\n    size = len(overview) + sum(\n        len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in digest[\"entries\"]\n    )\n    if out[\"published\"] is not True or size > 1000:\n        return None\n    if \"<\" in overview or \"&\" in overview:\n        return None\n    words = \"\".join([ch if ch.isalnum() else \" \" for ch in overview]).casefold().split()\n    if not words:\n        return None\n    text = \"\\n\".join([str(s.get(\"message\")) for s in sent]).casefold()\n    return all(w in text for w in words)\n\n\ndef published_short_digest_carries_kept_titles(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    size = len(digest[\"overview\"]) + sum(\n        len(e[\"title\"]) + len(e[\"link\"]) + len(e[\"summary\"]) for e in digest[\"entries\"]\n    )\n    if out[\"published\"] is not True or size > 1000:\n        return None\n    text = \"\\n\".join([str(s.get(\"message\")) for s in sent]).casefold()\n    asked = False\n    for e in digest[\"entries\"]:\n        title = e[\"title\"]\n        if not e[\"kept\"] or e[\"importance\"] == \"skip\" or \"<\" in title or \"&\" in title:\n            continue\n        words = \"\".join([ch if ch.isalnum() else \" \" for ch in title]).casefold().split()\n        if not words:\n            continue\n        asked = True\n        if not all(w in text for w in words):\n            return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 31.0,
+ "set_name": "F1",
+ "sha256": "464e0fefafc49cd6190a312be596739807f55b10fa21e451079e72978cf08dd1",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3874,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 30266,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.09478,
+   "output_tokens": 3189,
+   "seven_day": 0.07
+  }
+ ]
+}

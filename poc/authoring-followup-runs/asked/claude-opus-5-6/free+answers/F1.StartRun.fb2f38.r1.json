@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def clock_was_read(inputs, params, sent, out, calls):\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c[\"answer\"]\n            if isinstance(a, dict) and isinstance(a.get(\"seconds\"), (int, float)):\n                return True\n    return False",
+  "def started_comes_from_a_clock_reading(inputs, params, sent, out, calls):\n    started = out[\"started\"]\n    seen = False\n    for c in calls:\n        if c[\"operation\"] != \"wall-clock.now\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict) or not isinstance(a.get(\"seconds\"), (int, float)):\n            continue\n        seen = True\n        s = a[\"seconds\"]\n        n = a.get(\"nanoseconds\")\n        if not isinstance(n, (int, float)):\n            n = 0\n        full = s + n / 1000000000\n        low = min(s, full) - 1\n        high = max(s, full) + 1\n        for unit in [1, 1000, 1000000, 1000000000]:\n            if low <= started / unit <= high:\n                return True\n    if not seen:\n        return None\n    return False",
+  "def date_is_the_utc_day_of_a_clock_reading(inputs, params, sent, out, calls):\n    text = out[\"date\"].strip()\n    iso = (\n        len(text) >= 10\n        and text[4] == \"-\"\n        and text[7] == \"-\"\n        and (text[0:4] + text[5:7] + text[8:10]).isdigit()\n    )\n    seen = False\n    for c in calls:\n        if c[\"operation\"] != \"wall-clock.now\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict) or not isinstance(a.get(\"seconds\"), (int, float)):\n            continue\n        s = a[\"seconds\"]\n        n = a.get(\"nanoseconds\")\n        if not isinstance(n, (int, float)):\n            n = 0\n        for t in [s, s + n / 1000000000]:\n            if t < 0 or t >= 253402300800:\n                # outside the years 1970 to 9999 nothing is asked\n                return None\n            seen = True\n            z = int(t // 86400) + 719468\n            era = z // 146097\n            doe = z - era * 146097\n            yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n            doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n            mp = (5 * doy + 2) // 153\n            day = doy - (153 * mp + 2) // 5 + 1\n            month = mp + 3 if mp < 10 else mp - 9\n            year = yoe + era * 400 + (1 if month <= 2 else 0)\n            if iso:\n                if (\n                    int(text[0:4]) == year\n                    and int(text[5:7]) == month\n                    and int(text[8:10]) == day\n                ):\n                    return True\n            elif str(year) in text and str(day) in text.replace(str(year), \" \", 1):\n                return True\n    if not seen:\n        return None\n    return False"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "1fd9da759b7029c741c06c25ea546e2213fe2024105f39304e511ace1af0ec23",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover three things: the clock was read, `started` comes from a reading, and `date` is the day of a reading.\n\nThe spec leaves some points open, so the checks allow for them:\n- **Unit of `started`:** seconds, milliseconds, microseconds or nanoseconds are all accepted, whether truncated or rounded.\n- **Format of `date`:** an ISO-style date must match exactly. Any other format must at least contain the year and the day of the month.\n- **Time zone:** I take the date as UTC, because the clock counts in UTC and nothing gives the node another zone.\n- **Several readings:** if the clock is read more than once, `date` and `started` may each come from any of the readings.\n\n```python\ndef clock_was_read(inputs, params, sent, out, calls):\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c[\"answer\"]\n            if isinstance(a, dict) and isinstance(a.get(\"seconds\"), (int, float)):\n                return True\n    return False\n\n\ndef started_comes_from_a_clock_reading(inputs, params, sent, out, calls):\n    started = out[\"started\"]\n    seen = False\n    for c in calls:\n        if c[\"operation\"] != \"wall-clock.now\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict) or not isinstance(a.get(\"seconds\"), (int, float)):\n            continue\n        seen = True\n        s = a[\"seconds\"]\n        n = a.get(\"nanoseconds\")\n        if not isinstance(n, (int, float)):\n            n = 0\n        full = s + n / 1000000000\n        low = min(s, full) - 1\n        high = max(s, full) + 1\n        for unit in [1, 1000, 1000000, 1000000000]:\n            if low <= started / unit <= high:\n                return True\n    if not seen:\n        return None\n    return False\n\n\ndef date_is_the_utc_day_of_a_clock_reading(inputs, params, sent, out, calls):\n    text = out[\"date\"].strip()\n    iso = (\n        len(text) >= 10\n        and text[4] == \"-\"\n        and text[7] == \"-\"\n        and (text[0:4] + text[5:7] + text[8:10]).isdigit()\n    )\n    seen = False\n    for c in calls:\n        if c[\"operation\"] != \"wall-clock.now\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict) or not isinstance(a.get(\"seconds\"), (int, float)):\n            continue\n        s = a[\"seconds\"]\n        n = a.get(\"nanoseconds\")\n        if not isinstance(n, (int, float)):\n            n = 0\n        for t in [s, s + n / 1000000000]:\n            if t < 0 or t >= 253402300800:\n                # outside the years 1970 to 9999 nothing is asked\n                return None\n            seen = True\n            z = int(t // 86400) + 719468\n            era = z // 146097\n            doe = z - era * 146097\n            yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n            doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n            mp = (5 * doy + 2) // 153\n            day = doy - (153 * mp + 2) // 5 + 1\n            month = mp + 3 if mp < 10 else mp - 9\n            year = yoe + era * 400 + (1 if month <= 2 else 0)\n            if iso:\n                if (\n                    int(text[0:4]) == year\n                    and int(text[5:7]) == month\n                    and int(text[8:10]) == day\n                ):\n                    return True\n            elif str(year) in text and str(day) in text.replace(str(year), \" \", 1):\n                return True\n    if not seen:\n        return None\n    return False\n```"
+ ],
+ "seconds": 23.5,
+ "set_name": "F1",
+ "sha256": "290c8cfad4ab3492570edd184709e5e65c402f09c22dae492ebfc207e8e7391f",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3760,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 22804,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.083228,
+   "output_tokens": 2657,
+   "seven_day": 0.07
+  }
+ ]
+}

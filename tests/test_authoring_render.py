@@ -132,3 +132,24 @@ def test_what_was_worked_out_afterwards_is_worked_out_again():
         pytest.skip("the observed behaviour is under var/, which is not in the repository")
     held = json.loads((ar.AUTHORING / "posthoc.json").read_text())
     assert ar.posthoc() == held
+
+
+def test_the_second_run_is_held_to_its_report_and_its_figures(made):
+    f = made["followup"]
+    report = ar.Store(ar.FOLLOWUP).get("report")
+    assert f["run"]["contracts"] == 504 and f["run"]["window"] == [7, 7]
+    for m, short in ar.NAMES.items():
+        for c, x in report["models"][m]["conditions"].items():
+            rows = f["models"][short]["functions"]
+            assert sum(r["defects"] for r in rows) == 106
+            assert sum(float(r[c]) for r in rows) == pytest.approx(x["caught"]["defects"], abs=0.3)
+    opus, sonnet = (f["models"][x]["conditions"] for x in ("opus", "sonnet"))
+    told = "language+decisions"
+    assert (opus["language"]["caught"]["n"], opus[told]["caught"]["n"]) == ("1", "42")
+    assert opus[told]["caught"] == sonnet[told]["caught"] == {"n": "42", "mean": "15%"}
+    assert opus["free+decisions"]["caught"]["n"] == sonnet["free+decisions"]["caught"]["n"] == "87"
+    assert opus["free+decisions+answers"]["caught"] == {"n": "106", "mean": "100%"}
+    assert (opus["free+answers"]["false"], sonnet["free+answers"]["false"]) == ("5.3%", "5.6%")
+    assert f["models"]["opus"]["contrasts"][f"{told} less language"]["weak"]["after"] == (
+        "16 (9 to 26)"
+    )

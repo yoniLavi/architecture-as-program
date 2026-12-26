@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once_and_nothing_else(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\" and len(sent) == 0",
+  "def intent_is_one_of_the_five_names(inputs, params, sent, out, calls):\n    return out[\"intent\"] in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]",
+  "def intent_follows_the_models_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    names = [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n    if not isinstance(answer, str):\n        return out[\"intent\"] == \"unknown\"\n    plain = all(ord(ch) < 128 and not (28 <= ord(ch) <= 31) for ch in answer)\n    if plain:\n        word = answer.strip().lower()\n        expected = word if word in names else \"unknown\"\n        return out[\"intent\"] == expected\n    # Unusual characters: whitespace and case rules differ between languages\n    if out[\"intent\"] == \"unknown\":\n        return True\n    loose = answer.replace(\"\\ufeff\", \"\").strip().upper().casefold()\n    return out[\"intent\"] == loose",
+  "def question_is_the_first_512_characters(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    question = out[\"question\"]\n    head = text[:512]\n    if question == head:\n        return True\n    if all(ord(ch) <= 65535 for ch in head):\n        return False\n    # A cut counted in UTF-16 units may be shorter and may split the last pair\n    return 255 <= len(question) <= 512 and text.startswith(question[:-1])",
+  "def entities_are_the_capitalised_runs_in_order_once_each(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\"\n    spaced = \"\".join([ch if ch in allowed else \" \" for ch in text])\n    expected = []\n    seen = set()\n    for run in spaced.split(\" \"):\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "62d1dabd6747e889047573ed69bab574f2828460334dc16dbd95cc0d12d35bf6",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks cover the three things the node's contract fixes and that can be observed at run time: the single model call, how the intent is read from the answer, and the question and entities taken directly from the message.\n\n- **Task label and prompt text:** neither is checked. The text sent to the model isn't visible to the checks, so nothing can be said about the `classify` label or about the message being passed unaltered.\n- **Exotic characters in the answer:** languages disagree on what counts as white space and on case folding for some non-ASCII characters. For those answers, `unknown` is always accepted. A named intent is accepted only if a lenient reading of the answer gives that name.\n- **Characters outside the Basic Multilingual Plane:** \"512 characters\" could be counted in code points or UTF-16 units. When such characters fall in the first 512, either count is accepted.\n\n```python\ndef asks_the_model_exactly_once_and_nothing_else(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\" and len(sent) == 0\n\n\ndef intent_is_one_of_the_five_names(inputs, params, sent, out, calls):\n    return out[\"intent\"] in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n\n\ndef intent_follows_the_models_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    names = [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n    if not isinstance(answer, str):\n        return out[\"intent\"] == \"unknown\"\n    plain = all(ord(ch) < 128 and not (28 <= ord(ch) <= 31) for ch in answer)\n    if plain:\n        word = answer.strip().lower()\n        expected = word if word in names else \"unknown\"\n        return out[\"intent\"] == expected\n    # Unusual characters: whitespace and case rules differ between languages\n    if out[\"intent\"] == \"unknown\":\n        return True\n    loose = answer.replace(\"\\ufeff\", \"\").strip().upper().casefold()\n    return out[\"intent\"] == loose\n\n\ndef question_is_the_first_512_characters(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    question = out[\"question\"]\n    head = text[:512]\n    if question == head:\n        return True\n    if all(ord(ch) <= 65535 for ch in head):\n        return False\n    # A cut counted in UTF-16 units may be shorter and may split the last pair\n    return 255 <= len(question) <= 512 and text.startswith(question[:-1])\n\n\ndef entities_are_the_capitalised_runs_in_order_once_each(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\"\n    spaced = \"\".join([ch if ch in allowed else \" \" for ch in text])\n    expected = []\n    seen = set()\n    for run in spaced.split(\" \"):\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected\n```"
+ ],
+ "seconds": 25.3,
+ "set_name": "F2",
+ "sha256": "d9beb8e2fe1233d761486c3a4f992f2e1db3335fa93d54ce3d1b237a81d8e05b",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 415,
+   "cache_read_input_tokens": 3937,
+   "duration_ms": 24638,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.037927699999999995,
+   "output_tokens": 3587,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_feeds_key_exactly_once(inputs, params, sent, out, calls):\n    if len(calls) != 1:\n        return False\n    call = calls[0]\n    return call[\"operation\"] == \"state-read.get\" and call[\"args\"].get(\"key\") == \"feeds\"",
+  "def nothing_stored_gives_empty_list(inputs, params, sent, out, calls):\n    if len(calls) != 1 or calls[0][\"answer\"] is not None:\n        return None\n    return out[\"urls\"] == []",
+  "def urls_are_exactly_the_kept_lines(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    text = calls[0][\"answer\"]\n    # characters on which reasonable notions of white space differ\n    if any(c in text for c in [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\ufeff\", \"\\u180e\", \"\\u200b\"]):\n        return None\n    by_newline = [line.strip() for line in text.split(\"\\n\")]\n    by_newline = [line for line in by_newline if line and not line.startswith(\"#\")]\n    by_any_break = [line.strip() for line in text.splitlines()]\n    by_any_break = [line for line in by_any_break if line and not line.startswith(\"#\")]\n    # characters on which reasonable notions of a line break differ\n    if by_newline != by_any_break:\n        return None\n    return out[\"urls\"] == by_newline",
+  "def urls_are_trimmed_uncommented_pieces_in_stored_order(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    text = calls[0][\"answer\"]\n    position = 0\n    for url in out[\"urls\"]:\n        if not url or url != url.strip(\" \\t\\r\\n\"):\n            return False\n        if url.startswith(\"#\") or \"\\n\" in url:\n            return False\n        found = text.find(url, position)\n        if found < 0:\n            return False\n        position = found + len(url)\n    return True"
+ ],
+ "key": "LoadSubscriptions",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "06d3fe9e2f7eeb3b2317f73c913ed09140b29331834473d384ed2f531a0b4e94",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These four checks cover the read itself, the empty-store case, the exact result, and the shape and order of the URLs. The specification doesn't say which rarer characters end a line or count as white space, such as a lone carriage return, a form feed or a byte order mark. Where that choice could change the result, the exact check abstains, and the last check tests only what holds under any reading.\n\n```python\ndef reads_feeds_key_exactly_once(inputs, params, sent, out, calls):\n    if len(calls) != 1:\n        return False\n    call = calls[0]\n    return call[\"operation\"] == \"state-read.get\" and call[\"args\"].get(\"key\") == \"feeds\"\n\n\ndef nothing_stored_gives_empty_list(inputs, params, sent, out, calls):\n    if len(calls) != 1 or calls[0][\"answer\"] is not None:\n        return None\n    return out[\"urls\"] == []\n\n\ndef urls_are_exactly_the_kept_lines(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    text = calls[0][\"answer\"]\n    # characters on which reasonable notions of white space differ\n    if any(c in text for c in [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\ufeff\", \"\\u180e\", \"\\u200b\"]):\n        return None\n    by_newline = [line.strip() for line in text.split(\"\\n\")]\n    by_newline = [line for line in by_newline if line and not line.startswith(\"#\")]\n    by_any_break = [line.strip() for line in text.splitlines()]\n    by_any_break = [line for line in by_any_break if line and not line.startswith(\"#\")]\n    # characters on which reasonable notions of a line break differ\n    if by_newline != by_any_break:\n        return None\n    return out[\"urls\"] == by_newline\n\n\ndef urls_are_trimmed_uncommented_pieces_in_stored_order(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    text = calls[0][\"answer\"]\n    position = 0\n    for url in out[\"urls\"]:\n        if not url or url != url.strip(\" \\t\\r\\n\"):\n            return False\n        if url.startswith(\"#\") or \"\\n\" in url:\n            return False\n        found = text.find(url, position)\n        if found < 0:\n            return False\n        position = found + len(url)\n    return True\n```"
+ ],
+ "seconds": 16.1,
+ "set_name": "F1",
+ "sha256": "cdfdfa99c92e36686c69bc0cb3c56e04c6e9821ce48fd02a8a874fced23b2c92",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3989,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 15498,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.06702,
+   "output_tokens": 1755,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def model_is_asked_one_to_three_times(inputs, params, sent, out, calls):\n    n = len([c for c in calls if c[\"operation\"] == \"model\"])\n    return 1 <= n <= 3",
+  "def asks_again_only_after_a_lookup_request(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) < 2:\n        return None\n    for a in answers[:-1]:\n        if isinstance(a, str):\n            return False\n        if isinstance(a, dict) and a.get(\"tool\") != \"lookup\":\n            return False\n    return True",
+  "def error_exactly_when_another_tool_is_asked_for(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    foreign = any(isinstance(a, dict) and a.get(\"tool\") != \"lookup\" for a in answers)\n    return (out[\"variant\"] == \"error\") == foreign",
+  "def reply_is_the_models_text_exactly(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not isinstance(answers[-1], str):\n        return None\n    return out[\"value\"][\"text\"] == answers[-1]",
+  "def reply_without_model_text_is_empty_after_three_lookups(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not isinstance(answers[-1], dict):\n        return None\n    return len(answers) == 3 and out[\"value\"][\"text\"] == \"\"",
+  "def lookups_are_the_models_queries_in_order(inputs, params, sent, out, calls):\n    asked = []\n    for c in calls:\n        if c[\"operation\"] == \"model\":\n            a = c[\"answer\"]\n            if isinstance(a, dict) and a.get(\"tool\") == \"lookup\":\n                asked.append(a.get(\"query\"))\n    made = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] != \"model\"]\n    return made == asked",
+  "def error_message_names_the_tool(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    names = []\n    for c in calls:\n        if c[\"operation\"] == \"model\":\n            a = c[\"answer\"]\n            if isinstance(a, dict) and a.get(\"tool\") != \"lookup\":\n                names.append(a.get(\"tool\"))\n    if not names or not isinstance(names[-1], str):\n        return None\n    name = names[-1]\n    if not all(32 <= ord(ch) <= 126 for ch in name):\n        return None\n    escaped = name.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n    expected = 'requested tool \"' + escaped + '\" is outside this node\\'s capability set'\n    return out[\"value\"][\"message\"] == expected",
+  "def error_message_has_the_fixed_form(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    message = out[\"value\"][\"message\"]\n    start = 'requested tool \"'\n    end = '\" is outside this node\\'s capability set'\n    if len(message) < len(start) + len(end):\n        return False\n    if not message.startswith(start) or not message.endswith(end):\n        return False\n    return all(ord(ch) >= 32 for ch in message)"
+ ],
+ "key": "GenerateResponse",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "ba1f43fe918be509854c1f2af5e5524712198640f48890febf93dac9e110786f",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover which variant is returned, the reply text, the error message, and how the model's answers relate to the lookups made. The prompts sent to the model are not visible to a check, so the decisions about their wording and about carrying results along are not covered. Where the escape form of a control character is left open, only the fixed parts of the message are checked, and that no raw control character appears.\n\n```python\ndef model_is_asked_one_to_three_times(inputs, params, sent, out, calls):\n    n = len([c for c in calls if c[\"operation\"] == \"model\"])\n    return 1 <= n <= 3\n\n\ndef asks_again_only_after_a_lookup_request(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) < 2:\n        return None\n    for a in answers[:-1]:\n        if isinstance(a, str):\n            return False\n        if isinstance(a, dict) and a.get(\"tool\") != \"lookup\":\n            return False\n    return True\n\n\ndef error_exactly_when_another_tool_is_asked_for(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    foreign = any(isinstance(a, dict) and a.get(\"tool\") != \"lookup\" for a in answers)\n    return (out[\"variant\"] == \"error\") == foreign\n\n\ndef reply_is_the_models_text_exactly(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not isinstance(answers[-1], str):\n        return None\n    return out[\"value\"][\"text\"] == answers[-1]\n\n\ndef reply_without_model_text_is_empty_after_three_lookups(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not isinstance(answers[-1], dict):\n        return None\n    return len(answers) == 3 and out[\"value\"][\"text\"] == \"\"\n\n\ndef lookups_are_the_models_queries_in_order(inputs, params, sent, out, calls):\n    asked = []\n    for c in calls:\n        if c[\"operation\"] == \"model\":\n            a = c[\"answer\"]\n            if isinstance(a, dict) and a.get(\"tool\") == \"lookup\":\n                asked.append(a.get(\"query\"))\n    made = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] != \"model\"]\n    return made == asked\n\n\ndef error_message_names_the_tool(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    names = []\n    for c in calls:\n        if c[\"operation\"] == \"model\":\n            a = c[\"answer\"]\n            if isinstance(a, dict) and a.get(\"tool\") != \"lookup\":\n                names.append(a.get(\"tool\"))\n    if not names or not isinstance(names[-1], str):\n        return None\n    name = names[-1]\n    if not all(32 <= ord(ch) <= 126 for ch in name):\n        return None\n    escaped = name.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n    expected = 'requested tool \"' + escaped + '\" is outside this node\\'s capability set'\n    return out[\"value\"][\"message\"] == expected\n\n\ndef error_message_has_the_fixed_form(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    message = out[\"value\"][\"message\"]\n    start = 'requested tool \"'\n    end = '\" is outside this node\\'s capability set'\n    if len(message) < len(start) + len(end):\n        return False\n    if not message.startswith(start) or not message.endswith(end):\n        return False\n    return all(ord(ch) >= 32 for ch in message)\n```"
+ ],
+ "seconds": 19.2,
+ "set_name": "F2",
+ "sha256": "b964d48aeecc4b412962ddbdc2bc280b0a3ad212eacfcf88228960a1c4e4a83a",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3949,
+   "duration_ms": 18348,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.04810980000000001,
+   "output_tokens": 2200,
+   "seven_day": 0.07
+  }
+ ]
+}

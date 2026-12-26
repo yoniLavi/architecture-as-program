@@ -1,0 +1,67 @@
+{
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "judged": [
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def intent_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"intent\"] == inputs[0][\"query\"][\"intent\"]",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def question_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"query\"][\"question\"]",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def knowledge_comes_from_the_lookups(inputs, params, sent, out, calls):\n    texts = []\n    for c in calls:\n        if c[\"operation\"] != \"kb-read.lookup\":\n            continue\n        answer = c[\"answer\"]\n        if isinstance(answer, str):\n            texts.append(answer)\n        elif isinstance(answer, list):\n            texts.extend([t for t in answer if isinstance(t, str)])\n    for k in out[\"knowledge\"]:\n        piece = k.strip()\n        if piece.endswith(\"...\"):\n            piece = piece[:-3].rstrip()\n        elif piece.endswith(\"\\u2026\"):\n            piece = piece[:-1].rstrip()\n        if piece == \"\":\n            continue\n        if not any(piece in t or k in t for t in texts):\n            return False\n    return True",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def found_knowledge_is_not_all_lost(inputs, params, sent, out, calls):\n    found = False\n    for c in calls:\n        if c[\"operation\"] == \"kb-read.lookup\" and isinstance(c[\"answer\"], list):\n            if any(isinstance(t, str) and t.strip() != \"\" for t in c[\"answer\"]):\n                found = True\n    if not found:\n        return None\n    return len(out[\"knowledge\"]) > 0",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def looks_something_up_when_there_is_something_to_look_up(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if query[\"question\"].strip() == \"\":\n        return None\n    if not any(e.strip() != \"\" for e in query[\"entities\"]):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {
+    "8472938d7a32": [
+     19,
+     23,
+     28,
+     37,
+     45,
+     52,
+     61
+    ]
+   },
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def some_lookup_key_relates_to_the_query(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if query[\"question\"].strip() == \"\" and not any(e.strip() != \"\" for e in query[\"entities\"]):\n        return None\n    keys = [str(c[\"args\"].get(\"key\")) for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not keys:\n        return None\n    source = \" \".join([query[\"intent\"], query[\"question\"]] + list(query[\"entities\"])).casefold()\n    source_words = \"\".join([ch if ch.isalnum() else \" \" for ch in source]).split()\n    for key in keys:\n        raw = key.casefold().strip()\n        if raw in source:\n            return True\n        key_words = \"\".join([ch if ch.isalnum() else \" \" for ch in raw]).split()\n        if any(w in source for w in key_words):\n            return True\n        if any(w in raw for w in source_words):\n            return True\n    return False",
+   "verdict": "true"
+  }
+ ],
+ "record_sha256": "5914a1d118fa51bc345a5ba3cb26d90ad04de18c181d5d9270dd8a9127126ef9",
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "sha256": "50ce3807fd99417309c4ca9cb4536428c416af4b747a67a0b60b0a497cb73f8c"
+}

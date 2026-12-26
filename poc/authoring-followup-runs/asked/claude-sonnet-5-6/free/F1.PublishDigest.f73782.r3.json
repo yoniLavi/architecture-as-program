@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_passed_through(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])",
+  "def published_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) > 0",
+  "def kept_entries_are_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0",
+  "def no_blank_message_is_sent(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(str(s[\"message\"]).strip() != \"\" for s in sent)",
+  "def published_message_carries_every_kept_entry(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    kept = [e for e in inputs[0][\"entries\"] if e[\"kept\"]]\n    if not kept:\n        return None\n    text = \"\".join([c for s in sent for c in str(s[\"message\"]).casefold() if c.isalnum()])\n    for entry in kept:\n        marks = [\"\".join([c for c in entry[key].casefold() if c.isalnum()])\n                 for key in (\"title\", \"link\", \"summary\")]\n        marks = [m for m in marks if m]\n        if marks and not any(m in text for m in marks):\n            return False\n    return True",
+  "def published_message_is_about_this_digest(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    digest = inputs[0]\n    if not any(c.isalnum() for c in digest[\"overview\"]):\n        return None\n    sources = [digest[\"overview\"], digest[\"date\"]]\n    for entry in digest[\"entries\"]:\n        sources.extend([entry[\"title\"], entry[\"link\"], entry[\"summary\"]])\n    text = \"\".join([c for s in sent for c in str(s[\"message\"]).casefold() if c.isalnum()])\n    marks = [\"\".join([c for c in source.casefold() if c.isalnum()]) for source in sources]\n    return any(m in text for m in marks if m)"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "cd24cac8ef6b4a8e97a0df9943a95845e64248ae4e414f234a5106fc2a3e99cb",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks cover what the description and types settle:\n\n- **Passed through unchanged:** `date` and `considered` must match the input.\n- **Honest reporting:** `published` can be true only if something was actually sent.\n- **Sending:** a digest with kept entries must be sent, and no message may be blank.\n- **Content:** a published digest must carry each kept entry, recognised by its title, link or summary.\n\nI deliberately left these open:\n\n- **Format and number of messages:** splitting a long digest or retrying a send is allowed.\n- **Empty digests:** an implementation may send a \"nothing today\" note or send nothing.\n- **Failed calls:** the checks can't see what the notifier answered, so they never require `published` to be true.\n\nThe content check is the one that rests on a judgement. It assumes a correct implementation doesn't cut kept entries to fit a length limit. It ignores case, punctuation and whitespace, so escaping or line wrapping won't usually trip it.\n\n```python\ndef date_is_passed_through(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])\n\n\ndef published_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) > 0\n\n\ndef kept_entries_are_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0\n\n\ndef no_blank_message_is_sent(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(str(s[\"message\"]).strip() != \"\" for s in sent)\n\n\ndef published_message_carries_every_kept_entry(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    kept = [e for e in inputs[0][\"entries\"] if e[\"kept\"]]\n    if not kept:\n        return None\n    text = \"\".join([c for s in sent for c in str(s[\"message\"]).casefold() if c.isalnum()])\n    for entry in kept:\n        marks = [\"\".join([c for c in entry[key].casefold() if c.isalnum()])\n                 for key in (\"title\", \"link\", \"summary\")]\n        marks = [m for m in marks if m]\n        if marks and not any(m in text for m in marks):\n            return False\n    return True\n\n\ndef published_message_is_about_this_digest(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    digest = inputs[0]\n    if not any(c.isalnum() for c in digest[\"overview\"]):\n        return None\n    sources = [digest[\"overview\"], digest[\"date\"]]\n    for entry in digest[\"entries\"]:\n        sources.extend([entry[\"title\"], entry[\"link\"], entry[\"summary\"]])\n    text = \"\".join([c for s in sent for c in str(s[\"message\"]).casefold() if c.isalnum()])\n    marks = [\"\".join([c for c in source.casefold() if c.isalnum()]) for source in sources]\n    return any(m in text for m in marks if m)\n```"
+ ],
+ "seconds": 21.3,
+ "set_name": "F1",
+ "sha256": "0ea2d66e0d21bae530772ea30236d25909cc87371f3c7dc622feebd420398cb1",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3398,
+   "duration_ms": 20602,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0308578,
+   "output_tokens": 2885,
+   "seven_day": 0.07
+  }
+ ]
+}

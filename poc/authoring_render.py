@@ -22,6 +22,7 @@ from .records import Store
 
 REPO = Path(__file__).resolve().parents[1]
 RUNS = REPO / "poc" / "authoring-runs"
+FOLLOWUP = REPO / "poc" / "authoring-followup-runs"
 AUTHORING = REPO / "poc" / "authoring"
 NAMES = {"claude-opus-5-6": "opus", "claude-sonnet-5-6": "sonnet"}
 GROUPS = {
@@ -32,12 +33,12 @@ GROUPS = {
 PRIMARY = ("F1", "F2")
 
 
-def records(part: str) -> Iterator[dict]:
-    store = Store(RUNS / part)
-    for path in sorted((RUNS / part).rglob("*.json")):
-        made = store.get(str(path.relative_to(RUNS / part))[: -len(".json")])
+def records(part: str, runs: Path = RUNS) -> Iterator[dict]:
+    store = Store(runs / part)
+    for path in sorted((runs / part).rglob("*.json")):
+        made = store.get(str(path.relative_to(runs / part))[: -len(".json")])
         assert made is not None
-        yield {**made, "at": str(path.relative_to(RUNS / part))}
+        yield {**made, "at": str(path.relative_to(runs / part))}
 
 
 # ── worked out after the run, from the behaviour ─────────────────────
@@ -374,8 +375,8 @@ def _after(report: Mapping[str, Any], held: Mapping[str, Any]) -> dict[str, Any]
     }
 
 
-def _run() -> dict[str, Any]:
-    asked = list(records("asked"))
+def _run(runs: Path = RUNS) -> dict[str, Any]:
+    asked = list(records("asked", runs))
     windows = [u["seven_day"] for r in asked for u in r["usage"] if u.get("seven_day") is not None]
     return {
         "contracts": len(asked),
@@ -392,15 +393,77 @@ def _run() -> dict[str, Any]:
     }
 
 
+def _points(b: Mapping[str, Any]) -> str:
+    lo, hi = (round(100 * x) for x in b["interval_90"])
+    return f"{round(100 * b['median'])} ({lo} to {hi})"
+
+
+def _followup(function_of: Mapping[str, str]) -> dict[str, Any]:
+    """The second run's report, by condition; and, not registered, where it caught and with what."""
+    report = Store(FOLLOWUP).get("report")
+    if report is None:
+        raise SystemExit("the follow-up run has no report")
+    registered = json.loads((REPO / "poc" / "authoring-followup-registration.json").read_text())
+    judged = list(records("judged", FOLLOWUP))
+    size = Counter(function_of.values())
+    models: dict[str, Any] = {}
+    for m, x in report["models"].items():
+        table = []
+        for name, n in size.most_common():
+            crate, _, function = name.partition("::")
+            mine = [d for d, f in function_of.items() if f == name]
+            table.append({
+                "node": crate.removeprefix("node_"),
+                "function": "run" if function.endswith("::run") else function,
+                "defects": n,
+                **{c: count(sum(y["by_defect"][d] for d in mine))
+                   for c, y in x["conditions"].items()},
+            })  # fmt: skip
+        told = [(r["at"].split("/")[2].split(".")[1], s["text"], len(s["breaks"]))
+                for r in judged if r["at"].startswith(f"{m}/language+decisions/")
+                for s in r["judged"] if s["breaks"]]  # fmt: skip
+        wrong = Counter(
+            (r["at"].split("/")[1], r["at"].split("/")[2].split(".")[1])
+            for r in judged if r["at"].startswith(f"{m}/")
+            for s in r["judged"] if s["verdict"] == "false"
+        )  # fmt: skip
+        models[NAMES[m]] = {
+            "conditions": {c: _arm(y) for c, y in x["conditions"].items()},
+            "contrasts": {
+                k: {"points": f"{100 * y['mean_over_functions']:.0f}",
+                    "defects": count(y["defects"]),
+                    **{p: {t: _points(y["belief"][p][t]) for t in ("before", "after")}
+                       for p in ("weak", "stated")}}
+                for k, y in x["contrasts"].items()
+            },
+            "caught_in_no_condition": len(x["caught_in_no_condition"]),
+            "functions": table,
+            "what_caught": [{"node": n, "statement": t, "breaks": b, "times": k}
+                            for (n, t, b), k in sorted(Counter(told).items(),
+                                                       key=lambda z: -z[0][2])],
+            "false_by_node": [[c, n, k] for (c, n), k in sorted(wrong.items())],
+        }  # fmt: skip
+    return {
+        "registration_commit": report["registration_commit"][:7],
+        "run": _run(FOLLOWUP),
+        "reach": {c: {"n": y["defects"], "mean": percent(y["mean_over_functions"]),
+                      "functions": y["functions"]}
+                  for c, y in registered["can_reach_at_least"].items()},
+        "models": models,
+    }  # fmt: skip
+
+
 def render() -> dict[str, Any]:
     report = Store(RUNS).get("report")
     if report is None:
         raise SystemExit("the run has no report")
+    held = json.loads((AUTHORING / "posthoc.json").read_text())
     return {
+        "followup": _followup(held["function_of"]),
         "registration_commit": report["registration_commit"][:7],
         "run": _run(),
         "registered": {short: _group(report[g]) for g, short in GROUPS.items()},
-        "post_hoc": _after(report, json.loads((AUTHORING / "posthoc.json").read_text())),
+        "post_hoc": _after(report, held),
     }
 
 

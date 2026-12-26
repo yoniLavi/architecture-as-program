@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\"",
+  "def intent_is_one_of_the_known_names(inputs, params, sent, out, calls):\n    return out[\"intent\"] in [\n        \"billing_question\",\n        \"technical_support\",\n        \"account_change\",\n        \"general_inquiry\",\n        \"unknown\",\n    ]",
+  "def question_is_first_512_characters_of_message(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    return out[\"question\"] == text[:512]",
+  "def entities_are_exactly_the_capitalised_runs_of_the_whole_message(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\"\n    expected = []\n    seen = set()\n    run = \"\"\n    # The trailing space closes a run that reaches the end of the message.\n    for c in text + \" \":\n        if c in allowed:\n            run += c\n        else:\n            if len(run) >= 3 and run[0] in capitals and run not in seen:\n                seen.add(run)\n                expected.append(run)\n            run = \"\"\n    return list(out[\"entities\"]) == expected"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "8b71678074c708c48790a51b3940c0ba6399c485b1652ffd09cefad3d265dade",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The checks cover the four things a run can show: the number of model calls, the set of allowed intents, the question and the entities. The question and entities depend only on the message text, so both are checked for exact equality.\n\nThree decisions can't be checked from what a check is shown:\n- the `classify` label on the request\n- that the model is shown the message unaltered\n- how the model's answer is normalised and mapped to an intent\n\nFor those, the only thing checkable is that the intent is one of the five names. They need tests with a stub model that can see the request and control the answer.\n\nI read \"512 characters\" as 512 Unicode code points. An implementation that cuts by bytes or UTF-16 units would be flagged.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\"\n\n\ndef intent_is_one_of_the_known_names(inputs, params, sent, out, calls):\n    return out[\"intent\"] in [\n        \"billing_question\",\n        \"technical_support\",\n        \"account_change\",\n        \"general_inquiry\",\n        \"unknown\",\n    ]\n\n\ndef question_is_first_512_characters_of_message(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    return out[\"question\"] == text[:512]\n\n\ndef entities_are_exactly_the_capitalised_runs_of_the_whole_message(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\"\n    expected = []\n    seen = set()\n    run = \"\"\n    # The trailing space closes a run that reaches the end of the message.\n    for c in text + \" \":\n        if c in allowed:\n            run += c\n        else:\n            if len(run) >= 3 and run[0] in capitals and run not in seen:\n                seen.add(run)\n                expected.append(run)\n            run = \"\"\n    return list(out[\"entities\"]) == expected\n```"
+ ],
+ "seconds": 13.8,
+ "set_name": "F2",
+ "sha256": "09bce802d26a2fb02fb3045d801ca519bb271f935e8ad7e45931a77789b88400",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4302,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 12975,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.034702,
+   "output_tokens": 1749,
+   "seven_day": 0.07
+  }
+ ]
+}

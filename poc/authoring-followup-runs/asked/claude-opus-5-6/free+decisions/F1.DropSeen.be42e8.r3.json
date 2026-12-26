@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def kept_items_are_input_items_in_order(inputs, params, sent, out, calls):\n    pos = 0\n    for item in inputs[0]:\n        if pos < len(out) and out[pos] == item:\n            pos += 1\n    return pos == len(out)",
+  "def no_id_is_kept_twice(inputs, params, sent, out, calls):\n    ids = [o[\"value\"][\"id\"] for o in out]\n    return len(ids) == len(set(ids))",
+  "def lookups_follow_the_list(inputs, params, sent, out, calls):\n    # One lookup per item, in list order, keyed by the exact id,\n    # except for items whose id has already been kept.\n    keys = [c[\"args\"].get(\"key\") for c in calls]\n    kept = [o[\"value\"][\"id\"] for o in out]\n    asked = []\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        n = asked.count(key)\n        if key in kept and n > 0 and n == keys.count(key):\n            continue\n        asked.append(key)\n    return asked == keys",
+  "def kept_item_is_the_last_one_looked_up_for_its_id(inputs, params, sent, out, calls):\n    # Once an item is kept, its id is not asked for again, so the number of\n    # lookups of that id tells which of the items sharing it was kept.\n    if not out:\n        return None\n    keys = [c[\"args\"].get(\"key\") for c in calls]\n    for o in out:\n        key = o[\"value\"][\"id\"]\n        same = [item for item in inputs[0] if item[\"value\"][\"id\"] == key]\n        n = keys.count(key)\n        if n < 1 or n > len(same):\n            return False\n        if same[n - 1] != o:\n            return False\n    return True"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "63d2f8ef4aa4bfad63c787b672acd17f8cc5fe5b93c6ea036b1fae9820f18612",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover three things: what is returned, which lookups are made, and how the two relate.\n\nOne case shaped them. An id already stored as seen can appear several times in the list, and each of those items gets its own lookup. The checks can't see the answers, and nothing guarantees that two lookups of the same key agree. So they don't assume that a kept id was looked up only once. Instead, they require the kept item to be the one whose lookup was the last for that id, because lookups for an id stop once an item with it is kept.\n\nAn empty list needs no check of its own: `kept_items_are_input_items_in_order` forces an empty output, and `lookups_follow_the_list` forces no calls.\n\n```python\ndef kept_items_are_input_items_in_order(inputs, params, sent, out, calls):\n    pos = 0\n    for item in inputs[0]:\n        if pos < len(out) and out[pos] == item:\n            pos += 1\n    return pos == len(out)\n\n\ndef no_id_is_kept_twice(inputs, params, sent, out, calls):\n    ids = [o[\"value\"][\"id\"] for o in out]\n    return len(ids) == len(set(ids))\n\n\ndef lookups_follow_the_list(inputs, params, sent, out, calls):\n    # One lookup per item, in list order, keyed by the exact id,\n    # except for items whose id has already been kept.\n    keys = [c[\"args\"].get(\"key\") for c in calls]\n    kept = [o[\"value\"][\"id\"] for o in out]\n    asked = []\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        n = asked.count(key)\n        if key in kept and n > 0 and n == keys.count(key):\n            continue\n        asked.append(key)\n    return asked == keys\n\n\ndef kept_item_is_the_last_one_looked_up_for_its_id(inputs, params, sent, out, calls):\n    # Once an item is kept, its id is not asked for again, so the number of\n    # lookups of that id tells which of the items sharing it was kept.\n    if not out:\n        return None\n    keys = [c[\"args\"].get(\"key\") for c in calls]\n    for o in out:\n        key = o[\"value\"][\"id\"]\n        same = [item for item in inputs[0] if item[\"value\"][\"id\"] == key]\n        n = keys.count(key)\n        if n < 1 or n > len(same):\n            return False\n        if same[n - 1] != o:\n            return False\n    return True\n```"
+ ],
+ "seconds": 23.0,
+ "set_name": "F1",
+ "sha256": "9f954b102406317d253e86a76f6478353c2f3ca91b7dbeb98b1bdb7b00dcf7f0",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 411,
+   "cache_read_input_tokens": 3535,
+   "duration_ms": 22315,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.05116299999999999,
+   "output_tokens": 2358,
+   "seven_day": 0.07
+  }
+ ]
+}

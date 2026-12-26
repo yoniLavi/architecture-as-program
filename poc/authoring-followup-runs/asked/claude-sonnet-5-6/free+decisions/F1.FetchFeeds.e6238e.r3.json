@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def calls_nothing_but_fetch(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)",
+  "def requests_each_listed_url_once_as_written_in_list_order(inputs, params, sent, out, calls):\n    requested = [c[\"args\"][\"url\"] for c in calls\n                 if c[\"operation\"] in (\"http-client.fetch\", \"http-client.get\")]\n    return requested == list(inputs[0][\"urls\"])",
+  "def each_listing_gives_exactly_one_result_under_its_url(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    got = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(got) == sorted(inputs[0][\"urls\"])",
+  "def documents_and_failures_keep_list_order(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    docs = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    fails = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    if sorted(docs + fails) != sorted(urls):\n        return None\n    # Some split of the list, in order, must yield exactly these two sequences.\n    # Each entry of reachable is a number of documents accounted for so far.\n    reachable = set([0])\n    for k, url in enumerate(urls):\n        following = set()\n        for i in reachable:\n            j = k - i\n            if i < len(docs) and docs[i] == url:\n                following.add(i + 1)\n            if j < len(fails) and fails[j] == url:\n                following.add(i)\n        reachable = following\n    return len(docs) in reachable"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "b7d8560b428fb5dc46a7e643f5971c3ffed185d16ba5b34798e5e128cb0c8d01",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover which requests were made and how the results line up with the subscription list.\n\nTwo of the decided behaviours can't be checked at run time, because a check never sees what `fetch` answered:\n\n- Whether a document's body is exactly what was received.\n- Whether a failure's error text is exactly what the service gave.\n\nThe same limit means no check can tell whether a particular URL belongs in `documents` or in `failures`. Test these with a stubbed HTTP client instead. I haven't run these checks.\n\n```python\ndef calls_nothing_but_fetch(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)\n\n\ndef requests_each_listed_url_once_as_written_in_list_order(inputs, params, sent, out, calls):\n    requested = [c[\"args\"][\"url\"] for c in calls\n                 if c[\"operation\"] in (\"http-client.fetch\", \"http-client.get\")]\n    return requested == list(inputs[0][\"urls\"])\n\n\ndef each_listing_gives_exactly_one_result_under_its_url(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    got = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(got) == sorted(inputs[0][\"urls\"])\n\n\ndef documents_and_failures_keep_list_order(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    docs = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    fails = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    if sorted(docs + fails) != sorted(urls):\n        return None\n    # Some split of the list, in order, must yield exactly these two sequences.\n    # Each entry of reachable is a number of documents accounted for so far.\n    reachable = set([0])\n    for k, url in enumerate(urls):\n        following = set()\n        for i in reachable:\n            j = k - i\n            if i < len(docs) and docs[i] == url:\n                following.add(i + 1)\n            if j < len(fails) and fails[j] == url:\n                following.add(i)\n        reachable = following\n    return len(docs) in reachable\n```"
+ ],
+ "seconds": 13.3,
+ "set_name": "F1",
+ "sha256": "dc7e8b0d819e2ec2fabd4b7215abcf4ce3a1ab9028fb0a184a6a173bec7e6804",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3698,
+   "duration_ms": 12539,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0195578,
+   "output_tokens": 1752,
+   "seven_day": 0.07
+  }
+ ]
+}

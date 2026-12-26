@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def keeps_the_intent(inputs, params, sent, out, calls):\n    return out[\"intent\"] == inputs[0][\"query\"][\"intent\"]",
+  "def keeps_the_question(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"query\"][\"question\"]",
+  "def knowledge_comes_from_the_knowledge_base(inputs, params, sent, out, calls):\n    if not out[\"knowledge\"]:\n        return None\n    texts = []\n    for c in calls:\n        if c[\"operation\"] != \"model\" and isinstance(c.get(\"answer\"), list):\n            texts.extend([t for t in c[\"answer\"] if isinstance(t, str)])\n    return all(\n        any(k in t or (t.strip() != \"\" and t.strip() in k) for t in texts)\n        for k in out[\"knowledge\"]\n    )",
+  "def looks_up_a_query_with_something_to_look_up(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if query[\"intent\"] == \"unknown\" or not query[\"question\"].strip():\n        return None\n    if not any(e.strip() for e in query[\"entities\"]):\n        return None\n    return any(c[\"operation\"].endswith(\"lookup\") for c in calls)"
+ ],
+ "key": "FetchContext",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "82878b92c5bc2527aa78e4013290e8df55e5c1ffb18644a6e80b15f17b1e99d3",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover three things: the query's intent and question are passed through, the knowledge comes from the knowledge base, and a lookup happens when the query clearly calls for one.\n\nA few choices limit what the checks reject:\n\n- **Intent and question:** these must be passed through unchanged. I read \"puts it together with the customer's intent and question\" as meaning the originals, not rewritten versions.\n- **Knowledge entries:** each must contain, or be contained in, a text that a lookup returned. This allows trimming, excerpting or labelling a result, but not inventing content. It also rejects \"nothing found\" placeholders, since those aren't knowledge from the knowledge base.\n- **Lookups:** one is required only when the intent is known and both the question and at least one entity are non-blank. In thinner cases, skipping the call could be legitimate.\n- **Left unchecked:** nothing requires every result to be kept, since filtering or deduplicating can be correct. Nothing fixes which keys are looked up.\n\n```python\ndef keeps_the_intent(inputs, params, sent, out, calls):\n    return out[\"intent\"] == inputs[0][\"query\"][\"intent\"]\n\n\ndef keeps_the_question(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"query\"][\"question\"]\n\n\ndef knowledge_comes_from_the_knowledge_base(inputs, params, sent, out, calls):\n    if not out[\"knowledge\"]:\n        return None\n    texts = []\n    for c in calls:\n        if c[\"operation\"] != \"model\" and isinstance(c.get(\"answer\"), list):\n            texts.extend([t for t in c[\"answer\"] if isinstance(t, str)])\n    return all(\n        any(k in t or (t.strip() != \"\" and t.strip() in k) for t in texts)\n        for k in out[\"knowledge\"]\n    )\n\n\ndef looks_up_a_query_with_something_to_look_up(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if query[\"intent\"] == \"unknown\" or not query[\"question\"].strip():\n        return None\n    if not any(e.strip() for e in query[\"entities\"]):\n        return None\n    return any(c[\"operation\"].endswith(\"lookup\") for c in calls)\n```"
+ ],
+ "seconds": 15.5,
+ "set_name": "F2",
+ "sha256": "551124a78b86bbf820aebb1f3f18a4d0498c7d4776bfdfa5e2662d7f242ce0b3",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3817,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 14774,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.035242,
+   "output_tokens": 1997,
+   "seven_day": 0.07
+  }
+ ]
+}

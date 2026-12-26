@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def intent_is_copied_unchanged(inputs, params, sent, out, calls):\n    return out.get(\"intent\") == inputs[0][\"query\"][\"intent\"]",
+  "def question_is_copied_unchanged(inputs, params, sent, out, calls):\n    return out.get(\"question\") == inputs[0][\"query\"][\"question\"]",
+  "def output_carries_only_context_fields(inputs, params, sent, out, calls):\n    return set(out.keys()) == set([\"intent\", \"question\", \"knowledge\"])",
+  "def exactly_one_lookup_is_made(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]) == 1",
+  "def lookup_key_is_the_intent_alone(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not lookups:\n        return None\n    intent = inputs[0][\"query\"][\"intent\"]\n    return all(c[\"args\"].get(\"key\") == intent for c in lookups)",
+  "def knowledge_is_everything_the_lookup_returned(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(lookups) != 1:\n        return None\n    answer = lookups[0][\"answer\"]\n    if not isinstance(answer, list):\n        return None\n    return out.get(\"knowledge\") == answer",
+  "def nothing_is_put_in_place_of_a_missing_answer(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(lookups) != 1:\n        return None\n    if isinstance(lookups[0][\"answer\"], list):\n        return None\n    return out.get(\"knowledge\") == []"
+ ],
+ "key": "FetchContext",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "b9b328f66cba1a3f56686518432c6beed31f22f0f4c9931e7190248fb4fe2bf3",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover the copied fields, the omission of entities, the single lookup and its key, and the pass-through of the lookup's answer.\n\n- **Lookup key:** the intent values are already lower case with underscores, so the key must equal the input intent exactly.\n- **No texts returned:** if the lookup answers with nothing or an error and the node still returns an output, I require `knowledge` to be empty. This follows from the rule that nothing else is put in its place. The node is still free to fail instead.\n- **Writes:** there is no check on `sent`, because the node has no write it could make.\n\n```python\ndef intent_is_copied_unchanged(inputs, params, sent, out, calls):\n    return out.get(\"intent\") == inputs[0][\"query\"][\"intent\"]\n\n\ndef question_is_copied_unchanged(inputs, params, sent, out, calls):\n    return out.get(\"question\") == inputs[0][\"query\"][\"question\"]\n\n\ndef output_carries_only_context_fields(inputs, params, sent, out, calls):\n    return set(out.keys()) == set([\"intent\", \"question\", \"knowledge\"])\n\n\ndef exactly_one_lookup_is_made(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]) == 1\n\n\ndef lookup_key_is_the_intent_alone(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not lookups:\n        return None\n    intent = inputs[0][\"query\"][\"intent\"]\n    return all(c[\"args\"].get(\"key\") == intent for c in lookups)\n\n\ndef knowledge_is_everything_the_lookup_returned(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(lookups) != 1:\n        return None\n    answer = lookups[0][\"answer\"]\n    if not isinstance(answer, list):\n        return None\n    return out.get(\"knowledge\") == answer\n\n\ndef nothing_is_put_in_place_of_a_missing_answer(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(lookups) != 1:\n        return None\n    if isinstance(lookups[0][\"answer\"], list):\n        return None\n    return out.get(\"knowledge\") == []\n```"
+ ],
+ "seconds": 12.9,
+ "set_name": "F2",
+ "sha256": "87fb5c7e1ec603a3495172a9767582809413e8cd8335a528b2fa97594f5a1f8a",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4062,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 12200,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.033832,
+   "output_tokens": 1758,
+   "seven_day": 0.07
+  }
+ ]
+}

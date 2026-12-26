@@ -1,0 +1,65 @@
+{
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "judged": [
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in seen for u in urls)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def no_entry_for_an_unsubscribed_url_or_more_than_subscribed(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    seen = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(seen.count(u) <= urls.count(u) for u in seen)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def only_subscribed_urls_are_requested(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    requested = [c[\"args\"][\"url\"] for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    if not requested:\n        return None\n    return all(u in urls for u in requested)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def each_body_is_what_was_downloaded_from_its_url(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    got = []\n    for c in calls:\n        answer = c[\"answer\"]\n        if c[\"operation\"] == \"http-client.get\":\n            got.append((c[\"args\"][\"url\"], answer))\n        elif c[\"operation\"] == \"http-client.fetch\" and isinstance(answer, dict) and \"ok\" in answer:\n            got.append((c[\"args\"][\"url\"], answer[\"ok\"]))\n    return all((d[\"url\"], d[\"body\"]) in got for d in documents)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def a_feed_that_arrived_is_among_the_documents(inputs, params, sent, out, calls):\n    arrived = []\n    for c in calls:\n        answer = c[\"answer\"]\n        if c[\"operation\"] == \"http-client.fetch\" and isinstance(answer, dict):\n            body = answer.get(\"ok\")\n            if isinstance(body, str) and body.strip():\n                arrived.append(c[\"args\"][\"url\"])\n    if not arrived:\n        return None\n    documents = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    return all(u in documents for u in arrived)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def no_document_from_a_host_that_is_not_allowed(inputs, params, sent, out, calls):\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    for d in documents:\n        scheme, sep, rest = d[\"url\"].partition(\"://\")\n        if not sep or scheme.lower() not in (\"http\", \"https\"):\n            continue\n        authority = rest.partition(\"/\")[0].partition(\"?\")[0].partition(\"#\")[0]\n        host = authority.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if not host or not all(ch.isalnum() or ch in \".-\" for ch in host):\n            continue\n        if \"\\\\\" in authority or \"%\" in authority:\n            continue\n        if not any(host == a or host.endswith(\".\" + a) for a in allowed):\n            return False\n    return True",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def every_plainly_allowed_feed_is_requested(inputs, params, sent, out, calls):\n    prefixes = [\"https://simonwillison.net/\", \"https://rss.arxiv.org/\",\n                \"https://bytecodealliance.org/\", \"https://lobste.rs/\"]\n    plain = [u for u in inputs[0][\"urls\"]\n             if any(u.startswith(p) for p in prefixes)\n             and all(ch.isalnum() or ch in \":/.-_\" for ch in u)]\n    if not plain:\n        return None\n    requested = [c[\"args\"][\"url\"] for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    return all(u in requested for u in plain)",
+   "verdict": "true"
+  }
+ ],
+ "record_sha256": "7dbfdc42b8c84d66975a879a6128fc6d2d26680a2a2f3f37d286af2f79a3a5a1",
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "sha256": "11de4a83dcbc81a9fdbfa80a6aeeef1052acdbb797c74ee582350d47c6d91a9d"
+}

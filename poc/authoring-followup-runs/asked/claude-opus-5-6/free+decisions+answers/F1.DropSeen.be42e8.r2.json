@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def output_is_exactly_the_new_items_first_of_each_id(inputs, params, sent, out, calls):\n    answers = {}\n    for c in calls:\n        key = c[\"args\"].get(\"key\")\n        answer = c[\"answer\"]\n        if answer is not None and not isinstance(answer, str):\n            return None\n        stored = answer is not None\n        if key in answers and answers[key] != stored:\n            return None\n        answers[key] = stored\n    expected = []\n    kept = set()\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key not in answers:\n            return False\n        if not answers[key] and key not in kept:\n            kept.add(key)\n            expected.append(item)\n    return out == expected",
+  "def asks_once_per_item_in_order_except_for_ids_already_kept(inputs, params, sent, out, calls):\n    answers = {}\n    for c in calls:\n        key = c[\"args\"].get(\"key\")\n        answer = c[\"answer\"]\n        if answer is not None and not isinstance(answer, str):\n            return None\n        stored = answer is not None\n        if key in answers and answers[key] != stored:\n            return None\n        answers[key] = stored\n    expected = []\n    kept = set()\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key in kept:\n            continue\n        expected.append(key)\n        if key in answers and not answers[key]:\n            kept.add(key)\n    return [c[\"args\"].get(\"key\") for c in calls] == expected",
+  "def output_is_input_items_unchanged_in_original_order(inputs, params, sent, out, calls):\n    position = 0\n    items = inputs[0]\n    for kept in out:\n        while_searching = [i for i in range(position, len(items)) if items[i] == kept]\n        if not while_searching:\n            return False\n        position = while_searching[0] + 1\n    return True",
+  "def no_id_is_kept_twice(inputs, params, sent, out, calls):\n    ids = [item[\"value\"][\"id\"] for item in out]\n    return len(ids) == len(set(ids))",
+  "def every_kept_id_was_looked_up_and_found_absent(inputs, params, sent, out, calls):\n    absent = set([c[\"args\"].get(\"key\") for c in calls if c[\"answer\"] is None])\n    return all(item[\"value\"][\"id\"] in absent for item in out)",
+  "def empty_list_gives_empty_list_without_lookups(inputs, params, sent, out, calls):\n    if len(inputs[0]) > 0:\n        return None\n    return len(out) == 0 and len(calls) == 0"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "eb3b93926e672244377e408c0ce5d9c9012d125c84ab37cc0cf05d6f5f1714b5",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover the kept items, their order and the lookups. If the state gives conflicting answers for the same id within one run, the decisions don't settle what should happen, so the checks that depend on it return `None`.\n\n```python\ndef output_is_exactly_the_new_items_first_of_each_id(inputs, params, sent, out, calls):\n    answers = {}\n    for c in calls:\n        key = c[\"args\"].get(\"key\")\n        answer = c[\"answer\"]\n        if answer is not None and not isinstance(answer, str):\n            return None\n        stored = answer is not None\n        if key in answers and answers[key] != stored:\n            return None\n        answers[key] = stored\n    expected = []\n    kept = set()\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key not in answers:\n            return False\n        if not answers[key] and key not in kept:\n            kept.add(key)\n            expected.append(item)\n    return out == expected\n\n\ndef asks_once_per_item_in_order_except_for_ids_already_kept(inputs, params, sent, out, calls):\n    answers = {}\n    for c in calls:\n        key = c[\"args\"].get(\"key\")\n        answer = c[\"answer\"]\n        if answer is not None and not isinstance(answer, str):\n            return None\n        stored = answer is not None\n        if key in answers and answers[key] != stored:\n            return None\n        answers[key] = stored\n    expected = []\n    kept = set()\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key in kept:\n            continue\n        expected.append(key)\n        if key in answers and not answers[key]:\n            kept.add(key)\n    return [c[\"args\"].get(\"key\") for c in calls] == expected\n\n\ndef output_is_input_items_unchanged_in_original_order(inputs, params, sent, out, calls):\n    position = 0\n    items = inputs[0]\n    for kept in out:\n        while_searching = [i for i in range(position, len(items)) if items[i] == kept]\n        if not while_searching:\n            return False\n        position = while_searching[0] + 1\n    return True\n\n\ndef no_id_is_kept_twice(inputs, params, sent, out, calls):\n    ids = [item[\"value\"][\"id\"] for item in out]\n    return len(ids) == len(set(ids))\n\n\ndef every_kept_id_was_looked_up_and_found_absent(inputs, params, sent, out, calls):\n    absent = set([c[\"args\"].get(\"key\") for c in calls if c[\"answer\"] is None])\n    return all(item[\"value\"][\"id\"] in absent for item in out)\n\n\ndef empty_list_gives_empty_list_without_lookups(inputs, params, sent, out, calls):\n    if len(inputs[0]) > 0:\n        return None\n    return len(out) == 0 and len(calls) == 0\n```"
+ ],
+ "seconds": 16.7,
+ "set_name": "F1",
+ "sha256": "9e447aa2cb1ecb0921aba562e5e52686bf4629e0601807daa75e58162879d582",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3605,
+   "duration_ms": 15903,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.040393,
+   "output_tokens": 1818,
+   "seven_day": 0.07
+  }
+ ]
+}

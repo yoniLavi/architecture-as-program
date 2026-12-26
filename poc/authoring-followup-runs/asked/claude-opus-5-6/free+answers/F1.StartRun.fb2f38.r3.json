@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def the_clock_was_read(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"wall-clock.now\" for c in calls)",
+  "def started_is_a_time_the_clock_gave(inputs, params, sent, out, calls):\n    times = []\n    for c in calls:\n        if c[\"operation\"] != \"wall-clock.now\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict):\n            continue\n        s = a.get(\"seconds\")\n        n = a.get(\"nanoseconds\")\n        if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n            continue\n        if not (0 <= s <= 253402300799 and 0 <= n < 1000000000):\n            continue\n        times.append(s + n / 1000000000)\n    if not times:\n        return None\n    started = out[\"started\"]\n    # The unit is not specified: seconds, milli-, micro- or nanoseconds,\n    # possibly rounded to a whole second.\n    for t in times:\n        for scale in [1, 1000, 1000000, 1000000000]:\n            if abs(started / scale - t) <= 1.001:\n                return True\n    return False",
+  "def date_is_the_day_the_clock_gave(inputs, params, sent, out, calls):\n    days = []\n    for c in calls:\n        if c[\"operation\"] != \"wall-clock.now\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict):\n            continue\n        s = a.get(\"seconds\")\n        n = a.get(\"nanoseconds\")\n        if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n            continue\n        if not (0 <= s <= 253402300799 and 0 <= n < 1000000000):\n            continue\n        days.append(int(s) // 86400)\n    if not days:\n        return None\n    text = out[\"date\"].casefold()\n    groups = \"\".join([ch if ch in \"0123456789\" else \" \" for ch in text]).split()\n    numbers = [int(g) for g in groups]\n    names = [\"jan\", \"feb\", \"mar\", \"apr\", \"may\", \"jun\",\n             \"jul\", \"aug\", \"sep\", \"oct\", \"nov\", \"dec\"]\n    for d in days:\n        # Day count since 1970-01-01 to a Gregorian date, in UTC.\n        z = d + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3 if mp < 10 else mp - 9\n        year = yoe + era * 400 + (1 if month <= 2 else 0)\n        mm = (\"0\" + str(month))[-2:]\n        dd = (\"0\" + str(day))[-2:]\n        compact = [str(year) + mm + dd, dd + mm + str(year), mm + dd + str(year)]\n        if any(g.startswith(k) for g in groups for k in compact):\n            return True\n        has_year = year in numbers or year % 100 in numbers\n        has_month = month in numbers or names[month - 1] in text\n        if has_year and has_month and day in numbers:\n            return True\n    return False"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "1fd9da759b7029c741c06c25ea546e2213fe2024105f39304e511ace1af0ec23",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These three checks cover what the spec settles: the clock was read, `started` comes from a reading, and `date` is the day of a reading.\n\nThe spec doesn't give a unit for `started` or a format for `date`, so the checks accept any of the following:\n- **`started`:** seconds, milliseconds, microseconds or nanoseconds, whole or fractional.\n- **`date`:** any usual way of writing the date, taken in UTC because the node is given no other time zone.\n\nIf the clock gives no usable answer, the second and third checks don't apply.\n\n```python\ndef the_clock_was_read(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"wall-clock.now\" for c in calls)\n\n\ndef started_is_a_time_the_clock_gave(inputs, params, sent, out, calls):\n    times = []\n    for c in calls:\n        if c[\"operation\"] != \"wall-clock.now\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict):\n            continue\n        s = a.get(\"seconds\")\n        n = a.get(\"nanoseconds\")\n        if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n            continue\n        if not (0 <= s <= 253402300799 and 0 <= n < 1000000000):\n            continue\n        times.append(s + n / 1000000000)\n    if not times:\n        return None\n    started = out[\"started\"]\n    # The unit is not specified: seconds, milli-, micro- or nanoseconds,\n    # possibly rounded to a whole second.\n    for t in times:\n        for scale in [1, 1000, 1000000, 1000000000]:\n            if abs(started / scale - t) <= 1.001:\n                return True\n    return False\n\n\ndef date_is_the_day_the_clock_gave(inputs, params, sent, out, calls):\n    days = []\n    for c in calls:\n        if c[\"operation\"] != \"wall-clock.now\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict):\n            continue\n        s = a.get(\"seconds\")\n        n = a.get(\"nanoseconds\")\n        if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n            continue\n        if not (0 <= s <= 253402300799 and 0 <= n < 1000000000):\n            continue\n        days.append(int(s) // 86400)\n    if not days:\n        return None\n    text = out[\"date\"].casefold()\n    groups = \"\".join([ch if ch in \"0123456789\" else \" \" for ch in text]).split()\n    numbers = [int(g) for g in groups]\n    names = [\"jan\", \"feb\", \"mar\", \"apr\", \"may\", \"jun\",\n             \"jul\", \"aug\", \"sep\", \"oct\", \"nov\", \"dec\"]\n    for d in days:\n        # Day count since 1970-01-01 to a Gregorian date, in UTC.\n        z = d + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3 if mp < 10 else mp - 9\n        year = yoe + era * 400 + (1 if month <= 2 else 0)\n        mm = (\"0\" + str(month))[-2:]\n        dd = (\"0\" + str(day))[-2:]\n        compact = [str(year) + mm + dd, dd + mm + str(year), mm + dd + str(year)]\n        if any(g.startswith(k) for g in groups for k in compact):\n            return True\n        has_year = year in numbers or year % 100 in numbers\n        has_month = month in numbers or names[month - 1] in text\n        if has_year and has_month and day in numbers:\n            return True\n    return False\n```"
+ ],
+ "seconds": 23.1,
+ "set_name": "F1",
+ "sha256": "34650d2be97d77b7a3bcd3bcbbfd3fca47b572026c8e160795c033c28a45ff35",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3347,
+   "duration_ms": 22451,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0552694,
+   "output_tokens": 2564,
+   "seven_day": 0.07
+  }
+ ]
+}

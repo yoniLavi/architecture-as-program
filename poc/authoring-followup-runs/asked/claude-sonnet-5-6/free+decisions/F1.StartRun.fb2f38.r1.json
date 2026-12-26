@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_clock_exactly_once(inputs, params, sent, out, calls):\n    return [c[\"operation\"] for c in calls].count(\"wall-clock.now\") == 1",
+  "def never_asks_for_the_resolution(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)",
+  "def date_is_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    date = out[\"date\"]\n    if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n        return False\n    digits = date[0:4] + date[5:7] + date[8:10]\n    if not all(ch in \"0123456789\" for ch in digits):\n        return False\n    return 1 <= int(date[5:7]) <= 12 and 1 <= int(date[8:10]) <= 31",
+  "def start_time_is_whole_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] % 1 == 0",
+  "def date_is_the_utc_day_of_the_start_time(inputs, params, sent, out, calls):\n    started = out[\"started\"]\n    if started % 1 != 0:\n        return None\n    seconds = int(started)\n    candidates = [seconds]\n    if seconds <= 0:\n        # The reading may have been a negative fraction truncated toward zero.\n        candidates.append(seconds - 1)\n    dates = []\n    for s in candidates:\n        z = s // 86400 + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3 if mp < 10 else mp - 9\n        year = yoe + era * 400 + (1 if month <= 2 else 0)\n        y = (\"000\" + str(year))[-4:] if 0 <= year <= 9999 else str(year)\n        m = (\"0\" + str(month))[-2:]\n        d = (\"0\" + str(day))[-2:]\n        dates.append(y + \"-\" + m + \"-\" + d)\n    return out[\"date\"] in dates"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "6f0f7666c278564222b9c735c0a530b0925d4dcfb2b4c26233588ee62ce78d74",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The checks cover three things: the clock is read exactly once, the output has the decided format, and the date and start time agree with each other.\n\n- **No check for the ignored reason:** a single run can't show whether `reason` affected the result.\n- **No check against the clock's answer:** checks never see it, so they can't verify that `started` matches what the clock said.\n- **Times before 1970:** \"dropping the fraction\" of a negative time could mean rounding toward zero or downward. The date check therefore also accepts the previous second's day when `started <= 0`, so it rejects neither reading.\n\n```python\ndef reads_the_clock_exactly_once(inputs, params, sent, out, calls):\n    return [c[\"operation\"] for c in calls].count(\"wall-clock.now\") == 1\n\n\ndef never_asks_for_the_resolution(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)\n\n\ndef date_is_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    date = out[\"date\"]\n    if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n        return False\n    digits = date[0:4] + date[5:7] + date[8:10]\n    if not all(ch in \"0123456789\" for ch in digits):\n        return False\n    return 1 <= int(date[5:7]) <= 12 and 1 <= int(date[8:10]) <= 31\n\n\ndef start_time_is_whole_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] % 1 == 0\n\n\ndef date_is_the_utc_day_of_the_start_time(inputs, params, sent, out, calls):\n    started = out[\"started\"]\n    if started % 1 != 0:\n        return None\n    seconds = int(started)\n    candidates = [seconds]\n    if seconds <= 0:\n        # The reading may have been a negative fraction truncated toward zero.\n        candidates.append(seconds - 1)\n    dates = []\n    for s in candidates:\n        z = s // 86400 + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3 if mp < 10 else mp - 9\n        year = yoe + era * 400 + (1 if month <= 2 else 0)\n        y = (\"000\" + str(year))[-4:] if 0 <= year <= 9999 else str(year)\n        m = (\"0\" + str(month))[-2:]\n        d = (\"0\" + str(day))[-2:]\n        dates.append(y + \"-\" + m + \"-\" + d)\n    return out[\"date\"] in dates\n```"
+ ],
+ "seconds": 14.3,
+ "set_name": "F1",
+ "sha256": "ae6e23255f77a260e0875b4281a0a268d0887f71b4f7254f789cf0d97c062674",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3837,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 13512,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.035232,
+   "output_tokens": 1988,
+   "seven_day": 0.07
+  }
+ ]
+}

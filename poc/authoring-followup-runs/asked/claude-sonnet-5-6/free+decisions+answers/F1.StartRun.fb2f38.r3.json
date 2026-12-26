@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_clock_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"wall-clock.now\"]) == 1",
+  "def never_asks_for_the_resolution(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)",
+  "def date_is_a_real_day_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    date = out[\"date\"]\n    if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n        return False\n    digits = date[0:4] + date[5:7] + date[8:10]\n    if not all(c in \"0123456789\" for c in digits):\n        return False\n    year = int(date[0:4])\n    month = int(date[5:7])\n    day = int(date[8:10])\n    if month < 1 or month > 12:\n        return False\n    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n    lengths = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    return 1 <= day <= lengths[month - 1]",
+  "def started_is_a_whole_number_of_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] % 1 == 0",
+  "def started_is_the_seconds_of_the_reading(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls if c[\"operation\"] == \"wall-clock.now\"]\n    if len(readings) != 1 or not isinstance(readings[0], dict):\n        return None\n    seconds = readings[0].get(\"seconds\")\n    nanos = readings[0].get(\"nanoseconds\")\n    if not isinstance(seconds, (int, float)) or not isinstance(nanos, (int, float)):\n        return None\n    if not (seconds % 1 == 0 and nanos % 1 == 0 and 0 <= nanos < 1000000000):\n        return None\n    if seconds < 0 and nanos != 0:\n        return None\n    return out[\"started\"] == seconds",
+  "def date_is_the_utc_day_of_the_reading(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls if c[\"operation\"] == \"wall-clock.now\"]\n    if len(readings) != 1 or not isinstance(readings[0], dict):\n        return None\n    seconds = readings[0].get(\"seconds\")\n    nanos = readings[0].get(\"nanoseconds\")\n    if not isinstance(seconds, (int, float)) or not isinstance(nanos, (int, float)):\n        return None\n    if not (seconds % 1 == 0 and nanos % 1 == 0 and 0 <= nanos < 1000000000):\n        return None\n    # years 0001 through 9999\n    if not (-62135596800 <= seconds <= 253402300799):\n        return None\n    z = int(seconds) // 86400 + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    day = doy - (153 * mp + 2) // 5 + 1\n    month = mp + 3 if mp < 10 else mp - 9\n    year = yoe + era * 400 + (1 if month <= 2 else 0)\n    expected = (\"0000\" + str(year))[-4:] + \"-\" + (\"00\" + str(month))[-2:] + \"-\" + (\"00\" + str(day))[-2:]\n    return out[\"date\"] == expected"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "d960e9479145b247008d31ce53092001ac7a6ac94622beb655a048ed0f18b0ad",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks cover three things: how the clock is used, the shape of the output, and how the output relates to the reading.\n\n- **Malformed readings:** the date and start-time checks only apply to a well-formed reading, meaning whole seconds and nanoseconds in `[0, 1e9)`. The decisions don't say how to interpret anything else.\n- **Before 1970:** \"dropping the fraction\" could mean rounding down or toward zero. The start time is therefore not checked for a negative reading with a non-zero fraction. The date is still unambiguous, so it is checked.\n- **Ignored tick reason:** there is no separate check for this. The date and start-time checks already tie both fields to the clock reading alone.\n\n```python\ndef reads_the_clock_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"wall-clock.now\"]) == 1\n\n\ndef never_asks_for_the_resolution(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)\n\n\ndef date_is_a_real_day_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    date = out[\"date\"]\n    if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n        return False\n    digits = date[0:4] + date[5:7] + date[8:10]\n    if not all(c in \"0123456789\" for c in digits):\n        return False\n    year = int(date[0:4])\n    month = int(date[5:7])\n    day = int(date[8:10])\n    if month < 1 or month > 12:\n        return False\n    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n    lengths = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    return 1 <= day <= lengths[month - 1]\n\n\ndef started_is_a_whole_number_of_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] % 1 == 0\n\n\ndef started_is_the_seconds_of_the_reading(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls if c[\"operation\"] == \"wall-clock.now\"]\n    if len(readings) != 1 or not isinstance(readings[0], dict):\n        return None\n    seconds = readings[0].get(\"seconds\")\n    nanos = readings[0].get(\"nanoseconds\")\n    if not isinstance(seconds, (int, float)) or not isinstance(nanos, (int, float)):\n        return None\n    if not (seconds % 1 == 0 and nanos % 1 == 0 and 0 <= nanos < 1000000000):\n        return None\n    if seconds < 0 and nanos != 0:\n        return None\n    return out[\"started\"] == seconds\n\n\ndef date_is_the_utc_day_of_the_reading(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls if c[\"operation\"] == \"wall-clock.now\"]\n    if len(readings) != 1 or not isinstance(readings[0], dict):\n        return None\n    seconds = readings[0].get(\"seconds\")\n    nanos = readings[0].get(\"nanoseconds\")\n    if not isinstance(seconds, (int, float)) or not isinstance(nanos, (int, float)):\n        return None\n    if not (seconds % 1 == 0 and nanos % 1 == 0 and 0 <= nanos < 1000000000):\n        return None\n    # years 0001 through 9999\n    if not (-62135596800 <= seconds <= 253402300799):\n        return None\n    z = int(seconds) // 86400 + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    day = doy - (153 * mp + 2) // 5 + 1\n    month = mp + 3 if mp < 10 else mp - 9\n    year = yoe + era * 400 + (1 if month <= 2 else 0)\n    expected = (\"0000\" + str(year))[-4:] + \"-\" + (\"00\" + str(month))[-2:] + \"-\" + (\"00\" + str(day))[-2:]\n    return out[\"date\"] == expected\n```"
+ ],
+ "seconds": 22.9,
+ "set_name": "F1",
+ "sha256": "f4d458b72dd2eec13369d2e508697b2c3bf5329ef22daee4dc9f8f4d8f83c785",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3535,
+   "duration_ms": 22150,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.035735499999999996,
+   "output_tokens": 3371,
+   "seven_day": 0.07
+  }
+ ]
+}

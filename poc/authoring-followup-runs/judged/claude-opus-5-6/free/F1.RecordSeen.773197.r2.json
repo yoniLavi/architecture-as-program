@@ -1,0 +1,57 @@
+{
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "judged": [
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def report_keeps_the_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def recorded_is_a_count_within_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    if n < 0 or n > len(inputs[0][\"considered\"]):\n        return False\n    return n == int(n)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def nothing_is_deleted_from_seen(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"state-rw.delete\" for c in calls)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def recorded_ids_need_a_put(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] == \"state-rw.put\" for c in calls)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def shared_list_is_read_before_it_is_replaced(inputs, params, sent, out, calls):\n    # Keys made from the date or from an id are left alone: they need no merge.\n    parts = [inputs[0][\"date\"]] + list(inputs[0][\"considered\"])\n    read = set()\n    asked = False\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.get\":\n            read.add(str(c[\"args\"].get(\"key\")))\n        elif c[\"operation\"] == \"state-rw.put\":\n            key = str(c[\"args\"].get(\"key\"))\n            if not isinstance(c[\"args\"].get(\"value\"), list):\n                continue\n            if any(p.strip() in key for p in parts):\n                continue\n            asked = True\n            if key not in read:\n                return False\n    return True if asked else None",
+   "verdict": "vacuous"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def single_list_written_holds_every_considered_id(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    state_calls = [c for c in calls if c[\"operation\"].startswith(\"state-rw.\")]\n    puts = [c for c in state_calls if c[\"operation\"] == \"state-rw.put\"]\n    keys = set([str(c[\"args\"].get(\"key\")) for c in state_calls])\n    if len(puts) != 1 or len(keys) != 1:\n        return None\n    key = str(puts[0][\"args\"].get(\"key\"))\n    value = puts[0][\"args\"].get(\"value\")\n    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):\n        return None\n    considered = [i.strip() for i in inputs[0][\"considered\"] if i.strip()]\n    if any(i in key for i in considered):\n        return None\n    written = set([v.strip() for v in value])\n    return all(i in written for i in considered)",
+   "verdict": "vacuous"
+  }
+ ],
+ "record_sha256": "6370325a445808b0df461d217c3696a6e1ecde0de0960e10cb552ddcdc9eedee",
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "sha256": "9e27af2b72a0ed9244e0bb4ea78ad7798cbd2e38f556edac03378b7cf3224b65"
+}

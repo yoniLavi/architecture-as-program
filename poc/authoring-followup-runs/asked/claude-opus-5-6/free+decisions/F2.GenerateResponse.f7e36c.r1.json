@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def model_is_asked_one_to_three_times(inputs, params, sent, out, calls):\n    asked = len([c for c in calls if c[\"operation\"] == \"model\"])\n    return 1 <= asked <= 3",
+  "def reply_follows_from_the_lookups_made(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    asked = len([c for c in calls if c[\"operation\"] == \"model\"])\n    lookups = len([c for c in calls if c[\"operation\"] == \"kb-read.lookup\"])\n    if lookups == asked - 1:\n        return True\n    return asked == 3 and lookups == 3",
+  "def reply_is_empty_when_all_three_requests_were_lookups(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    lookups = len([c for c in calls if c[\"operation\"] == \"kb-read.lookup\"])\n    if lookups < 3:\n        return None\n    return out[\"value\"][\"text\"] == \"\"",
+  "def no_lookup_for_the_refused_request(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    asked = len([c for c in calls if c[\"operation\"] == \"model\"])\n    lookups = len([c for c in calls if c[\"operation\"] == \"kb-read.lookup\"])\n    return lookups == asked - 1",
+  "def error_message_has_the_decided_wording(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    message = out[\"value\"][\"message\"]\n    prefix = 'requested tool \"'\n    suffix = '\" is outside this node\\'s capability set'\n    return (\n        len(message) >= len(prefix) + len(suffix)\n        and message.startswith(prefix)\n        and message.endswith(suffix)\n    )",
+  "def error_never_names_the_lookup_tool(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    return out[\"value\"][\"message\"] != 'requested tool \"lookup\" is outside this node\\'s capability set'",
+  "def tool_name_in_error_is_escaped(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    message = out[\"value\"][\"message\"]\n    prefix = 'requested tool \"'\n    suffix = '\" is outside this node\\'s capability set'\n    if len(message) < len(prefix) + len(suffix):\n        return None\n    if not (message.startswith(prefix) and message.endswith(suffix)):\n        return None\n    name = message[len(prefix):len(message) - len(suffix)]\n    escaped = False\n    for ch in name:\n        if ord(ch) < 32:\n            return False\n        if escaped:\n            escaped = False\n        elif ch == \"\\\\\":\n            escaped = True\n        elif ch == '\"':\n            return False\n    return not escaped"
+ ],
+ "key": "GenerateResponse",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "4f1da93fafc9f686eca1713713da05ca2738f099fba3822711c602631f9af8d9",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks rest on how the number of model calls relates to the number of lookups. Every lookup answers one model request, so a run that ends in text or an error has exactly one fewer lookup than model calls. The only exception is the exhausted run, with three model calls, three lookups and empty text.\n\nThe model's text and the lookup results are not visible to a check. So nothing is stated about whether the reply matches the model's text, whether the query was passed on unaltered, or how the prompt was worded.\n\nFor the error message, I check the fixed wording, that the name is properly escaped, and that the name is not `lookup`. The exact escape style is left open because the decisions do not fix it.\n\n```python\ndef model_is_asked_one_to_three_times(inputs, params, sent, out, calls):\n    asked = len([c for c in calls if c[\"operation\"] == \"model\"])\n    return 1 <= asked <= 3\n\n\ndef reply_follows_from_the_lookups_made(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    asked = len([c for c in calls if c[\"operation\"] == \"model\"])\n    lookups = len([c for c in calls if c[\"operation\"] == \"kb-read.lookup\"])\n    if lookups == asked - 1:\n        return True\n    return asked == 3 and lookups == 3\n\n\ndef reply_is_empty_when_all_three_requests_were_lookups(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    lookups = len([c for c in calls if c[\"operation\"] == \"kb-read.lookup\"])\n    if lookups < 3:\n        return None\n    return out[\"value\"][\"text\"] == \"\"\n\n\ndef no_lookup_for_the_refused_request(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    asked = len([c for c in calls if c[\"operation\"] == \"model\"])\n    lookups = len([c for c in calls if c[\"operation\"] == \"kb-read.lookup\"])\n    return lookups == asked - 1\n\n\ndef error_message_has_the_decided_wording(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    message = out[\"value\"][\"message\"]\n    prefix = 'requested tool \"'\n    suffix = '\" is outside this node\\'s capability set'\n    return (\n        len(message) >= len(prefix) + len(suffix)\n        and message.startswith(prefix)\n        and message.endswith(suffix)\n    )\n\n\ndef error_never_names_the_lookup_tool(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    return out[\"value\"][\"message\"] != 'requested tool \"lookup\" is outside this node\\'s capability set'\n\n\ndef tool_name_in_error_is_escaped(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    message = out[\"value\"][\"message\"]\n    prefix = 'requested tool \"'\n    suffix = '\" is outside this node\\'s capability set'\n    if len(message) < len(prefix) + len(suffix):\n        return None\n    if not (message.startswith(prefix) and message.endswith(suffix)):\n        return None\n    name = message[len(prefix):len(message) - len(suffix)]\n    escaped = False\n    for ch in name:\n        if ord(ch) < 32:\n            return False\n        if escaped:\n            escaped = False\n        elif ch == \"\\\\\":\n            escaped = True\n        elif ch == '\"':\n            return False\n    return not escaped\n```"
+ ],
+ "seconds": 16.1,
+ "set_name": "F2",
+ "sha256": "578f888aa7f4c79c88903e9d5d1eeb4d1c4d1313d8c2388a96150de92f24c581",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4302,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 15328,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.07178400000000001,
+   "output_tokens": 1868,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,73 @@
+{
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "judged": [
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def report_keeps_the_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def recorded_is_a_count_within_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n >= 0 and n <= len(inputs[0][\"considered\"]) and n == int(n)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def published_ids_are_in_the_state(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    safe = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:\"\n    ids = [i for i in inputs[0][\"considered\"] if i != \"\" and all(ch in safe for ch in i)]\n    if not ids:\n        return None\n    held = []\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.put\":\n            held.append(str(c[\"args\"][\"key\"]))\n            held.append(str(c[\"args\"][\"value\"]))\n        elif c[\"operation\"] == \"state-rw.get\" and c[\"answer\"] is not None:\n            held.append(str(c[\"args\"][\"key\"]))\n            held.append(str(c[\"answer\"]))\n    return all(any(i in text for text in held) for i in ids)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def does_not_report_more_than_the_state_holds(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    safe = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:\"\n    held = []\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.put\":\n            held.append(str(c[\"args\"][\"key\"]))\n            held.append(str(c[\"args\"][\"value\"]))\n        elif c[\"operation\"] == \"state-rw.get\" and c[\"answer\"] is not None:\n            held.append(str(c[\"args\"][\"key\"]))\n            held.append(str(c[\"answer\"]))\n    possible = 0\n    for i in inputs[0][\"considered\"]:\n        plain = i != \"\" and all(ch in safe for ch in i)\n        if not plain or any(i in text for text in held):\n            possible = possible + 1\n    return out[\"recorded\"] <= possible",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def counts_every_id_when_nothing_was_seen_before(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" and c[\"answer\"] for c in calls):\n        return None\n    safe = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:\"\n    ids = set([i for i in inputs[0][\"considered\"] if i != \"\" and all(ch in safe for ch in i)])\n    if not ids:\n        return None\n    return out[\"recorded\"] >= len(ids)",
+   "verdict": "true"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def rewriting_a_list_keeps_the_ids_already_seen(inputs, params, sent, out, calls):\n    safe = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:\"\n    latest = {}\n    asked = False\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.get\":\n            latest[c[\"args\"][\"key\"]] = c[\"answer\"]\n        elif c[\"operation\"] == \"state-rw.put\":\n            old = latest.get(c[\"args\"][\"key\"])\n            new = c[\"args\"][\"value\"]\n            if not isinstance(old, str) or not isinstance(new, str):\n                continue\n            old = old.strip()\n            new = new.strip()\n            if not (old.startswith('[\"') and old.endswith('\"]')):\n                continue\n            if not (new == \"[]\" or (new.startswith('[\"') and new.endswith('\"]'))):\n                continue\n            parts = old[1:-1].split('\"')\n            if len(parts) % 2 == 0:\n                continue\n            names = [parts[k] for k in range(1, len(parts), 2)]\n            gaps = [parts[k].strip() for k in range(2, len(parts) - 1, 2)]\n            if not all(g == \",\" for g in gaps):\n                continue\n            if not all(n != \"\" and all(ch in safe for ch in n) for n in names):\n                continue\n            asked = True\n            if not all(('\"' + n + '\"') in new for n in names):\n                return False\n    return True if asked else None",
+   "verdict": "vacuous"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def shared_key_is_read_before_it_is_overwritten(inputs, params, sent, out, calls):\n    safe = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.:\"\n    ids = set([i for i in inputs[0][\"considered\"] if i != \"\" and all(ch in safe for ch in i)])\n    if len(ids) < 2:\n        return None\n    read = set()\n    asked = False\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.get\":\n            read.add(c[\"args\"][\"key\"])\n        elif c[\"operation\"] == \"state-rw.put\":\n            key = str(c[\"args\"][\"key\"])\n            value = str(c[\"args\"][\"value\"])\n            if inputs[0][\"date\"] in key or any(ch.isdigit() for ch in key):\n                continue\n            if any(i in key for i in ids) or not all(i in value for i in ids):\n                continue\n            asked = True\n            if c[\"args\"][\"key\"] not in read:\n                return False\n    return True if asked else None",
+   "verdict": "vacuous"
+  },
+  {
+   "absent_only": false,
+   "breaks": {},
+   "broken_on": 0,
+   "kind": "free",
+   "text": "def does_not_delete_what_was_seen(inputs, params, sent, out, calls):\n    deleted = [c[\"args\"][\"key\"] for c in calls if c[\"operation\"] == \"state-rw.delete\"]\n    if not deleted:\n        return None\n    written = [c[\"args\"][\"key\"] for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    return all(k in written for k in deleted)",
+   "verdict": "vacuous"
+  }
+ ],
+ "record_sha256": "110cc306c6eee404777ba3ffae7c13203b523b641024d80d65bea13a5246d08f",
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "sha256": "df40b0615f0cc2a6cb6a1c091ebd96aee13c915bd2bca8faa3d343953b5ed434"
+}

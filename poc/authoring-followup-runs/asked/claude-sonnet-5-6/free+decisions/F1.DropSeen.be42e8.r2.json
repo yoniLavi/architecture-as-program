@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0",
+  "def only_reads_the_seen_state(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def kept_items_are_first_of_their_id_and_unchanged(inputs, params, sent, out, calls):\n    first = {}\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key not in first:\n            first[key] = item\n    return all(o[\"value\"][\"id\"] in first and o == first[o[\"value\"][\"id\"]] for o in out)",
+  "def kept_items_stay_in_input_order_without_repeats(inputs, params, sent, out, calls):\n    ids = [item[\"value\"][\"id\"] for item in inputs[0]]\n    kept = [o[\"value\"][\"id\"] for o in out]\n    if not all(k in ids for k in kept):\n        return False\n    positions = [ids.index(k) for k in kept]\n    return all(a < b for a, b in zip(positions, positions[1:]))",
+  "def asks_for_each_item_in_order_except_repeats_of_kept(inputs, params, sent, out, calls):\n    kept = set([o[\"value\"][\"id\"] for o in out])\n    earlier = set()\n    expected = []\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if not (key in kept and key in earlier):\n            expected.append(key)\n        earlier.add(key)\n    asked = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] == \"state-read.get\"]\n    return asked == expected"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "63d2f8ef4aa4bfad63c787b672acd17f8cc5fe5b93c6ea036b1fae9820f18612",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover what can be verified from the inputs, the output and the recorded calls. A check never sees what the state answered, so none of them can tell whether a seen item was actually dropped or a new one actually kept. For example, an implementation that asks correctly and then returns an empty list would pass them all.\n\nThe lookup sequence can still be derived exactly. An item is skipped only if it is a later occurrence of an id that appears in the output. Repeats of an id that was not kept must be asked again. I read \"asked separately for each item\" as exactly one `get` per item, so a node that retries a lookup itself would fail that check.\n\n```python\ndef writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0\n\ndef only_reads_the_seen_state(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"state-read.get\" for c in calls)\n\ndef kept_items_are_first_of_their_id_and_unchanged(inputs, params, sent, out, calls):\n    first = {}\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key not in first:\n            first[key] = item\n    return all(o[\"value\"][\"id\"] in first and o == first[o[\"value\"][\"id\"]] for o in out)\n\ndef kept_items_stay_in_input_order_without_repeats(inputs, params, sent, out, calls):\n    ids = [item[\"value\"][\"id\"] for item in inputs[0]]\n    kept = [o[\"value\"][\"id\"] for o in out]\n    if not all(k in ids for k in kept):\n        return False\n    positions = [ids.index(k) for k in kept]\n    return all(a < b for a, b in zip(positions, positions[1:]))\n\ndef asks_for_each_item_in_order_except_repeats_of_kept(inputs, params, sent, out, calls):\n    kept = set([o[\"value\"][\"id\"] for o in out])\n    earlier = set()\n    expected = []\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if not (key in kept and key in earlier):\n            expected.append(key)\n        earlier.add(key)\n    asked = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] == \"state-read.get\"]\n    return asked == expected\n```"
+ ],
+ "seconds": 14.3,
+ "set_name": "F1",
+ "sha256": "edd2dd667c10deddd5ffd83ea53323fcb5e1c6741de78dc56d3dcbe3420e7364",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 415,
+   "cache_read_input_tokens": 3535,
+   "duration_ms": 13487,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.021547500000000004,
+   "output_tokens": 1953,
+   "seven_day": 0.07
+  }
+ ]
+}

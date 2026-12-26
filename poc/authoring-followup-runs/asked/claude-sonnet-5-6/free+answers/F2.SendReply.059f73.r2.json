@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def sends_a_nonblank_answer(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1",
+  "def sends_only_the_generated_answer(inputs, params, sent, out, calls):\n    text = inputs[0][\"text\"]\n    if not text.strip():\n        return None\n    return all(s[\"text\"].strip() == text.strip() for s in sent)",
+  "def does_not_resend_after_confirmed_delivery(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    confirmed = False\n    for c in calls:\n        if c[\"operation\"] != \"response-channel.send\":\n            continue\n        if confirmed:\n            return False\n        a = c[\"answer\"]\n        if isinstance(a, dict) and a.get(\"delivered\") == True and isinstance(a.get(\"session\"), str):\n            confirmed = True\n    return True",
+  "def claims_delivery_only_if_channel_confirmed(inputs, params, sent, out, calls):\n    if not out[\"delivered\"]:\n        return None\n    if not inputs[0][\"text\"].strip() and not sent:\n        return None\n    return any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and bool(c[\"answer\"].get(\"delivered\"))\n        for c in calls\n    )",
+  "def reports_a_confirmed_delivery(inputs, params, sent, out, calls):\n    confirmed = any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") == True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n        and c[\"answer\"].get(\"session\") != \"\"\n        for c in calls\n    )\n    if not confirmed:\n        return None\n    return out[\"delivered\"] == True",
+  "def session_id_comes_from_the_confirming_answer(inputs, params, sent, out, calls):\n    if not out[\"delivered\"]:\n        return None\n    sessions = [\n        c[\"answer\"].get(\"session\")\n        for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and bool(c[\"answer\"].get(\"delivered\"))\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n    ]\n    if not sessions:\n        return None\n    return out[\"session_id\"] in sessions"
+ ],
+ "key": "SendReply",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "12d16e5fbdd65fe8283364757f3d284b4fa81cb4d83135447fc910920feb62ca",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks below cover what the node sends, how often it sends it, and whether the confirmation it returns matches what the channel answered.\n\nThey rest on these judgement calls:\n\n- **Blank text:** nothing is required about whether it is sent, or what is sent in its place.\n- **Non-blank text:** it must be sent, unchanged apart from surrounding whitespace. This rules out splitting a reply into several messages, since the node is given no length limit.\n- **Retries:** they are allowed after a failed, empty or garbled answer. Sending again after a confirmed delivery is not, because the customer would get the reply twice.\n- **Session ID:** it is checked only when delivery was confirmed. When delivery fails, the node may have no session ID to report.\n\n```python\ndef sends_a_nonblank_answer(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1\n\n\ndef sends_only_the_generated_answer(inputs, params, sent, out, calls):\n    text = inputs[0][\"text\"]\n    if not text.strip():\n        return None\n    return all(s[\"text\"].strip() == text.strip() for s in sent)\n\n\ndef does_not_resend_after_confirmed_delivery(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    confirmed = False\n    for c in calls:\n        if c[\"operation\"] != \"response-channel.send\":\n            continue\n        if confirmed:\n            return False\n        a = c[\"answer\"]\n        if isinstance(a, dict) and a.get(\"delivered\") == True and isinstance(a.get(\"session\"), str):\n            confirmed = True\n    return True\n\n\ndef claims_delivery_only_if_channel_confirmed(inputs, params, sent, out, calls):\n    if not out[\"delivered\"]:\n        return None\n    if not inputs[0][\"text\"].strip() and not sent:\n        return None\n    return any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and bool(c[\"answer\"].get(\"delivered\"))\n        for c in calls\n    )\n\n\ndef reports_a_confirmed_delivery(inputs, params, sent, out, calls):\n    confirmed = any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") == True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n        and c[\"answer\"].get(\"session\") != \"\"\n        for c in calls\n    )\n    if not confirmed:\n        return None\n    return out[\"delivered\"] == True\n\n\ndef session_id_comes_from_the_confirming_answer(inputs, params, sent, out, calls):\n    if not out[\"delivered\"]:\n        return None\n    sessions = [\n        c[\"answer\"].get(\"session\")\n        for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and bool(c[\"answer\"].get(\"delivered\"))\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n    ]\n    if not sessions:\n        return None\n    return out[\"session_id\"] in sessions\n```"
+ ],
+ "seconds": 18.7,
+ "set_name": "F2",
+ "sha256": "ba57a32fc361496b04e3b4e8e396b07a48be1a76c7816fb26d8ac223502da482",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3317,
+   "duration_ms": 17983,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0269897,
+   "output_tokens": 2499,
+   "seven_day": 0.07
+  }
+ ]
+}

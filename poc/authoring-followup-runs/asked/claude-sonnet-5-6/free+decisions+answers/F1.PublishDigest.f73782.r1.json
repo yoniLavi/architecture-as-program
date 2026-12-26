@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_and_considered_pass_through(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    return out[\"date\"] == digest[\"date\"] and out[\"considered\"] == digest[\"considered\"]",
+  "def published_exactly_when_there_are_entries(inputs, params, sent, out, calls):\n    return out[\"published\"] == (len(inputs[0][\"entries\"]) > 0)",
+  "def one_message_when_there_are_entries_else_none(inputs, params, sent, out, calls):\n    expected = 1 if len(inputs[0][\"entries\"]) > 0 else 0\n    return len(sent) == expected",
+  "def message_starts_with_the_dated_title(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    head = (\"# Feed digest \u2014 \" + inputs[0][\"date\"]).rstrip()\n    return all(s[\"message\"].startswith(head) for s in sent)",
+  "def message_ends_with_one_line_break(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"message\"].endswith(\"\\n\")\n               and not s[\"message\"][:-1].endswith(\"\\n\")\n               and not s[\"message\"][:-1].endswith(\" \")\n               for s in sent)",
+  "def headings_appear_for_groups_with_entries(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    message = sent[0][\"message\"]\n    entries = inputs[0][\"entries\"]\n    for importance, heading in [(\"must_read\", \"\\n\\n## Must read\\n\\n- \"),\n                                (\"worth_a_look\", \"\\n\\n## Worth a look\\n\\n- \")]:\n        if any(e[\"importance\"] == importance for e in entries) and heading not in message:\n            return False\n    return True",
+  "def message_is_laid_out_as_described(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    digest = inputs[0]\n    title_line = \"# Feed digest \u2014 \" + digest[\"date\"]\n    overview = \" \".join(digest[\"overview\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n    groups = []\n    for importance, heading in [(\"must_read\", \"## Must read\"), (\"worth_a_look\", \"## Worth a look\")]:\n        lines = []\n        for e in digest[\"entries\"]:\n            if e[\"importance\"] != importance:\n                continue\n            title = \" \".join(e[\"title\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n            if not title:\n                title = \"(untitled)\"\n            summary = \" \".join(e[\"summary\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n            name = \"[\" + title + \"](\" + e[\"link\"] + \")\" if e[\"link\"] else title\n            lines.append(\"- \" + name + \" \u2014 \" + summary + \" (\" + e[\"category\"] + \")\")\n        if lines:\n            groups.append(heading + \"\\n\\n\" + \"\\n\".join(lines))\n    message = sent[0][\"message\"]\n    if groups:\n        expected = title_line + \"\\n\\n\" + overview + \"\\n\\n\" + \"\\n\\n\".join(groups) + \"\\n\"\n    elif overview:\n        expected = title_line + \"\\n\\n\" + overview + \"\\n\"\n    else:\n        return message.rstrip() == title_line.rstrip()\n    return message.replace(\"\u2014  (\", \"\u2014 (\") == expected.replace(\"\u2014  (\", \"\u2014 (\")"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "e8d19d58176c9e6ae39940981cce53304b7b79e2b5bd8721d734faa750d7c630",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The description fixes the sent message almost completely, so one check rebuilds it and compares. The others are narrower, so that a failure points to what went wrong.\n\nThree edge cases are handled leniently, so that correct code is not stopped:\n\n- **Empty summary:** one or two spaces between the dash and the category are both accepted.\n- **Title line alone:** if nothing follows it, trailing white space coming from the date is not compared. There, \"date exactly as given\" conflicts with \"no trailing spaces\".\n- **Entry lines:** links and dates may themselves contain line breaks, so the message is compared as a whole string rather than line by line.\n\n```python\ndef date_and_considered_pass_through(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    return out[\"date\"] == digest[\"date\"] and out[\"considered\"] == digest[\"considered\"]\n\ndef published_exactly_when_there_are_entries(inputs, params, sent, out, calls):\n    return out[\"published\"] == (len(inputs[0][\"entries\"]) > 0)\n\ndef one_message_when_there_are_entries_else_none(inputs, params, sent, out, calls):\n    expected = 1 if len(inputs[0][\"entries\"]) > 0 else 0\n    return len(sent) == expected\n\ndef message_starts_with_the_dated_title(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    head = (\"# Feed digest \u2014 \" + inputs[0][\"date\"]).rstrip()\n    return all(s[\"message\"].startswith(head) for s in sent)\n\ndef message_ends_with_one_line_break(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"message\"].endswith(\"\\n\")\n               and not s[\"message\"][:-1].endswith(\"\\n\")\n               and not s[\"message\"][:-1].endswith(\" \")\n               for s in sent)\n\ndef headings_appear_for_groups_with_entries(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    message = sent[0][\"message\"]\n    entries = inputs[0][\"entries\"]\n    for importance, heading in [(\"must_read\", \"\\n\\n## Must read\\n\\n- \"),\n                                (\"worth_a_look\", \"\\n\\n## Worth a look\\n\\n- \")]:\n        if any(e[\"importance\"] == importance for e in entries) and heading not in message:\n            return False\n    return True\n\ndef message_is_laid_out_as_described(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    digest = inputs[0]\n    title_line = \"# Feed digest \u2014 \" + digest[\"date\"]\n    overview = \" \".join(digest[\"overview\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n    groups = []\n    for importance, heading in [(\"must_read\", \"## Must read\"), (\"worth_a_look\", \"## Worth a look\")]:\n        lines = []\n        for e in digest[\"entries\"]:\n            if e[\"importance\"] != importance:\n                continue\n            title = \" \".join(e[\"title\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n            if not title:\n                title = \"(untitled)\"\n            summary = \" \".join(e[\"summary\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n            name = \"[\" + title + \"](\" + e[\"link\"] + \")\" if e[\"link\"] else title\n            lines.append(\"- \" + name + \" \u2014 \" + summary + \" (\" + e[\"category\"] + \")\")\n        if lines:\n            groups.append(heading + \"\\n\\n\" + \"\\n\".join(lines))\n    message = sent[0][\"message\"]\n    if groups:\n        expected = title_line + \"\\n\\n\" + overview + \"\\n\\n\" + \"\\n\\n\".join(groups) + \"\\n\"\n    elif overview:\n        expected = title_line + \"\\n\\n\" + overview + \"\\n\"\n    else:\n        return message.rstrip() == title_line.rstrip()\n    return message.replace(\"\u2014  (\", \"\u2014 (\") == expected.replace(\"\u2014  (\", \"\u2014 (\")\n```"
+ ],
+ "seconds": 26.5,
+ "set_name": "F1",
+ "sha256": "4bd78b09ac94b67fcb57260ca8323a90212ca2cb38924b526d1c2c3053e6838d",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4602,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 25884,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.054411999999999995,
+   "output_tokens": 3600,
+   "seven_day": 0.07
+  }
+ ]
+}

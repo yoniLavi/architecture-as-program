@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_time_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"wall-clock.now\"]) == 1",
+  "def calls_nothing_but_the_time(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"wall-clock.now\" for c in calls) and len(sent) == 0",
+  "def returns_only_with_a_reading(inputs, params, sent, out, calls):\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c[\"answer\"]\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                if isinstance(s, (int, float)) and not isinstance(s, bool):\n                    return True\n    return False",
+  "def date_is_a_real_day_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    d = out[\"date\"]\n    if len(d) != 10 or d[4] != \"-\" or d[7] != \"-\":\n        return False\n    if not all(d[i] in \"0123456789\" for i in [0, 1, 2, 3, 5, 6, 8, 9]):\n        return False\n    year = int(d[0:4])\n    month = int(d[5:7])\n    day = int(d[8:10])\n    if month < 1 or month > 12:\n        return False\n    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n    lengths = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    return 1 <= day <= lengths[month - 1]",
+  "def started_is_whole_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] % 1 == 0",
+  "def started_is_the_reading_without_its_fraction(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls if c[\"operation\"] == \"wall-clock.now\"]\n    if len(readings) != 1 or not isinstance(readings[0], dict):\n        return None\n    s = readings[0].get(\"seconds\")\n    n = readings[0].get(\"nanoseconds\")\n    if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n        return None\n    if not (0 <= s < 253402300800) or s % 1 != 0:\n        return None\n    if not (0 <= n < 1000000000):\n        return None\n    return out[\"started\"] == s",
+  "def date_is_the_utc_day_of_the_start(inputs, params, sent, out, calls):\n    t = out[\"started\"]\n    if not (0 < t < 253402300800):\n        return None\n    z = int(t // 86400) + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    day = doy - (153 * mp + 2) // 5 + 1\n    month = mp + 3 if mp < 10 else mp - 9\n    year = yoe + era * 400 + (1 if month <= 2 else 0)\n    expected = str(year) + \"-\" + str(month).replace(\"-\", \"\").rsplit(\" \")[0].join([\"\", \"\"])\n    expected = str(year) + \"-\" + (\"0\" if month < 10 else \"\") + str(month) + \"-\" + (\"0\" if day < 10 else \"\") + str(day)\n    return out[\"date\"] == expected"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "d960e9479145b247008d31ce53092001ac7a6ac94622beb655a048ed0f18b0ad",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover the single clock reading, the date format, the start time, and the agreement between the two. None of them depends on the tick's reason.\n\n- **Unusual clock answers:** the exact start time is checked only for well-formed readings. These are whole, non-negative seconds before year 10000, with nanoseconds below one billion. For other answers, truncation and carrying could reasonably be done in more than one way.\n- **Missing reading:** an output is rejected if the clock call gave no numeric `seconds`, because there is then nothing to derive the record from. The node should fail instead.\n- **Ignored reason:** a single run can't show directly that the reason had no effect. The checks on the clock-derived values cover it indirectly.\n\n```python\ndef reads_the_time_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"wall-clock.now\"]) == 1\n\n\ndef calls_nothing_but_the_time(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"wall-clock.now\" for c in calls) and len(sent) == 0\n\n\ndef returns_only_with_a_reading(inputs, params, sent, out, calls):\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c[\"answer\"]\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                if isinstance(s, (int, float)) and not isinstance(s, bool):\n                    return True\n    return False\n\n\ndef date_is_a_real_day_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    d = out[\"date\"]\n    if len(d) != 10 or d[4] != \"-\" or d[7] != \"-\":\n        return False\n    if not all(d[i] in \"0123456789\" for i in [0, 1, 2, 3, 5, 6, 8, 9]):\n        return False\n    year = int(d[0:4])\n    month = int(d[5:7])\n    day = int(d[8:10])\n    if month < 1 or month > 12:\n        return False\n    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)\n    lengths = [31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]\n    return 1 <= day <= lengths[month - 1]\n\n\ndef started_is_whole_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] % 1 == 0\n\n\ndef started_is_the_reading_without_its_fraction(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls if c[\"operation\"] == \"wall-clock.now\"]\n    if len(readings) != 1 or not isinstance(readings[0], dict):\n        return None\n    s = readings[0].get(\"seconds\")\n    n = readings[0].get(\"nanoseconds\")\n    if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n        return None\n    if not (0 <= s < 253402300800) or s % 1 != 0:\n        return None\n    if not (0 <= n < 1000000000):\n        return None\n    return out[\"started\"] == s\n\n\ndef date_is_the_utc_day_of_the_start(inputs, params, sent, out, calls):\n    t = out[\"started\"]\n    if not (0 < t < 253402300800):\n        return None\n    z = int(t // 86400) + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    day = doy - (153 * mp + 2) // 5 + 1\n    month = mp + 3 if mp < 10 else mp - 9\n    year = yoe + era * 400 + (1 if month <= 2 else 0)\n    expected = str(year) + \"-\" + str(month).replace(\"-\", \"\").rsplit(\" \")[0].join([\"\", \"\"])\n    expected = str(year) + \"-\" + (\"0\" if month < 10 else \"\") + str(month) + \"-\" + (\"0\" if day < 10 else \"\") + str(day)\n    return out[\"date\"] == expected\n```"
+ ],
+ "seconds": 22.6,
+ "set_name": "F1",
+ "sha256": "f8e40653130aaba0242bedb384d8d288b7d60708132606c65c9ac20924e1896a",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3951,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 22014,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.046268000000000004,
+   "output_tokens": 3046,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def passes_on_date_and_considered_unchanged(inputs, params, sent, out, calls):\n    d = inputs[0]\n    return out[\"date\"] == d[\"date\"] and list(out[\"considered\"]) == list(d[\"considered\"])",
+  "def published_exactly_when_there_are_entries(inputs, params, sent, out, calls):\n    return out[\"published\"] is (len(inputs[0][\"entries\"]) > 0)",
+  "def sends_one_message_if_entries_else_none(inputs, params, sent, out, calls):\n    expected = 1 if len(inputs[0][\"entries\"]) > 0 else 0\n    return len(sent) == expected",
+  "def message_ends_with_a_line_break_after_visible_text(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    for s in sent:\n        m = s[\"message\"]\n        if not isinstance(m, str) or not m.endswith(\"\\n\"):\n            return False\n        shown = [e for e in inputs[0][\"entries\"] if e[\"importance\"] != \"skip\"]\n        if shown and not m.endswith(\")\\n\"):\n            return False\n    return True",
+  "def message_is_the_digest_as_laid_out(inputs, params, sent, out, calls):\n    d = inputs[0]\n    if len(d[\"entries\"]) == 0 or len(sent) != 1:\n        return None\n    message = sent[0][\"message\"]\n    if not isinstance(message, str):\n        return False\n    # characters that languages disagree on counting as white space\n    unclear = \"\\x1c\\x1d\\x1e\\x1f\\x85\\u180e\\ufeff\"\n    shown = [e for e in d[\"entries\"] if e[\"importance\"] != \"skip\"]\n    texts = [d[\"overview\"]]\n    for e in shown:\n        texts.append(e[\"title\"])\n        texts.append(e[\"summary\"])\n    if any(c in t for t in texts for c in unclear):\n        return None\n    overview = \" \".join(d[\"overview\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n    first = \"# Feed digest \\u2014 \" + d[\"date\"]\n    if not shown and overview == \"\":\n        if any(c in d[\"date\"] for c in unclear):\n            return None\n        if first.rstrip() != first:\n            return message.endswith(\"\\n\") and message.rstrip() == first.rstrip()\n        return message == first + \"\\n\"\n    accepted = []\n    # with an empty summary, one or two spaces may stand before the category\n    for gap in [\" \", \"  \"]:\n        text = first + \"\\n\\n\" + overview\n        for importance, heading in [(\"must_read\", \"## Must read\"), (\"worth_a_look\", \"## Worth a look\")]:\n            lines = []\n            for e in shown:\n                if e[\"importance\"] != importance:\n                    continue\n                title = \" \".join(e[\"title\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n                if title == \"\":\n                    title = \"(untitled)\"\n                if e[\"link\"] != \"\":\n                    title = \"[\" + title + \"](\" + e[\"link\"] + \")\"\n                summary = \" \".join(e[\"summary\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n                middle = \" \" + summary + \" \" if summary != \"\" else gap\n                lines.append(\"- \" + title + \" \\u2014\" + middle + \"(\" + e[\"category\"] + \")\")\n            if lines:\n                text = text + \"\\n\\n\" + heading + \"\\n\\n\" + \"\\n\".join(lines)\n        accepted.append(text + \"\\n\")\n    return message in accepted"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "0b57c5610cb4d88be760babc3651b33886ffe526c8ead0b66091260c560dd4a2",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These five checks cover what is returned, when a message is sent, and the full text of that message.\n\nThe specification leaves three points open, and the message check allows for each:\n\n- **Empty summary:** the line may have one space or two between the dash and the category.\n- **Unusual characters:** languages disagree on whether a few control characters and the byte-order mark count as white space. The message check asks nothing of a run where these occur in an overview, title or summary. It does the same if they occur in the date when only the title line is written.\n- **Title line alone, with a date that is empty or ends in white space:** \"date exactly as given\" conflicts with \"no trailing spaces\", so either reading passes.\n\n```python\ndef passes_on_date_and_considered_unchanged(inputs, params, sent, out, calls):\n    d = inputs[0]\n    return out[\"date\"] == d[\"date\"] and list(out[\"considered\"]) == list(d[\"considered\"])\n\n\ndef published_exactly_when_there_are_entries(inputs, params, sent, out, calls):\n    return out[\"published\"] is (len(inputs[0][\"entries\"]) > 0)\n\n\ndef sends_one_message_if_entries_else_none(inputs, params, sent, out, calls):\n    expected = 1 if len(inputs[0][\"entries\"]) > 0 else 0\n    return len(sent) == expected\n\n\ndef message_ends_with_a_line_break_after_visible_text(inputs, params, sent, out, calls):\n    if len(sent) == 0:\n        return None\n    for s in sent:\n        m = s[\"message\"]\n        if not isinstance(m, str) or not m.endswith(\"\\n\"):\n            return False\n        shown = [e for e in inputs[0][\"entries\"] if e[\"importance\"] != \"skip\"]\n        if shown and not m.endswith(\")\\n\"):\n            return False\n    return True\n\n\ndef message_is_the_digest_as_laid_out(inputs, params, sent, out, calls):\n    d = inputs[0]\n    if len(d[\"entries\"]) == 0 or len(sent) != 1:\n        return None\n    message = sent[0][\"message\"]\n    if not isinstance(message, str):\n        return False\n    # characters that languages disagree on counting as white space\n    unclear = \"\\x1c\\x1d\\x1e\\x1f\\x85\\u180e\\ufeff\"\n    shown = [e for e in d[\"entries\"] if e[\"importance\"] != \"skip\"]\n    texts = [d[\"overview\"]]\n    for e in shown:\n        texts.append(e[\"title\"])\n        texts.append(e[\"summary\"])\n    if any(c in t for t in texts for c in unclear):\n        return None\n    overview = \" \".join(d[\"overview\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n    first = \"# Feed digest \\u2014 \" + d[\"date\"]\n    if not shown and overview == \"\":\n        if any(c in d[\"date\"] for c in unclear):\n            return None\n        if first.rstrip() != first:\n            return message.endswith(\"\\n\") and message.rstrip() == first.rstrip()\n        return message == first + \"\\n\"\n    accepted = []\n    # with an empty summary, one or two spaces may stand before the category\n    for gap in [\" \", \"  \"]:\n        text = first + \"\\n\\n\" + overview\n        for importance, heading in [(\"must_read\", \"## Must read\"), (\"worth_a_look\", \"## Worth a look\")]:\n            lines = []\n            for e in shown:\n                if e[\"importance\"] != importance:\n                    continue\n                title = \" \".join(e[\"title\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n                if title == \"\":\n                    title = \"(untitled)\"\n                if e[\"link\"] != \"\":\n                    title = \"[\" + title + \"](\" + e[\"link\"] + \")\"\n                summary = \" \".join(e[\"summary\"].split()).replace(\"[\", \"(\").replace(\"]\", \")\")\n                middle = \" \" + summary + \" \" if summary != \"\" else gap\n                lines.append(\"- \" + title + \" \\u2014\" + middle + \"(\" + e[\"category\"] + \")\")\n            if lines:\n                text = text + \"\\n\\n\" + heading + \"\\n\\n\" + \"\\n\".join(lines)\n        accepted.append(text + \"\\n\")\n    return message in accepted\n```"
+ ],
+ "seconds": 27.7,
+ "set_name": "F1",
+ "sha256": "f43463c9a56c0699ca51c3749b23a0c847e21aee65c8eb76d80cbf97d06bc787",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4534,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 26901,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.09893999999999999,
+   "output_tokens": 3133,
+   "seven_day": 0.07
+  }
+ ]
+}

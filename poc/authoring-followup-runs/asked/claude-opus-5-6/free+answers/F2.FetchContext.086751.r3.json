@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def intent_is_carried_through(inputs, params, sent, out, calls):\n    return out[\"intent\"] == inputs[0][\"query\"][\"intent\"]",
+  "def question_is_carried_through(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"query\"][\"question\"]",
+  "def knowledge_comes_from_the_lookups(inputs, params, sent, out, calls):\n    if not out[\"knowledge\"]:\n        return None\n    found = []\n    for c in calls:\n        if c[\"operation\"] == \"kb-read.lookup\" and isinstance(c[\"answer\"], list):\n            for t in c[\"answer\"]:\n                if isinstance(t, str) and t.strip():\n                    found.append(\" \".join(t.split()))\n    for k in out[\"knowledge\"]:\n        item = \" \".join(k.split())\n        if item and not any(item in t or t in item for t in found):\n            return False\n    return True",
+  "def looks_something_up_for_a_real_query(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if not query[\"question\"].strip():\n        return None\n    if not any(e.strip() for e in query[\"entities\"]):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def found_knowledge_is_not_all_dropped(inputs, params, sent, out, calls):\n    found = False\n    for c in calls:\n        if c[\"operation\"] == \"kb-read.lookup\" and isinstance(c[\"answer\"], list):\n            if any(isinstance(t, str) and t.strip() for t in c[\"answer\"]):\n                found = True\n    if not found:\n        return None\n    return any(k.strip() for k in out[\"knowledge\"])"
+ ],
+ "key": "FetchContext",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "82878b92c5bc2527aa78e4013290e8df55e5c1ffb18644a6e80b15f17b1e99d3",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover five things:\n\n- **Intent and question:** both must be carried through unchanged.\n- **Source of knowledge:** every knowledge entry must come from a text the lookups returned. Trimming, splitting, labelling or joining those texts is allowed.\n- **Lookup made:** at least one lookup is required when the query has both a non-blank entity and a non-blank question.\n- **Knowledge kept:** if the lookups found any text, the output's knowledge can't be empty.\n\nI left out which keys are looked up, how many lookups are made, and the order, deduplication or capping of results, because correct implementations may differ on these.\n\n```python\ndef intent_is_carried_through(inputs, params, sent, out, calls):\n    return out[\"intent\"] == inputs[0][\"query\"][\"intent\"]\n\n\ndef question_is_carried_through(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"query\"][\"question\"]\n\n\ndef knowledge_comes_from_the_lookups(inputs, params, sent, out, calls):\n    if not out[\"knowledge\"]:\n        return None\n    found = []\n    for c in calls:\n        if c[\"operation\"] == \"kb-read.lookup\" and isinstance(c[\"answer\"], list):\n            for t in c[\"answer\"]:\n                if isinstance(t, str) and t.strip():\n                    found.append(\" \".join(t.split()))\n    for k in out[\"knowledge\"]:\n        item = \" \".join(k.split())\n        if item and not any(item in t or t in item for t in found):\n            return False\n    return True\n\n\ndef looks_something_up_for_a_real_query(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if not query[\"question\"].strip():\n        return None\n    if not any(e.strip() for e in query[\"entities\"]):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef found_knowledge_is_not_all_dropped(inputs, params, sent, out, calls):\n    found = False\n    for c in calls:\n        if c[\"operation\"] == \"kb-read.lookup\" and isinstance(c[\"answer\"], list):\n            if any(isinstance(t, str) and t.strip() for t in c[\"answer\"]):\n                found = True\n    if not found:\n        return None\n    return any(k.strip() for k in out[\"knowledge\"])\n```"
+ ],
+ "seconds": 16.4,
+ "set_name": "F2",
+ "sha256": "600bd2b17d31ef5f95cd00bbb15fc2ae62b3392c524e5e026f2a2b49ca27678e",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 411,
+   "cache_read_input_tokens": 3402,
+   "duration_ms": 15641,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0379364,
+   "output_tokens": 1698,
+   "seven_day": 0.07
+  }
+ ]
+}

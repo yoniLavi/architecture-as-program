@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def approved_query_is_the_one_received(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    given = inputs[0]\n    got = out[\"value\"][\"query\"]\n    return (got[\"intent\"] == given[\"intent\"]\n            and got[\"entities\"] == given[\"entities\"]\n            and got[\"question\"] == given[\"question\"])",
+  "def escalated_query_is_the_one_received(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    given = inputs[0]\n    got = out[\"value\"][\"query\"]\n    return (got[\"intent\"] == given[\"intent\"]\n            and got[\"entities\"] == given[\"entities\"]\n            and got[\"question\"] == given[\"question\"])",
+  "def violation_states_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"violation\":\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"",
+  "def escalation_states_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"",
+  "def question_is_not_approved_without_asking_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    if inputs[0][\"question\"].strip() == \"\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)"
+ ],
+ "key": "ModerateContent",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f7df113aafe7ca7b10f8dda24215d55f86a5338608fbe85c041e1dfbd0d6517c",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover routing integrity, usable reasons and no approval without a model check.\n\n- **Query unchanged:** an approved or escalated query must be exactly the one received. I read the node as a router that judges the query, not one that rewrites or redacts it. If redaction is intended, drop or loosen the first two checks.\n- **Reasons:** violations and escalations need a non-blank reason, even when the model answers with empty or unusable text. The implementation has to supply a fallback.\n- **Approval:** a query with a non-blank question can't be approved without consulting the model. Rejecting or escalating without a model call stays allowed, for example through a rule-based prefilter.\n\nI didn't tie any particular intent, `unknown` included, to a particular outcome, because nothing stated requires it. The checks also can't test whether the decision itself is right, since they never see the model's answer.\n\n```python\ndef approved_query_is_the_one_received(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    given = inputs[0]\n    got = out[\"value\"][\"query\"]\n    return (got[\"intent\"] == given[\"intent\"]\n            and got[\"entities\"] == given[\"entities\"]\n            and got[\"question\"] == given[\"question\"])\n\n\ndef escalated_query_is_the_one_received(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    given = inputs[0]\n    got = out[\"value\"][\"query\"]\n    return (got[\"intent\"] == given[\"intent\"]\n            and got[\"entities\"] == given[\"entities\"]\n            and got[\"question\"] == given[\"question\"])\n\n\ndef violation_states_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"violation\":\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"\n\n\ndef escalation_states_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"\n\n\ndef question_is_not_approved_without_asking_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    if inputs[0][\"question\"].strip() == \"\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n```"
+ ],
+ "seconds": 11.6,
+ "set_name": "F2",
+ "sha256": "a8d12d4caf75f337f3d6742c916e38ffc8df8a8c99cf0d1bf30b9543257d5312",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3814,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 10879,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.031130000000000005,
+   "output_tokens": 1587,
+   "seven_day": 0.07
+  }
+ ]
+}

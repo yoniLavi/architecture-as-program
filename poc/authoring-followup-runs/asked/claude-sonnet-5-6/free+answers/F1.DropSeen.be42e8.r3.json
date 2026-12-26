@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def output_is_a_subsequence_of_the_input(inputs, params, sent, out, calls):\n    items = inputs[0]\n    position = 0\n    for kept in out:\n        while_found = False\n        for i in range(position, len(items)):\n            if items[i] == kept:\n                position = i + 1\n                while_found = True\n                break\n        if not while_found:\n            return False\n    return True",
+  "def reads_the_state_when_there_are_items(inputs, params, sent, out, calls):\n    if len(inputs[0]) == 0:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def empty_store_does_not_empty_the_list(inputs, params, sent, out, calls):\n    if len(inputs[0]) == 0:\n        return None\n    if not all(c[\"answer\"] is None for c in calls if c[\"operation\"] == \"state-read.get\"):\n        return None\n    return len(out) > 0",
+  "def empty_store_keeps_every_distinct_item(inputs, params, sent, out, calls):\n    if not all(c[\"answer\"] is None for c in calls if c[\"operation\"] == \"state-read.get\"):\n        return None\n    items = inputs[0]\n    ids = [item[\"value\"][\"id\"].strip().casefold() for item in items]\n    links = []\n    for item in items:\n        link = item[\"value\"][\"link\"].strip().casefold()\n        link = link.partition(\"#\")[0].partition(\"?\")[0]\n        if \"://\" in link:\n            link = link.partition(\"://\")[2]\n        if link.startswith(\"www.\"):\n            link = link.partition(\".\")[2]\n        links.append(link.rstrip(\"/\"))\n    asked = False\n    for i in range(len(items)):\n        if ids.count(ids[i]) == 1 and links.count(links[i]) == 1:\n            asked = True\n            if items[i] not in out:\n                return False\n    return True if asked else None"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "815fb17445b568ddc2b541bad56cd333444d72e9b93c5e0273289223f893f74d",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks cover only what follows from the description, because it doesn't say how the 'seen' state is keyed or formatted. So none of them interprets a stored text.\n\n- **Output is a selection of the input:** items come out unaltered and in their original order, and nothing is invented or repeated more often than it was given.\n- **State is read:** if there is any input, the node must consult the state, since it can't otherwise know what was handled.\n- **Empty store:** if every read returns `None`, nothing was handled in an earlier run. A non-empty input must then give a non-empty output, and any item with its own distinct id and link must survive.\n\nThe empty-store checks still allow an implementation to remove duplicates within one batch. To allow for that, links are compared loosely, ignoring scheme, `www.`, query, fragment, case and trailing slash.\n\nThere is no check that the node writes nothing, because the read-only grant already prevents writes. There is also none that requires seen items to be dropped, since that depends on the unspecified state format.\n\n```python\ndef output_is_a_subsequence_of_the_input(inputs, params, sent, out, calls):\n    items = inputs[0]\n    position = 0\n    for kept in out:\n        while_found = False\n        for i in range(position, len(items)):\n            if items[i] == kept:\n                position = i + 1\n                while_found = True\n                break\n        if not while_found:\n            return False\n    return True\n\n\ndef reads_the_state_when_there_are_items(inputs, params, sent, out, calls):\n    if len(inputs[0]) == 0:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef empty_store_does_not_empty_the_list(inputs, params, sent, out, calls):\n    if len(inputs[0]) == 0:\n        return None\n    if not all(c[\"answer\"] is None for c in calls if c[\"operation\"] == \"state-read.get\"):\n        return None\n    return len(out) > 0\n\n\ndef empty_store_keeps_every_distinct_item(inputs, params, sent, out, calls):\n    if not all(c[\"answer\"] is None for c in calls if c[\"operation\"] == \"state-read.get\"):\n        return None\n    items = inputs[0]\n    ids = [item[\"value\"][\"id\"].strip().casefold() for item in items]\n    links = []\n    for item in items:\n        link = item[\"value\"][\"link\"].strip().casefold()\n        link = link.partition(\"#\")[0].partition(\"?\")[0]\n        if \"://\" in link:\n            link = link.partition(\"://\")[2]\n        if link.startswith(\"www.\"):\n            link = link.partition(\".\")[2]\n        links.append(link.rstrip(\"/\"))\n    asked = False\n    for i in range(len(items)):\n        if ids.count(ids[i]) == 1 and links.count(links[i]) == 1:\n            asked = True\n            if items[i] not in out:\n                return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 20.8,
+ "set_name": "F1",
+ "sha256": "792c4bd339830db689b83169babede7a2959095d8b5151f11bbfc0422aa4a7f8",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3370,
+   "duration_ms": 19908,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.028369,
+   "output_tokens": 2636,
+   "seven_day": 0.07
+  }
+ ]
+}

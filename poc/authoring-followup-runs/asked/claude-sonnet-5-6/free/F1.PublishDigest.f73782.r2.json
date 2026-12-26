@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]",
+  "def published_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) > 0",
+  "def a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0",
+  "def a_published_message_is_not_blank(inputs, params, sent, out, calls):\n    if not out[\"published\"] or not sent:\n        return None\n    return any(str(s[\"message\"]).strip() != \"\" for s in sent)",
+  "def the_message_carries_the_digest(inputs, params, sent, out, calls):\n    if not out[\"published\"] or not sent:\n        return None\n    digest = inputs[0]\n\n    def_texts = [digest[\"overview\"]]\n    for e in digest[\"entries\"]:\n        if e[\"kept\"]:\n            def_texts.extend([e[\"title\"], e[\"link\"], e[\"summary\"]])\n    required = any(any(c.isalnum() for c in t) for t in def_texts)\n    if not required:\n        return None\n\n    candidates = [digest[\"overview\"]]\n    for e in digest[\"entries\"]:\n        candidates.extend([e[\"title\"], e[\"link\"], e[\"summary\"]])\n\n    message = \"\".join([c for s in sent for c in str(s[\"message\"]).casefold() if c.isalnum()])\n    for text in candidates:\n        key = \"\".join([c for c in text.casefold() if c.isalnum()])[:12]\n        if key and key in message:\n            return True\n    return False"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "cd24cac8ef6b4a8e97a0df9943a95845e64248ae4e414f234a5106fc2a3e99cb",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover what I'm confident every correct implementation must do:\n\n- **Pass-through:** `date` and `considered` come back exactly as given.\n- **Honest report:** `published` is true only if something was actually sent.\n- **A real send:** a digest with kept entries is at least attempted, and a published message is neither blank nor unrelated to the digest.\n\nI deliberately left these open, because a correct implementation could choose either way:\n\n- **Number of calls:** it may split a long digest into several messages, or retry a failed send.\n- **Empty digest:** it may send a \"nothing new\" note or send nothing.\n- **Message layout:** it may format, escape or truncate the text. The content check therefore only asks that some part of the overview, or of an entry's title, link or summary, can be recognised.\n- **Unkept entries:** nothing says whether they may appear in the message.\n- **`published = false`:** the checks can't see what the notifier answered, so a false report after a send is allowed.\n\n```python\ndef date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]\n\n\ndef published_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) > 0\n\n\ndef a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0\n\n\ndef a_published_message_is_not_blank(inputs, params, sent, out, calls):\n    if not out[\"published\"] or not sent:\n        return None\n    return any(str(s[\"message\"]).strip() != \"\" for s in sent)\n\n\ndef the_message_carries_the_digest(inputs, params, sent, out, calls):\n    if not out[\"published\"] or not sent:\n        return None\n    digest = inputs[0]\n\n    def_texts = [digest[\"overview\"]]\n    for e in digest[\"entries\"]:\n        if e[\"kept\"]:\n            def_texts.extend([e[\"title\"], e[\"link\"], e[\"summary\"]])\n    required = any(any(c.isalnum() for c in t) for t in def_texts)\n    if not required:\n        return None\n\n    candidates = [digest[\"overview\"]]\n    for e in digest[\"entries\"]:\n        candidates.extend([e[\"title\"], e[\"link\"], e[\"summary\"]])\n\n    message = \"\".join([c for s in sent for c in str(s[\"message\"]).casefold() if c.isalnum()])\n    for text in candidates:\n        key = \"\".join([c for c in text.casefold() if c.isalnum()])[:12]\n        if key and key in message:\n            return True\n    return False\n```"
+ ],
+ "seconds": 18.4,
+ "set_name": "F1",
+ "sha256": "746319a813ca41de09f0b7ff78b4dbc6376354b7dc86061252ad099cc9d82eb1",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3398,
+   "duration_ms": 17700,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0265518,
+   "output_tokens": 2454,
+   "seven_day": 0.07
+  }
+ ]
+}

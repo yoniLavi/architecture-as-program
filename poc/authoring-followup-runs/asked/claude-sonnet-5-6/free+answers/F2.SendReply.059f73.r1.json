@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def output_has_declared_types(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"session_id\"), str) and isinstance(out.get(\"delivered\"), bool)",
+  "def non_blank_answer_is_sent(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1",
+  "def sends_the_answer_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"text\"] == inputs[0][\"text\"] for s in sent)",
+  "def delivered_only_if_channel_confirmed(inputs, params, sent, out, calls):\n    if out[\"delivered\"] is not True:\n        return None\n    return any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") == True\n        for c in calls\n    )",
+  "def confirmed_delivery_is_reported(inputs, params, sent, out, calls):\n    confirmed = [\n        c for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n        and c[\"answer\"].get(\"session\").strip()\n    ]\n    if not confirmed:\n        return None\n    return out[\"delivered\"] is True",
+  "def session_id_comes_from_channel(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if not answers:\n        return None\n    for a in answers:\n        if not isinstance(a, dict):\n            return None\n        if not isinstance(a.get(\"session\"), str) or not a.get(\"session\").strip():\n            return None\n        if not isinstance(a.get(\"delivered\"), bool):\n            return None\n    return out[\"session_id\"].strip() in [a[\"session\"].strip() for a in answers]",
+  "def no_resend_after_confirmed_delivery(inputs, params, sent, out, calls):\n    sends = [c for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if not sends:\n        return None\n    for i, c in enumerate(sends):\n        a = c[\"answer\"]\n        if (isinstance(a, dict) and a.get(\"delivered\") is True\n                and isinstance(a.get(\"session\"), str) and a.get(\"session\").strip()):\n            return i == len(sends) - 1\n    return True"
+ ],
+ "key": "SendReply",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "12d16e5fbdd65fe8283364757f3d284b4fa81cb4d83135447fc910920feb62ca",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The checks rest on two readings of the node's description:\n\n- **Verbatim delivery:** \"delivers the generated answer\" means every send carries `text` exactly as given. This rules out trimming, decorating or splitting it, since nothing in the spec calls for any of those.\n- **Skipping the send:** an implementation may decline to send blank text, but not any other text.\n\nBecause the channel can answer with anything, the checks on `session_id` and on success only apply when an answer is well formed. A malformed answer never counts as confirmation.\n\n```python\ndef output_has_declared_types(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"session_id\"), str) and isinstance(out.get(\"delivered\"), bool)\n\ndef non_blank_answer_is_sent(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1\n\ndef sends_the_answer_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"text\"] == inputs[0][\"text\"] for s in sent)\n\ndef delivered_only_if_channel_confirmed(inputs, params, sent, out, calls):\n    if out[\"delivered\"] is not True:\n        return None\n    return any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") == True\n        for c in calls\n    )\n\ndef confirmed_delivery_is_reported(inputs, params, sent, out, calls):\n    confirmed = [\n        c for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n        and c[\"answer\"].get(\"session\").strip()\n    ]\n    if not confirmed:\n        return None\n    return out[\"delivered\"] is True\n\ndef session_id_comes_from_channel(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if not answers:\n        return None\n    for a in answers:\n        if not isinstance(a, dict):\n            return None\n        if not isinstance(a.get(\"session\"), str) or not a.get(\"session\").strip():\n            return None\n        if not isinstance(a.get(\"delivered\"), bool):\n            return None\n    return out[\"session_id\"].strip() in [a[\"session\"].strip() for a in answers]\n\ndef no_resend_after_confirmed_delivery(inputs, params, sent, out, calls):\n    sends = [c for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if not sends:\n        return None\n    for i, c in enumerate(sends):\n        a = c[\"answer\"]\n        if (isinstance(a, dict) and a.get(\"delivered\") is True\n                and isinstance(a.get(\"session\"), str) and a.get(\"session\").strip()):\n            return i == len(sends) - 1\n    return True\n```"
+ ],
+ "seconds": 17.6,
+ "set_name": "F2",
+ "sha256": "c3cfecb77486636024bb61196dbffee10753b1b252037eb569915f70c98348b5",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3734,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 16826,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.03932,
+   "output_tokens": 2438,
+   "seven_day": 0.07
+  }
+ ]
+}

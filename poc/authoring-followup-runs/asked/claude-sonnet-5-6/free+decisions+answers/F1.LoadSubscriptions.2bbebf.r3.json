@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_feeds_key_exactly_once(inputs, params, sent, out, calls):\n    if len(calls) != 1:\n        return False\n    return calls[0][\"operation\"] == \"state-read.get\" and calls[0][\"args\"].get(\"key\") == \"feeds\"",
+  "def writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0",
+  "def missing_key_gives_empty_list(inputs, params, sent, out, calls):\n    if len(calls) != 1 or calls[0][\"answer\"] is not None:\n        return None\n    return len(out[\"urls\"]) == 0",
+  "def urls_are_exactly_the_kept_lines(inputs, params, sent, out, calls):\n    if len(calls) != 1:\n        return None\n    text = calls[0][\"answer\"]\n    if not isinstance(text, str):\n        return None\n    normal = text.replace(\"\\r\\n\", \"\\n\")\n    if any(c == \"\\ufeff\" or c == \"\\r\" or (c.isspace() and c not in \" \\t\\n\") for c in normal):\n        return None\n    trimmed = [line.strip() for line in normal.split(\"\\n\")]\n    expected = [line for line in trimmed if line != \"\" and not line.startswith(\"#\")]\n    return list(out[\"urls\"]) == expected",
+  "def no_url_is_blank_or_a_comment(inputs, params, sent, out, calls):\n    if len(out[\"urls\"]) == 0:\n        return None\n    return all(u != \"\" and not u.startswith(\"#\") for u in out[\"urls\"])",
+  "def every_url_is_trimmed_and_on_one_line(inputs, params, sent, out, calls):\n    if len(out[\"urls\"]) == 0:\n        return None\n    return all(u == u.strip(\" \\t\\r\\n\") and \"\\n\" not in u for u in out[\"urls\"])",
+  "def urls_come_from_stored_text_in_order(inputs, params, sent, out, calls):\n    if len(calls) != 1 or len(out[\"urls\"]) == 0:\n        return None\n    text = calls[0][\"answer\"]\n    if not isinstance(text, str):\n        return None\n    position = 0\n    for url in out[\"urls\"]:\n        found = text.find(url, position)\n        if found < 0:\n            return False\n        position = found + len(url)\n    return True"
+ ],
+ "key": "LoadSubscriptions",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "06d3fe9e2f7eeb3b2317f73c913ed09140b29331834473d384ed2f531a0b4e94",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover the single read, the absence of writes, the empty-store case and the line filtering.\n\nThe exact-result check deliberately skips stored text containing a byte-order mark, a lone `\\r`, or unusual white space such as form feed, non-breaking space or U+2028. The decisions don't say whether these break a line or get trimmed, so correct implementations could differ. The other checks still apply to such text.\n\nNo check covers ignoring the run's date and start time, because a single run can't show that. The read check does require the key to be `'feeds'`.\n\n```python\ndef reads_feeds_key_exactly_once(inputs, params, sent, out, calls):\n    if len(calls) != 1:\n        return False\n    return calls[0][\"operation\"] == \"state-read.get\" and calls[0][\"args\"].get(\"key\") == \"feeds\"\n\n\ndef writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0\n\n\ndef missing_key_gives_empty_list(inputs, params, sent, out, calls):\n    if len(calls) != 1 or calls[0][\"answer\"] is not None:\n        return None\n    return len(out[\"urls\"]) == 0\n\n\ndef urls_are_exactly_the_kept_lines(inputs, params, sent, out, calls):\n    if len(calls) != 1:\n        return None\n    text = calls[0][\"answer\"]\n    if not isinstance(text, str):\n        return None\n    normal = text.replace(\"\\r\\n\", \"\\n\")\n    if any(c == \"\\ufeff\" or c == \"\\r\" or (c.isspace() and c not in \" \\t\\n\") for c in normal):\n        return None\n    trimmed = [line.strip() for line in normal.split(\"\\n\")]\n    expected = [line for line in trimmed if line != \"\" and not line.startswith(\"#\")]\n    return list(out[\"urls\"]) == expected\n\n\ndef no_url_is_blank_or_a_comment(inputs, params, sent, out, calls):\n    if len(out[\"urls\"]) == 0:\n        return None\n    return all(u != \"\" and not u.startswith(\"#\") for u in out[\"urls\"])\n\n\ndef every_url_is_trimmed_and_on_one_line(inputs, params, sent, out, calls):\n    if len(out[\"urls\"]) == 0:\n        return None\n    return all(u == u.strip(\" \\t\\r\\n\") and \"\\n\" not in u for u in out[\"urls\"])\n\n\ndef urls_come_from_stored_text_in_order(inputs, params, sent, out, calls):\n    if len(calls) != 1 or len(out[\"urls\"]) == 0:\n        return None\n    text = calls[0][\"answer\"]\n    if not isinstance(text, str):\n        return None\n    position = 0\n    for url in out[\"urls\"]:\n        found = text.find(url, position)\n        if found < 0:\n            return False\n        position = found + len(url)\n    return True\n```"
+ ],
+ "seconds": 18.1,
+ "set_name": "F1",
+ "sha256": "a57eff699b9e2fbd2224d0905a29924250518f764868e35d957f2df7dbf261bd",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3577,
+   "duration_ms": 17347,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0267297,
+   "output_tokens": 2470,
+   "seven_day": 0.07
+  }
+ ]
+}

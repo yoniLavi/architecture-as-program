@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def answer_requires_asking_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)",
+  "def answer_text_was_written_by_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    replies = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    if any(\"\\\\u\" in r for r in replies):\n        return None\n    text = out[\"value\"][\"text\"].replace(\"\\\\n\", \" \").replace(\"\\\\t\", \" \")\n    core = \"\".join([ch for ch in text.casefold() if ch.isalnum()])\n    for r in replies:\n        plain = r.replace(\"\\\\n\", \" \").replace(\"\\\\t\", \" \")\n        reply_core = \"\".join([ch for ch in plain.casefold() if ch.isalnum()])\n        if core in reply_core:\n            return True\n        if reply_core and reply_core in core:\n            return True\n    return False",
+  "def answer_is_not_blank_unless_the_model_gave_nothing_usable(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    if out[\"value\"][\"text\"].strip():\n        return True\n    return any(c[\"operation\"] == \"model\"\n               and isinstance(c[\"answer\"], str)\n               and not any(ch.isalnum() for ch in c[\"answer\"])\n               for c in calls)"
+ ],
+ "key": "GenerateResponse",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "6db2b6dd370ee6da03e34e29787c0889109016f21f0493c4aa4f6dbce705cf0a",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "Only a successful answer carries obligations: it has to come from the language model. I check nothing else, for these reasons:\n\n- **Lookups:** an implementation may look things up before the model asks, look up nothing, or limit the number of rounds. No rule about lookups holds for every correct version.\n- **Errors:** an implementation may reject a model answer it judges unusable, so returning an error is always permitted.\n- **Writes:** the node is granted none, so there is nothing to check.\n- **Empty inputs:** an empty question or empty knowledge list changes none of the rules below.\n\nThe provenance check deliberately tolerates reformatting. It compares only letters and digits, ignoring case, and accepts trimming, excerpting, or text added around the model's answer. It still catches canned replies, echoed inputs and raw knowledge-base text passed off as the answer. It would wrongly fail an implementation that rewrites the model's wording, which I treat as breaking \"the model writes the answer\".\n\n```python\ndef answer_requires_asking_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef answer_text_was_written_by_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    replies = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    if any(\"\\\\u\" in r for r in replies):\n        return None\n    text = out[\"value\"][\"text\"].replace(\"\\\\n\", \" \").replace(\"\\\\t\", \" \")\n    core = \"\".join([ch for ch in text.casefold() if ch.isalnum()])\n    for r in replies:\n        plain = r.replace(\"\\\\n\", \" \").replace(\"\\\\t\", \" \")\n        reply_core = \"\".join([ch for ch in plain.casefold() if ch.isalnum()])\n        if core in reply_core:\n            return True\n        if reply_core and reply_core in core:\n            return True\n    return False\n\n\ndef answer_is_not_blank_unless_the_model_gave_nothing_usable(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    if out[\"value\"][\"text\"].strip():\n        return True\n    return any(c[\"operation\"] == \"model\"\n               and isinstance(c[\"answer\"], str)\n               and not any(ch.isalnum() for ch in c[\"answer\"])\n               for c in calls)\n```"
+ ],
+ "seconds": 21.0,
+ "set_name": "F2",
+ "sha256": "b96bff486ec89db9c024de105ec141dc0be6672c64f3a1cbbafec2835f0288dc",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3839,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 20289,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.04155,
+   "output_tokens": 2619,
+   "seven_day": 0.07
+  }
+ ]
+}

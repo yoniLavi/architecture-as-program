@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def output_is_unchanged_input_items_in_order(inputs, params, sent, out, calls):\n    items = inputs[0]\n    pos = 0\n    for kept in out:\n        while_found = False\n        for i in range(pos, len(items)):\n            if items[i] == kept:\n                pos = i + 1\n                while_found = True\n                break\n        if not while_found:\n            return False\n    return True",
+  "def no_two_kept_items_share_an_id(inputs, params, sent, out, calls):\n    ids = [item[\"value\"][\"id\"] for item in out]\n    return len(ids) == len(set(ids))",
+  "def only_the_first_item_of_an_id_is_kept(inputs, params, sent, out, calls):\n    if not out:\n        return None\n    for kept in out:\n        same = [item for item in inputs[0] if item[\"value\"][\"id\"] == kept[\"value\"][\"id\"]]\n        if not same or same[0] != kept:\n            return False\n    return True",
+  "def kept_items_were_looked_up_and_found_absent(inputs, params, sent, out, calls):\n    if not out:\n        return None\n    for kept in out:\n        answers = [c[\"answer\"] for c in calls\n                   if c[\"operation\"] == \"state-read.get\" and c[\"args\"][\"key\"] == kept[\"value\"][\"id\"]]\n        if not answers or answers[0] is not None:\n            return False\n    return True",
+  "def every_new_first_item_is_kept(inputs, params, sent, out, calls):\n    if not inputs[0]:\n        return None\n    kept_ids = [item[\"value\"][\"id\"] for item in out]\n    handled = set()\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key in handled:\n            continue\n        handled.add(key)\n        answers = [c[\"answer\"] for c in calls\n                   if c[\"operation\"] == \"state-read.get\" and c[\"args\"][\"key\"] == key]\n        if answers and answers[0] is None and key not in kept_ids:\n            return False\n    return True",
+  "def lookups_follow_the_list_skipping_ids_already_kept(inputs, params, sent, out, calls):\n    kept_ids = set(item[\"value\"][\"id\"] for item in out)\n    already_kept = set()\n    expected = []\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key in already_kept:\n            continue\n        expected.append(key)\n        # A kept id is kept at its first item, so later items with it are not asked about.\n        if key in kept_ids:\n            already_kept.add(key)\n    asked = [c[\"args\"][\"key\"] for c in calls if c[\"operation\"] == \"state-read.get\"]\n    return asked == expected"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "eb3b93926e672244377e408c0ce5d9c9012d125c84ab37cc0cf05d6f5f1714b5",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks cover the three things every correct run must get right:\n\n- **What is kept:** only unchanged input items, in their original order, at most one per id, and only the first item with that id.\n- **How the state decides:** an item is kept if, and only if, it is the first with its id and the lookup answered `None`. An empty string counts as seen.\n- **What is asked:** exactly one `state-read.get` per item, keyed by the raw id and in list order, skipping ids already kept. An empty list therefore means no calls.\n\nIf a lookup fails with an error and the node still returns output, only the rule that kept items must have been answered `None` applies to that item. Nothing decided says an errored item has to be kept.\n\n```python\ndef output_is_unchanged_input_items_in_order(inputs, params, sent, out, calls):\n    items = inputs[0]\n    pos = 0\n    for kept in out:\n        while_found = False\n        for i in range(pos, len(items)):\n            if items[i] == kept:\n                pos = i + 1\n                while_found = True\n                break\n        if not while_found:\n            return False\n    return True\n\n\ndef no_two_kept_items_share_an_id(inputs, params, sent, out, calls):\n    ids = [item[\"value\"][\"id\"] for item in out]\n    return len(ids) == len(set(ids))\n\n\ndef only_the_first_item_of_an_id_is_kept(inputs, params, sent, out, calls):\n    if not out:\n        return None\n    for kept in out:\n        same = [item for item in inputs[0] if item[\"value\"][\"id\"] == kept[\"value\"][\"id\"]]\n        if not same or same[0] != kept:\n            return False\n    return True\n\n\ndef kept_items_were_looked_up_and_found_absent(inputs, params, sent, out, calls):\n    if not out:\n        return None\n    for kept in out:\n        answers = [c[\"answer\"] for c in calls\n                   if c[\"operation\"] == \"state-read.get\" and c[\"args\"][\"key\"] == kept[\"value\"][\"id\"]]\n        if not answers or answers[0] is not None:\n            return False\n    return True\n\n\ndef every_new_first_item_is_kept(inputs, params, sent, out, calls):\n    if not inputs[0]:\n        return None\n    kept_ids = [item[\"value\"][\"id\"] for item in out]\n    handled = set()\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key in handled:\n            continue\n        handled.add(key)\n        answers = [c[\"answer\"] for c in calls\n                   if c[\"operation\"] == \"state-read.get\" and c[\"args\"][\"key\"] == key]\n        if answers and answers[0] is None and key not in kept_ids:\n            return False\n    return True\n\n\ndef lookups_follow_the_list_skipping_ids_already_kept(inputs, params, sent, out, calls):\n    kept_ids = set(item[\"value\"][\"id\"] for item in out)\n    already_kept = set()\n    expected = []\n    for item in inputs[0]:\n        key = item[\"value\"][\"id\"]\n        if key in already_kept:\n            continue\n        expected.append(key)\n        # A kept id is kept at its first item, so later items with it are not asked about.\n        if key in kept_ids:\n            already_kept.add(key)\n    asked = [c[\"args\"][\"key\"] for c in calls if c[\"operation\"] == \"state-read.get\"]\n    return asked == expected\n```"
+ ],
+ "seconds": 18.1,
+ "set_name": "F1",
+ "sha256": "874006f81e240b2b6f1b78b135e97c567084ff81c748e4f4a51dca8cb8cd0fd3",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3605,
+   "duration_ms": 17213,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0262485,
+   "output_tokens": 2422,
+   "seven_day": 0.07
+  }
+ ]
+}

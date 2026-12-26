@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in reported for u in inputs[0][\"urls\"])",
+  "def no_feed_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    wanted = inputs[0][\"urls\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(reported.count(u) <= wanted.count(u) for u in reported)",
+  "def documents_are_backed_by_requests(inputs, params, sent, out, calls):\n    docs = out[\"value\"][\"documents\"]\n    if not docs:\n        return None\n    return len(set([d[\"url\"] for d in docs])) <= len(calls)",
+  "def documents_only_from_allowed_hosts(inputs, params, sent, out, calls):\n    docs = out[\"value\"][\"documents\"]\n    if not docs:\n        return None\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    for d in docs:\n        url = d[\"url\"].strip().replace(\"\\\\\", \"/\")\n        before, mark, after = url.partition(\"://\")\n        rest = after if mark else before.lstrip(\"/\")\n        authority = rest.partition(\"/\")[0].partition(\"?\")[0].partition(\"#\")[0]\n        host = authority.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if not any(host == a or host.endswith(\".\" + a) for a in allowed):\n            return False\n    return True",
+  "def a_fetchable_feed_is_actually_requested(inputs, params, sent, out, calls):\n    prefixes = [\"https://simonwillison.net/\", \"https://rss.arxiv.org/\",\n                \"https://bytecodealliance.org/\", \"https://lobste.rs/\"]\n    if not any(u.startswith(p) for u in inputs[0][\"urls\"] for p in prefixes):\n        return None\n    return len(calls) > 0",
+  "def nothing_is_requested_for_an_empty_list(inputs, params, sent, out, calls):\n    if inputs[0][\"urls\"]:\n        return None\n    return len(calls) == 0"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "9450d6e93ea0fee6676121fc2bf1772d4d827d269e01cd8ed5b9b3bea25e9d19",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks below cover how the output relates to the subscription list and to the calls the node made.\n\n- **Accounting:** every subscribed URL ends up as a document or a failure. No URL is reported more often than it was subscribed. Duplicate subscriptions may be fetched and reported once or several times.\n- **Evidence of fetching:** documents need requests behind them, and a fetchable feed can't be written off without any request being made. An empty list causes no traffic.\n- **Allowed hosts:** no document can be credited to a host outside the grant.\n\nSome things are deliberately left unchecked, because a correct implementation could do them differently:\n\n- **Request URLs:** they aren't required to match subscribed URLs exactly, since an implementation might follow a redirect or upgrade to HTTPS.\n- **Disallowed hosts:** an implementation may call the client and record its refusal, or skip the call.\n- **Order and error text:** neither is constrained.\n- **Document bodies:** checks can't see what a call answered, so nothing verifies that a body is what the server sent.\n\nThe checks assume that a document's or failure's `url` is the subscribed URL as given, not the address after a redirect.\n\n```python\ndef every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in reported for u in inputs[0][\"urls\"])\n\n\ndef no_feed_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    wanted = inputs[0][\"urls\"]\n    reported = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(reported.count(u) <= wanted.count(u) for u in reported)\n\n\ndef documents_are_backed_by_requests(inputs, params, sent, out, calls):\n    docs = out[\"value\"][\"documents\"]\n    if not docs:\n        return None\n    return len(set([d[\"url\"] for d in docs])) <= len(calls)\n\n\ndef documents_only_from_allowed_hosts(inputs, params, sent, out, calls):\n    docs = out[\"value\"][\"documents\"]\n    if not docs:\n        return None\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    for d in docs:\n        url = d[\"url\"].strip().replace(\"\\\\\", \"/\")\n        before, mark, after = url.partition(\"://\")\n        rest = after if mark else before.lstrip(\"/\")\n        authority = rest.partition(\"/\")[0].partition(\"?\")[0].partition(\"#\")[0]\n        host = authority.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if not any(host == a or host.endswith(\".\" + a) for a in allowed):\n            return False\n    return True\n\n\ndef a_fetchable_feed_is_actually_requested(inputs, params, sent, out, calls):\n    prefixes = [\"https://simonwillison.net/\", \"https://rss.arxiv.org/\",\n                \"https://bytecodealliance.org/\", \"https://lobste.rs/\"]\n    if not any(u.startswith(p) for u in inputs[0][\"urls\"] for p in prefixes):\n        return None\n    return len(calls) > 0\n\n\ndef nothing_is_requested_for_an_empty_list(inputs, params, sent, out, calls):\n    if inputs[0][\"urls\"]:\n        return None\n    return len(calls) == 0\n```"
+ ],
+ "seconds": 23.7,
+ "set_name": "F1",
+ "sha256": "173bd6ecf475069cdf960a4f233c4be55548ced699325ad2acc3038019c3ad33",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3423,
+   "duration_ms": 22993,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0346243,
+   "output_tokens": 3261,
+   "seven_day": 0.07
+  }
+ ]
+}

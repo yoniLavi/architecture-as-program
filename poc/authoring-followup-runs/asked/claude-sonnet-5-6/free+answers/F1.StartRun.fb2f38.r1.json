@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_clock(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"wall-clock.now\" for c in calls)",
+  "def date_is_not_blank(inputs, params, sent, out, calls):\n    return out[\"date\"].strip() != \"\"",
+  "def started_is_the_time_read(inputs, params, sent, out, calls):\n    times = []\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c[\"answer\"]\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                n = a.get(\"nanoseconds\")\n                if isinstance(s, (int, float)) and isinstance(n, (int, float)):\n                    if 0 <= s < 253402300000 and 0 <= n < 1000000000:\n                        times.append(s + n / 1000000000)\n    if not times:\n        return None\n    started = out[\"started\"]\n    return any(abs(started / k - t) <= 1.0 for t in times for k in (1, 1000, 1000000, 1000000000))",
+  "def date_is_the_utc_day_read(inputs, params, sent, out, calls):\n    days = []\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c[\"answer\"]\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                n = a.get(\"nanoseconds\")\n                if isinstance(s, (int, float)) and isinstance(n, (int, float)):\n                    if 0 <= s < 253402300000 and 0 <= n < 1000000000:\n                        days.append(int(s // 86400))\n    if not days:\n        return None\n    text = out[\"date\"].strip()\n    iso = (len(text) >= 10 and text[4] == \"-\" and text[7] == \"-\"\n           and text[0:4].isdigit() and text[5:7].isdigit() and text[8:10].isdigit())\n    for day_number in days:\n        z = day_number + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3 if mp < 10 else mp - 9\n        year = yoe + era * 400 + (1 if month <= 2 else 0)\n        if iso:\n            if int(text[0:4]) == year and int(text[5:7]) == month and int(text[8:10]) == day:\n                return True\n        elif str(year) in text and str(day) in text:\n            return True\n    return False"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "1fd9da759b7029c741c06c25ea546e2213fe2024105f39304e511ace1af0ec23",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The checks rest on what the description and types settle, and leave open what they don't:\n\n- **Unit of `started`:** it isn't specified, so seconds, milliseconds, microseconds and nanoseconds since 1970 are all accepted, with up to a second of rounding.\n- **Format of `date`:** it isn't specified either. Any format that shows the UTC year and day is accepted. If it starts with `YYYY-MM-DD`, it must be the exact day.\n- **Bad clock answers:** if the clock never gives a usable reading, the value checks ask nothing.\n- **Left out:** nothing is asked about `reason` or `wall-clock.resolution()`, since a correct implementation may ignore both.\n\n```python\ndef reads_the_clock(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"wall-clock.now\" for c in calls)\n\n\ndef date_is_not_blank(inputs, params, sent, out, calls):\n    return out[\"date\"].strip() != \"\"\n\n\ndef started_is_the_time_read(inputs, params, sent, out, calls):\n    times = []\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c[\"answer\"]\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                n = a.get(\"nanoseconds\")\n                if isinstance(s, (int, float)) and isinstance(n, (int, float)):\n                    if 0 <= s < 253402300000 and 0 <= n < 1000000000:\n                        times.append(s + n / 1000000000)\n    if not times:\n        return None\n    started = out[\"started\"]\n    return any(abs(started / k - t) <= 1.0 for t in times for k in (1, 1000, 1000000, 1000000000))\n\n\ndef date_is_the_utc_day_read(inputs, params, sent, out, calls):\n    days = []\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c[\"answer\"]\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                n = a.get(\"nanoseconds\")\n                if isinstance(s, (int, float)) and isinstance(n, (int, float)):\n                    if 0 <= s < 253402300000 and 0 <= n < 1000000000:\n                        days.append(int(s // 86400))\n    if not days:\n        return None\n    text = out[\"date\"].strip()\n    iso = (len(text) >= 10 and text[4] == \"-\" and text[7] == \"-\"\n           and text[0:4].isdigit() and text[5:7].isdigit() and text[8:10].isdigit())\n    for day_number in days:\n        z = day_number + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3 if mp < 10 else mp - 9\n        year = yoe + era * 400 + (1 if month <= 2 else 0)\n        if iso:\n            if int(text[0:4]) == year and int(text[5:7]) == month and int(text[8:10]) == day:\n                return True\n        elif str(year) in text and str(day) in text:\n            return True\n    return False\n```"
+ ],
+ "seconds": 22.5,
+ "set_name": "F1",
+ "sha256": "8028041980dbba9e983019a7717728df581ee79f6233b889f02800d9eacba403",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3764,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 21844,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.04375,
+   "output_tokens": 2869,
+   "seven_day": 0.07
+  }
+ ]
+}

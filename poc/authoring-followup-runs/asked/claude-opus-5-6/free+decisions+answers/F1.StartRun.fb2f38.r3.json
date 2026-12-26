@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def clock_is_read_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"wall-clock.now\"]) == 1",
+  "def resolution_is_not_asked_for(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)",
+  "def started_is_the_whole_seconds_of_the_reading(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls if c[\"operation\"] == \"wall-clock.now\"]\n    if len(readings) != 1:\n        return None\n    answer = readings[0]\n    if not isinstance(answer, dict) or answer.get(\"seconds\") is None:\n        # No time was read, so any output is made up.\n        return False\n    seconds = answer[\"seconds\"]\n    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):\n        return None\n    if not (0 <= seconds <= 253402300799) or seconds != int(seconds):\n        return None\n    nanos = answer.get(\"nanoseconds\")\n    if nanos is not None:\n        if isinstance(nanos, bool) or not isinstance(nanos, (int, float)):\n            return None\n        if not (0 <= nanos < 1000000000):\n            return None\n    return out[\"started\"] == seconds",
+  "def date_is_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    date = out[\"date\"]\n    if not isinstance(date, str) or len(date) != 10:\n        return False\n    if date[4] != \"-\" or date[7] != \"-\":\n        return False\n    digits = date[0:4] + date[5:7] + date[8:10]\n    return all(ch in \"0123456789\" for ch in digits)",
+  "def date_is_the_utc_day_of_started(inputs, params, sent, out, calls):\n    started = out[\"started\"]\n    if isinstance(started, bool) or not isinstance(started, (int, float)):\n        return False\n    if not (0 <= started <= 253402300799):\n        return None\n    # Gregorian date from the number of days since 1970-01-01,\n    # counting years from 1 March so that a leap day falls last.\n    z = int(started) // 86400 + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    day = doy - (153 * mp + 2) // 5 + 1\n    month = mp + 3 if mp < 10 else mp - 9\n    year = yoe + era * 400 + (1 if month <= 2 else 0)\n    expected = str(year) + \"-\" + (\"0\" + str(month))[-2:] + \"-\" + (\"0\" + str(day))[-2:]\n    return out[\"date\"] == expected"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "d960e9479145b247008d31ce53092001ac7a6ac94622beb655a048ed0f18b0ad",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These five checks cover the single clock reading, the unused resolution call, the start time, the date format, and the date's agreement with the start time. The start-time and date-agreement checks return `None` for readings outside 1970\u20139999. The start-time check also does so for readings with fractional seconds or out-of-range nanoseconds, because the decisions don't settle those cases.\n\n```python\ndef clock_is_read_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"wall-clock.now\"]) == 1\n\n\ndef resolution_is_not_asked_for(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)\n\n\ndef started_is_the_whole_seconds_of_the_reading(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls if c[\"operation\"] == \"wall-clock.now\"]\n    if len(readings) != 1:\n        return None\n    answer = readings[0]\n    if not isinstance(answer, dict) or answer.get(\"seconds\") is None:\n        # No time was read, so any output is made up.\n        return False\n    seconds = answer[\"seconds\"]\n    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):\n        return None\n    if not (0 <= seconds <= 253402300799) or seconds != int(seconds):\n        return None\n    nanos = answer.get(\"nanoseconds\")\n    if nanos is not None:\n        if isinstance(nanos, bool) or not isinstance(nanos, (int, float)):\n            return None\n        if not (0 <= nanos < 1000000000):\n            return None\n    return out[\"started\"] == seconds\n\n\ndef date_is_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    date = out[\"date\"]\n    if not isinstance(date, str) or len(date) != 10:\n        return False\n    if date[4] != \"-\" or date[7] != \"-\":\n        return False\n    digits = date[0:4] + date[5:7] + date[8:10]\n    return all(ch in \"0123456789\" for ch in digits)\n\n\ndef date_is_the_utc_day_of_started(inputs, params, sent, out, calls):\n    started = out[\"started\"]\n    if isinstance(started, bool) or not isinstance(started, (int, float)):\n        return False\n    if not (0 <= started <= 253402300799):\n        return None\n    # Gregorian date from the number of days since 1970-01-01,\n    # counting years from 1 March so that a leap day falls last.\n    z = int(started) // 86400 + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    day = doy - (153 * mp + 2) // 5 + 1\n    month = mp + 3 if mp < 10 else mp - 9\n    year = yoe + era * 400 + (1 if month <= 2 else 0)\n    expected = str(year) + \"-\" + (\"0\" + str(month))[-2:] + \"-\" + (\"0\" + str(day))[-2:]\n    return out[\"date\"] == expected\n```"
+ ],
+ "seconds": 20.0,
+ "set_name": "F1",
+ "sha256": "08ad5c98f657c157ee9e8299ad31e4364711741affaaa8f36b7dfa01c8f20aad",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3535,
+   "duration_ms": 19186,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.049627000000000004,
+   "output_tokens": 2280,
+   "seven_day": 0.07
+  }
+ ]
+}

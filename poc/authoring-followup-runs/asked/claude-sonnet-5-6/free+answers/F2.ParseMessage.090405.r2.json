@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def intent_is_a_known_value(inputs, params, sent, out, calls):\n    return out.get(\"intent\") in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]",
+  "def entities_is_a_list_of_strings(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    return isinstance(entities, list) and all(isinstance(e, str) for e in entities)",
+  "def question_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"question\"), str)",
+  "def no_blank_entities(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    if not entities:\n        return None\n    return all(isinstance(e, str) and e.strip() != \"\" for e in entities)",
+  "def specific_intent_rests_on_a_model_answer(inputs, params, sent, out, calls):\n    if out.get(\"intent\") not in [\"billing_question\", \"technical_support\", \"account_change\"]:\n        return None\n    return any(\n        c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) and c[\"answer\"].strip() != \"\"\n        for c in calls\n    )"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "88799b6e41014d613a5e9919b3d3cfbfa93782c9427ad6ffe2527369feab7b30",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks cover the shape of the output, and that a specific intent is backed by something the model actually said.\n\nThree tempting checks are left out, because a correct implementation could break them:\n\n- **Entities appearing word for word in the message.** An implementation may normalise them, for example by changing their casing or wording.\n- **A model call on every run.** For empty or blank text, no call is needed.\n- **A non-empty `question`, or one that differs from the raw text.** An empty message may have no question, and a short message may already be the question.\n\nTwo checks rest on my reading of the description rather than on the types:\n\n- **Specific intents need a model answer.** `billing_question`, `technical_support` and `account_change` require a non-blank text answer from the model. This rules out classifying by keywords alone, which I take to be against \"uses the language model\". `unknown` and `general_inquiry` are left free as fallbacks.\n- **No blank entities.** A blank string is not an entity mentioned in the message.\n\n```python\ndef intent_is_a_known_value(inputs, params, sent, out, calls):\n    return out.get(\"intent\") in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n\n\ndef entities_is_a_list_of_strings(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    return isinstance(entities, list) and all(isinstance(e, str) for e in entities)\n\n\ndef question_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"question\"), str)\n\n\ndef no_blank_entities(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    if not entities:\n        return None\n    return all(isinstance(e, str) and e.strip() != \"\" for e in entities)\n\n\ndef specific_intent_rests_on_a_model_answer(inputs, params, sent, out, calls):\n    if out.get(\"intent\") not in [\"billing_question\", \"technical_support\", \"account_change\"]:\n        return None\n    return any(\n        c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) and c[\"answer\"].strip() != \"\"\n        for c in calls\n    )\n```"
+ ],
+ "seconds": 16.5,
+ "set_name": "F2",
+ "sha256": "7628a82b13a22a6599b405415df695075394778110d98c081525b8946fb849a9",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3396,
+   "duration_ms": 15771,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0229556,
+   "output_tokens": 2094,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def returns_exactly_the_query_fields(inputs, params, sent, out, calls):\n    # Nothing beyond the structured query is passed on, such as the raw message.\n    return set(out.keys()) == {\"intent\", \"entities\", \"question\"}",
+  "def intent_is_one_of_the_allowed_values(inputs, params, sent, out, calls):\n    intent = out.get(\"intent\")\n    return isinstance(intent, str) and intent in (\n        \"billing_question\",\n        \"technical_support\",\n        \"account_change\",\n        \"general_inquiry\",\n        \"unknown\",\n    )",
+  "def entities_are_a_list_of_strings(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    return isinstance(entities, list) and all(isinstance(e, str) for e in entities)",
+  "def question_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"question\"), str)",
+  "def calls_nothing_but_the_model(inputs, params, sent, out, calls):\n    return len(sent) == 0 and all(c[\"operation\"] == \"model\" for c in calls)",
+  "def classifies_only_with_the_model(inputs, params, sent, out, calls):\n    if out.get(\"intent\") == \"unknown\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)",
+  "def invents_no_entities_for_a_blank_message_without_the_model(inputs, params, sent, out, calls):\n    if inputs[0][\"value\"][\"text\"].strip() != \"\":\n        return None\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    return out.get(\"entities\") == []"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "d147ea75829c1db4f332076d9caa980dd3561dd94e9f58f72d6e6fee920e1e12",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover what the types and grants guarantee. They don't judge whether the intent, entities or question are accurate, because a check never sees the model's answer, and a correct implementation may pass on a surprising one.\n\nI deliberately left out these rules, since each could stop correct code:\n\n- **Entities appearing verbatim in the message:** the model may normalise or rephrase them.\n- **A non-empty question, or no empty entity strings:** nothing in the spec requires either.\n- **A model call on every run:** an implementation may skip it for blank or oversized input.\n- **A limit on the number of model calls:** retries are allowed.\n- **A particular result for blank text after a model call:** the model may answer anything.\n\nThe one judgement call is `classifies_only_with_the_model`. It reads \"uses the language model\" to mean that any intent other than `unknown` must come after a model call, which rules out classifying by keyword.\n\n```python\ndef returns_exactly_the_query_fields(inputs, params, sent, out, calls):\n    # Nothing beyond the structured query is passed on, such as the raw message.\n    return set(out.keys()) == {\"intent\", \"entities\", \"question\"}\n\n\ndef intent_is_one_of_the_allowed_values(inputs, params, sent, out, calls):\n    intent = out.get(\"intent\")\n    return isinstance(intent, str) and intent in (\n        \"billing_question\",\n        \"technical_support\",\n        \"account_change\",\n        \"general_inquiry\",\n        \"unknown\",\n    )\n\n\ndef entities_are_a_list_of_strings(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    return isinstance(entities, list) and all(isinstance(e, str) for e in entities)\n\n\ndef question_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"question\"), str)\n\n\ndef calls_nothing_but_the_model(inputs, params, sent, out, calls):\n    return len(sent) == 0 and all(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef classifies_only_with_the_model(inputs, params, sent, out, calls):\n    if out.get(\"intent\") == \"unknown\":\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef invents_no_entities_for_a_blank_message_without_the_model(inputs, params, sent, out, calls):\n    if inputs[0][\"value\"][\"text\"].strip() != \"\":\n        return None\n    if any(c[\"operation\"] == \"model\" for c in calls):\n        return None\n    return out.get(\"entities\") == []\n```"
+ ],
+ "seconds": 16.1,
+ "set_name": "F2",
+ "sha256": "8bf625b910446a8884bad1b91e906c5aec1400d8dd2db12aa799b213ba73f9ea",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3345,
+   "duration_ms": 15501,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.022766500000000002,
+   "output_tokens": 2076,
+   "seven_day": 0.07
+  }
+ ]
+}

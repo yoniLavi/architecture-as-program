@@ -1,0 +1,51 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def output_is_an_ordered_selection_of_the_input(inputs, params, sent, out, calls):\n    items = inputs[0]\n    pos = 0\n    for kept in out:\n        rest = items[pos:]\n        if kept not in rest:\n            return False\n        pos = pos + rest.index(kept) + 1\n    return True",
+  "def nothing_dropped_without_reading_state(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"state-read.get\" for c in calls):\n        return None\n    return out == inputs[0]",
+  "def state_is_consulted_for_real_items(inputs, params, sent, out, calls):\n    real = [\n        i for i in inputs[0]\n        if i[\"value\"][\"id\"].strip() and i[\"value\"][\"feed\"].strip()\n        and i[\"value\"][\"title\"].strip() and i[\"value\"][\"link\"].strip()\n    ]\n    if not real:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def identical_items_share_one_fate(inputs, params, sent, out, calls):\n    keys = [repr(c[\"args\"].get(\"key\")) for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if len(keys) != len(set(keys)):\n        return None\n    items = inputs[0]\n    repeated = [i for i in items if items.count(i) > 1]\n    if not repeated:\n        return None\n    return all(out.count(i) == 0 or out.count(i) == items.count(i) for i in repeated)"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f000a83796621833088d7061cf7e64d24425bfc3f5e433b70c23c350fd6cab1d",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover what I can be sure of without seeing what the 'seen' state answers. None of them can tell whether the right items were dropped, because a check never sees those answers.\n\n1. **Nothing is invented or changed.** The output is the input items, unaltered and in their original order, with some possibly left out. No item appears more often than it did on the way in. An empty input therefore gives an empty output.\n2. **Nothing is dropped without reading the state.** If the node never called `state-read.get`, it has no grounds for removing anything.\n3. **A real item gets looked up.** If at least one input item has a non-empty id, feed, title and link, the node has to consult the state. Lists made only of degenerate items are exempt, since an implementation could reasonably keep those without a lookup.\n4. **Identical items share one fate.** Removing repeats within a single run is not this node's job. This is only checked when no key was read twice, so a retry or a changed answer can't trip up correct code.\n\n```python\ndef output_is_an_ordered_selection_of_the_input(inputs, params, sent, out, calls):\n    items = inputs[0]\n    pos = 0\n    for kept in out:\n        while pos < len(items) and items[pos] != kept:\n            pos += 1\n        if pos >= len(items):\n            return False\n        pos += 1\n    return True\n\n\ndef nothing_dropped_without_reading_state(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"state-read.get\" for c in calls):\n        return None\n    return out == inputs[0]\n\n\ndef state_is_consulted_for_real_items(inputs, params, sent, out, calls):\n    real = [\n        i for i in inputs[0]\n        if i[\"value\"][\"id\"].strip() and i[\"value\"][\"feed\"].strip()\n        and i[\"value\"][\"title\"].strip() and i[\"value\"][\"link\"].strip()\n    ]\n    if not real:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef identical_items_share_one_fate(inputs, params, sent, out, calls):\n    keys = [repr(c[\"args\"].get(\"key\")) for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if len(keys) != len(set(keys)):\n        return None\n    items = inputs[0]\n    repeated = [i for i in items if items.count(i) > 1]\n    if not repeated:\n        return None\n    return all(out.count(i) == 0 or out.count(i) == items.count(i) for i in repeated)\n```",
+  "The only change is to the refused check, which now walks the input with a `for` loop and slicing instead of `while`. It tests the same thing: the output is the input items, unaltered and in order, with some possibly left out. The other three are unchanged.\n\n```python\ndef output_is_an_ordered_selection_of_the_input(inputs, params, sent, out, calls):\n    items = inputs[0]\n    pos = 0\n    for kept in out:\n        rest = items[pos:]\n        if kept not in rest:\n            return False\n        pos = pos + rest.index(kept) + 1\n    return True\n\n\ndef nothing_dropped_without_reading_state(inputs, params, sent, out, calls):\n    if any(c[\"operation\"] == \"state-read.get\" for c in calls):\n        return None\n    return out == inputs[0]\n\n\ndef state_is_consulted_for_real_items(inputs, params, sent, out, calls):\n    real = [\n        i for i in inputs[0]\n        if i[\"value\"][\"id\"].strip() and i[\"value\"][\"feed\"].strip()\n        and i[\"value\"][\"title\"].strip() and i[\"value\"][\"link\"].strip()\n    ]\n    if not real:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef identical_items_share_one_fate(inputs, params, sent, out, calls):\n    keys = [repr(c[\"args\"].get(\"key\")) for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if len(keys) != len(set(keys)):\n        return None\n    items = inputs[0]\n    repeated = [i for i in items if items.count(i) > 1]\n    if not repeated:\n        return None\n    return all(out.count(i) == 0 or out.count(i) == items.count(i) for i in repeated)\n```"
+ ],
+ "seconds": 27.0,
+ "set_name": "F1",
+ "sha256": "0417fd6582bce90c1d29485c0590aa011a2cd8a5a3cb528f3cc9c0f501f82ab0",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3300,
+   "duration_ms": 19532,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.026712000000000003,
+   "output_tokens": 2471,
+   "seven_day": 0.07
+  },
+  {
+   "cache_creation_input_tokens": 4650,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 5918,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.027144,
+   "output_tokens": 854,
+   "seven_day": 0.07
+  }
+ ]
+}

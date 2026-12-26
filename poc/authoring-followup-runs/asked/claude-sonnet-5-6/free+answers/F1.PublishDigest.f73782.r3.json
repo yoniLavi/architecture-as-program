@@ -1,0 +1,44 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_passed_through(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]",
+  "def published_only_if_the_notifier_confirmed(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    return len(answers) > 0 and answers[-1] is True",
+  "def confirmed_delivery_is_reported(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True",
+  "def a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0",
+  "def no_blank_message_is_sent(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(str(s[\"message\"]).strip() != \"\" for s in sent)",
+  "def published_message_carries_each_kept_entry(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    text = \"\".join([str(s[\"message\"]) for s in sent])\n    flat = \"\".join([ch for ch in text.casefold() if ch.isalnum()])\n    for e in inputs[0][\"entries\"]:\n        if not e[\"kept\"] or e[\"importance\"] == \"skip\":\n            continue\n        fields = [e[\"title\"], e[\"link\"], e[\"summary\"]]\n        if any(ch in f for f in fields for ch in \"&<>\\\"'\"):\n            continue\n        keys = [\"\".join([ch for ch in f.casefold() if ch.isalnum()]) for f in fields]\n        keys = [k for k in keys if k]\n        if keys and not any(k in flat for k in keys):\n            return False\n    return True",
+  "def published_message_carries_the_overview(inputs, params, sent, out, calls):\n    overview = inputs[0][\"overview\"]\n    if not out[\"published\"] or len(overview) > 500:\n        return None\n    if any(ch in overview for ch in \"&<>\\\"'[]()\\\\\"):\n        return None\n    key = \"\".join([ch for ch in overview.casefold() if ch.isalnum()])\n    if not key:\n        return None\n    text = \"\".join([str(s[\"message\"]) for s in sent])\n    flat = \"\".join([ch for ch in text.casefold() if ch.isalnum()])\n    return key in flat"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "7433f4acf927d4b21da2c83ebdb8edf8de2cdcf87074be945cc3530eb298af37",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks cover three things: what is passed through, whether `published` matches what the notifier actually answered, and whether the digest's content was sent.\n\nI deliberately left these open, because a correct implementation could go either way:\n- whether to notify at all when nothing is kept\n- how the message is laid out\n- whether to retry or split a message\n- whether entries that aren't kept are mentioned\n\nThe two content checks rest on my own reading of \"sends the finished digest\". They assume `message` is text, and that a published digest carries its overview and identifies each kept, non-`skip` entry by title, link or summary. They ignore case, punctuation and spacing. They also pass over text that escaping could change, and overviews over 500 characters, which might reasonably be shortened.\n\n```python\ndef date_is_passed_through(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]\n\n\ndef published_only_if_the_notifier_confirmed(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    return len(answers) > 0 and answers[-1] is True\n\n\ndef confirmed_delivery_is_reported(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True\n\n\ndef a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0\n\n\ndef no_blank_message_is_sent(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(str(s[\"message\"]).strip() != \"\" for s in sent)\n\n\ndef published_message_carries_each_kept_entry(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    text = \"\".join([str(s[\"message\"]) for s in sent])\n    flat = \"\".join([ch for ch in text.casefold() if ch.isalnum()])\n    for e in inputs[0][\"entries\"]:\n        if not e[\"kept\"] or e[\"importance\"] == \"skip\":\n            continue\n        fields = [e[\"title\"], e[\"link\"], e[\"summary\"]]\n        if any(ch in f for f in fields for ch in \"&<>\\\"'\"):\n            continue\n        keys = [\"\".join([ch for ch in f.casefold() if ch.isalnum()]) for f in fields]\n        keys = [k for k in keys if k]\n        if keys and not any(k in flat for k in keys):\n            return False\n    return True\n\n\ndef published_message_carries_the_overview(inputs, params, sent, out, calls):\n    overview = inputs[0][\"overview\"]\n    if not out[\"published\"] or len(overview) > 500:\n        return None\n    if any(ch in overview for ch in \"&<>\\\"'[]()\\\\\"):\n        return None\n    key = \"\".join([ch for ch in overview.casefold() if ch.isalnum()])\n    if not key:\n        return None\n    text = \"\".join([str(s[\"message\"]) for s in sent])\n    flat = \"\".join([ch for ch in text.casefold() if ch.isalnum()])\n    return key in flat\n```"
+ ],
+ "seconds": 24.1,
+ "set_name": "F1",
+ "sha256": "ab6056146e7690a15125665255f71367c7f06ccec8a05962d96a598d61ccb561",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3461,
+   "duration_ms": 23418,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.033914099999999996,
+   "output_tokens": 3190,
+   "seven_day": 0.07
+  }
+ ]
+}

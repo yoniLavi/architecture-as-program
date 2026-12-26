@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_store(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def nothing_stored_gives_no_urls(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any(t.strip() != \"\" for t in texts):\n        return None\n    return len(out[\"urls\"]) == 0",
+  "def every_url_comes_from_the_stored_text(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    escapes = [\"\\\\\", \"&amp;\", \"&#\", \"&lt;\", \"&gt;\", \"&quot;\", \"&apos;\"]\n    if any(e in t for t in texts for e in escapes):\n        return None\n    return all(any(u in t for t in texts) for u in out[\"urls\"])",
+  "def no_url_repeated_more_than_it_is_stored(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    escapes = [\"\\\\\", \"&amp;\", \"&#\", \"&lt;\", \"&gt;\", \"&quot;\", \"&apos;\"]\n    if any(e in t for t in texts for e in escapes):\n        return None\n    urls = [u for u in out[\"urls\"] if u != \"\"]\n    if len(urls) == 0:\n        return None\n    return all(urls.count(u) <= sum([t.count(u) for t in texts]) for u in urls)"
+ ],
+ "key": "LoadSubscriptions",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "95723af93f27f377fb50f97dacc01e7934b1816fa20f49c37b3cc430dd2d552c",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The stored format isn't specified (it could be JSON, one URL per line, or OPML), and neither is the key. The checks therefore cover only these points:\n\n- The store is read.\n- Nothing is returned when the store holds nothing.\n- Every URL comes from the stored text, and no more often than it appears there.\n\nThe last two source checks abstain when the text contains escapes, since a correct parser would decode them. I left out order, de-duplication, URL validity and what to do with malformed text, because correct implementations may differ on these.\n\n```python\ndef reads_the_store(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef nothing_stored_gives_no_urls(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any(t.strip() != \"\" for t in texts):\n        return None\n    return len(out[\"urls\"]) == 0\n\n\ndef every_url_comes_from_the_stored_text(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    escapes = [\"\\\\\", \"&amp;\", \"&#\", \"&lt;\", \"&gt;\", \"&quot;\", \"&apos;\"]\n    if any(e in t for t in texts for e in escapes):\n        return None\n    return all(any(u in t for t in texts) for u in out[\"urls\"])\n\n\ndef no_url_repeated_more_than_it_is_stored(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    escapes = [\"\\\\\", \"&amp;\", \"&#\", \"&lt;\", \"&gt;\", \"&quot;\", \"&apos;\"]\n    if any(e in t for t in texts for e in escapes):\n        return None\n    urls = [u for u in out[\"urls\"] if u != \"\"]\n    if len(urls) == 0:\n        return None\n    return all(urls.count(u) <= sum([t.count(u) for t in texts]) for u in urls)\n```"
+ ],
+ "seconds": 15.3,
+ "set_name": "F1",
+ "sha256": "2c2c961bd198b17bad51d64e5683be3b7690be5941a5921194bd28667e8c8ea9",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3733,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 14560,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.062352000000000005,
+   "output_tokens": 1624,
+   "seven_day": 0.07
+  }
+ ]
+}

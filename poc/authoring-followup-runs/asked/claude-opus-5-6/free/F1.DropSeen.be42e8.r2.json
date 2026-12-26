@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def returns_only_given_items_unaltered(inputs, params, sent, out, calls):\n    return all(item in inputs[0] for item in out)",
+  "def returns_no_item_more_often_than_given(inputs, params, sent, out, calls):\n    return all(out.count(item) <= inputs[0].count(item) for item in out)",
+  "def keeps_the_given_order(inputs, params, sent, out, calls):\n    matched = 0\n    for item in inputs[0]:\n        if matched < len(out) and out[matched] == item:\n            matched = matched + 1\n    return matched == len(out)",
+  "def reads_the_state_before_judging_items(inputs, params, sent, out, calls):\n    if not any(item[\"value\"][\"id\"].strip() for item in inputs[0]):\n        return None\n    return any(call[\"operation\"] == \"state-read.get\" for call in calls)"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "f000a83796621833088d7061cf7e64d24425bfc3f5e433b70c23c350fd6cab1d",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "DropSeen is a filter, so what can be checked is that its output is its input with some items removed, and that it consulted the state before deciding.\n\n- **Items kept:** each must be one of the given items, unaltered, still wrapped, no more often than it was given, and in the given order.\n- **State read:** if any item has a usable id, the node cannot know whether that item is new without at least one read. I leave out runs where every id is blank, since an implementation may reasonably let those through without a lookup.\n\nSome things are deliberately not checked:\n\n- **Key layout and number of reads:** the spec doesn't fix them. One read of a whole set and one read per item are both correct.\n- **Which items were dropped:** the state's answers are not visible to a check.\n- **Repeats within one batch:** the spec doesn't say whether to keep or collapse them, so both pass.\n\n```python\ndef returns_only_given_items_unaltered(inputs, params, sent, out, calls):\n    return all(item in inputs[0] for item in out)\n\n\ndef returns_no_item_more_often_than_given(inputs, params, sent, out, calls):\n    return all(out.count(item) <= inputs[0].count(item) for item in out)\n\n\ndef keeps_the_given_order(inputs, params, sent, out, calls):\n    matched = 0\n    for item in inputs[0]:\n        if matched < len(out) and out[matched] == item:\n            matched = matched + 1\n    return matched == len(out)\n\n\ndef reads_the_state_before_judging_items(inputs, params, sent, out, calls):\n    if not any(item[\"value\"][\"id\"].strip() for item in inputs[0]):\n        return None\n    return any(call[\"operation\"] == \"state-read.get\" for call in calls)\n```"
+ ],
+ "seconds": 16.0,
+ "set_name": "F1",
+ "sha256": "e6fbe2437842308556a3ba14a2c216417c92c171bc3876c841142823b8337c89",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 412,
+   "cache_read_input_tokens": 3300,
+   "duration_ms": 15198,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.033864,
+   "output_tokens": 1495,
+   "seven_day": 0.07
+  }
+ ]
+}

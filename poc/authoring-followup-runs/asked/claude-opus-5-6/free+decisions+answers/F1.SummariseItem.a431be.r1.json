@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def item_details_are_copied_unchanged(inputs, params, sent, out, calls):\n    item = inputs[0][\"item\"]\n    return all(out[k] == item[k] for k in [\"id\", \"feed\", \"title\", \"link\"])",
+  "def category_and_importance_are_copied_unchanged(inputs, params, sent, out, calls):\n    given = inputs[0]\n    return out[\"category\"] == given[\"category\"] and out[\"importance\"] == given[\"importance\"]",
+  "def verdict_is_always_kept(inputs, params, sent, out, calls):\n    return out[\"kept\"] is True",
+  "def summary_is_at_most_400_characters(inputs, params, sent, out, calls):\n    return len(out[\"summary\"]) <= 400",
+  "def summary_is_a_single_tidied_line(inputs, params, sent, out, calls):\n    s = out[\"summary\"]\n    if s.startswith(\" \") or \"  \" in s:\n        return False\n    return not any(c in s for c in [\"\\n\", \"\\r\", \"\\t\", \"\\x0b\", \"\\x0c\"])",
+  "def summary_is_the_answer_tidied_then_cut(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    # Characters that languages disagree on counting as white space\n    unsure = [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\u180e\", \"\\ufeff\"]\n    if any(c in answer for c in unsure):\n        return None\n    tidy = \" \".join(answer.split())\n    # Characters outside the basic plane may be counted as one or as two\n    wide = len([c for c in tidy if ord(c) > 0xFFFF])\n    if wide > 0 and len(tidy) + wide > 400:\n        return None\n    return out[\"summary\"] == tidy[:400]"
+ ],
+ "key": "SummariseItem",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "41985cd516374888df7e40cd1f66e88a936a2a6f976c426536d4f3976a3a1807",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover the single model call, the copied fields, the kept mark and the summary text. The request's wording and its task label are not visible to a check, so nothing is stated about them.\n\nTwo points are left open because correct implementations may differ on them:\n- **White space:** languages disagree on whether a few rare characters count as white space. The exact summary check abstains when the answer contains one.\n- **Length:** \"400 characters\" may be counted in code points or UTF-16 units. The exact check abstains when that difference could change the cut.\n\nThe looser checks on length and single-line form still apply in both cases.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef item_details_are_copied_unchanged(inputs, params, sent, out, calls):\n    item = inputs[0][\"item\"]\n    return all(out[k] == item[k] for k in [\"id\", \"feed\", \"title\", \"link\"])\n\n\ndef category_and_importance_are_copied_unchanged(inputs, params, sent, out, calls):\n    given = inputs[0]\n    return out[\"category\"] == given[\"category\"] and out[\"importance\"] == given[\"importance\"]\n\n\ndef verdict_is_always_kept(inputs, params, sent, out, calls):\n    return out[\"kept\"] is True\n\n\ndef summary_is_at_most_400_characters(inputs, params, sent, out, calls):\n    return len(out[\"summary\"]) <= 400\n\n\ndef summary_is_a_single_tidied_line(inputs, params, sent, out, calls):\n    s = out[\"summary\"]\n    if s.startswith(\" \") or \"  \" in s:\n        return False\n    return not any(c in s for c in [\"\\n\", \"\\r\", \"\\t\", \"\\x0b\", \"\\x0c\"])\n\n\ndef summary_is_the_answer_tidied_then_cut(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    # Characters that languages disagree on counting as white space\n    unsure = [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\u180e\", \"\\ufeff\"]\n    if any(c in answer for c in unsure):\n        return None\n    tidy = \" \".join(answer.split())\n    # Characters outside the basic plane may be counted as one or as two\n    wide = len([c for c in tidy if ord(c) > 0xFFFF])\n    if wide > 0 and len(tidy) + wide > 400:\n        return None\n    return out[\"summary\"] == tidy[:400]\n```"
+ ],
+ "seconds": 15.9,
+ "set_name": "F1",
+ "sha256": "ac48e86527b7a194af06c07741db5e87e476dc8d7355bfee92f51241f7649796",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4234,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 15193,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0692,
+   "output_tokens": 1766,
+   "seven_day": 0.07
+  }
+ ]
+}

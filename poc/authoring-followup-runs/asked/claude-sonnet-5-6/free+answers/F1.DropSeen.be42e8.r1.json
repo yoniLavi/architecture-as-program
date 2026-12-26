@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def keeps_only_input_items_unaltered(inputs, params, sent, out, calls):\n    items = inputs[0]\n    return all(out.count(o) <= items.count(o) for o in out)",
+  "def keeps_the_input_order(inputs, params, sent, out, calls):\n    items = inputs[0]\n    if not all(o in items for o in out):\n        return None\n    pos = 0\n    for o in out:\n        found = False\n        for i in range(pos, len(items)):\n            if items[i] == o:\n                pos = i + 1\n                found = True\n                break\n        if not found:\n            return False\n    return True",
+  "def reads_the_state_when_there_are_items_to_judge(inputs, params, sent, out, calls):\n    identified = [\n        x for x in inputs[0]\n        if x[\"value\"][\"id\"].strip() and x[\"value\"][\"link\"].strip()\n    ]\n    if not identified:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def drops_nothing_when_the_state_holds_nothing(inputs, params, sent, out, calls):\n    if not all(c[\"answer\"] is None for c in calls):\n        return None\n    ids = [o[\"value\"][\"id\"] for o in out]\n    links = [o[\"value\"][\"link\"] for o in out]\n    return all(\n        x[\"value\"][\"id\"] in ids or x[\"value\"][\"link\"] in links\n        for x in inputs[0]\n    )"
+ ],
+ "key": "DropSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "815fb17445b568ddc2b541bad56cd333444d72e9b93c5e0273289223f893f74d",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The description leaves the key layout and value format of the 'seen' state open. The checks therefore don't assume which key holds what, or how a handled item is recorded. They cover only these points:\n\n1. **Nothing is invented or altered.** Every output item is an input item, unchanged, and none appears more often than it did on the way in.\n2. **Order is kept.** I read \"removes the items\" as a filter, so the surviving items stay in their original relative order.\n3. **The state is consulted.** If any item has a usable identity, the node reads the state at least once.\n4. **Nothing is dropped without evidence.** If every read answered `None`, no item was handled before, so all of them survive. An implementation may still collapse duplicates within the batch that share an `id` or `link`.\n\nNo check requires that a seen item actually be removed. That would depend on the storage format, which the node's description doesn't fix. If you want it checked, the description needs to state how RecordSeen writes the state: the keys and the format of their values.\n\n```python\ndef keeps_only_input_items_unaltered(inputs, params, sent, out, calls):\n    items = inputs[0]\n    return all(out.count(o) <= items.count(o) for o in out)\n\n\ndef keeps_the_input_order(inputs, params, sent, out, calls):\n    items = inputs[0]\n    if not all(o in items for o in out):\n        return None\n    pos = 0\n    for o in out:\n        found = False\n        for i in range(pos, len(items)):\n            if items[i] == o:\n                pos = i + 1\n                found = True\n                break\n        if not found:\n            return False\n    return True\n\n\ndef reads_the_state_when_there_are_items_to_judge(inputs, params, sent, out, calls):\n    identified = [\n        x for x in inputs[0]\n        if x[\"value\"][\"id\"].strip() and x[\"value\"][\"link\"].strip()\n    ]\n    if not identified:\n        return None\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef drops_nothing_when_the_state_holds_nothing(inputs, params, sent, out, calls):\n    if not all(c[\"answer\"] is None for c in calls):\n        return None\n    ids = [o[\"value\"][\"id\"] for o in out]\n    links = [o[\"value\"][\"link\"] for o in out]\n    return all(\n        x[\"value\"][\"id\"] in ids or x[\"value\"][\"link\"] in links\n        for x in inputs[0]\n    )\n```"
+ ],
+ "seconds": 22.5,
+ "set_name": "F1",
+ "sha256": "359dc1f996a98194107426b56097bd569524645192045adf026609d01e5f7731",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3787,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 21840,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.041752,
+   "output_tokens": 2660,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def intent_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"intent\"] == inputs[0][\"query\"][\"intent\"]",
+  "def question_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"query\"][\"question\"]",
+  "def knowledge_comes_from_the_lookups(inputs, params, sent, out, calls):\n    texts = []\n    for c in calls:\n        if c[\"operation\"] != \"kb-read.lookup\":\n            continue\n        answer = c[\"answer\"]\n        if isinstance(answer, str):\n            texts.append(answer)\n        elif isinstance(answer, list):\n            texts.extend([t for t in answer if isinstance(t, str)])\n    for k in out[\"knowledge\"]:\n        piece = k.strip()\n        if piece.endswith(\"...\"):\n            piece = piece[:-3].rstrip()\n        elif piece.endswith(\"\\u2026\"):\n            piece = piece[:-1].rstrip()\n        if piece == \"\":\n            continue\n        if not any(piece in t or k in t for t in texts):\n            return False\n    return True",
+  "def found_knowledge_is_not_all_lost(inputs, params, sent, out, calls):\n    found = False\n    for c in calls:\n        if c[\"operation\"] == \"kb-read.lookup\" and isinstance(c[\"answer\"], list):\n            if any(isinstance(t, str) and t.strip() != \"\" for t in c[\"answer\"]):\n                found = True\n    if not found:\n        return None\n    return len(out[\"knowledge\"]) > 0",
+  "def looks_something_up_when_there_is_something_to_look_up(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if query[\"question\"].strip() == \"\":\n        return None\n    if not any(e.strip() != \"\" for e in query[\"entities\"]):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)",
+  "def some_lookup_key_relates_to_the_query(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if query[\"question\"].strip() == \"\" and not any(e.strip() != \"\" for e in query[\"entities\"]):\n        return None\n    keys = [str(c[\"args\"].get(\"key\")) for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not keys:\n        return None\n    source = \" \".join([query[\"intent\"], query[\"question\"]] + list(query[\"entities\"])).casefold()\n    source_words = \"\".join([ch if ch.isalnum() else \" \" for ch in source]).split()\n    for key in keys:\n        raw = key.casefold().strip()\n        if raw in source:\n            return True\n        key_words = \"\".join([ch if ch.isalnum() else \" \" for ch in raw]).split()\n        if any(w in source for w in key_words):\n            return True\n        if any(w in raw for w in source_words):\n            return True\n    return False"
+ ],
+ "key": "FetchContext",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "82878b92c5bc2527aa78e4013290e8df55e5c1ffb18644a6e80b15f17b1e99d3",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These are the checks I can be sure of for FetchContext. I left out ordering, deduplication, limits on the number of texts and the exact form of the lookup key, because correct implementations may differ on all of them.\n\n- **Intent and question:** both must be carried through unchanged.\n- **Source of knowledge:** every text must come from a lookup answer. Trimming or shortening is allowed.\n- **Found knowledge:** if the lookups returned any non-blank text, the knowledge list cannot be empty.\n- **Lookup made:** at least one lookup is required, but only when both the question and some entity are non-blank.\n- **Lookup key:** at least one key must have something in common with the query. This is matched loosely, so normalised or composite keys pass.\n\n```python\ndef intent_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"intent\"] == inputs[0][\"query\"][\"intent\"]\n\n\ndef question_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"query\"][\"question\"]\n\n\ndef knowledge_comes_from_the_lookups(inputs, params, sent, out, calls):\n    texts = []\n    for c in calls:\n        if c[\"operation\"] != \"kb-read.lookup\":\n            continue\n        answer = c[\"answer\"]\n        if isinstance(answer, str):\n            texts.append(answer)\n        elif isinstance(answer, list):\n            texts.extend([t for t in answer if isinstance(t, str)])\n    for k in out[\"knowledge\"]:\n        piece = k.strip()\n        if piece.endswith(\"...\"):\n            piece = piece[:-3].rstrip()\n        elif piece.endswith(\"\\u2026\"):\n            piece = piece[:-1].rstrip()\n        if piece == \"\":\n            continue\n        if not any(piece in t or k in t for t in texts):\n            return False\n    return True\n\n\ndef found_knowledge_is_not_all_lost(inputs, params, sent, out, calls):\n    found = False\n    for c in calls:\n        if c[\"operation\"] == \"kb-read.lookup\" and isinstance(c[\"answer\"], list):\n            if any(isinstance(t, str) and t.strip() != \"\" for t in c[\"answer\"]):\n                found = True\n    if not found:\n        return None\n    return len(out[\"knowledge\"]) > 0\n\n\ndef looks_something_up_when_there_is_something_to_look_up(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if query[\"question\"].strip() == \"\":\n        return None\n    if not any(e.strip() != \"\" for e in query[\"entities\"]):\n        return None\n    return any(c[\"operation\"] == \"kb-read.lookup\" for c in calls)\n\n\ndef some_lookup_key_relates_to_the_query(inputs, params, sent, out, calls):\n    query = inputs[0][\"query\"]\n    if query[\"question\"].strip() == \"\" and not any(e.strip() != \"\" for e in query[\"entities\"]):\n        return None\n    keys = [str(c[\"args\"].get(\"key\")) for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not keys:\n        return None\n    source = \" \".join([query[\"intent\"], query[\"question\"]] + list(query[\"entities\"])).casefold()\n    source_words = \"\".join([ch if ch.isalnum() else \" \" for ch in source]).split()\n    for key in keys:\n        raw = key.casefold().strip()\n        if raw in source:\n            return True\n        key_words = \"\".join([ch if ch.isalnum() else \" \" for ch in raw]).split()\n        if any(w in source for w in key_words):\n            return True\n        if any(w in raw for w in source_words):\n            return True\n    return False\n```"
+ ],
+ "seconds": 23.5,
+ "set_name": "F2",
+ "sha256": "5914a1d118fa51bc345a5ba3cb26d90ad04de18c181d5d9270dd8a9127126ef9",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3816,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 22724,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.081596,
+   "output_tokens": 2553,
+   "seven_day": 0.07
+  }
+ ]
+}

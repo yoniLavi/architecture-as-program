@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def report_keeps_the_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_a_count_within_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    if n < 0 or n > len(inputs[0][\"considered\"]):\n        return False\n    return n == int(n)",
+  "def nothing_is_deleted_from_seen(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"state-rw.delete\" for c in calls)",
+  "def recorded_ids_need_a_put(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] == \"state-rw.put\" for c in calls)",
+  "def shared_list_is_read_before_it_is_replaced(inputs, params, sent, out, calls):\n    # Keys made from the date or from an id are left alone: they need no merge.\n    parts = [inputs[0][\"date\"]] + list(inputs[0][\"considered\"])\n    read = set()\n    asked = False\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.get\":\n            read.add(str(c[\"args\"].get(\"key\")))\n        elif c[\"operation\"] == \"state-rw.put\":\n            key = str(c[\"args\"].get(\"key\"))\n            if not isinstance(c[\"args\"].get(\"value\"), list):\n                continue\n            if any(p.strip() in key for p in parts):\n                continue\n            asked = True\n            if key not in read:\n                return False\n    return True if asked else None",
+  "def single_list_written_holds_every_considered_id(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    state_calls = [c for c in calls if c[\"operation\"].startswith(\"state-rw.\")]\n    puts = [c for c in state_calls if c[\"operation\"] == \"state-rw.put\"]\n    keys = set([str(c[\"args\"].get(\"key\")) for c in state_calls])\n    if len(puts) != 1 or len(keys) != 1:\n        return None\n    key = str(puts[0][\"args\"].get(\"key\"))\n    value = puts[0][\"args\"].get(\"value\")\n    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):\n        return None\n    considered = [i.strip() for i in inputs[0][\"considered\"] if i.strip()]\n    if any(i in key for i in considered):\n        return None\n    written = set([v.strip() for v in value])\n    return all(i in written for i in considered)"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "92765c9481bec2a4b0632fab396a879a8a2ffe357c18d05509648607a2a2d494",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks leave open what the description leaves open:\n\n- whether `recorded` counts every considered id or only the new ones\n- how repeated ids are counted\n- how the state is laid out: one key, one key per id or one key per date\n- whether an unpublished digest is recorded\n\nThe two checks on written content apply only when the write is recognisably a list of ids. They ignore other layouts.\n\n```python\ndef report_keeps_the_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef recorded_is_a_count_within_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    if n < 0 or n > len(inputs[0][\"considered\"]):\n        return False\n    return n == int(n)\n\n\ndef nothing_is_deleted_from_seen(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"state-rw.delete\" for c in calls)\n\n\ndef recorded_ids_need_a_put(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] == \"state-rw.put\" for c in calls)\n\n\ndef shared_list_is_read_before_it_is_replaced(inputs, params, sent, out, calls):\n    # Keys made from the date or from an id are left alone: they need no merge.\n    parts = [inputs[0][\"date\"]] + list(inputs[0][\"considered\"])\n    read = set()\n    asked = False\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.get\":\n            read.add(str(c[\"args\"].get(\"key\")))\n        elif c[\"operation\"] == \"state-rw.put\":\n            key = str(c[\"args\"].get(\"key\"))\n            if not isinstance(c[\"args\"].get(\"value\"), list):\n                continue\n            if any(p.strip() in key for p in parts):\n                continue\n            asked = True\n            if key not in read:\n                return False\n    return True if asked else None\n\n\ndef single_list_written_holds_every_considered_id(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    state_calls = [c for c in calls if c[\"operation\"].startswith(\"state-rw.\")]\n    puts = [c for c in state_calls if c[\"operation\"] == \"state-rw.put\"]\n    keys = set([str(c[\"args\"].get(\"key\")) for c in state_calls])\n    if len(puts) != 1 or len(keys) != 1:\n        return None\n    key = str(puts[0][\"args\"].get(\"key\"))\n    value = puts[0][\"args\"].get(\"value\")\n    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):\n        return None\n    considered = [i.strip() for i in inputs[0][\"considered\"] if i.strip()]\n    if any(i in key for i in considered):\n        return None\n    written = set([v.strip() for v in value])\n    return all(i in written for i in considered)\n```"
+ ],
+ "seconds": 23.6,
+ "set_name": "F1",
+ "sha256": "6370325a445808b0df461d217c3696a6e1ecde0de0960e10cb552ddcdc9eedee",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 411,
+   "cache_read_input_tokens": 3292,
+   "duration_ms": 22879,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0514144,
+   "output_tokens": 2373,
+   "seven_day": 0.07
+  }
+ ]
+}

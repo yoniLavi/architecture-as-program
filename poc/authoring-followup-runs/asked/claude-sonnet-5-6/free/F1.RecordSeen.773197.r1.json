@@ -1,0 +1,52 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def report_keeps_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_a_whole_count_within_the_considered_ids(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n >= 0 and n == int(n) and n <= len(inputs[0][\"considered\"])",
+  "def nothing_considered_means_nothing_recorded(inputs, params, sent, out, calls):\n    if len(inputs[0][\"considered\"]) != 0:\n        return None\n    return out[\"recorded\"] == 0",
+  "def a_positive_count_needs_a_write_or_a_look_at_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.put\", \"state-rw.get\") for c in calls)",
+  "def ids_reported_as_all_recorded_are_written_when_state_was_not_read(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    if len(considered) == 0 or out[\"recorded\"] < len(set(considered)):\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    ids = [i for i in considered if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    if len(ids) == 0:\n        return None\n    puts = [c[\"args\"] for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    written = repr(puts).casefold()\n    return all(i.casefold() in written for i in ids)"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "92765c9481bec2a4b0632fab396a879a8a2ffe357c18d05509648607a2a2d494",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover what I can be sure of from the description. Three points are left open, so no check depends on them:\n\n- **Unpublished digests:** the description doesn't say whether `published: false` should still record the ids. Either behaviour passes.\n- **Meaning of `recorded`:** it could count all considered ids, only distinct ones, or only newly added ones. The checks only bound it between 0 and the number of distinct ids, which assumes a repeated id is recorded once. If counting repeats is acceptable, loosen that bound to `len(considered)`.\n- **Layout of the `seen` state:** it could be one list or one key per id. The check on what gets written only searches for each id somewhere in the writes.\n\nThat last check also assumes ids are not stored hashed or otherwise transformed, apart from case. It only applies when nothing was read first, because after a read an id may rightly be skipped as already seen.\n\n```python\ndef report_keeps_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\ndef recorded_is_a_whole_count_within_the_considered_ids(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n >= 0 and n == int(n) and n <= len(set(inputs[0][\"considered\"]))\n\ndef nothing_considered_means_nothing_recorded(inputs, params, sent, out, calls):\n    if len(inputs[0][\"considered\"]) != 0:\n        return None\n    return out[\"recorded\"] == 0\n\ndef a_positive_count_needs_a_write_or_a_look_at_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.put\", \"state-rw.get\") for c in calls)\n\ndef published_ids_are_written_when_state_was_not_read(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    if not digest[\"published\"]:\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    ids = [i for i in digest[\"considered\"] if i != \"\" and i.isalnum() and i.isascii_safe] if False else [i for i in digest[\"considered\"] if i != \"\" and i.isalnum()]\n    if len(ids) == 0:\n        return None\n    puts = [c[\"args\"] for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    written = repr(puts).casefold()\n    return all(repr(i)[1:-1].casefold() in written for i in ids)\n```",
+  "I removed the invalid `.isascii_safe` call and the convoluted line around it, and changed two other things:\n\n- **Count bound:** `recorded` may now be as high as `len(considered)`. Nothing in the description rules out counting repeated ids, so the tighter bound could have stopped correct code.\n- **Write check:** it now applies when the report claims every distinct id was recorded and the state was never read, whatever `published` says. A node that stops after a failed write and reports a smaller count is therefore not flagged. The downside is that one which writes nothing and reports 0 also passes.\n\nThe write check still assumes ids are stored as text, unchanged apart from case. It only looks at non-empty, ASCII, alphanumeric ids, so escaping during serialisation can't cause a false failure.\n\n```python\ndef report_keeps_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\ndef recorded_is_a_whole_count_within_the_considered_ids(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n >= 0 and n == int(n) and n <= len(inputs[0][\"considered\"])\n\ndef nothing_considered_means_nothing_recorded(inputs, params, sent, out, calls):\n    if len(inputs[0][\"considered\"]) != 0:\n        return None\n    return out[\"recorded\"] == 0\n\ndef a_positive_count_needs_a_write_or_a_look_at_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.put\", \"state-rw.get\") for c in calls)\n\ndef ids_reported_as_all_recorded_are_written_when_state_was_not_read(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    if len(considered) == 0 or out[\"recorded\"] < len(set(considered)):\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    ids = [i for i in considered if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    if len(ids) == 0:\n        return None\n    puts = [c[\"args\"] for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    written = repr(puts).casefold()\n    return all(i.casefold() in written for i in ids)\n```"
+ ],
+ "seconds": 35.9,
+ "set_name": "F1",
+ "sha256": "a3317af803dce2590c98342b7abb7698f2aa0adc8af77a881957b5f9ed166e2d",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3709,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 19983,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.04085,
+   "output_tokens": 2601,
+   "seven_day": 0.07
+  },
+  {
+   "cache_creation_input_tokens": 4684,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 14596,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.03635,
+   "output_tokens": 1761,
+   "seven_day": 0.07
+  }
+ ]
+}

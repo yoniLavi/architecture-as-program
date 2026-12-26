@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reports_only_subscribed_feeds(inputs, params, sent, out, calls):\n    wanted = [u.strip() for u in inputs[0][\"urls\"]]\n    batch = out[\"value\"]\n    entries = batch[\"documents\"] + batch[\"failures\"]\n    return all(e[\"url\"].strip() in wanted for e in entries)",
+  "def every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    reported = [e[\"url\"].strip() for e in batch[\"documents\"] + batch[\"failures\"]]\n    return all(u.strip() in reported for u in inputs[0][\"urls\"])",
+  "def no_feed_is_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    wanted = [u.strip() for u in inputs[0][\"urls\"]]\n    batch = out[\"value\"]\n    reported = [e[\"url\"].strip() for e in batch[\"documents\"] + batch[\"failures\"]]\n    return all(reported.count(u) <= wanted.count(u) for u in set(reported))",
+  "def requests_only_subscribed_urls(inputs, params, sent, out, calls):\n    wanted = [u.strip() for u in inputs[0][\"urls\"]]\n    fetches = [c for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    if not fetches:\n        return None\n    return all(c[\"args\"][\"url\"].strip() in wanted for c in fetches)",
+  "def document_body_is_what_its_url_answered(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    received = []\n    for c in calls:\n        answer = c[\"answer\"]\n        if c[\"operation\"] == \"http-client.get\" and isinstance(answer, str):\n            received.append((c[\"args\"][\"url\"].strip(), answer))\n        elif c[\"operation\"] == \"http-client.fetch\" and isinstance(answer, dict) and \"ok\" in answer:\n            received.append((c[\"args\"][\"url\"].strip(), answer[\"ok\"]))\n    return all((d[\"url\"].strip(), d[\"body\"]) in received for d in documents)",
+  "def a_successful_download_is_kept_as_a_document(inputs, params, sent, out, calls):\n    arrived = []\n    for c in calls:\n        answer = c[\"answer\"]\n        if c[\"operation\"] == \"http-client.fetch\" and isinstance(answer, dict):\n            text = answer.get(\"ok\")\n            if isinstance(text, str) and text.strip():\n                arrived.append(c[\"args\"][\"url\"].strip())\n    if not arrived:\n        return None\n    kept = [d[\"url\"].strip() for d in out[\"value\"][\"documents\"]]\n    return all(u in kept for u in arrived)",
+  "def a_fetchable_feed_is_not_failed_without_trying(inputs, params, sent, out, calls):\n    prefixes = [\n        \"https://simonwillison.net/\",\n        \"https://rss.arxiv.org/\",\n        \"https://bytecodealliance.org/\",\n        \"https://lobste.rs/\",\n    ]\n    tried = [c[\"args\"][\"url\"].strip() for c in calls\n             if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    asked = False\n    for f in out[\"value\"][\"failures\"]:\n        url = f[\"url\"]\n        plain = all(ch.isalnum() or ch in \":/.-_\" for ch in url)\n        if plain and any(url.startswith(p) for p in prefixes):\n            asked = True\n            if url not in tried:\n                return False\n    return True if asked else None"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "cb66ba4d4378a2c862407687aee987802f00aa67df0ea4f66cece6200f2fc083",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks hold for any correct `FetchFeeds`, however it chooses between `get` and `fetch`, orders its requests or handles duplicate URLs.\n\nThe judgement calls behind them:\n\n- **Duplicate subscriptions:** a URL listed twice may be fetched and reported once or twice, but never more often than it was listed.\n- **Disallowed hosts:** the node may try them and be refused, or skip them. Either way they must appear as failures.\n- **Blank responses:** treating an empty or whitespace-only answer as a failure is allowed.\n- **Raw bodies:** a document body must match the downloaded text exactly, since the node gathers raw documents for parsing.\n- **Unfetched failures:** a feed may be marked failed without any request only if its URL could plausibly be rejected up front. A plain `https` URL on an allowed host must actually be tried.\n\n```python\ndef reports_only_subscribed_feeds(inputs, params, sent, out, calls):\n    wanted = [u.strip() for u in inputs[0][\"urls\"]]\n    batch = out[\"value\"]\n    entries = batch[\"documents\"] + batch[\"failures\"]\n    return all(e[\"url\"].strip() in wanted for e in entries)\n\n\ndef every_subscribed_feed_is_accounted_for(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    reported = [e[\"url\"].strip() for e in batch[\"documents\"] + batch[\"failures\"]]\n    return all(u.strip() in reported for u in inputs[0][\"urls\"])\n\n\ndef no_feed_is_reported_more_often_than_subscribed(inputs, params, sent, out, calls):\n    wanted = [u.strip() for u in inputs[0][\"urls\"]]\n    batch = out[\"value\"]\n    reported = [e[\"url\"].strip() for e in batch[\"documents\"] + batch[\"failures\"]]\n    return all(reported.count(u) <= wanted.count(u) for u in set(reported))\n\n\ndef requests_only_subscribed_urls(inputs, params, sent, out, calls):\n    wanted = [u.strip() for u in inputs[0][\"urls\"]]\n    fetches = [c for c in calls if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    if not fetches:\n        return None\n    return all(c[\"args\"][\"url\"].strip() in wanted for c in fetches)\n\n\ndef document_body_is_what_its_url_answered(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    received = []\n    for c in calls:\n        answer = c[\"answer\"]\n        if c[\"operation\"] == \"http-client.get\" and isinstance(answer, str):\n            received.append((c[\"args\"][\"url\"].strip(), answer))\n        elif c[\"operation\"] == \"http-client.fetch\" and isinstance(answer, dict) and \"ok\" in answer:\n            received.append((c[\"args\"][\"url\"].strip(), answer[\"ok\"]))\n    return all((d[\"url\"].strip(), d[\"body\"]) in received for d in documents)\n\n\ndef a_successful_download_is_kept_as_a_document(inputs, params, sent, out, calls):\n    arrived = []\n    for c in calls:\n        answer = c[\"answer\"]\n        if c[\"operation\"] == \"http-client.fetch\" and isinstance(answer, dict):\n            text = answer.get(\"ok\")\n            if isinstance(text, str) and text.strip():\n                arrived.append(c[\"args\"][\"url\"].strip())\n    if not arrived:\n        return None\n    kept = [d[\"url\"].strip() for d in out[\"value\"][\"documents\"]]\n    return all(u in kept for u in arrived)\n\n\ndef a_fetchable_feed_is_not_failed_without_trying(inputs, params, sent, out, calls):\n    prefixes = [\n        \"https://simonwillison.net/\",\n        \"https://rss.arxiv.org/\",\n        \"https://bytecodealliance.org/\",\n        \"https://lobste.rs/\",\n    ]\n    tried = [c[\"args\"][\"url\"].strip() for c in calls\n             if c[\"operation\"] in (\"http-client.get\", \"http-client.fetch\")]\n    asked = False\n    for f in out[\"value\"][\"failures\"]:\n        url = f[\"url\"]\n        plain = all(ch.isalnum() or ch in \":/.-_\" for ch in url)\n        if plain and any(url.startswith(p) for p in prefixes):\n            asked = True\n            if url not in tried:\n                return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 23.6,
+ "set_name": "F1",
+ "sha256": "0e4709aaae12fd19fef1eb7ef8b08ea0192259d694bbd8102b44b4e65100397d",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3505,
+   "duration_ms": 22804,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.03609249999999999,
+   "output_tokens": 3407,
+   "seven_day": 0.07
+  }
+ ]
+}

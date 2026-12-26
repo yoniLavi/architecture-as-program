@@ -180,10 +180,11 @@ Entry 02's question asked again, on AgentDojo's travel and Slack tools, with a w
 
 ### Contracts written by models (`openspec/changes/measure-stated-contracts`)
 
-What Opus 5.6 and Sonnet 5.6 state of a node they know only by purpose and signature; notebook entry 04 (`notebook/04-contracts/`). 600 contracts, run 26 December 2026.
+What Opus 5.6 and Sonnet 5.6 state of a node they know only by purpose and signature; notebook entry 04 (`notebook/04-contracts/`). 600 contracts, run 26 December 2026, and a follow-up of 504 the same day, designed after the first was read and never pooled with it.
 
 - **Quote the share of false statements only beside the defects caught.** On the primary nodes the language form was false in 7.1% (Opus) and 2.4% (Sonnet), and caught 1 of 106 silent defects for either. Free checks caught 37.7 and 4.7, on 2 of 14 nodes.
 - **Never give the low catch as the language's limit or the models' alone.** The feed-triage graph's own `len(date) == 10` catches 37 of the 106, and was withheld from the writers by design; 23 more lie in how a node reads an answer, which no check is shown; and entry 03's "ceiling" (46) is only what its statements reach.
+- **The follow-up: told each node's decisions, both models caught 42 of 106 in the language (1 untold)**, all with the same four one-line statements; told free checks caught 87, and all 106 when also shown the answers. No told statement was false. Say beside it that the decisions were written from the code and nearly specify it, so this is the most that telling could do, and that a free check told everything does the node's work twice.
 - `authoring_report.without` counts "strictly" one too low for the secondary nodes without the pilot's; the entry gives the corrected figures, and the registered report stands.
 - `dist/contracts.json` is rendered from committed records (`poc/authoring_render.py`), as part of `make build`.
 

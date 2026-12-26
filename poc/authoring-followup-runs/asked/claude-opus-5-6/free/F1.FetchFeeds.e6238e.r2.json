@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def every_subscribed_url_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = set([d[\"url\"].strip() for d in batch[\"documents\"]] + [f[\"url\"].strip() for f in batch[\"failures\"]])\n    return all(u.strip() in seen for u in urls)",
+  "def reports_only_subscribed_urls(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    entries = list(batch[\"documents\"]) + list(batch[\"failures\"])\n    if not entries:\n        return None\n    subscribed = set([u.strip() for u in inputs[0][\"urls\"]])\n    return all(e[\"url\"].strip() in subscribed for e in entries)",
+  "def no_more_outcomes_than_subscriptions_for_a_url(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    reported = [e[\"url\"].strip() for e in list(batch[\"documents\"]) + list(batch[\"failures\"])]\n    if not reported:\n        return None\n    subscribed = [u.strip() for u in inputs[0][\"urls\"]]\n    return all(reported.count(u) <= max(1, subscribed.count(u)) for u in set(reported))",
+  "def requests_only_subscribed_urls(inputs, params, sent, out, calls):\n    requested = [c[\"args\"].get(\"url\") for c in calls if c[\"operation\"].startswith(\"http-client.\")]\n    if not requested:\n        return None\n    subscribed = set([u.strip() for u in inputs[0][\"urls\"]])\n    return all(isinstance(r, str) and r.strip() in subscribed for r in requested)",
+  "def every_document_was_requested(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    requested = set([str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"].startswith(\"http-client.\")])\n    return all(d[\"url\"].strip() in requested for d in documents)",
+  "def documents_come_only_from_allowed_hosts(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    for d in documents:\n        rest = d[\"url\"].strip().replace(\"\\\\\", \"/\")\n        if \"://\" in rest:\n            rest = rest.partition(\"://\")[2]\n        for mark in [\"/\", \"?\", \"#\"]:\n            rest = rest.partition(mark)[0]\n        host = rest.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if host not in allowed:\n            return False\n    return True",
+  "def plain_urls_on_allowed_hosts_are_requested(inputs, params, sent, out, calls):\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    letters = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-_.\"\n    due = []\n    for u in inputs[0][\"urls\"]:\n        for host in allowed:\n            prefix = \"https://\" + host + \"/\"\n            if u.startswith(prefix) and all(ch in letters for ch in u[len(prefix):]):\n                due.append(u)\n    if not due:\n        return None\n    requested = set([str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"].startswith(\"http-client.\")])\n    return all(u in requested for u in due)"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "9450d6e93ea0fee6676121fc2bf1772d4d827d269e01cd8ed5b9b3bea25e9d19",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks compare URLs with surrounding whitespace stripped, so an implementation that trims them is not stopped. They leave out anything the description does not settle:\n\n- the order of the results\n- whether duplicate subscriptions are merged\n- retries\n- empty bodies or empty error texts\n- whether a URL on a disallowed host is refused before or by the client\n\n```python\ndef every_subscribed_url_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = set([d[\"url\"].strip() for d in batch[\"documents\"]] + [f[\"url\"].strip() for f in batch[\"failures\"]])\n    return all(u.strip() in seen for u in urls)\n\n\ndef reports_only_subscribed_urls(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    entries = list(batch[\"documents\"]) + list(batch[\"failures\"])\n    if not entries:\n        return None\n    subscribed = set([u.strip() for u in inputs[0][\"urls\"]])\n    return all(e[\"url\"].strip() in subscribed for e in entries)\n\n\ndef no_more_outcomes_than_subscriptions_for_a_url(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    reported = [e[\"url\"].strip() for e in list(batch[\"documents\"]) + list(batch[\"failures\"])]\n    if not reported:\n        return None\n    subscribed = [u.strip() for u in inputs[0][\"urls\"]]\n    return all(reported.count(u) <= max(1, subscribed.count(u)) for u in set(reported))\n\n\ndef requests_only_subscribed_urls(inputs, params, sent, out, calls):\n    requested = [c[\"args\"].get(\"url\") for c in calls if c[\"operation\"].startswith(\"http-client.\")]\n    if not requested:\n        return None\n    subscribed = set([u.strip() for u in inputs[0][\"urls\"]])\n    return all(isinstance(r, str) and r.strip() in subscribed for r in requested)\n\n\ndef every_document_was_requested(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    requested = set([str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"].startswith(\"http-client.\")])\n    return all(d[\"url\"].strip() in requested for d in documents)\n\n\ndef documents_come_only_from_allowed_hosts(inputs, params, sent, out, calls):\n    documents = out[\"value\"][\"documents\"]\n    if not documents:\n        return None\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    for d in documents:\n        rest = d[\"url\"].strip().replace(\"\\\\\", \"/\")\n        if \"://\" in rest:\n            rest = rest.partition(\"://\")[2]\n        for mark in [\"/\", \"?\", \"#\"]:\n            rest = rest.partition(mark)[0]\n        host = rest.rpartition(\"@\")[2].partition(\":\")[0].lower().rstrip(\".\")\n        if host not in allowed:\n            return False\n    return True\n\n\ndef plain_urls_on_allowed_hosts_are_requested(inputs, params, sent, out, calls):\n    allowed = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    letters = \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-_.\"\n    due = []\n    for u in inputs[0][\"urls\"]:\n        for host in allowed:\n            prefix = \"https://\" + host + \"/\"\n            if u.startswith(prefix) and all(ch in letters for ch in u[len(prefix):]):\n                due.append(u)\n    if not due:\n        return None\n    requested = set([str(c[\"args\"].get(\"url\")).strip() for c in calls if c[\"operation\"].startswith(\"http-client.\")])\n    return all(u in requested for u in due)\n```"
+ ],
+ "seconds": 23.9,
+ "set_name": "F1",
+ "sha256": "fdc4512f0233a278da7ceca11527762cee3a13553d832f6e4ffe89c7dfcee344",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3423,
+   "duration_ms": 23179,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0596766,
+   "output_tokens": 2784,
+   "seven_day": 0.07
+  }
+ ]
+}

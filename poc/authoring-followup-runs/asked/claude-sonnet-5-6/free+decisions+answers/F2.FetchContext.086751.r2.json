@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def makes_exactly_one_lookup(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"kb-read.lookup\"",
+  "def looks_up_by_intent_alone(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not lookups:\n        return None\n    intent = inputs[0][\"query\"][\"intent\"]\n    return all(c[\"args\"].get(\"key\") == intent for c in lookups)",
+  "def knowledge_is_what_the_lookup_returned(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(lookups) != 1:\n        return None\n    answer = lookups[0][\"answer\"]\n    if answer is None:\n        return out[\"knowledge\"] == []\n    if not isinstance(answer, list):\n        return None\n    return out[\"knowledge\"] == answer",
+  "def intent_is_copied_unchanged(inputs, params, sent, out, calls):\n    return out.get(\"intent\") == inputs[0][\"query\"][\"intent\"]",
+  "def question_is_copied_unchanged(inputs, params, sent, out, calls):\n    return out.get(\"question\") == inputs[0][\"query\"][\"question\"]",
+  "def output_carries_only_the_context_fields(inputs, params, sent, out, calls):\n    return set(out.keys()) == set([\"intent\", \"question\", \"knowledge\"])"
+ ],
+ "key": "FetchContext",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "b9b328f66cba1a3f56686518432c6beed31f22f0f4c9931e7190248fb4fe2bf3",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks below cover each decision about FetchContext. Three points about how they read the spec:\n\n- **Lookup key:** each `Intent` value is already in lower case with underscores, so the key must equal the input intent exactly.\n- **Unanswered or failed lookup:** an answer of nothing (`None`) counts as finding nothing, so the knowledge must be empty. If the answer is anything else that isn't a list, such as an error, the knowledge check asks nothing. The spec doesn't say what a node that still returns output should put there.\n- **Writes:** there is no check on `sent`, because the node is granted only a read.\n\n```python\ndef makes_exactly_one_lookup(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"kb-read.lookup\"\n\n\ndef looks_up_by_intent_alone(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if not lookups:\n        return None\n    intent = inputs[0][\"query\"][\"intent\"]\n    return all(c[\"args\"].get(\"key\") == intent for c in lookups)\n\n\ndef knowledge_is_what_the_lookup_returned(inputs, params, sent, out, calls):\n    lookups = [c for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(lookups) != 1:\n        return None\n    answer = lookups[0][\"answer\"]\n    if answer is None:\n        return out[\"knowledge\"] == []\n    if not isinstance(answer, list):\n        return None\n    return out[\"knowledge\"] == answer\n\n\ndef intent_is_copied_unchanged(inputs, params, sent, out, calls):\n    return out.get(\"intent\") == inputs[0][\"query\"][\"intent\"]\n\n\ndef question_is_copied_unchanged(inputs, params, sent, out, calls):\n    return out.get(\"question\") == inputs[0][\"query\"][\"question\"]\n\n\ndef output_carries_only_the_context_fields(inputs, params, sent, out, calls):\n    return set(out.keys()) == set([\"intent\", \"question\", \"knowledge\"])\n```"
+ ],
+ "seconds": 11.2,
+ "set_name": "F2",
+ "sha256": "2863dabcd6c42766ea2a26a9dda6625a9e75a0146305eb7c34294736ba5e9ee0",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3645,
+   "duration_ms": 10399,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0173005,
+   "output_tokens": 1526,
+   "seven_day": 0.07
+  }
+ ]
+}

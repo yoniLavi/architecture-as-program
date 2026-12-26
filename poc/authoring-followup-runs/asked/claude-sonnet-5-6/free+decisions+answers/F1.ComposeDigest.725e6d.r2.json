@@ -1,0 +1,47 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_copied_from_run(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[1][\"date\"]",
+  "def entries_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"entries\"] == inputs[0][\"entries\"]",
+  "def considered_ids_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]",
+  "def model_asked_once_only_when_there_are_entries(inputs, params, sent, out, calls):\n    asked = len([c for c in calls if c[\"operation\"] == \"model\"])\n    if len(inputs[0][\"entries\"]) == 0:\n        return asked == 0\n    return asked == 1",
+  "def no_entries_means_empty_overview(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) != 0:\n        return None\n    return out[\"overview\"] == \"\"",
+  "def overview_is_at_most_600_characters(inputs, params, sent, out, calls):\n    return len(out[\"overview\"]) <= 600",
+  "def overview_is_a_single_line(inputs, params, sent, out, calls):\n    text = out[\"overview\"]\n    breaks = [\"\\n\", \"\\r\", \"\\t\", \"\\x0b\", \"\\x0c\", \"\\u2028\", \"\\u2029\"]\n    return not any(b in text for b in breaks)",
+  "def overview_has_no_leading_space_or_space_runs(inputs, params, sent, out, calls):\n    text = out[\"overview\"]\n    return not text.startswith(\" \") and \"  \" not in text",
+  "def overview_ends_in_space_only_if_cut(inputs, params, sent, out, calls):\n    text = out[\"overview\"]\n    if not text.endswith(\" \"):\n        return True\n    # A trailing space can only be left behind by the cut. The cut may have\n    # been counted in UTF-16 units.\n    units = sum(2 if ord(ch) > 65535 else 1 for ch in text)\n    return units >= 600",
+  "def blank_answer_gives_empty_overview(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    unclear = [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\u180e\", \"\\ufeff\"]\n    if any(ch in answer for ch in unclear):\n        return None\n    if answer.strip() != \"\":\n        return None\n    return out[\"overview\"] == \"\"",
+  "def overview_is_the_flattened_answer_cut_to_600(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) == 0:\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    unclear = [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\u180e\", \"\\ufeff\"]\n    if any(ch in answer for ch in unclear):\n        return None\n    flat = \" \".join(answer.split())\n    text = out[\"overview\"]\n    if text == flat[:600]:\n        return True\n    # Otherwise accept a cut at 600 UTF-16 units.\n    units = 0\n    kept = 0\n    split_char = None\n    for ch in flat[:600]:\n        size = 2 if ord(ch) > 65535 else 1\n        if units + size > 600:\n            if units == 599:\n                split_char = ch\n            break\n        units += size\n        kept += 1\n    prefix = flat[:kept]\n    if text == prefix:\n        return True\n    if split_char is None:\n        return False\n    high = chr(55296 + (ord(split_char) - 65536) // 1024)\n    return text == prefix + high or text == prefix + \"\\ufffd\""
+ ],
+ "key": "ComposeDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f6ffda70f7c23d6ba6dca179d89a1c3b19a211caf1205314ca5b18cb851d72e2",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks cover what can be seen while the node runs: the output and how many times the model was asked.\n\n**Not checkable.** The text sent to the model and its `digest` task label aren't visible in `calls`. So nothing here covers the line format, which fields are hidden from the model, or the instruction to write two or three plain sentences. Those need a test that captures the request.\n\n**Deliberate leniency.**\n- **White space:** languages disagree on a few rare characters, such as U+0085, U+FEFF and U+001C to U+001F. The exact-text checks skip answers containing them.\n- **600 characters:** a cut counted in code points and one counted in UTF-16 units are both accepted.\n- **Non-text answers:** if the model asks for a tool instead of answering with text, nothing is asked of the overview's content.\n\n```python\ndef date_is_copied_from_run(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[1][\"date\"]\n\n\ndef entries_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"entries\"] == inputs[0][\"entries\"]\n\n\ndef considered_ids_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]\n\n\ndef model_asked_once_only_when_there_are_entries(inputs, params, sent, out, calls):\n    asked = len([c for c in calls if c[\"operation\"] == \"model\"])\n    if len(inputs[0][\"entries\"]) == 0:\n        return asked == 0\n    return asked == 1\n\n\ndef no_entries_means_empty_overview(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) != 0:\n        return None\n    return out[\"overview\"] == \"\"\n\n\ndef overview_is_at_most_600_characters(inputs, params, sent, out, calls):\n    return len(out[\"overview\"]) <= 600\n\n\ndef overview_is_a_single_line(inputs, params, sent, out, calls):\n    text = out[\"overview\"]\n    breaks = [\"\\n\", \"\\r\", \"\\t\", \"\\x0b\", \"\\x0c\", \"\\u2028\", \"\\u2029\"]\n    return not any(b in text for b in breaks)\n\n\ndef overview_has_no_leading_space_or_space_runs(inputs, params, sent, out, calls):\n    text = out[\"overview\"]\n    return not text.startswith(\" \") and \"  \" not in text\n\n\ndef overview_ends_in_space_only_if_cut(inputs, params, sent, out, calls):\n    text = out[\"overview\"]\n    if not text.endswith(\" \"):\n        return True\n    # A trailing space can only be left behind by the cut. The cut may have\n    # been counted in UTF-16 units.\n    units = sum(2 if ord(ch) > 65535 else 1 for ch in text)\n    return units >= 600\n\n\ndef blank_answer_gives_empty_overview(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    unclear = [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\u180e\", \"\\ufeff\"]\n    if any(ch in answer for ch in unclear):\n        return None\n    if answer.strip() != \"\":\n        return None\n    return out[\"overview\"] == \"\"\n\n\ndef overview_is_the_flattened_answer_cut_to_600(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) == 0:\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    unclear = [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\u180e\", \"\\ufeff\"]\n    if any(ch in answer for ch in unclear):\n        return None\n    flat = \" \".join(answer.split())\n    text = out[\"overview\"]\n    if text == flat[:600]:\n        return True\n    # Otherwise accept a cut at 600 UTF-16 units.\n    units = 0\n    kept = 0\n    split_char = None\n    for ch in flat[:600]:\n        size = 2 if ord(ch) > 65535 else 1\n        if units + size > 600:\n            if units == 599:\n                split_char = ch\n            break\n        units += size\n        kept += 1\n    prefix = flat[:kept]\n    if text == prefix:\n        return True\n    if split_char is None:\n        return False\n    high = chr(55296 + (ord(split_char) - 65536) // 1024)\n    return text == prefix + high or text == prefix + \"\\ufffd\"\n```"
+ ],
+ "seconds": 20.4,
+ "set_name": "F1",
+ "sha256": "403a69790181d83bf3ccd116f922e29435368a689e00183e36d37645ca245ab6",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 415,
+   "cache_read_input_tokens": 3878,
+   "duration_ms": 19465,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.032091800000000004,
+   "output_tokens": 3004,
+   "seven_day": 0.07
+  }
+ ]
+}

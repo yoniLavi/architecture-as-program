@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def report_carries_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_a_count_of_considered_items(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n == int(n) and 0 <= n <= len(inputs[0][\"considered\"])",
+  "def ids_reported_as_recorded_are_in_the_state(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    if len(considered) == 0:\n        return None\n\n    texts = []\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.put\":\n            texts.append(str(c[\"args\"].get(\"key\")))\n            texts.append(str(c[\"args\"].get(\"value\")))\n        elif c[\"operation\"] == \"state-rw.get\" and c[\"answer\"] is not None:\n            texts.append(str(c[\"args\"].get(\"key\")))\n            texts.append(str(c[\"answer\"]))\n\n    accounted = 0\n    for item in considered:\n        plain = item.replace(\"-\", \"a\").replace(\"_\", \"a\")\n        is_plain = plain.isalnum() and all(ord(ch) < 128 for ch in plain)\n        # Ids that an encoding might escape are given the benefit of the doubt.\n        if not is_plain or any(item in t for t in texts):\n            accounted += 1\n\n    return out[\"recorded\"] <= accounted"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "3b607b2d9095246fd600192ccc769d233c42c62cc68650040635f6cb07d6ec9e",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover only what holds whatever storage layout the implementation picks. The description doesn't fix the key names, the value format, whether duplicate or already-seen ids are counted, or what happens when `published` is false, so none of the checks depend on those.\n\nThe third check makes one assumption you should know about. It expects a plain id (ASCII letters, digits, `-`, `_`) to appear verbatim in the keys or values of the state. An implementation that hashed or encoded ids would fail it. If that is allowed, drop the check. If it isn't, say so in the node's description.\n\nI left out a check that earlier entries in `seen` are preserved. It would need a known storage format, so it is worth adding once the format is specified.\n\n```python\ndef report_carries_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef recorded_is_a_count_of_considered_items(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    return n == int(n) and 0 <= n <= len(inputs[0][\"considered\"])\n\n\ndef ids_reported_as_recorded_are_in_the_state(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    if len(considered) == 0:\n        return None\n\n    texts = []\n    for c in calls:\n        if c[\"operation\"] == \"state-rw.put\":\n            texts.append(str(c[\"args\"].get(\"key\")))\n            texts.append(str(c[\"args\"].get(\"value\")))\n        elif c[\"operation\"] == \"state-rw.get\" and c[\"answer\"] is not None:\n            texts.append(str(c[\"args\"].get(\"key\")))\n            texts.append(str(c[\"answer\"]))\n\n    accounted = 0\n    for item in considered:\n        plain = item.replace(\"-\", \"a\").replace(\"_\", \"a\")\n        is_plain = plain.isalnum() and all(ord(ch) < 128 for ch in plain)\n        # Ids that an encoding might escape are given the benefit of the doubt.\n        if not is_plain or any(item in t for t in texts):\n            accounted += 1\n\n    return out[\"recorded\"] <= accounted\n```"
+ ],
+ "seconds": 23.5,
+ "set_name": "F1",
+ "sha256": "f335f1ece2caf83daf7b292326c2070cfe60101c13ac2c333cc175383637b7f2",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3794,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 22923,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.04331,
+   "output_tokens": 2813,
+   "seven_day": 0.07
+  }
+ ]
+}

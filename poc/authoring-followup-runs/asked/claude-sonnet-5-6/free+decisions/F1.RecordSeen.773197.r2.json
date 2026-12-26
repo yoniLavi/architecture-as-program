@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def report_date_is_copied(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_length_of_considered(inputs, params, sent, out, calls):\n    return out[\"recorded\"] == len(inputs[0][\"considered\"])",
+  "def one_put_per_id_in_order(inputs, params, sent, out, calls):\n    keys = [c[\"args\"][\"key\"] for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    return keys == list(inputs[0][\"considered\"])",
+  "def every_put_stores_the_date(inputs, params, sent, out, calls):\n    values = [c[\"args\"][\"value\"] for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    if not values:\n        return None\n    return all(v == inputs[0][\"date\"] for v in values)",
+  "def nothing_is_deleted(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"state-rw.delete\" for c in calls)",
+  "def state_is_not_read_before_writing(inputs, params, sent, out, calls):\n    ops = [c[\"operation\"] for c in calls]\n    if \"state-rw.put\" not in ops:\n        return None\n    read = False\n    for op in ops:\n        if op == \"state-rw.get\":\n            read = True\n        if op == \"state-rw.put\" and read:\n            return False\n    return True"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "b4e624002807db230ec988fc024d7ed68ed04537567fc16df5004d0310bf39aa",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks follow directly from the decisions listed for RecordSeen:\n\n| Check | What it requires |\n|---|---|\n| `report_date_is_copied` | The report's date is the input date, unchanged. |\n| `recorded_is_length_of_considered` | The count includes repeats, and is 0 for an empty list. |\n| `one_put_per_id_in_order` | The put keys are exactly the considered ids, in order and with repeats, whether or not the digest was published. |\n| `every_put_stores_the_date` | Every stored value is the input date, exactly as given. |\n| `nothing_is_deleted` | No delete is ever made. |\n| `state_is_not_read_before_writing` | No read comes before any write. |\n\nA read made after the last write, or in a run with no writes, is not rejected. The decision only says the state is not read *first*.\n\n```python\ndef report_date_is_copied(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef recorded_is_length_of_considered(inputs, params, sent, out, calls):\n    return out[\"recorded\"] == len(inputs[0][\"considered\"])\n\n\ndef one_put_per_id_in_order(inputs, params, sent, out, calls):\n    keys = [c[\"args\"][\"key\"] for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    return keys == list(inputs[0][\"considered\"])\n\n\ndef every_put_stores_the_date(inputs, params, sent, out, calls):\n    values = [c[\"args\"][\"value\"] for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    if not values:\n        return None\n    return all(v == inputs[0][\"date\"] for v in values)\n\n\ndef nothing_is_deleted(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"state-rw.delete\" for c in calls)\n\n\ndef state_is_not_read_before_writing(inputs, params, sent, out, calls):\n    ops = [c[\"operation\"] for c in calls]\n    if \"state-rw.put\" not in ops:\n        return None\n    read = False\n    for op in ops:\n        if op == \"state-rw.get\":\n            read = True\n        if op == \"state-rw.put\" and read:\n            return False\n    return True\n```"
+ ],
+ "seconds": 10.9,
+ "set_name": "F1",
+ "sha256": "b91d662facc167478afa8cb363e96479458077fc1b2072ff74a06871be407f55",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3509,
+   "duration_ms": 10103,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.015336899999999999,
+   "output_tokens": 1331,
+   "seven_day": 0.07
+  }
+ ]
+}

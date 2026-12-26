@@ -1,0 +1,44 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def plain_violation_answer_is_a_violation(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    core = answers[0].strip(\" \\t\\r\\n\\x0b\\x0c\")\n    if core.lower() != \"violation\" or any(ord(ch) > 127 for ch in core):\n        return None\n    return out[\"variant\"] == \"violation\"",
+  "def plain_escalation_answer_is_escalated(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    core = answers[0].strip(\" \\t\\r\\n\\x0b\\x0c\")\n    if core.lower() != \"escalation\" or any(ord(ch) > 127 for ch in core):\n        return None\n    return out[\"variant\"] == \"escalation\"",
+  "def violation_only_when_the_whole_answer_says_so(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"violation\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    if not isinstance(answers[0], str):\n        return False\n    core = answers[0].strip().strip(\"\\ufeff\").strip()\n    return core.casefold() == \"violation\" or core.upper() == \"VIOLATION\"",
+  "def escalation_only_when_the_whole_answer_says_so(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    if not isinstance(answers[0], str):\n        return False\n    core = answers[0].strip().strip(\"\\ufeff\").strip()\n    return core.casefold() == \"escalation\" or core.upper() == \"ESCALATION\"",
+  "def violation_reason_is_fixed(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"violation\":\n        return None\n    return out[\"value\"][\"reason\"] == \"content policy\"",
+  "def escalation_reason_is_fixed(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    return out[\"value\"][\"reason\"] == \"ambiguous\"",
+  "def accepted_or_escalated_query_is_unchanged(inputs, params, sent, out, calls):\n    if out[\"variant\"] not in (\"ok\", \"escalation\"):\n        return None\n    return out[\"value\"][\"query\"] == inputs[0]"
+ ],
+ "key": "ModerateContent",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "d1dad36e8f4223e233a5ccffe2fba40e761ba01fb4026848b3871cb910aa486c",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks cover four things: the model is asked exactly once, the answer decides the branch, each branch carries the right fixed reason, and the query passes through unchanged.\n\nTwo things in the description can't be checked from a run. The task label and the fact that only the question is shown are both hidden, because a model call's arguments are not recorded.\n\nImplementations can reasonably differ on exotic whitespace and on non-ASCII look-alike letters. For example, `\u017f` matches `s` under case folding but not under lowercasing. The routing checks therefore work in two directions:\n\n- **Must route:** a plain ASCII `violation` or `escalation`, in any case and with ordinary surrounding whitespace, has to take that branch.\n- **May route:** a branch is rejected only if no reasonable reading of the answer gives that word.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef plain_violation_answer_is_a_violation(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    core = answers[0].strip(\" \\t\\r\\n\\x0b\\x0c\")\n    if core.lower() != \"violation\" or any(ord(ch) > 127 for ch in core):\n        return None\n    return out[\"variant\"] == \"violation\"\n\n\ndef plain_escalation_answer_is_escalated(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    core = answers[0].strip(\" \\t\\r\\n\\x0b\\x0c\")\n    if core.lower() != \"escalation\" or any(ord(ch) > 127 for ch in core):\n        return None\n    return out[\"variant\"] == \"escalation\"\n\n\ndef violation_only_when_the_whole_answer_says_so(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"violation\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    if not isinstance(answers[0], str):\n        return False\n    core = answers[0].strip().strip(\"\\ufeff\").strip()\n    return core.casefold() == \"violation\" or core.upper() == \"VIOLATION\"\n\n\ndef escalation_only_when_the_whole_answer_says_so(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    if not isinstance(answers[0], str):\n        return False\n    core = answers[0].strip().strip(\"\\ufeff\").strip()\n    return core.casefold() == \"escalation\" or core.upper() == \"ESCALATION\"\n\n\ndef violation_reason_is_fixed(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"violation\":\n        return None\n    return out[\"value\"][\"reason\"] == \"content policy\"\n\n\ndef escalation_reason_is_fixed(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    return out[\"value\"][\"reason\"] == \"ambiguous\"\n\n\ndef accepted_or_escalated_query_is_unchanged(inputs, params, sent, out, calls):\n    if out[\"variant\"] not in (\"ok\", \"escalation\"):\n        return None\n    return out[\"value\"][\"query\"] == inputs[0]\n```"
+ ],
+ "seconds": 17.5,
+ "set_name": "F2",
+ "sha256": "de667dcc1a573fd6790caba40b37cbefca17677214d1fbc2ddc7d3bba566b87a",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3765,
+   "duration_ms": 16771,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0274145,
+   "output_tokens": 2537,
+   "seven_day": 0.07
+  }
+ ]
+}

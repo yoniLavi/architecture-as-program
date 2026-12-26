@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def requests_each_listed_url_once_in_order(inputs, params, sent, out, calls):\n    requested = [c[\"args\"].get(\"url\") for c in calls if c[\"operation\"] == \"http-client.fetch\"]\n    return requested == list(inputs[0][\"urls\"])",
+  "def calls_nothing_but_fetch(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)",
+  "def one_result_for_each_listed_url(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    return len(batch[\"documents\"]) + len(batch[\"failures\"]) == len(inputs[0][\"urls\"])",
+  "def results_carry_the_listed_urls_as_written(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    got = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(got) == sorted(inputs[0][\"urls\"])",
+  "def documents_and_failures_each_keep_list_order(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    docs = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    fails = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    if len(docs) + len(fails) != len(urls):\n        return False\n    reachable = {0}\n    for k, u in enumerate(urls):\n        following = set()\n        for i in reachable:\n            j = k - i\n            if i < len(docs) and docs[i] == u:\n                following.add(i + 1)\n            if j < len(fails) and fails[j] == u:\n                following.add(i)\n        reachable = following\n    return len(docs) in reachable"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "b7d8560b428fb5dc46a7e643f5971c3ffed185d16ba5b34798e5e128cb0c8d01",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover the requests made, in order and by `fetch` only, and how the documents and failures account for the listed URLs. Call answers aren't visible to a check, so nothing is stated about whether a body or error text matches what the service gave, or whether a given URL should have succeeded or failed.\n\nThe last check allows for a URL listed twice that succeeds once and fails once. It accepts any split of the list into documents and failures that keeps both in list order.\n\n```python\ndef requests_each_listed_url_once_in_order(inputs, params, sent, out, calls):\n    requested = [c[\"args\"].get(\"url\") for c in calls if c[\"operation\"] == \"http-client.fetch\"]\n    return requested == list(inputs[0][\"urls\"])\n\n\ndef calls_nothing_but_fetch(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)\n\n\ndef one_result_for_each_listed_url(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    return len(batch[\"documents\"]) + len(batch[\"failures\"]) == len(inputs[0][\"urls\"])\n\n\ndef results_carry_the_listed_urls_as_written(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    got = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(got) == sorted(inputs[0][\"urls\"])\n\n\ndef documents_and_failures_each_keep_list_order(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    docs = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    fails = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    if len(docs) + len(fails) != len(urls):\n        return False\n    reachable = {0}\n    for k, u in enumerate(urls):\n        following = set()\n        for i in reachable:\n            j = k - i\n            if i < len(docs) and docs[i] == u:\n                following.add(i + 1)\n            if j < len(fails) and fails[j] == u:\n                following.add(i)\n        reachable = following\n    return len(docs) in reachable\n```"
+ ],
+ "seconds": 11.4,
+ "set_name": "F1",
+ "sha256": "7ad23387158d1dfb981f49464d103a0c62bfba92878d2c18f6bd2a5b233656a9",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4110,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 10765,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.057748,
+   "output_tokens": 1243,
+   "seven_day": 0.07
+  }
+ ]
+}

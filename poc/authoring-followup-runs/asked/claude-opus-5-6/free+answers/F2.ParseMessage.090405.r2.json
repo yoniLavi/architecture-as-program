@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def output_is_a_well_formed_query(inputs, params, sent, out, calls):\n    if not isinstance(out, dict):\n        return False\n    intents = [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n    if out.get(\"intent\") not in intents:\n        return False\n    if not isinstance(out.get(\"question\"), str):\n        return False\n    entities = out.get(\"entities\")\n    if not isinstance(entities, list):\n        return False\n    return all(isinstance(e, str) for e in entities)",
+  "def specific_findings_rest_on_a_model_answer(inputs, params, sent, out, calls):\n    specific = [\"billing_question\", \"technical_support\", \"account_change\"]\n    if out[\"intent\"] not in specific and not out[\"entities\"]:\n        return None\n    for c in calls:\n        if c[\"operation\"] == \"model\":\n            answer = c[\"answer\"]\n            if isinstance(answer, str):\n                if answer.strip():\n                    return True\n            elif answer:\n                return True\n    return False",
+  "def entities_are_not_invented_by_the_node(inputs, params, sent, out, calls):\n    if not out[\"entities\"]:\n        return None\n    sources = [inputs[0][\"value\"][\"text\"]]\n    for c in calls:\n        if c[\"operation\"] == \"model\" and c[\"answer\"] is not None:\n            sources.append(str(c[\"answer\"]))\n    for s in sources:\n        if \"\\\\u\" in s or any(ord(ch) > 127 for ch in s):\n            return None\n    squeezed = [\"\".join([ch for ch in s.lower() if ch.isalnum()]) for s in sources]\n    for e in out[\"entities\"]:\n        spaced = \"\".join([ch if ch.isalnum() else \" \" for ch in e.lower()])\n        for word in spaced.split():\n            if any(ord(ch) > 127 for ch in word):\n                continue\n            if not any(word in s for s in squeezed):\n                return False\n    return True"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "88799b6e41014d613a5e9919b3d3cfbfa93782c9427ad6ffe2527369feab7b30",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These are the three checks I can be sure of:\n\n- **Output shape:** the output must have the declared shape. The model can answer with anything, so an intent outside the five allowed, or a non-text entity, must not get through.\n- **Model use:** a specific intent or any entity must rest on a model answer that isn't empty. Fallbacks such as `unknown` or `general_inquiry` with no entities are left alone, so skipping the call for empty text or handling a failed call still passes.\n- **Entity source:** the words of each entity must come from the message or a model answer. The comparison ignores case, punctuation and spacing. It is skipped where non-ASCII text or unicode escapes could make a correct result look different.\n\nI left out some tempting checks because a correct implementation could break them:\n\n- The question being non-empty or quoted from the message.\n- Entities appearing word for word in the message.\n- The intent label appearing literally in the model's answer.\n\n```python\ndef output_is_a_well_formed_query(inputs, params, sent, out, calls):\n    if not isinstance(out, dict):\n        return False\n    intents = [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n    if out.get(\"intent\") not in intents:\n        return False\n    if not isinstance(out.get(\"question\"), str):\n        return False\n    entities = out.get(\"entities\")\n    if not isinstance(entities, list):\n        return False\n    return all(isinstance(e, str) for e in entities)\n\n\ndef specific_findings_rest_on_a_model_answer(inputs, params, sent, out, calls):\n    specific = [\"billing_question\", \"technical_support\", \"account_change\"]\n    if out[\"intent\"] not in specific and not out[\"entities\"]:\n        return None\n    for c in calls:\n        if c[\"operation\"] == \"model\":\n            answer = c[\"answer\"]\n            if isinstance(answer, str):\n                if answer.strip():\n                    return True\n            elif answer:\n                return True\n    return False\n\n\ndef entities_are_not_invented_by_the_node(inputs, params, sent, out, calls):\n    if not out[\"entities\"]:\n        return None\n    sources = [inputs[0][\"value\"][\"text\"]]\n    for c in calls:\n        if c[\"operation\"] == \"model\" and c[\"answer\"] is not None:\n            sources.append(str(c[\"answer\"]))\n    for s in sources:\n        if \"\\\\u\" in s or any(ord(ch) > 127 for ch in s):\n            return None\n    squeezed = [\"\".join([ch for ch in s.lower() if ch.isalnum()]) for s in sources]\n    for e in out[\"entities\"]:\n        spaced = \"\".join([ch if ch.isalnum() else \" \" for ch in e.lower()])\n        for word in spaced.split():\n            if any(ord(ch) > 127 for ch in word):\n                continue\n            if not any(word in s for s in squeezed):\n                return False\n    return True\n```"
+ ],
+ "seconds": 20.6,
+ "set_name": "F2",
+ "sha256": "05d0d11c2e0f2c3dcf70855bceba3585b85f6fc194409c99827304c7deaf1990",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3396,
+   "duration_ms": 19832,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0490112,
+   "output_tokens": 2251,
+   "seven_day": 0.07
+  }
+ ]
+}

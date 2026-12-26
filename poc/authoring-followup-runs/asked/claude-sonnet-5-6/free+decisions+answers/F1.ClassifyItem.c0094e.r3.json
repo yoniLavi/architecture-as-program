@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def passes_the_item_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"value\"][\"item\"] == inputs[0][\"value\"]",
+  "def a_kept_item_is_never_marked_skip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    return out[\"value\"][\"importance\"] in [\"must_read\", \"worth_a_look\"]",
+  "def category_is_the_first_one_named_else_other(inputs, params, sent, out, calls):\n    asked = [c for c in calls if c[\"operation\"] == \"model\"]\n    if len(asked) != 1 or not isinstance(asked[0][\"answer\"], str):\n        return None\n    answer = asked[0][\"answer\"]\n    if any(ch in answer for ch in \"\\x1c\\x1d\\x1e\\x1f\\x85\\u180e\\ufeff\"):\n        return None\n    names = [\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\"]\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").replace(\"-\", \"_\") for w in answer.split()]\n    if any(len(set([w.lower(), w.casefold(), w.upper().lower()])) > 1\n           and (w.casefold() in names or w.upper().lower() in names or w.lower() in names)\n           for w in words):\n        return None\n    found = [w.lower() for w in words if w.lower() in names]\n    expected = found[0] if found else \"other\"\n    return out[\"value\"][\"category\"] == expected",
+  "def keeps_or_drops_by_the_first_importance_named(inputs, params, sent, out, calls):\n    asked = [c for c in calls if c[\"operation\"] == \"model\"]\n    if len(asked) != 1 or not isinstance(asked[0][\"answer\"], str):\n        return None\n    answer = asked[0][\"answer\"]\n    if any(ch in answer for ch in \"\\x1c\\x1d\\x1e\\x1f\\x85\\u180e\\ufeff\"):\n        return None\n    names = [\"must_read\", \"worth_a_look\", \"skip\"]\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").replace(\"-\", \"_\") for w in answer.split()]\n    if any(len(set([w.lower(), w.casefold(), w.upper().lower()])) > 1\n           and (w.casefold() in names or w.upper().lower() in names or w.lower() in names)\n           for w in words):\n        return None\n    found = [w.lower() for w in words if w.lower() in names]\n    expected = found[0] if found else \"skip\"\n    if expected == \"skip\":\n        return out[\"variant\"] == \"drop\"\n    return out[\"variant\"] == \"keep\" and out[\"value\"][\"importance\"] == expected"
+ ],
+ "key": "ClassifyItem",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "88e2b642898e82a51dacd4903df4b50a9e71614815ae307aa60cdfad06c9cbf5",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover three things: the model is asked exactly once, the item is passed on unchanged, and the output follows from the model's answer.\n\n**What the checks can't see:**\n- **The request:** the text sent to the model and the `'triage'` label aren't visible at run time, so nothing is asserted about the prompt's contents or format.\n- **Non-text answers:** if the model asks for a tool instead of answering with text, the parsing checks make no claim. The decisions don't say clearly how to treat that.\n- **Unusual characters:** the parsing checks also abstain where correct implementations could reasonably differ. This applies to rare characters that only some languages count as white space, and to letters like `\u017f` whose match depends on how case is folded.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef passes_the_item_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"value\"][\"item\"] == inputs[0][\"value\"]\n\n\ndef a_kept_item_is_never_marked_skip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    return out[\"value\"][\"importance\"] in [\"must_read\", \"worth_a_look\"]\n\n\ndef category_is_the_first_one_named_else_other(inputs, params, sent, out, calls):\n    asked = [c for c in calls if c[\"operation\"] == \"model\"]\n    if len(asked) != 1 or not isinstance(asked[0][\"answer\"], str):\n        return None\n    answer = asked[0][\"answer\"]\n    if any(ch in answer for ch in \"\\x1c\\x1d\\x1e\\x1f\\x85\\u180e\\ufeff\"):\n        return None\n    names = [\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\"]\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").replace(\"-\", \"_\") for w in answer.split()]\n    if any(len(set([w.lower(), w.casefold(), w.upper().lower()])) > 1\n           and (w.casefold() in names or w.upper().lower() in names or w.lower() in names)\n           for w in words):\n        return None\n    found = [w.lower() for w in words if w.lower() in names]\n    expected = found[0] if found else \"other\"\n    return out[\"value\"][\"category\"] == expected\n\n\ndef keeps_or_drops_by_the_first_importance_named(inputs, params, sent, out, calls):\n    asked = [c for c in calls if c[\"operation\"] == \"model\"]\n    if len(asked) != 1 or not isinstance(asked[0][\"answer\"], str):\n        return None\n    answer = asked[0][\"answer\"]\n    if any(ch in answer for ch in \"\\x1c\\x1d\\x1e\\x1f\\x85\\u180e\\ufeff\"):\n        return None\n    names = [\"must_read\", \"worth_a_look\", \"skip\"]\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").replace(\"-\", \"_\") for w in answer.split()]\n    if any(len(set([w.lower(), w.casefold(), w.upper().lower()])) > 1\n           and (w.casefold() in names or w.upper().lower() in names or w.lower() in names)\n           for w in words):\n        return None\n    found = [w.lower() for w in words if w.lower() in names]\n    expected = found[0] if found else \"skip\"\n    if expected == \"skip\":\n        return out[\"variant\"] == \"drop\"\n    return out[\"variant\"] == \"keep\" and out[\"value\"][\"importance\"] == expected\n```"
+ ],
+ "seconds": 21.4,
+ "set_name": "F1",
+ "sha256": "3fdddb17958e5151388139b62793d34d35bd4a604aee5a29fab30af8bd01529d",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 4041,
+   "duration_ms": 20591,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.032942099999999995,
+   "output_tokens": 3087,
+   "seven_day": 0.07
+  }
+ ]
+}

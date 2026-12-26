@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def output_is_a_well_formed_query(inputs, params, sent, out, calls):\n    intents = [\"billing_question\", \"technical_support\", \"account_change\",\n               \"general_inquiry\", \"unknown\"]\n    if not isinstance(out, dict):\n        return False\n    entities = out.get(\"entities\")\n    return (out.get(\"intent\") in intents\n            and isinstance(entities, list)\n            and all(isinstance(e, str) for e in entities)\n            and isinstance(out.get(\"question\"), str))",
+  "def no_model_text_means_unknown_intent(inputs, params, sent, out, calls):\n    for c in calls:\n        answer = c.get(\"answer\")\n        if c[\"operation\"] == \"model\" and isinstance(answer, str) and answer.strip():\n            return None\n    return out[\"intent\"] == \"unknown\"",
+  "def entities_are_not_invented_by_the_node(inputs, params, sent, out, calls):\n    if not out[\"entities\"]:\n        return None\n    sources = [inputs[0][\"value\"][\"text\"]]\n    for c in calls:\n        if c[\"operation\"] != \"model\":\n            continue\n        answer = c.get(\"answer\")\n        if isinstance(answer, str):\n            sources.append(answer)\n        elif isinstance(answer, dict):\n            sources.extend([str(v) for v in answer.values()])\n    if any(\"\\\\\" in s for s in sources[1:]):\n        return None\n    source = \"\".join([ch for ch in \" \".join(sources).casefold() if ch.isalnum()])\n    for entity in out[\"entities\"]:\n        spaced = \"\".join([ch if ch.isalnum() else \" \" for ch in entity.casefold()])\n        if not all(word in source for word in spaced.split()):\n            return False\n    return True"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "88799b6e41014d613a5e9919b3d3cfbfa93782c9427ad6ffe2527369feab7b30",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover only what holds however the model answers and however a correct implementation reads that answer.\n\n| Check | What it requires |\n|---|---|\n| `output_is_a_well_formed_query` | The output is a `CustomerQuery` with a listed intent, a list of string entities and a string question, even when the model answers with something else. |\n| `no_model_text_means_unknown_intent` | If the node got no non-blank text from the model, the intent is `unknown`. This covers no call, an empty answer and a tool request. |\n| `entities_are_not_invented_by_the_node` | Every word of every entity appears in the raw message or in something the model answered. Case and punctuation are ignored. |\n\nThe second and third checks involve judgement calls:\n\n- **Default intent:** defaulting to `general_inquiry` when the model gave nothing counts as wrong, because `unknown` exists for that case.\n- **Entity wording:** an implementation may trim, recase or reformat entities, but not rewrite them into new words. The check skips runs where a model answer contains a backslash, since escaped characters would make the comparison unreliable.\n\nI left some things unchecked on purpose, because a correct implementation could do either:\n\n- whether the model is called at all\n- whether `question` is paraphrased, copied from the message or empty\n- whether entities appear verbatim in the message\n- whether hallucinated or empty entities are filtered out\n\n```python\ndef output_is_a_well_formed_query(inputs, params, sent, out, calls):\n    intents = [\"billing_question\", \"technical_support\", \"account_change\",\n               \"general_inquiry\", \"unknown\"]\n    if not isinstance(out, dict):\n        return False\n    entities = out.get(\"entities\")\n    return (out.get(\"intent\") in intents\n            and isinstance(entities, list)\n            and all(isinstance(e, str) for e in entities)\n            and isinstance(out.get(\"question\"), str))\n\n\ndef no_model_text_means_unknown_intent(inputs, params, sent, out, calls):\n    for c in calls:\n        answer = c.get(\"answer\")\n        if c[\"operation\"] == \"model\" and isinstance(answer, str) and answer.strip():\n            return None\n    return out[\"intent\"] == \"unknown\"\n\n\ndef entities_are_not_invented_by_the_node(inputs, params, sent, out, calls):\n    if not out[\"entities\"]:\n        return None\n    sources = [inputs[0][\"value\"][\"text\"]]\n    for c in calls:\n        if c[\"operation\"] != \"model\":\n            continue\n        answer = c.get(\"answer\")\n        if isinstance(answer, str):\n            sources.append(answer)\n        elif isinstance(answer, dict):\n            sources.extend([str(v) for v in answer.values()])\n    if any(\"\\\\\" in s for s in sources[1:]):\n        return None\n    source = \"\".join([ch for ch in \" \".join(sources).casefold() if ch.isalnum()])\n    for entity in out[\"entities\"]:\n        spaced = \"\".join([ch if ch.isalnum() else \" \" for ch in entity.casefold()])\n        if not all(word in source for word in spaced.split()):\n            return False\n    return True\n```"
+ ],
+ "seconds": 24.1,
+ "set_name": "F2",
+ "sha256": "23c82c5e33a57c82ff5cdbf3c1bf72b197090382ad15d1d37b8718b47aa74fb7",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3396,
+   "duration_ms": 23305,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0336316,
+   "output_tokens": 3162,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once_and_calls_nothing_else(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\" and len(sent) == 0",
+  "def intent_is_one_of_the_known_names(inputs, params, sent, out, calls):\n    return out[\"intent\"] in (\n        \"billing_question\",\n        \"technical_support\",\n        \"account_change\",\n        \"general_inquiry\",\n        \"unknown\",\n    )",
+  "def question_is_the_first_512_characters_unaltered(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    wide_in_head = sum(1 for c in text[:512] if ord(c) > 65535)\n    if wide_in_head > 0 and len(text[:513]) + wide_in_head > 512:\n        # where the cut falls depends on how characters are counted\n        return None\n    return out[\"question\"] == text[:512]",
+  "def entities_are_exactly_the_capitalised_runs_in_order_once_each(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = set(capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\")\n    runs = \"\".join([c if c in allowed else \" \" for c in text]).split(\" \")\n    expected = []\n    seen = set()\n    for run in runs:\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "8b71678074c708c48790a51b3940c0ba6399c485b1652ffd09cefad3d265dade",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These four checks cover the single model call, the set of allowed intents, the question and the entities.\n\n- **Not checked:** the 'classify' label, what the model is shown, and how its answer maps to an intent. A check can't see a model call's text or its answer.\n- **Question check:** it abstains when characters outside the 16-bit range make the 512-character cut depend on how characters are counted, since the decisions don't settle that.\n\n```python\ndef asks_the_model_exactly_once_and_calls_nothing_else(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\" and len(sent) == 0\n\n\ndef intent_is_one_of_the_known_names(inputs, params, sent, out, calls):\n    return out[\"intent\"] in (\n        \"billing_question\",\n        \"technical_support\",\n        \"account_change\",\n        \"general_inquiry\",\n        \"unknown\",\n    )\n\n\ndef question_is_the_first_512_characters_unaltered(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    wide_in_head = sum(1 for c in text[:512] if ord(c) > 65535)\n    if wide_in_head > 0 and len(text[:513]) + wide_in_head > 512:\n        # where the cut falls depends on how characters are counted\n        return None\n    return out[\"question\"] == text[:512]\n\n\ndef entities_are_exactly_the_capitalised_runs_in_order_once_each(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = set(capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\")\n    runs = \"\".join([c if c in allowed else \" \" for c in text]).split(\" \")\n    expected = []\n    seen = set()\n    for run in runs:\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected\n```"
+ ],
+ "seconds": 13.0,
+ "set_name": "F2",
+ "sha256": "04261d7007f486325b17a2a628d851d592f9bd1c2d8406b51897d51990da0c1c",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3886,
+   "duration_ms": 12148,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.031189200000000004,
+   "output_tokens": 1355,
+   "seven_day": 0.07
+  }
+ ]
+}

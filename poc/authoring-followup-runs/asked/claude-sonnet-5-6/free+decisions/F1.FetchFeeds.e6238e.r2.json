@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def calls_nothing_but_fetch(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)",
+  "def fetches_each_listed_url_once_as_written_in_order(inputs, params, sent, out, calls):\n    fetched = [c[\"args\"].get(\"url\") for c in calls if c[\"operation\"] == \"http-client.fetch\"]\n    return fetched == list(inputs[0][\"urls\"])",
+  "def every_listed_url_gives_exactly_one_result(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    got = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(got) == sorted(inputs[0][\"urls\"])",
+  "def documents_keep_list_order(inputs, params, sent, out, calls):\n    got = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    matched = 0\n    for url in inputs[0][\"urls\"]:\n        if matched < len(got) and got[matched] == url:\n            matched += 1\n    return matched == len(got)",
+  "def failures_keep_list_order(inputs, params, sent, out, calls):\n    got = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    matched = 0\n    for url in inputs[0][\"urls\"]:\n        if matched < len(got) and got[matched] == url:\n            matched += 1\n    return matched == len(got)",
+  "def documents_and_failures_together_split_the_list(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    docs = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    fails = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    if len(docs) + len(fails) != len(urls):\n        return False\n    # Each entry is a possible number of documents used by the URLs seen so far.\n    reachable = {0}\n    for position, url in enumerate(urls):\n        following = set()\n        for used in reachable:\n            failed = position - used\n            if used < len(docs) and docs[used] == url:\n                following.add(used + 1)\n            if failed < len(fails) and fails[failed] == url:\n                following.add(used)\n        reachable = following\n    return len(docs) in reachable"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "b7d8560b428fb5dc46a7e643f5971c3ffed185d16ba5b34798e5e128cb0c8d01",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover which requests are made, in what order, and how each listed URL is accounted for in the output.\n\nThree things in the spec can't be checked, because checks never see what a call answered:\n\n- whether a URL's result landed in `documents` or in `failures`\n- whether each body is exactly as received\n- whether each error text is exactly as the service gave it\n\nA node that swapped bodies between feeds or rewrote error text would pass, so cover those with tests that use a stubbed HTTP client.\n\nI rely only on `calls` for requests and ignore `sent`, since the brief doesn't say whether `fetch` counts as a write.\n\n```python\ndef calls_nothing_but_fetch(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)\n\n\ndef fetches_each_listed_url_once_as_written_in_order(inputs, params, sent, out, calls):\n    fetched = [c[\"args\"].get(\"url\") for c in calls if c[\"operation\"] == \"http-client.fetch\"]\n    return fetched == list(inputs[0][\"urls\"])\n\n\ndef every_listed_url_gives_exactly_one_result(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    got = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(got) == sorted(inputs[0][\"urls\"])\n\n\ndef documents_keep_list_order(inputs, params, sent, out, calls):\n    got = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    matched = 0\n    for url in inputs[0][\"urls\"]:\n        if matched < len(got) and got[matched] == url:\n            matched += 1\n    return matched == len(got)\n\n\ndef failures_keep_list_order(inputs, params, sent, out, calls):\n    got = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    matched = 0\n    for url in inputs[0][\"urls\"]:\n        if matched < len(got) and got[matched] == url:\n            matched += 1\n    return matched == len(got)\n\n\ndef documents_and_failures_together_split_the_list(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    docs = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    fails = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    if len(docs) + len(fails) != len(urls):\n        return False\n    # Each entry is a possible number of documents used by the URLs seen so far.\n    reachable = {0}\n    for position, url in enumerate(urls):\n        following = set()\n        for used in reachable:\n            failed = position - used\n            if used < len(docs) and docs[used] == url:\n                following.add(used + 1)\n            if failed < len(fails) and fails[failed] == url:\n                following.add(used)\n        reachable = following\n    return len(docs) in reachable\n```"
+ ],
+ "seconds": 16.0,
+ "set_name": "F1",
+ "sha256": "e49b7f92887fa2a1b932bcbaf802d3ae30a19c01a125b2949e69de6c82c18991",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3698,
+   "duration_ms": 15229,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0220758,
+   "output_tokens": 2003,
+   "seven_day": 0.07
+  }
+ ]
+}

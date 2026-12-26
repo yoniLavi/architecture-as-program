@@ -1,0 +1,45 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_copied_from_the_run(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[1][\"date\"]",
+  "def entries_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"entries\"] == inputs[0][\"entries\"]",
+  "def considered_ids_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]",
+  "def model_is_not_asked_when_nothing_is_selected(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) > 0:\n        return None\n    return not any(c[\"operation\"] == \"model\" for c in calls)",
+  "def overview_is_empty_when_nothing_is_selected(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) > 0:\n        return None\n    return out[\"overview\"] == \"\"",
+  "def model_is_asked_exactly_once_when_something_is_selected(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) == 0:\n        return None\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def overview_is_at_most_600_characters(inputs, params, sent, out, calls):\n    return len(out[\"overview\"]) <= 600",
+  "def overview_is_a_single_tidy_line(inputs, params, sent, out, calls):\n    overview = out[\"overview\"]\n    if any(ch in overview for ch in [\"\\n\", \"\\r\", \"\\t\", \"\\x0b\", \"\\x0c\", \"\\u2028\", \"\\u2029\"]):\n        return False\n    if \"  \" in overview or overview.startswith(\" \"):\n        return False\n    # A trailing space is possible only where the cut at 600 left it.\n    units = len(overview) + len([ch for ch in overview if ord(ch) > 65535])\n    if overview.endswith(\" \") and units < 599:\n        return False\n    return True",
+  "def overview_is_the_answer_on_one_line_cut_to_600(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) == 0:\n        return None\n    asked = [c for c in calls if c[\"operation\"] == \"model\"]\n    if len(asked) != 1:\n        return None\n    answer = asked[0].get(\"answer\")\n    if not isinstance(answer, str):\n        return None\n    # Languages disagree on whether these are white space.\n    if any(ch in answer for ch in [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\ufeff\"]):\n        return None\n    line = \" \".join(answer.split())\n    expected = line[:600]\n    overview = out[\"overview\"]\n    if overview == expected:\n        return True\n    if not any(ord(ch) > 65535 for ch in expected):\n        return False\n    # The cut may count UTF-16 units, possibly splitting the last pair.\n    core = overview\n    if len(core) > 0:\n        last = ord(core[-1])\n        if (last >= 55296 and last <= 56319) or last == 65533:\n            core = core[:-1]\n    units = len(overview) + len([ch for ch in overview if ord(ch) > 65535])\n    return line.startswith(core) and units >= 599 and units <= 600"
+ ],
+ "key": "ComposeDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "f6ffda70f7c23d6ba6dca179d89a1c3b19a211caf1205314ca5b18cb851d72e2",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The checks cover the call count, the overview and the fields carried through. They can't check what is sent to the model, because `calls` doesn't show the request text. That leaves the task label, the line format, which fields are hidden and the instruction about sentences unchecked. Those need tests that capture the prompt.\n\nTwo points where correct implementations could differ are deliberately tolerated:\n- **White space:** languages disagree on a few characters (`\\x1c`\u2013`\\x1f`, `\\x85`, `\\ufeff`), so the exact-overview check skips answers containing them.\n- **\"600 characters\":** this may mean code points or UTF-16 units, so either cut is accepted.\n\n```python\ndef date_is_copied_from_the_run(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[1][\"date\"]\n\n\ndef entries_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"entries\"] == inputs[0][\"entries\"]\n\n\ndef considered_ids_are_carried_over_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]\n\n\ndef model_is_not_asked_when_nothing_is_selected(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) > 0:\n        return None\n    return not any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef overview_is_empty_when_nothing_is_selected(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) > 0:\n        return None\n    return out[\"overview\"] == \"\"\n\n\ndef model_is_asked_exactly_once_when_something_is_selected(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) == 0:\n        return None\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef overview_is_at_most_600_characters(inputs, params, sent, out, calls):\n    return len(out[\"overview\"]) <= 600\n\n\ndef overview_is_a_single_tidy_line(inputs, params, sent, out, calls):\n    overview = out[\"overview\"]\n    if any(ch in overview for ch in [\"\\n\", \"\\r\", \"\\t\", \"\\x0b\", \"\\x0c\", \"\\u2028\", \"\\u2029\"]):\n        return False\n    if \"  \" in overview or overview.startswith(\" \"):\n        return False\n    # A trailing space is possible only where the cut at 600 left it.\n    units = len(overview) + len([ch for ch in overview if ord(ch) > 65535])\n    if overview.endswith(\" \") and units < 599:\n        return False\n    return True\n\n\ndef overview_is_the_answer_on_one_line_cut_to_600(inputs, params, sent, out, calls):\n    if len(inputs[0][\"entries\"]) == 0:\n        return None\n    asked = [c for c in calls if c[\"operation\"] == \"model\"]\n    if len(asked) != 1:\n        return None\n    answer = asked[0].get(\"answer\")\n    if not isinstance(answer, str):\n        return None\n    # Languages disagree on whether these are white space.\n    if any(ch in answer for ch in [\"\\x1c\", \"\\x1d\", \"\\x1e\", \"\\x1f\", \"\\x85\", \"\\ufeff\"]):\n        return None\n    line = \" \".join(answer.split())\n    expected = line[:600]\n    overview = out[\"overview\"]\n    if overview == expected:\n        return True\n    if not any(ord(ch) > 65535 for ch in expected):\n        return False\n    # The cut may count UTF-16 units, possibly splitting the last pair.\n    core = overview\n    if len(core) > 0:\n        last = ord(core[-1])\n        if (last >= 55296 and last <= 56319) or last == 65533:\n            core = core[:-1]\n    units = len(overview) + len([ch for ch in overview if ord(ch) > 65535])\n    return line.startswith(core) and units >= 599 and units <= 600\n```"
+ ],
+ "seconds": 22.6,
+ "set_name": "F1",
+ "sha256": "9caf4761e081efe82bbdb12204c672d4e2340b96ad02adef1c37e833feda2af4",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4296,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 21882,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.048278,
+   "output_tokens": 3109,
+   "seven_day": 0.07
+  }
+ ]
+}

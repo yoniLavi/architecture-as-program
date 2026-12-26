@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_store(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def no_stored_list_means_no_urls(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if not all(a is None or (isinstance(a, str) and a.strip() in (\"\", \"[]\")) for a in answers):\n        return None\n    return len(out[\"urls\"]) == 0",
+  "def every_url_comes_from_the_store(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls\n             if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    plain = [t.replace(\"\\\\/\", \"/\") for t in texts]\n    # Escaped or entity-encoded text may decode to strings not literally present\n    if any(\"\\\\\" in t or (\"&\" in t and \";\" in t) for t in plain):\n        return None\n    return all(any(u.strip().casefold() in t.casefold() for t in plain) for u in out[\"urls\"])",
+  "def no_blank_urls_from_splitting(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls\n             if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any('\"\"' in t or \"''\" in t for t in texts):\n        return None\n    return all(u.strip() != \"\" for u in out[\"urls\"])",
+  "def unambiguous_url_list_is_returned_whole(inputs, params, sent, out, calls):\n    reads = [c for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if len(reads) != 1 or not isinstance(reads[0][\"answer\"], str):\n        return None\n    text = reads[0][\"answer\"].strip()\n    if \"\\\\\" in text or \"&\" in text:\n        return None\n\n    if text.startswith(\"[\") and text.endswith(\"]\"):\n        items = [p.strip() for p in text[1:-1].split(\",\")]\n        if not all(len(p) > 2 and p.startswith('\"') and p.endswith('\"') and p.count('\"') == 2\n                   for p in items):\n            return None\n        stored = [p[1:-1] for p in items]\n    else:\n        stored = [line.strip() for line in text.splitlines() if line.strip() != \"\"]\n\n    if not stored:\n        return None\n    if not all((s.startswith(\"https://\") or s.startswith(\"http://\"))\n               and len(s.split()) == 1\n               and s.count(\"://\") == 1\n               and \",\" not in s and '\"' not in s and \";\" not in s and \"|\" not in s\n               for s in stored):\n        return None\n\n    got = [u.strip().rstrip(\"/\").casefold() for u in out[\"urls\"]]\n    return all(s.rstrip(\"/\").casefold() in got for s in stored)"
+ ],
+ "key": "LoadSubscriptions",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "95723af93f27f377fb50f97dacc01e7934b1816fa20f49c37b3cc430dd2d552c",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover what can be asked without knowing the storage key or the stored format:\n\n- **The node must read the store.** It has no other source for the list, so returning anything without a `get` is wrong.\n- **Nothing is invented.** Every returned URL must appear in text the store answered. If there was no stored text, or only blank text or `[]`, the list is empty.\n- **No blank entries** are created by splitting the text. A blank is allowed only if the store holds an explicit empty string.\n- **Nothing is dropped** when the stored text is unmistakably a URL list, either one URL per line or a JSON array of URL strings.\n\nI left out a check that nothing is written, because the grants give the node no way to write. I also left out any rule on order or duplicates, since a correct implementation could reasonably deduplicate or reorder.\n\nThe last check is the one that rests on an assumption: a correct implementation reads either of those two plain formats. Remove it if the stored format could be one where such text means something else.\n\n```python\ndef reads_the_store(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef no_stored_list_means_no_urls(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if not all(a is None or (isinstance(a, str) and a.strip() in (\"\", \"[]\")) for a in answers):\n        return None\n    return len(out[\"urls\"]) == 0\n\n\ndef every_url_comes_from_the_store(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls\n             if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    plain = [t.replace(\"\\\\/\", \"/\") for t in texts]\n    # Escaped or entity-encoded text may decode to strings not literally present\n    if any(\"\\\\\" in t or (\"&\" in t and \";\" in t) for t in plain):\n        return None\n    return all(any(u.strip().casefold() in t.casefold() for t in plain) for u in out[\"urls\"])\n\n\ndef no_blank_urls_from_splitting(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls\n             if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any('\"\"' in t or \"''\" in t for t in texts):\n        return None\n    return all(u.strip() != \"\" for u in out[\"urls\"])\n\n\ndef unambiguous_url_list_is_returned_whole(inputs, params, sent, out, calls):\n    reads = [c for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if len(reads) != 1 or not isinstance(reads[0][\"answer\"], str):\n        return None\n    text = reads[0][\"answer\"].strip()\n    if \"\\\\\" in text or \"&\" in text:\n        return None\n\n    if text.startswith(\"[\") and text.endswith(\"]\"):\n        items = [p.strip() for p in text[1:-1].split(\",\")]\n        if not all(len(p) > 2 and p.startswith('\"') and p.endswith('\"') and p.count('\"') == 2\n                   for p in items):\n            return None\n        stored = [p[1:-1] for p in items]\n    else:\n        stored = [line.strip() for line in text.splitlines() if line.strip() != \"\"]\n\n    if not stored:\n        return None\n    if not all((s.startswith(\"https://\") or s.startswith(\"http://\"))\n               and len(s.split()) == 1\n               and s.count(\"://\") == 1\n               and \",\" not in s and '\"' not in s and \";\" not in s and \"|\" not in s\n               for s in stored):\n        return None\n\n    got = [u.strip().rstrip(\"/\").casefold() for u in out[\"urls\"]]\n    return all(s.rstrip(\"/\").casefold() in got for s in stored)\n```"
+ ],
+ "seconds": 22.7,
+ "set_name": "F1",
+ "sha256": "a56ebc2fccd685d6ec63b42c759464dda95ce4ea013c2451aa2eedf3553bd55e",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3736,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 22135,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.044848,
+   "output_tokens": 2990,
+   "seven_day": 0.07
+  }
+ ]
+}

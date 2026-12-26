@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])",
+  "def published_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) > 0",
+  "def a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0",
+  "def no_blank_message_is_sent(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(len(str(s[\"message\"]).strip()) > 0 for s in sent)",
+  "def what_is_sent_carries_the_digest(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    digest = inputs[0]\n    texts = [digest[\"overview\"]]\n    for e in digest[\"entries\"]:\n        if e[\"kept\"]:\n            texts.extend([e[\"title\"], e[\"link\"], e[\"summary\"]])\n\n    def_free = []\n    for t in texts:\n        norm = \"\".join([c for c in t.casefold() if c.isalnum()])\n        if len(norm) > 0:\n            def_free.append(norm[:16])\n    if not def_free:\n        return None\n\n    date = \"\".join([c for c in digest[\"date\"].casefold() if c.isalnum()])\n    if date:\n        def_free.append(date)\n\n    whole = \"\".join([str(s[\"message\"]) for s in sent])\n    message = \"\".join([c for c in whole.casefold() if c.isalnum()])\n    return any(piece in message for piece in def_free)"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "cd24cac8ef6b4a8e97a0df9943a95845e64248ae4e414f234a5106fc2a3e99cb",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover the pass-through fields, the link between `published` and an actual send, and a loose test that the message carries the digest.\n\nI deliberately left these open, because a correct implementation could differ on them:\n\n- **Empty digests:** it may skip sending when nothing is kept.\n- **Failed sends:** `published` may be false after a send, since the notifier's answer isn't visible to a check.\n- **Message format:** the message may be split, reformatted, escaped or truncated. The content check only requires that the start of at least one piece of the digest shows up, ignoring case and punctuation.\n- **Number of sends:** one or several are both allowed.\n\n```python\ndef date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    return list(out[\"considered\"]) == list(inputs[0][\"considered\"])\n\n\ndef published_only_if_something_was_sent(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return len(sent) > 0\n\n\ndef a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0\n\n\ndef no_blank_message_is_sent(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(len(str(s[\"message\"]).strip()) > 0 for s in sent)\n\n\ndef what_is_sent_carries_the_digest(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    digest = inputs[0]\n    texts = [digest[\"overview\"]]\n    for e in digest[\"entries\"]:\n        if e[\"kept\"]:\n            texts.extend([e[\"title\"], e[\"link\"], e[\"summary\"]])\n\n    def_free = []\n    for t in texts:\n        norm = \"\".join([c for c in t.casefold() if c.isalnum()])\n        if len(norm) > 0:\n            def_free.append(norm[:16])\n    if not def_free:\n        return None\n\n    date = \"\".join([c for c in digest[\"date\"].casefold() if c.isalnum()])\n    if date:\n        def_free.append(date)\n\n    whole = \"\".join([str(s[\"message\"]) for s in sent])\n    message = \"\".join([c for c in whole.casefold() if c.isalnum()])\n    return any(piece in message for piece in def_free)\n```"
+ ],
+ "seconds": 17.5,
+ "set_name": "F1",
+ "sha256": "1b41f5b37a6424a676b9731b30bdfcbb3b52fdf763cca728b35fe742b7841992",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3816,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 16742,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.038708000000000006,
+   "output_tokens": 2344,
+   "seven_day": 0.07
+  }
+ ]
+}

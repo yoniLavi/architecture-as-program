@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def sends_exactly_the_given_text(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s.get(\"text\") == inputs[0][\"text\"] for s in sent)",
+  "def attempts_to_send_a_non_blank_answer(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1",
+  "def claims_delivery_only_if_the_channel_confirmed_it(inputs, params, sent, out, calls):\n    if not out[\"delivered\"]:\n        return None\n    return any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") == True\n        for c in calls\n    )",
+  "def reports_a_confirmed_delivery_as_delivered(inputs, params, sent, out, calls):\n    confirmed = [\n        c for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n    ]\n    if not confirmed:\n        return None\n    return out[\"delivered\"] is True",
+  "def session_id_is_one_the_channel_answered(inputs, params, sent, out, calls):\n    answers = [\n        c[\"answer\"] for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n    ]\n    if out[\"delivered\"]:\n        answers = [a for a in answers if a.get(\"delivered\") == True]\n    if not answers:\n        return None\n    return out[\"session_id\"] in [a[\"session\"] for a in answers]",
+  "def does_not_send_again_after_confirmed_delivery(inputs, params, sent, out, calls):\n    sends = [c for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if len(sends) < 2:\n        return None\n    return not any(\n        isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n        for c in sends[:-1]\n    )"
+ ],
+ "key": "SendReply",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "12d16e5fbdd65fe8283364757f3d284b4fa81cb4d83135447fc910920feb62ca",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks allow for three things a correct implementation may do:\n\n- **Blank text:** it may skip the send when the text is blank.\n- **Retries:** it may send again after a failed or unconfirmed send, but not after a confirmed one.\n- **Malformed answers:** the channel may answer with nothing or with an error. The session check then asks nothing, and the delivery can't be reported as confirmed.\n\n```python\ndef sends_exactly_the_given_text(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s.get(\"text\") == inputs[0][\"text\"] for s in sent)\n\n\ndef attempts_to_send_a_non_blank_answer(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1\n\n\ndef claims_delivery_only_if_the_channel_confirmed_it(inputs, params, sent, out, calls):\n    if not out[\"delivered\"]:\n        return None\n    return any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") == True\n        for c in calls\n    )\n\n\ndef reports_a_confirmed_delivery_as_delivered(inputs, params, sent, out, calls):\n    confirmed = [\n        c for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n    ]\n    if not confirmed:\n        return None\n    return out[\"delivered\"] is True\n\n\ndef session_id_is_one_the_channel_answered(inputs, params, sent, out, calls):\n    answers = [\n        c[\"answer\"] for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n    ]\n    if out[\"delivered\"]:\n        answers = [a for a in answers if a.get(\"delivered\") == True]\n    if not answers:\n        return None\n    return out[\"session_id\"] in [a[\"session\"] for a in answers]\n\n\ndef does_not_send_again_after_confirmed_delivery(inputs, params, sent, out, calls):\n    sends = [c for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if len(sends) < 2:\n        return None\n    return not any(\n        isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n        for c in sends[:-1]\n    )\n```"
+ ],
+ "seconds": 16.0,
+ "set_name": "F2",
+ "sha256": "96540adec3d6cd12bdc35cb036278376ea0f65169447ab3cc26e88ba19e5ce02",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3317,
+   "duration_ms": 15080,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0372154,
+   "output_tokens": 1662,
+   "seven_day": 0.07
+  }
+ ]
+}

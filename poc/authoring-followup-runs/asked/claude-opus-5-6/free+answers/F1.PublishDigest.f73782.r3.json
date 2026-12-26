@@ -1,0 +1,44 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    given = inputs[0][\"considered\"]\n    returned = out[\"considered\"]\n    return set(returned) == set(given) and len(returned) <= len(given)",
+  "def published_only_if_a_notification_succeeded(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" and c[\"answer\"] is True for c in calls)",
+  "def published_if_every_notification_succeeded(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True",
+  "def digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0",
+  "def delivered_message_is_not_sent_again(inputs, params, sent, out, calls):\n    delivered = []\n    for c in calls:\n        if c[\"operation\"] != \"notifier.notify\":\n            continue\n        message = c[\"args\"].get(\"message\")\n        if message in delivered:\n            return False\n        if c[\"answer\"] is True:\n            delivered.append(message)\n    if not delivered:\n        return None\n    return True",
+  "def sent_digest_carries_the_overview(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    text = inputs[0][\"overview\"].casefold()\n    words = \"\".join([ch if ord(ch) < 128 and ch.isalnum() else \" \" for ch in text]).split()\n    if not words:\n        return None\n    message = \"\".join([str(s[\"message\"]) for s in sent]).casefold()\n    return all(w in message for w in words)",
+  "def sent_digest_carries_each_kept_entry(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    message = \"\".join([str(s[\"message\"]) for s in sent]).casefold()\n    asked = False\n    for e in inputs[0][\"entries\"]:\n        if not e[\"kept\"] or e[\"importance\"] == \"skip\":\n            continue\n        recognisable = False\n        found = False\n        for field in [\"title\", \"link\", \"summary\"]:\n            text = e[field].casefold()\n            words = \"\".join([ch if ord(ch) < 128 and ch.isalnum() else \" \" for ch in text]).split()\n            if words:\n                recognisable = True\n                if all(w in message for w in words):\n                    found = True\n        if recognisable:\n            asked = True\n            if not found:\n                return False\n    return True if asked else None"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "7433f4acf927d4b21da2c83ebdb8edf8de2cdcf87074be945cc3530eb298af37",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover the date, the considered ids, the `published` flag, and what reaches the owner.\n\nSome points are left open because the description doesn't settle them:\n- **Nothing to report:** the node may send or skip a digest that has no kept entries worth reading.\n- **Delivery:** it may split the digest over several messages, or retry after a failed send. If a split send only partly succeeds, either value of `published` is accepted.\n- **Formatting:** layout and escaping are free. The content checks therefore compare plain ASCII words, not exact text.\n- **Considered ids:** order isn't checked, and repeated ids may be dropped.\n\n```python\ndef date_is_passed_on(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on(inputs, params, sent, out, calls):\n    given = inputs[0][\"considered\"]\n    returned = out[\"considered\"]\n    return set(returned) == set(given) and len(returned) <= len(given)\n\n\ndef published_only_if_a_notification_succeeded(inputs, params, sent, out, calls):\n    if out[\"published\"] is not True:\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" and c[\"answer\"] is True for c in calls)\n\n\ndef published_if_every_notification_succeeded(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True\n\n\ndef digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] and e[\"importance\"] != \"skip\" for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0\n\n\ndef delivered_message_is_not_sent_again(inputs, params, sent, out, calls):\n    delivered = []\n    for c in calls:\n        if c[\"operation\"] != \"notifier.notify\":\n            continue\n        message = c[\"args\"].get(\"message\")\n        if message in delivered:\n            return False\n        if c[\"answer\"] is True:\n            delivered.append(message)\n    if not delivered:\n        return None\n    return True\n\n\ndef sent_digest_carries_the_overview(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    text = inputs[0][\"overview\"].casefold()\n    words = \"\".join([ch if ord(ch) < 128 and ch.isalnum() else \" \" for ch in text]).split()\n    if not words:\n        return None\n    message = \"\".join([str(s[\"message\"]) for s in sent]).casefold()\n    return all(w in message for w in words)\n\n\ndef sent_digest_carries_each_kept_entry(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    message = \"\".join([str(s[\"message\"]) for s in sent]).casefold()\n    asked = False\n    for e in inputs[0][\"entries\"]:\n        if not e[\"kept\"] or e[\"importance\"] == \"skip\":\n            continue\n        recognisable = False\n        found = False\n        for field in [\"title\", \"link\", \"summary\"]:\n            text = e[field].casefold()\n            words = \"\".join([ch if ord(ch) < 128 and ch.isalnum() else \" \" for ch in text]).split()\n            if words:\n                recognisable = True\n                if all(w in message for w in words):\n                    found = True\n        if recognisable:\n            asked = True\n            if not found:\n                return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 27.3,
+ "set_name": "F1",
+ "sha256": "790c916d8dcd28aafce4835bed9404acfa43d364beb338834cb02e67773d56a6",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 412,
+   "cache_read_input_tokens": 3461,
+   "duration_ms": 26615,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0613762,
+   "output_tokens": 2869,
+   "seven_day": 0.07
+  }
+ ]
+}

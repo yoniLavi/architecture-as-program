@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def uses_only_fetch_never_get(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)",
+  "def requests_each_listed_url_once_as_written_in_order(inputs, params, sent, out, calls):\n    requested = [c[\"args\"].get(\"url\") for c in calls if c[\"operation\"] != \"model\"]\n    return requested == list(inputs[0][\"urls\"])",
+  "def one_result_per_listed_url(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    return len(batch[\"documents\"]) + len(batch[\"failures\"]) == len(inputs[0][\"urls\"])",
+  "def result_urls_are_the_listed_urls_unchanged(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    got = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(got) == sorted(inputs[0][\"urls\"])",
+  "def documents_and_failures_each_keep_list_order(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    docs = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    fails = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    if len(docs) + len(fails) != len(urls):\n        return False\n    # reachable counts of documents consumed after each listed URL\n    reachable = {0}\n    for k, url in enumerate(urls):\n        following = set()\n        for i in reachable:\n            j = k - i\n            if i < len(docs) and docs[i] == url:\n                following.add(i + 1)\n            if j < len(fails) and fails[j] == url:\n                following.add(i)\n        reachable = following\n    return len(docs) in reachable"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "b7d8560b428fb5dc46a7e643f5971c3ffed185d16ba5b34798e5e128cb0c8d01",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "The checks cover what FetchFeeds requests and how its documents and failures map back to the subscription list:\n\n- **Requests:** only `fetch` is used, never `get`. The URLs are requested exactly as listed, once per listing and in list order, so an empty list makes no calls.\n- **Accounting:** every listing, including duplicates, ends up as exactly one document or one failure, with the URL unchanged. Nothing is invented or dropped.\n- **Order:** documents and failures each follow list order. The last check also handles duplicate URLs, by testing that the two result lists can be interleaved back into the original list.\n\nNo check covers whether a body or error text was copied exactly, or whether a given URL belongs in documents or in failures. A check never sees what the calls answered, so neither can be verified this way.\n\n```python\ndef uses_only_fetch_never_get(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)\n\n\ndef requests_each_listed_url_once_as_written_in_order(inputs, params, sent, out, calls):\n    requested = [c[\"args\"].get(\"url\") for c in calls if c[\"operation\"] != \"model\"]\n    return requested == list(inputs[0][\"urls\"])\n\n\ndef one_result_per_listed_url(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    return len(batch[\"documents\"]) + len(batch[\"failures\"]) == len(inputs[0][\"urls\"])\n\n\ndef result_urls_are_the_listed_urls_unchanged(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    got = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(got) == sorted(inputs[0][\"urls\"])\n\n\ndef documents_and_failures_each_keep_list_order(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    docs = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    fails = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    if len(docs) + len(fails) != len(urls):\n        return False\n    # reachable counts of documents consumed after each listed URL\n    reachable = {0}\n    for k, url in enumerate(urls):\n        following = set()\n        for i in reachable:\n            j = k - i\n            if i < len(docs) and docs[i] == url:\n                following.add(i + 1)\n            if j < len(fails) and fails[j] == url:\n                following.add(i)\n        reachable = following\n    return len(docs) in reachable\n```"
+ ],
+ "seconds": 15.1,
+ "set_name": "F1",
+ "sha256": "70208a594b268dc7e283d117cefa147fd2a7136609296918f6fa0aadd0a410d3",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4115,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 14444,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.033774,
+   "output_tokens": 1731,
+   "seven_day": 0.07
+  }
+ ]
+}

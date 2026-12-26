@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_the_digests_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def recorded_is_a_whole_count_within_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    if isinstance(n, bool) or not isinstance(n, (int, float)):\n        return False\n    if not (0 <= n <= len(inputs[0][\"considered\"])):\n        return False\n    return n == int(n)",
+  "def nothing_is_deleted_from_seen(inputs, params, sent, out, calls):\n    return not any(c[\"operation\"].endswith(\".delete\") for c in calls)",
+  "def nothing_reported_recorded_without_touching_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] == 0:\n        return None\n    return any(c[\"operation\"].endswith(\".get\") or c[\"operation\"].endswith(\".put\") for c in calls)",
+  "def without_reading_every_id_is_written_and_counted(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    ids = [i for i in inputs[0][\"considered\"] if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    if not ids:\n        return None\n    if any(c[\"operation\"].endswith(\".get\") for c in calls):\n        return None\n    puts = [c[\"args\"] for c in calls if c[\"operation\"].endswith(\".put\")]\n    text = \" \".join([str(p.get(\"key\")) + \" \" + repr(p.get(\"value\")) for p in puts])\n    return all(i in text for i in ids) and out[\"recorded\"] >= 1",
+  "def single_collection_written_holds_every_considered_id(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    ids = [i for i in considered if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    puts = [c[\"args\"] for c in calls if c[\"operation\"].endswith(\".put\")]\n    if not ids or len(puts) != 1:\n        return None\n    key = str(puts[0].get(\"key\"))\n    value = puts[0].get(\"value\")\n    if not isinstance(value, (list, dict)):\n        return None\n    if any(i in key for i in considered):\n        return None\n    text = repr(value)\n    return all(i in text for i in ids)",
+  "def shared_collection_is_read_before_it_is_overwritten(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    ids = set([i for i in considered if i.isalnum() and all(ord(ch) < 128 for ch in i)])\n    if len(ids) < 2:\n        return None\n    read = []\n    asked = False\n    for c in calls:\n        if c[\"operation\"].endswith(\".get\"):\n            read.append(str(c[\"args\"].get(\"key\")))\n        elif c[\"operation\"].endswith(\".put\"):\n            key = str(c[\"args\"].get(\"key\"))\n            if inputs[0][\"date\"] in key or any(i in key for i in considered):\n                continue\n            text = repr(c[\"args\"].get(\"value\"))\n            if all(i in text for i in ids):\n                asked = True\n                if key not in read:\n                    return False\n    return True if asked else None"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "92765c9481bec2a4b0632fab396a879a8a2ffe357c18d05509648607a2a2d494",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks allow for choices the description leaves open:\n\n- **State layout:** ids may be kept under one key or one key each.\n- **Meaning of `recorded`:** it may count all the ids, the distinct ones, or only the new ones.\n- **Unpublished digests:** the node may or may not record them.\n\nChecks that look for an id inside a written value consider only plain ASCII alphanumeric ids, because other ids may be escaped when stored.\n\n```python\ndef date_is_the_digests_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef recorded_is_a_whole_count_within_considered(inputs, params, sent, out, calls):\n    n = out[\"recorded\"]\n    if isinstance(n, bool) or not isinstance(n, (int, float)):\n        return False\n    if not (0 <= n <= len(inputs[0][\"considered\"])):\n        return False\n    return n == int(n)\n\n\ndef nothing_is_deleted_from_seen(inputs, params, sent, out, calls):\n    return not any(c[\"operation\"].endswith(\".delete\") for c in calls)\n\n\ndef nothing_reported_recorded_without_touching_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] == 0:\n        return None\n    return any(c[\"operation\"].endswith(\".get\") or c[\"operation\"].endswith(\".put\") for c in calls)\n\n\ndef without_reading_every_id_is_written_and_counted(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    ids = [i for i in inputs[0][\"considered\"] if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    if not ids:\n        return None\n    if any(c[\"operation\"].endswith(\".get\") for c in calls):\n        return None\n    puts = [c[\"args\"] for c in calls if c[\"operation\"].endswith(\".put\")]\n    text = \" \".join([str(p.get(\"key\")) + \" \" + repr(p.get(\"value\")) for p in puts])\n    return all(i in text for i in ids) and out[\"recorded\"] >= 1\n\n\ndef single_collection_written_holds_every_considered_id(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    ids = [i for i in considered if i.isalnum() and all(ord(ch) < 128 for ch in i)]\n    puts = [c[\"args\"] for c in calls if c[\"operation\"].endswith(\".put\")]\n    if not ids or len(puts) != 1:\n        return None\n    key = str(puts[0].get(\"key\"))\n    value = puts[0].get(\"value\")\n    if not isinstance(value, (list, dict)):\n        return None\n    if any(i in key for i in considered):\n        return None\n    text = repr(value)\n    return all(i in text for i in ids)\n\n\ndef shared_collection_is_read_before_it_is_overwritten(inputs, params, sent, out, calls):\n    considered = inputs[0][\"considered\"]\n    ids = set([i for i in considered if i.isalnum() and all(ord(ch) < 128 for ch in i)])\n    if len(ids) < 2:\n        return None\n    read = []\n    asked = False\n    for c in calls:\n        if c[\"operation\"].endswith(\".get\"):\n            read.append(str(c[\"args\"].get(\"key\")))\n        elif c[\"operation\"].endswith(\".put\"):\n            key = str(c[\"args\"].get(\"key\"))\n            if inputs[0][\"date\"] in key or any(i in key for i in considered):\n                continue\n            text = repr(c[\"args\"].get(\"value\"))\n            if all(i in text for i in ids):\n                asked = True\n                if key not in read:\n                    return False\n    return True if asked else None\n```"
+ ],
+ "seconds": 27.2,
+ "set_name": "F1",
+ "sha256": "9e62ad6dd5ae56206f654464d8b64ea47bfde774962c6ccb37d9737d3fe7c064",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3292,
+   "duration_ms": 26512,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0616184,
+   "output_tokens": 2882,
+   "seven_day": 0.07
+  }
+ ]
+}

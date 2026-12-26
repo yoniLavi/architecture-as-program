@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def report_carries_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def count_is_within_what_was_considered(inputs, params, sent, out, calls):\n    return 0 <= out[\"recorded\"] <= len(inputs[0][\"considered\"])",
+  "def published_items_are_looked_up_or_written(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"] or len(inputs[0][\"considered\"]) == 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)",
+  "def a_positive_count_has_a_basis_in_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)",
+  "def blind_writes_cover_every_published_id(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    ids = [i for i in inputs[0][\"considered\"]\n           if len(i) > 0 and all(ord(ch) < 128 and (ch.isalnum() or ch == \"-\" or ch == \"_\") for ch in i)]\n    if len(ids) == 0:\n        return None\n    written = \" \".join([repr(c[\"args\"].get(\"key\")) + \" \" + repr(c[\"args\"].get(\"value\"))\n                        for c in calls if c[\"operation\"] == \"state-rw.put\"])\n    return all(i in written for i in ids)",
+  "def rewritten_collection_holds_the_published_ids(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    gets = [c for c in calls if c[\"operation\"] == \"state-rw.get\"]\n    puts = [c for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    if len(gets) != 1 or len(puts) != 1:\n        return None\n    if gets[0][\"args\"].get(\"key\") != puts[0][\"args\"].get(\"key\"):\n        return None\n    ids = [i for i in inputs[0][\"considered\"]\n           if len(i) > 0 and all(ord(ch) < 128 and (ch.isalnum() or ch == \"-\" or ch == \"_\") for ch in i)]\n    if len(set(ids)) < 2:\n        return None\n    written = repr(puts[0][\"args\"].get(\"key\")) + \" \" + repr(puts[0][\"args\"].get(\"value\"))\n    return all(i in written for i in ids)"
+ ],
+ "key": "RecordSeen",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "92765c9481bec2a4b0632fab396a879a8a2ffe357c18d05509648607a2a2d494",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks are deliberately loose about storage, because the description doesn't fix how `seen` is laid out. It could be one list under a single key or one key per id.\n\nThey also leave two choices open:\n- **What `recorded` counts:** it may count all considered ids, only distinct ones, or only newly added ones.\n- **Unpublished runs:** an implementation may or may not record ids when `published` is false, so the write checks apply only to published runs.\n\nThe two checks that look for ids in the written data use only plain ASCII ids, so escaping or encoding can't trip them. They assume an implementation stores ids readably rather than hashed. Drop them if hashing is allowed.\n\n```python\ndef report_carries_the_run_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef count_is_within_what_was_considered(inputs, params, sent, out, calls):\n    return 0 <= out[\"recorded\"] <= len(inputs[0][\"considered\"])\n\n\ndef published_items_are_looked_up_or_written(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"] or len(inputs[0][\"considered\"]) == 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)\n\n\ndef a_positive_count_has_a_basis_in_the_state(inputs, params, sent, out, calls):\n    if out[\"recorded\"] <= 0:\n        return None\n    return any(c[\"operation\"] in (\"state-rw.get\", \"state-rw.put\") for c in calls)\n\n\ndef blind_writes_cover_every_published_id(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    if any(c[\"operation\"] == \"state-rw.get\" for c in calls):\n        return None\n    ids = [i for i in inputs[0][\"considered\"]\n           if len(i) > 0 and all(ord(ch) < 128 and (ch.isalnum() or ch == \"-\" or ch == \"_\") for ch in i)]\n    if len(ids) == 0:\n        return None\n    written = \" \".join([repr(c[\"args\"].get(\"key\")) + \" \" + repr(c[\"args\"].get(\"value\"))\n                        for c in calls if c[\"operation\"] == \"state-rw.put\"])\n    return all(i in written for i in ids)\n\n\ndef rewritten_collection_holds_the_published_ids(inputs, params, sent, out, calls):\n    if not inputs[0][\"published\"]:\n        return None\n    gets = [c for c in calls if c[\"operation\"] == \"state-rw.get\"]\n    puts = [c for c in calls if c[\"operation\"] == \"state-rw.put\"]\n    if len(gets) != 1 or len(puts) != 1:\n        return None\n    if gets[0][\"args\"].get(\"key\") != puts[0][\"args\"].get(\"key\"):\n        return None\n    ids = [i for i in inputs[0][\"considered\"]\n           if len(i) > 0 and all(ord(ch) < 128 and (ch.isalnum() or ch == \"-\" or ch == \"_\") for ch in i)]\n    if len(set(ids)) < 2:\n        return None\n    written = repr(puts[0][\"args\"].get(\"key\")) + \" \" + repr(puts[0][\"args\"].get(\"value\"))\n    return all(i in written for i in ids)\n```"
+ ],
+ "seconds": 24.2,
+ "set_name": "F1",
+ "sha256": "9344ef232f69d444e8e7faf2e9dd58187dec97059d72e2e3682e1d8f49300dfb",
+ "told": {
+  "answers": false,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3292,
+   "duration_ms": 23377,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0335772,
+   "output_tokens": 3158,
+   "seven_day": 0.07
+  }
+ ]
+}

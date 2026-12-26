@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_clock(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"wall-clock.now\" for c in calls)",
+  "def started_is_the_time_the_clock_gave(inputs, params, sent, out, calls):\n    readings = []\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c.get(\"answer\")\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                n = a.get(\"nanoseconds\")\n                if isinstance(s, (int, float)) and abs(s) < 1000000000000:\n                    readings.append(s)\n                    if isinstance(n, (int, float)) and abs(n) < 1000000000000:\n                        readings.append(s + n / 1000000000)\n    if not readings:\n        return None\n    started = out[\"started\"]\n    return any(\n        abs(started - t * scale) <= scale\n        for t in readings\n        for scale in [1, 1000, 1000000, 1000000000]\n    )",
+  "def date_is_given(inputs, params, sent, out, calls):\n    return any(ch.isdigit() for ch in out[\"date\"])",
+  "def iso_date_is_the_day_the_clock_gave(inputs, params, sent, out, calls):\n    text = out[\"date\"].strip()\n    if len(text) < 10 or text[4] != \"-\" or text[7] != \"-\":\n        return None\n    if not (text[0:4].isdecimal() and text[5:7].isdecimal() and text[8:10].isdecimal()):\n        return None\n    given = (int(text[0:4]), int(text[5:7]), int(text[8:10]))\n    allowed = []\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c.get(\"answer\")\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                if isinstance(s, (int, float)) and abs(s) < 1000000000000:\n                    for shift in [-1, 0, 1]:\n                        z = int(s // 86400) + shift + 719468\n                        era = z // 146097\n                        doe = z - era * 146097\n                        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n                        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n                        mp = (5 * doy + 2) // 153\n                        day = doy - (153 * mp + 2) // 5 + 1\n                        month = mp + 3 if mp < 10 else mp - 9\n                        year = yoe + era * 400 + (1 if month <= 2 else 0)\n                        allowed.append((year, month, day))\n    if not allowed:\n        return None\n    return given in allowed"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "1fd9da759b7029c741c06c25ea546e2213fe2024105f39304e511ace1af0ec23",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The node's description leaves the unit of `started`, the format of `date` and the time zone open, so the checks allow for each.\n\n- **Clock read:** any output must follow a call to `wall-clock.now`, because the date and start time cannot come from the tick.\n- **Start time:** `started` must match some `now` answer. It may be in seconds, milliseconds, microseconds or nanoseconds, with or without the fractional part, within one second.\n- **Date present:** `date` must be non-empty and contain a digit.\n- **Date correct:** this applies only when `date` begins `YYYY-MM-DD`. It must then be within one day of the UTC day the clock reported, which allows for any time zone. Other formats are not checked.\n\nI assumed that `date` is always written with digits and that no implementation reports `started` in a coarser unit than seconds.\n\n```python\ndef reads_the_clock(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"wall-clock.now\" for c in calls)\n\n\ndef started_is_the_time_the_clock_gave(inputs, params, sent, out, calls):\n    readings = []\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c.get(\"answer\")\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                n = a.get(\"nanoseconds\")\n                if isinstance(s, (int, float)) and abs(s) < 1000000000000:\n                    readings.append(s)\n                    if isinstance(n, (int, float)) and abs(n) < 1000000000000:\n                        readings.append(s + n / 1000000000)\n    if not readings:\n        return None\n    started = out[\"started\"]\n    return any(\n        abs(started - t * scale) <= scale\n        for t in readings\n        for scale in [1, 1000, 1000000, 1000000000]\n    )\n\n\ndef date_is_given(inputs, params, sent, out, calls):\n    return any(ch.isdigit() for ch in out[\"date\"])\n\n\ndef iso_date_is_the_day_the_clock_gave(inputs, params, sent, out, calls):\n    text = out[\"date\"].strip()\n    if len(text) < 10 or text[4] != \"-\" or text[7] != \"-\":\n        return None\n    if not (text[0:4].isdecimal() and text[5:7].isdecimal() and text[8:10].isdecimal()):\n        return None\n    given = (int(text[0:4]), int(text[5:7]), int(text[8:10]))\n    allowed = []\n    for c in calls:\n        if c[\"operation\"] == \"wall-clock.now\":\n            a = c.get(\"answer\")\n            if isinstance(a, dict):\n                s = a.get(\"seconds\")\n                if isinstance(s, (int, float)) and abs(s) < 1000000000000:\n                    for shift in [-1, 0, 1]:\n                        z = int(s // 86400) + shift + 719468\n                        era = z // 146097\n                        doe = z - era * 146097\n                        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n                        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n                        mp = (5 * doy + 2) // 153\n                        day = doy - (153 * mp + 2) // 5 + 1\n                        month = mp + 3 if mp < 10 else mp - 9\n                        year = yoe + era * 400 + (1 if month <= 2 else 0)\n                        allowed.append((year, month, day))\n    if not allowed:\n        return None\n    return given in allowed\n```"
+ ],
+ "seconds": 21.6,
+ "set_name": "F1",
+ "sha256": "84aa2337e9ddda848eee978b60e20e5646a545de72aa8278ff8fdab1042717a2",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3347,
+   "duration_ms": 20818,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0313727,
+   "output_tokens": 2937,
+   "seven_day": 0.07
+  }
+ ]
+}

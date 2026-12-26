@@ -1,0 +1,46 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def keeps_the_item_id(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"item\"][\"id\"]",
+  "def keeps_the_feed(inputs, params, sent, out, calls):\n    return out[\"feed\"] == inputs[0][\"item\"][\"feed\"]",
+  "def keeps_the_title(inputs, params, sent, out, calls):\n    return out[\"title\"] == inputs[0][\"item\"][\"title\"]",
+  "def keeps_the_link(inputs, params, sent, out, calls):\n    return out[\"link\"] == inputs[0][\"item\"][\"link\"]",
+  "def keeps_the_category(inputs, params, sent, out, calls):\n    return out[\"category\"] == inputs[0][\"category\"]",
+  "def keeps_the_importance(inputs, params, sent, out, calls):\n    return out[\"importance\"] == inputs[0][\"importance\"]",
+  "def a_wanted_item_is_marked_kept(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\":\n        return None\n    return out[\"kept\"] is True",
+  "def asks_the_model_when_there_is_text_to_summarise(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\" or not inputs[0][\"item\"][\"text\"].strip():\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)",
+  "def a_usable_answer_gives_a_summary(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers:\n        return None\n    for a in answers:\n        if not isinstance(a, str) or not any(ch.isalnum() for ch in a):\n            return None\n    return bool(out[\"summary\"].strip())",
+  "def summary_draws_on_what_it_was_given(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    summary = out[\"summary\"].strip()\n    if not summary or not any(a.strip() for a in answers):\n        return None\n    item = inputs[0][\"item\"]\n    sources = answers + [item[\"title\"], item[\"text\"]]\n    if any(summary in s for s in sources):\n        return True\n    summary_words = \"\".join([ch if ch.isalnum() else \" \" for ch in summary.casefold()]).split()\n    if not summary_words:\n        return None\n    joined = \" \".join(sources).casefold()\n    source_words = set(\"\".join([ch if ch.isalnum() else \" \" for ch in joined]).split())\n    return any(w in source_words for w in summary_words)"
+ ],
+ "key": "SummariseItem",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "e06cc6d465cd451c94fa62b7e6a11d4a29d91cb8e74d7da9fb06ac9ca7cfc7bc",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks cover what I can be sure of: the copied fields, the `kept` flag, and a loose link between the model's answer and the summary. They rest on these judgement calls:\n\n- **`kept`:** it must be `True` only when `importance` is not `'skip'`. The types allow a `'skip'` item to arrive here, and the description doesn't say what `kept` should be then.\n- **Calling the model:** this is required only for non-skipped items with non-blank text. An implementation may reasonably avoid the call otherwise.\n- **Summary wording:** an implementation may trim, reformat or shorten the answer, so no check asks for an exact copy. The summary only has to share some wording with the answer, title or text.\n- **Residual risk:** `summary_draws_on_what_it_was_given` would fail an implementation that swaps a model refusal for a fixed placeholder such as \"Unavailable\". I kept it because without it, a made-up constant summary would pass every check.\n\n```python\ndef keeps_the_item_id(inputs, params, sent, out, calls):\n    return out[\"id\"] == inputs[0][\"item\"][\"id\"]\n\n\ndef keeps_the_feed(inputs, params, sent, out, calls):\n    return out[\"feed\"] == inputs[0][\"item\"][\"feed\"]\n\n\ndef keeps_the_title(inputs, params, sent, out, calls):\n    return out[\"title\"] == inputs[0][\"item\"][\"title\"]\n\n\ndef keeps_the_link(inputs, params, sent, out, calls):\n    return out[\"link\"] == inputs[0][\"item\"][\"link\"]\n\n\ndef keeps_the_category(inputs, params, sent, out, calls):\n    return out[\"category\"] == inputs[0][\"category\"]\n\n\ndef keeps_the_importance(inputs, params, sent, out, calls):\n    return out[\"importance\"] == inputs[0][\"importance\"]\n\n\ndef a_wanted_item_is_marked_kept(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\":\n        return None\n    return out[\"kept\"] is True\n\n\ndef asks_the_model_when_there_is_text_to_summarise(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\" or not inputs[0][\"item\"][\"text\"].strip():\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef a_usable_answer_gives_a_summary(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers:\n        return None\n    for a in answers:\n        if not isinstance(a, str) or not any(ch.isalnum() for ch in a):\n            return None\n    return bool(out[\"summary\"].strip())\n\n\ndef summary_draws_on_what_it_was_given(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    summary = out[\"summary\"].strip()\n    if not summary or not any(a.strip() for a in answers):\n        return None\n    item = inputs[0][\"item\"]\n    sources = answers + [item[\"title\"], item[\"text\"]]\n    if any(summary in s for s in sources):\n        return True\n    summary_words = \"\".join([ch if ch.isalnum() else \" \" for ch in summary.casefold()]).split()\n    if not summary_words:\n        return None\n    joined = \" \".join(sources).casefold()\n    source_words = set(\"\".join([ch if ch.isalnum() else \" \" for ch in joined]).split())\n    return any(w in source_words for w in summary_words)\n```"
+ ],
+ "seconds": 19.3,
+ "set_name": "F1",
+ "sha256": "4b9e5fc38774e4d215f08b3b05760c4b98da0c7586da6424f25332faea2eee1a",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3438,
+   "duration_ms": 18530,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.028425800000000005,
+   "output_tokens": 2641,
+   "seven_day": 0.07
+  }
+ ]
+}

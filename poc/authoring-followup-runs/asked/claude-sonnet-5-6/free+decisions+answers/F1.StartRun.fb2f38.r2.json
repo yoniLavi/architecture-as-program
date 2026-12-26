@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def clock_is_read_exactly_once(inputs, params, sent, out, calls):\n    readings = [c for c in calls\n                if c[\"operation\"] == \"wall-clock.now\"\n                and isinstance(c[\"answer\"], dict)\n                and \"seconds\" in c[\"answer\"]]\n    return len(readings) == 1",
+  "def resolution_is_not_asked_for(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)",
+  "def date_is_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    d = out[\"date\"]\n    if len(d) != 10 or d[4] != \"-\" or d[7] != \"-\":\n        return False\n    digits = d[0:4] + d[5:7] + d[8:10]\n    if not all(ch in \"0123456789\" for ch in digits):\n        return False\n    return 1 <= int(d[5:7]) <= 12 and 1 <= int(d[8:10]) <= 31",
+  "def start_time_is_whole_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] // 1 == out[\"started\"]",
+  "def start_time_is_the_reading_without_its_fraction(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls\n                if c[\"operation\"] == \"wall-clock.now\"\n                and isinstance(c[\"answer\"], dict)\n                and \"seconds\" in c[\"answer\"]]\n    if len(readings) != 1:\n        return None\n    s = readings[0].get(\"seconds\")\n    n = readings[0].get(\"nanoseconds\")\n    if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n        return None\n    if not (0 <= s < 253402300800 and s // 1 == s and 0 <= n < 1000000000 and n // 1 == n):\n        return None\n    return out[\"started\"] == s",
+  "def date_is_the_utc_day_of_the_reading(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls\n                if c[\"operation\"] == \"wall-clock.now\"\n                and isinstance(c[\"answer\"], dict)\n                and \"seconds\" in c[\"answer\"]]\n    if len(readings) != 1:\n        return None\n    s = readings[0].get(\"seconds\")\n    n = readings[0].get(\"nanoseconds\")\n    if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n        return None\n    if not (0 <= s < 253402300800 and s // 1 == s and 0 <= n < 1000000000 and n // 1 == n):\n        return None\n    z = int(s) // 86400 + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    day = doy - (153 * mp + 2) // 5 + 1\n    month = mp + 3 if mp < 10 else mp - 9\n    year = yoe + era * 400 + (1 if month <= 2 else 0)\n    return out[\"date\"] == \"%04d-%02d-%02d\" % (year, month, day)"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "d960e9479145b247008d31ce53092001ac7a6ac94622beb655a048ed0f18b0ad",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks cover these points:\n\n- **Clock use:** the clock is read exactly once, and its resolution is never asked for. A failed attempt that yields no time doesn't count as a reading, so a retry after an error is allowed.\n- **Output shape:** the date is always in `YYYY-MM-DD` form with a plausible month and day, and the start time is always a whole number.\n- **Values:** both the start time and the UTC date must match the reading. This applies only to well-formed readings (whole, non-negative seconds up to the year 9999, and nanoseconds below one billion). For anything else, the decisions don't settle what the node should return.\n\nI wrote no check that the tick's reason is ignored, because a single run can't show that beyond what the value checks already require. I also wrote none for writes, since the node has none to make.\n\n```python\ndef clock_is_read_exactly_once(inputs, params, sent, out, calls):\n    readings = [c for c in calls\n                if c[\"operation\"] == \"wall-clock.now\"\n                and isinstance(c[\"answer\"], dict)\n                and \"seconds\" in c[\"answer\"]]\n    return len(readings) == 1\n\n\ndef resolution_is_not_asked_for(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)\n\n\ndef date_is_written_yyyy_mm_dd(inputs, params, sent, out, calls):\n    d = out[\"date\"]\n    if len(d) != 10 or d[4] != \"-\" or d[7] != \"-\":\n        return False\n    digits = d[0:4] + d[5:7] + d[8:10]\n    if not all(ch in \"0123456789\" for ch in digits):\n        return False\n    return 1 <= int(d[5:7]) <= 12 and 1 <= int(d[8:10]) <= 31\n\n\ndef start_time_is_whole_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] // 1 == out[\"started\"]\n\n\ndef start_time_is_the_reading_without_its_fraction(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls\n                if c[\"operation\"] == \"wall-clock.now\"\n                and isinstance(c[\"answer\"], dict)\n                and \"seconds\" in c[\"answer\"]]\n    if len(readings) != 1:\n        return None\n    s = readings[0].get(\"seconds\")\n    n = readings[0].get(\"nanoseconds\")\n    if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n        return None\n    if not (0 <= s < 253402300800 and s // 1 == s and 0 <= n < 1000000000 and n // 1 == n):\n        return None\n    return out[\"started\"] == s\n\n\ndef date_is_the_utc_day_of_the_reading(inputs, params, sent, out, calls):\n    readings = [c[\"answer\"] for c in calls\n                if c[\"operation\"] == \"wall-clock.now\"\n                and isinstance(c[\"answer\"], dict)\n                and \"seconds\" in c[\"answer\"]]\n    if len(readings) != 1:\n        return None\n    s = readings[0].get(\"seconds\")\n    n = readings[0].get(\"nanoseconds\")\n    if not isinstance(s, (int, float)) or not isinstance(n, (int, float)):\n        return None\n    if not (0 <= s < 253402300800 and s // 1 == s and 0 <= n < 1000000000 and n // 1 == n):\n        return None\n    z = int(s) // 86400 + 719468\n    era = z // 146097\n    doe = z - era * 146097\n    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n    mp = (5 * doy + 2) // 153\n    day = doy - (153 * mp + 2) // 5 + 1\n    month = mp + 3 if mp < 10 else mp - 9\n    year = yoe + era * 400 + (1 if month <= 2 else 0)\n    return out[\"date\"] == \"%04d-%02d-%02d\" % (year, month, day)\n```"
+ ],
+ "seconds": 20.8,
+ "set_name": "F1",
+ "sha256": "e74cade43bafd1da0c652cc8aa5ebb9099b29bc10db9eab33a05e81cb6dca270",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3535,
+   "duration_ms": 20017,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0306495,
+   "output_tokens": 2862,
+   "seven_day": 0.07
+  }
+ ]
+}

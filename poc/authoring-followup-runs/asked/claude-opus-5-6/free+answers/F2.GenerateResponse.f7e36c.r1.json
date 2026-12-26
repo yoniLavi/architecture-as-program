@@ -1,0 +1,38 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def ok_needs_a_text_answer_from_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) for c in calls)",
+  "def ok_text_is_what_the_model_wrote(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    text = \"\".join(out[\"value\"][\"text\"].split())\n    if text == \"\":\n        return None\n    answers = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    if any(\"\\\\\" in a for a in answers):\n        return None\n    written = [\"\".join(a.split()) for a in answers]\n    written = [w for w in written if w != \"\"]\n    if text in \"\".join(written):\n        return True\n    return any(w in text for w in written)"
+ ],
+ "key": "GenerateResponse",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "6db2b6dd370ee6da03e34e29787c0889109016f21f0493c4aa4f6dbce705cf0a",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "I kept two checks, both on the `ok` variant:\n\n- **The model must have answered in text.** An `ok` is wrong if the model was never called, or if it only ever asked for the tool.\n- **The returned text must be the model's.** The check ignores whitespace and allows trimming, text gathered over several turns, and wrapping such as a greeting or signature. It asks nothing when the output is blank, or when a model answer contains a backslash, since that may be encoded text the node decoded.\n\nI left these out because a correct implementation could break them:\n\n- **Blank answers:** the types allow an empty text, and the description doesn't say whether a blank model answer must become an error.\n- **When to return an error, and what its message says:** neither is specified.\n- **Lookups:** they are available \"for anything it needs\", so neither their number nor their keys can be fixed.\n\n```python\ndef ok_needs_a_text_answer_from_the_model(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    return any(c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str) for c in calls)\n\n\ndef ok_text_is_what_the_model_wrote(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    text = \"\".join(out[\"value\"][\"text\"].split())\n    if text == \"\":\n        return None\n    answers = [c[\"answer\"] for c in calls\n               if c[\"operation\"] == \"model\" and isinstance(c[\"answer\"], str)]\n    if any(\"\\\\\" in a for a in answers):\n        return None\n    written = [\"\".join(a.split()) for a in answers]\n    written = [w for w in written if w != \"\"]\n    if text in \"\".join(written):\n        return True\n    return any(w in text for w in written)\n```"
+ ],
+ "seconds": 17.5,
+ "set_name": "F2",
+ "sha256": "a30e2b28be1080baf24dfdeba4dfae6dfc579d334ed88b6095525dbe6688ca64",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3834,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 16832,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.06376,
+   "output_tokens": 1654,
+   "seven_day": 0.07
+  }
+ ]
+}

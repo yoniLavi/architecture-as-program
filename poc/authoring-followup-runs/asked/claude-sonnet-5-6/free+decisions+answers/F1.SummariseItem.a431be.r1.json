@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def is_always_marked_kept(inputs, params, sent, out, calls):\n    return out[\"kept\"] is True",
+  "def copies_the_item_details_unchanged(inputs, params, sent, out, calls):\n    item = inputs[0][\"item\"]\n    return all(out[k] == item[k] for k in [\"id\", \"feed\", \"title\", \"link\"])",
+  "def copies_category_and_importance_unchanged(inputs, params, sent, out, calls):\n    given = inputs[0]\n    return out[\"category\"] == given[\"category\"] and out[\"importance\"] == given[\"importance\"]",
+  "def summary_is_the_tidied_and_cut_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    # Languages disagree on whether these are white space.\n    if any(ord(ch) in [28, 29, 30, 31, 133, 65279] for ch in answer):\n        return None\n    tidy = \" \".join(answer.split())\n    astral = len([ch for ch in tidy if ord(ch) > 65535])\n    # With such characters, the cut depends on how length is counted.\n    if astral > 0 and len(tidy) + astral > 400:\n        return None\n    return out[\"summary\"] == tidy[:400]",
+  "def summary_is_at_most_400_characters(inputs, params, sent, out, calls):\n    return len(out[\"summary\"]) <= 400",
+  "def summary_is_a_single_tidy_line(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    s = out[\"summary\"]\n    if any(ch in s for ch in [\"\\n\", \"\\r\", \"\\t\", \"\\v\", \"\\f\", \"\\u2028\", \"\\u2029\"]):\n        return False\n    if \"  \" in s or s.startswith(\" \"):\n        return False\n    # A trailing space is legitimate only where the cut at 400 left it.\n    if s.endswith(\" \"):\n        units = len(s) + len([ch for ch in s if ord(ch) > 65535])\n        return units >= 400\n    return True"
+ ],
+ "key": "SummariseItem",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "41985cd516374888df7e40cd1f66e88a936a2a6f976c426536d4f3976a3a1807",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover how often the model is asked, what is copied from the input, and how the summary is formed from the model's answer.\n\nSome things cannot be checked while the node runs, because the text sent to the model is not visible:\n- the task label\n- which fields the model is shown, and their layout\n- the wording of the instructions\n\nThe checks also leave room where correct implementations could differ:\n- **White space:** a few characters (U+001C\u2013U+001F, U+0085, U+FEFF) count as white space in some languages and not others. The exact-summary check skips answers that contain them.\n- **Length:** characters outside the Basic Multilingual Plane count as one or two characters depending on the language. The exact-summary check skips answers where this would change where the cut falls.\n- **Unexpected answers:** if the model asks for a tool or answers with nothing, no particular summary is required.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef is_always_marked_kept(inputs, params, sent, out, calls):\n    return out[\"kept\"] is True\n\n\ndef copies_the_item_details_unchanged(inputs, params, sent, out, calls):\n    item = inputs[0][\"item\"]\n    return all(out[k] == item[k] for k in [\"id\", \"feed\", \"title\", \"link\"])\n\n\ndef copies_category_and_importance_unchanged(inputs, params, sent, out, calls):\n    given = inputs[0]\n    return out[\"category\"] == given[\"category\"] and out[\"importance\"] == given[\"importance\"]\n\n\ndef summary_is_the_tidied_and_cut_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    # Languages disagree on whether these are white space.\n    if any(ord(ch) in [28, 29, 30, 31, 133, 65279] for ch in answer):\n        return None\n    tidy = \" \".join(answer.split())\n    astral = len([ch for ch in tidy if ord(ch) > 65535])\n    # With such characters, the cut depends on how length is counted.\n    if astral > 0 and len(tidy) + astral > 400:\n        return None\n    return out[\"summary\"] == tidy[:400]\n\n\ndef summary_is_at_most_400_characters(inputs, params, sent, out, calls):\n    return len(out[\"summary\"]) <= 400\n\n\ndef summary_is_a_single_tidy_line(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    s = out[\"summary\"]\n    if any(ch in s for ch in [\"\\n\", \"\\r\", \"\\t\", \"\\v\", \"\\f\", \"\\u2028\", \"\\u2029\"]):\n        return False\n    if \"  \" in s or s.startswith(\" \"):\n        return False\n    # A trailing space is legitimate only where the cut at 400 left it.\n    if s.endswith(\" \"):\n        units = len(s) + len([ch for ch in s if ord(ch) > 65535])\n        return units >= 400\n    return True\n```"
+ ],
+ "seconds": 17.1,
+ "set_name": "F1",
+ "sha256": "cb14caa87a69cb6a5f2c62f2b5fbb28ca4843367177212d07a81a0cf84102494",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4237,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 16463,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.040832,
+   "output_tokens": 2388,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def accepted_query_is_the_input_query(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    given = inputs[0]\n    passed = out[\"value\"][\"query\"]\n    return (passed[\"intent\"] == given[\"intent\"]\n            and passed[\"entities\"] == given[\"entities\"]\n            and passed[\"question\"] == given[\"question\"])",
+  "def escalated_query_is_the_input_query(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    given = inputs[0]\n    passed = out[\"value\"][\"query\"]\n    return (passed[\"intent\"] == given[\"intent\"]\n            and passed[\"entities\"] == given[\"entities\"]\n            and passed[\"question\"] == given[\"question\"])",
+  "def violation_states_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"violation\":\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"",
+  "def escalation_states_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"",
+  "def acceptance_rests_on_a_model_answer(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    query = inputs[0]\n    has_content = query[\"question\"].strip() != \"\" or any(e.strip() != \"\" for e in query[\"entities\"])\n    if not has_content:\n        return None\n    return any(\n        c[\"operation\"] == \"model\"\n        and isinstance(c[\"answer\"], str)\n        and c[\"answer\"].strip() != \"\"\n        for c in calls\n    )"
+ ],
+ "key": "ModerateContent",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "9675786f79e44d36e42f06f9796491e1340c1f3dca64ca7fb61ac47d1b984874",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks cover what the node's description and types settle. They leave the policy judgement and the wording of reasons to the implementation.\n\n- **The query is passed on unchanged.** Both the accepted and the escalated output must carry the input query. The node's job is to check and route, not to rewrite.\n- **A reason is always given.** A violation or an escalation must have a non-blank reason, because someone downstream has to act on it.\n- **Acceptance fails closed.** A query with any content may be accepted only if the model returned some non-blank text. A missing call, a tool request or an empty answer is no grounds for approval. A query with a blank question and no non-blank entities is exempt, since an implementation may reasonably accept it without asking.\n\nI deliberately made no check on two things:\n\n- **Matching particular model answers:** the prompt and answer format are the implementer's choice.\n- **Requiring a model call for violations or escalations:** fixed rules or a failure fallback can correctly produce either one.\n\n```python\ndef accepted_query_is_the_input_query(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    given = inputs[0]\n    passed = out[\"value\"][\"query\"]\n    return (passed[\"intent\"] == given[\"intent\"]\n            and passed[\"entities\"] == given[\"entities\"]\n            and passed[\"question\"] == given[\"question\"])\n\n\ndef escalated_query_is_the_input_query(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    given = inputs[0]\n    passed = out[\"value\"][\"query\"]\n    return (passed[\"intent\"] == given[\"intent\"]\n            and passed[\"entities\"] == given[\"entities\"]\n            and passed[\"question\"] == given[\"question\"])\n\n\ndef violation_states_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"violation\":\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"\n\n\ndef escalation_states_a_reason(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"escalation\":\n        return None\n    return out[\"value\"][\"reason\"].strip() != \"\"\n\n\ndef acceptance_rests_on_a_model_answer(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    query = inputs[0]\n    has_content = query[\"question\"].strip() != \"\" or any(e.strip() != \"\" for e in query[\"entities\"])\n    if not has_content:\n        return None\n    return any(\n        c[\"operation\"] == \"model\"\n        and isinstance(c[\"answer\"], str)\n        and c[\"answer\"].strip() != \"\"\n        for c in calls\n    )\n```"
+ ],
+ "seconds": 13.7,
+ "set_name": "F2",
+ "sha256": "62a44591dfdbe4547768cd84a47a7eba87161205157428bf906e52883766c7a9",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3447,
+   "duration_ms": 12916,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.020046699999999997,
+   "output_tokens": 1803,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_zero_padded_yyyy_mm_dd(inputs, params, sent, out, calls):\n    date = out[\"date\"]\n    if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n        return False\n    digits = date[0:4] + date[5:7] + date[8:10]\n    return all(c in \"0123456789\" for c in digits)",
+  "def started_is_whole_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] % 1 == 0",
+  "def date_is_the_utc_day_of_started(inputs, params, sent, out, calls):\n    started = out[\"started\"]\n    if started % 1 != 0:\n        return None\n    seconds = int(started)\n    candidates = [seconds]\n    # For a reading before 1970, dropping the fraction toward zero can give\n    # a start time one second after the instant that was read.\n    if seconds <= 0:\n        candidates.append(seconds - 1)\n    for s in candidates:\n        z = s // 86400 + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3 if mp < 10 else mp - 9\n        year = yoe + era * 400 + (1 if month <= 2 else 0)\n        if year < 0 or year > 9999:\n            continue\n        expected = (\"000\" + str(year))[-4:] + \"-\" + (\"0\" + str(month))[-2:] + \"-\" + (\"0\" + str(day))[-2:]\n        if out[\"date\"] == expected:\n            return True\n    return False",
+  "def clock_time_is_read_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"wall-clock.now\"]) == 1",
+  "def clock_resolution_is_not_asked_for(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)"
+ ],
+ "key": "StartRun",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "6f0f7666c278564222b9c735c0a530b0925d4dcfb2b4c26233588ee62ce78d74",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover the date's format, the start time being whole seconds, the date agreeing with the start time, and how the clock is used.\n\nTwo points about what they assume:\n\n- **Times before 1970:** \"Any fraction of a second is dropped\" could mean rounding down or rounding toward zero. The two differ for negative times, so the date check accepts either.\n- **Retries:** I read \"read once per run\" as exactly one call to `wall-clock.now`. An implementation that retries after a clock error and then succeeds would fail this check. If retries should be allowed, that decision needs to say so.\n\nThe rule that the tick's reason has no effect has no check, because it can't be tested from a single run.\n\n```python\ndef date_is_zero_padded_yyyy_mm_dd(inputs, params, sent, out, calls):\n    date = out[\"date\"]\n    if len(date) != 10 or date[4] != \"-\" or date[7] != \"-\":\n        return False\n    digits = date[0:4] + date[5:7] + date[8:10]\n    return all(c in \"0123456789\" for c in digits)\n\n\ndef started_is_whole_seconds(inputs, params, sent, out, calls):\n    return out[\"started\"] % 1 == 0\n\n\ndef date_is_the_utc_day_of_started(inputs, params, sent, out, calls):\n    started = out[\"started\"]\n    if started % 1 != 0:\n        return None\n    seconds = int(started)\n    candidates = [seconds]\n    # For a reading before 1970, dropping the fraction toward zero can give\n    # a start time one second after the instant that was read.\n    if seconds <= 0:\n        candidates.append(seconds - 1)\n    for s in candidates:\n        z = s // 86400 + 719468\n        era = z // 146097\n        doe = z - era * 146097\n        yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365\n        doy = doe - (365 * yoe + yoe // 4 - yoe // 100)\n        mp = (5 * doy + 2) // 153\n        day = doy - (153 * mp + 2) // 5 + 1\n        month = mp + 3 if mp < 10 else mp - 9\n        year = yoe + era * 400 + (1 if month <= 2 else 0)\n        if year < 0 or year > 9999:\n            continue\n        expected = (\"000\" + str(year))[-4:] + \"-\" + (\"0\" + str(month))[-2:] + \"-\" + (\"0\" + str(day))[-2:]\n        if out[\"date\"] == expected:\n            return True\n    return False\n\n\ndef clock_time_is_read_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"wall-clock.now\"]) == 1\n\n\ndef clock_resolution_is_not_asked_for(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] != \"wall-clock.resolution\" for c in calls)\n```"
+ ],
+ "seconds": 16.1,
+ "set_name": "F1",
+ "sha256": "fa03a444b2a118b4d682690033641dc35538548d5c5690799e081338b115cdbc",
+ "told": {
+  "answers": false,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3420,
+   "duration_ms": 15339,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.023989999999999997,
+   "output_tokens": 2198,
+   "seven_day": 0.07
+  }
+ ]
+}

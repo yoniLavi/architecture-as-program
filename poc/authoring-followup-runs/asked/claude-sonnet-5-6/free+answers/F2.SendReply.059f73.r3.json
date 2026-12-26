@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def sends_the_answer_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"text\"] == inputs[0][\"text\"] for s in sent)",
+  "def nonblank_answer_is_sent(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1",
+  "def claims_delivery_only_when_channel_confirmed(inputs, params, sent, out, calls):\n    if out[\"delivered\"] is not True:\n        return None\n    return any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        for c in calls\n    )",
+  "def confirmed_delivery_is_reported(inputs, params, sent, out, calls):\n    confirmed = any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        for c in calls\n    )\n    if not confirmed:\n        return None\n    return out[\"delivered\"] is True",
+  "def no_resend_after_confirmed_delivery(inputs, params, sent, out, calls):\n    sends = [c for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if not sends:\n        return None\n    return not any(\n        isinstance(c[\"answer\"], dict) and c[\"answer\"].get(\"delivered\") is True\n        for c in sends[:-1]\n    )",
+  "def session_id_is_that_of_the_confirmed_delivery(inputs, params, sent, out, calls):\n    if out[\"delivered\"] is not True:\n        return None\n    sessions = [\n        c[\"answer\"].get(\"session\")\n        for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n    ]\n    if not sessions:\n        return None\n    return out[\"session_id\"] in sessions",
+  "def confirmation_is_well_typed(inputs, params, sent, out, calls):\n    return isinstance(out[\"session_id\"], str) and isinstance(out[\"delivered\"], bool)"
+ ],
+ "key": "SendReply",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "12d16e5fbdd65fe8283364757f3d284b4fa81cb4d83135447fc910920feb62ca",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "The checks below rest on these judgement calls about what counts as correct:\n\n- **Exact text:** every send must carry the input text unchanged. Trimming, rewriting, truncating or chunking it counts as wrong. If the channel is meant to allow chunking, `sends_the_answer_unchanged` needs loosening.\n- **Empty or whitespace-only text:** a node may skip the send. It still can't report `delivered: True` without a send that confirmed it.\n- **Retries:** retrying after a failed or unreadable answer is allowed. Sending again after a confirmed delivery is not, because the customer would get the reply twice.\n- **Confirmation:** only an answer whose `delivered` is literally `True` counts as delivery.\n- **Session id:** it is checked only when delivery is confirmed. On failure, the node may have no session id to report.\n\n```python\ndef sends_the_answer_unchanged(inputs, params, sent, out, calls):\n    if not sent:\n        return None\n    return all(s[\"text\"] == inputs[0][\"text\"] for s in sent)\n\n\ndef nonblank_answer_is_sent(inputs, params, sent, out, calls):\n    if not inputs[0][\"text\"].strip():\n        return None\n    return len(sent) >= 1\n\n\ndef claims_delivery_only_when_channel_confirmed(inputs, params, sent, out, calls):\n    if out[\"delivered\"] is not True:\n        return None\n    return any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        for c in calls\n    )\n\n\ndef confirmed_delivery_is_reported(inputs, params, sent, out, calls):\n    confirmed = any(\n        c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        for c in calls\n    )\n    if not confirmed:\n        return None\n    return out[\"delivered\"] is True\n\n\ndef no_resend_after_confirmed_delivery(inputs, params, sent, out, calls):\n    sends = [c for c in calls if c[\"operation\"] == \"response-channel.send\"]\n    if not sends:\n        return None\n    return not any(\n        isinstance(c[\"answer\"], dict) and c[\"answer\"].get(\"delivered\") is True\n        for c in sends[:-1]\n    )\n\n\ndef session_id_is_that_of_the_confirmed_delivery(inputs, params, sent, out, calls):\n    if out[\"delivered\"] is not True:\n        return None\n    sessions = [\n        c[\"answer\"].get(\"session\")\n        for c in calls\n        if c[\"operation\"] == \"response-channel.send\"\n        and isinstance(c[\"answer\"], dict)\n        and c[\"answer\"].get(\"delivered\") is True\n        and isinstance(c[\"answer\"].get(\"session\"), str)\n    ]\n    if not sessions:\n        return None\n    return out[\"session_id\"] in sessions\n\n\ndef confirmation_is_well_typed(inputs, params, sent, out, calls):\n    return isinstance(out[\"session_id\"], str) and isinstance(out[\"delivered\"], bool)\n```"
+ ],
+ "seconds": 19.1,
+ "set_name": "F2",
+ "sha256": "7ba3b994baa5263abce801cb44a1a186e6f435d7a2829f431c6bc0bbb56cc267",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 418,
+   "cache_read_input_tokens": 3317,
+   "duration_ms": 18352,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0274777,
+   "output_tokens": 2547,
+   "seven_day": 0.07
+  }
+ ]
+}

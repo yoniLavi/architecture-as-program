@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def intent_is_a_known_name(inputs, params, sent, out, calls):\n    return out[\"intent\"] in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]",
+  "def intent_follows_the_models_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, str):\n        return out[\"intent\"] == \"unknown\"\n    for ch in answer:\n        n = ord(ch)\n        if n > 126 or (n < 32 and ch not in \"\\t\\n\\r\\x0b\\x0c\"):\n            return None\n    word = answer.strip().lower()\n    if word in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]:\n        return out[\"intent\"] == word\n    return out[\"intent\"] == \"unknown\"",
+  "def question_is_first_512_characters(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"value\"][\"text\"][:512]",
+  "def every_entity_is_a_well_formed_run_from_the_message(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\"\n    return all(\n        len(e) >= 3 and e[0] in capitals and all(ch in allowed for ch in e) and e in text\n        for e in out[\"entities\"]\n    )",
+  "def entities_are_listed_only_once(inputs, params, sent, out, calls):\n    return len(out[\"entities\"]) == len(set(out[\"entities\"]))",
+  "def entities_are_exactly_the_qualifying_runs_in_order(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    if any(ord(ch) >= 768 and ord(ch) <= 879 for ch in text):\n        return None\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\"\n    spaced = \"\".join([ch if ch in allowed else \" \" for ch in text])\n    expected = []\n    seen = set()\n    for run in spaced.split():\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "62d1dabd6747e889047573ed69bab574f2828460334dc16dbd95cc0d12d35bf6",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "These checks cover the model call, the intent, the question and the entities. Two decisions can't be checked at runtime because the text of the model request isn't visible: the `classify` task label, and that the model sees the whole message unaltered.\n\nI left some checks deliberately loose where correct implementations could differ:\n- **Unusual characters in the model's answer:** for non-ASCII characters or rare control characters, trimming and case-folding rules vary between implementations, so the exact intent check abstains.\n- **Combining accent marks:** when the message contains them, the exact entity comparison abstains. The general checks on each entity still apply.\n- **\"512 characters\":** I read this as 512 Unicode code points.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef intent_is_a_known_name(inputs, params, sent, out, calls):\n    return out[\"intent\"] in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]\n\n\ndef intent_follows_the_models_answer(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1:\n        return None\n    answer = answers[0]\n    if not isinstance(answer, str):\n        return out[\"intent\"] == \"unknown\"\n    for ch in answer:\n        n = ord(ch)\n        if n > 126 or (n < 32 and ch not in \"\\t\\n\\r\\x0b\\x0c\"):\n            return None\n    word = answer.strip().lower()\n    if word in [\"billing_question\", \"technical_support\", \"account_change\", \"general_inquiry\", \"unknown\"]:\n        return out[\"intent\"] == word\n    return out[\"intent\"] == \"unknown\"\n\n\ndef question_is_first_512_characters(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"value\"][\"text\"][:512]\n\n\ndef every_entity_is_a_well_formed_run_from_the_message(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\"\n    return all(\n        len(e) >= 3 and e[0] in capitals and all(ch in allowed for ch in e) and e in text\n        for e in out[\"entities\"]\n    )\n\n\ndef entities_are_listed_only_once(inputs, params, sent, out, calls):\n    return len(out[\"entities\"]) == len(set(out[\"entities\"]))\n\n\ndef entities_are_exactly_the_qualifying_runs_in_order(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    if any(ord(ch) >= 768 and ord(ch) <= 879 for ch in text):\n        return None\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\"\n    spaced = \"\".join([ch if ch in allowed else \" \" for ch in text])\n    expected = []\n    seen = set()\n    for run in spaced.split():\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected\n```"
+ ],
+ "seconds": 22.3,
+ "set_name": "F2",
+ "sha256": "5eb0d1be1f8d092089dc3ec0e0a7fc5c3ab1bd0e03993e2299d4efecbb9333fc",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 415,
+   "cache_read_input_tokens": 3937,
+   "duration_ms": 21575,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.0336377,
+   "output_tokens": 3158,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -182,7 +182,12 @@ asked again.*
 - [x] 8.6 The author approves the registration. Verify: committed, and entry 04 names it.
   *Approved 26 December 2026 ("Approve and run"), with the pilot's gap put in the question: no false statement was
   reached where the decisions were told.*
-- [ ] 8.7 Ask, judge and report. Verify: the estimate is checked within the first tenth.
+- [x] 8.7 Ask, judge and report. Verify: the estimate is checked within the first tenth.
+  *Done 26 December 2026, under `75c3abe`.* 504 contracts in 29 minutes (32 estimated; checked at 27 of 504), 19
+  repaired, none refused or malformed, the weekly window at 7% throughout. Every caught and false figure of the
+  report was computed again from the records by separate code, and agrees.
+  *T1:* 42 of 106 defects against 1, for either model: 15 points more. *T2:* told 87 (62%), shown answers 67.3 and
+  66.7, both 106. *T3:* none false where told; 5.3% and 5.6% where shown answers and not told.
 - [ ] 8.8 Entry 04 holds both runs, reviewed again where it changed. Verify: `scripts/check-notebook.py`.
 
 ## 7. Close

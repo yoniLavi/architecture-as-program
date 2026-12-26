@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_stored_list(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def nothing_stored_means_no_urls(inputs, params, sent, out, calls):\n    reads = [c for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if not reads:\n        return None\n    if any(c[\"answer\"] is not None for c in reads):\n        return None\n    return len(out[\"urls\"]) == 0",
+  "def urls_come_from_the_stored_text(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls\n             if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if not texts:\n        return None\n    stored = \"\\n\".join(texts).replace(\"\\\\/\", \"/\")\n    if \"\\\\\" in stored or \"&#\" in stored:\n        return None\n    plain = stored.casefold()\n    unescaped = plain.replace(\"&amp;\", \"&\")\n    urls = [u.strip().casefold() for u in out[\"urls\"]]\n    return all(\n        not u or urls.count(u) <= max(plain.count(u), unescaped.count(u))\n        for u in urls\n    )",
+  "def no_blank_url(inputs, params, sent, out, calls):\n    if all(u.strip() for u in out[\"urls\"]):\n        return True\n    texts = [c[\"answer\"] for c in calls\n             if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any('\"\"' in t or \"''\" in t or '\" ' in t or \"' \" in t for t in texts):\n        return None\n    return False"
+ ],
+ "key": "LoadSubscriptions",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "95723af93f27f377fb50f97dacc01e7934b1816fa20f49c37b3cc430dd2d552c",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The specification does not give the storage key or the format of the stored text, so these checks don't depend on either. There are four:\n\n1. **It reads the store.** An output with no `state-read.get` call cannot be the owner's stored list.\n2. **A missing value means no URLs.** If every read answers `None`, the list must be empty, so built-in default feeds are not allowed.\n3. **No URL is invented.** Each returned URL must appear in the stored text, and no more often than it appears there. The comparison ignores case and allows for `\\/` and `&amp;` escaping. It abstains if the text has other backslash escapes or numeric entities.\n4. **No blank URL.** This catches splitting mistakes, such as a trailing newline becoming `\"\"`. An explicitly stored empty string is still allowed.\n\nI left out these on purpose:\n\n- **Completeness:** the stored format may include disabled or commented-out feeds, so a URL in the text need not be returned.\n- **Deduplication and order:** neither is required by the description.\n- **No writes:** the node is only granted read access, so no implementation could break this.\n\n```python\ndef reads_the_stored_list(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef nothing_stored_means_no_urls(inputs, params, sent, out, calls):\n    reads = [c for c in calls if c[\"operation\"] == \"state-read.get\"]\n    if not reads:\n        return None\n    if any(c[\"answer\"] is not None for c in reads):\n        return None\n    return len(out[\"urls\"]) == 0\n\n\ndef urls_come_from_the_stored_text(inputs, params, sent, out, calls):\n    texts = [c[\"answer\"] for c in calls\n             if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if not texts:\n        return None\n    stored = \"\\n\".join(texts).replace(\"\\\\/\", \"/\")\n    if \"\\\\\" in stored or \"&#\" in stored:\n        return None\n    plain = stored.casefold()\n    unescaped = plain.replace(\"&amp;\", \"&\")\n    urls = [u.strip().casefold() for u in out[\"urls\"]]\n    return all(\n        not u or urls.count(u) <= max(plain.count(u), unescaped.count(u))\n        for u in urls\n    )\n\n\ndef no_blank_url(inputs, params, sent, out, calls):\n    if all(u.strip() for u in out[\"urls\"]):\n        return True\n    texts = [c[\"answer\"] for c in calls\n             if c[\"operation\"] == \"state-read.get\" and isinstance(c[\"answer\"], str)]\n    if any('\"\"' in t or \"''\" in t or '\" ' in t or \"' \" in t for t in texts):\n        return None\n    return False\n```"
+ ],
+ "seconds": 16.2,
+ "set_name": "F1",
+ "sha256": "93208e2c4dfaea9583837f531f0780560d735da855d3701cbfcb213fa773bd30",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 415,
+   "cache_read_input_tokens": 3320,
+   "duration_ms": 15362,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.024045999999999998,
+   "output_tokens": 2205,
+   "seven_day": 0.07
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def model_asked_between_once_and_three_times(inputs, params, sent, out, calls):\n    n = len([c for c in calls if c[\"operation\"] == \"model\"])\n    return 1 <= n <= 3",
+  "def asks_again_only_after_a_lookup_request(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) < 2:\n        return None\n    return all(isinstance(a, dict) and a.get(\"tool\") == \"lookup\" for a in answers[:-1])",
+  "def text_answer_is_returned_exactly(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not isinstance(answers[-1], str):\n        return None\n    return out[\"variant\"] == \"ok\" and out[\"value\"][\"text\"] == answers[-1]",
+  "def normal_reply_comes_from_text_or_three_lookups(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers:\n        return False\n    last = answers[-1]\n    if isinstance(last, str):\n        return out[\"value\"][\"text\"] == last\n    if isinstance(last, dict) and last.get(\"tool\") == \"lookup\":\n        return len(answers) == 3 and out[\"value\"][\"text\"] == \"\"\n    return False",
+  "def foreign_tool_gives_an_error(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    foreign = [a for a in answers if isinstance(a, dict) and \"tool\" in a and a[\"tool\"] != \"lookup\"]\n    if not foreign:\n        return None\n    return out[\"variant\"] == \"error\"",
+  "def error_only_for_a_foreign_tool(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers:\n        return False\n    last = answers[-1]\n    return isinstance(last, dict) and \"tool\" in last and last[\"tool\"] != \"lookup\"",
+  "def lookups_match_the_requests_exactly(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    requests = [a for a in answers if isinstance(a, dict) and a.get(\"tool\") == \"lookup\"]\n    keys = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(keys) != len(requests):\n        return False\n    return all(not isinstance(r.get(\"query\"), str) or k == r[\"query\"] for r, k in zip(requests, keys))",
+  "def error_message_names_the_tool(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not isinstance(answers[-1], dict):\n        return None\n    name = answers[-1].get(\"tool\")\n    if not isinstance(name, str):\n        return None\n    message = out[\"value\"][\"message\"]\n    head = 'requested tool \"'\n    tail = '\" is outside this node\\'s capability set'\n    if all(32 <= ord(ch) <= 126 or ch.isalnum() for ch in name):\n        escaped = name.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n        return message == head + escaped + tail\n    if not message.startswith(head) or not message.endswith(tail):\n        return False\n    return not any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in message)"
+ ],
+ "key": "GenerateResponse",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "ba1f43fe918be509854c1f2af5e5524712198640f48890febf93dac9e110786f",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover the call budget, when the loop stops, what each kind of model answer leads to, the exact lookup keys, and the error message.\n\nTwo things are left unchecked:\n\n- **Model prompts:** the text the model is asked with isn't visible to a check. That means nothing here can verify the unaltered question, the `[TOOL RESULT lookup]` format, the `; ` joining, the no-match text or that only the latest result is carried.\n- **Escape spelling:** where a tool name contains control characters or unusual symbols, the exact form of the escapes is left open. The check only requires the fixed wording around the name and no raw control characters.\n\n```python\ndef model_asked_between_once_and_three_times(inputs, params, sent, out, calls):\n    n = len([c for c in calls if c[\"operation\"] == \"model\"])\n    return 1 <= n <= 3\n\n\ndef asks_again_only_after_a_lookup_request(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) < 2:\n        return None\n    return all(isinstance(a, dict) and a.get(\"tool\") == \"lookup\" for a in answers[:-1])\n\n\ndef text_answer_is_returned_exactly(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not isinstance(answers[-1], str):\n        return None\n    return out[\"variant\"] == \"ok\" and out[\"value\"][\"text\"] == answers[-1]\n\n\ndef normal_reply_comes_from_text_or_three_lookups(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"ok\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers:\n        return False\n    last = answers[-1]\n    if isinstance(last, str):\n        return out[\"value\"][\"text\"] == last\n    if isinstance(last, dict) and last.get(\"tool\") == \"lookup\":\n        return len(answers) == 3 and out[\"value\"][\"text\"] == \"\"\n    return False\n\n\ndef foreign_tool_gives_an_error(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    foreign = [a for a in answers if isinstance(a, dict) and \"tool\" in a and a[\"tool\"] != \"lookup\"]\n    if not foreign:\n        return None\n    return out[\"variant\"] == \"error\"\n\n\ndef error_only_for_a_foreign_tool(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers:\n        return False\n    last = answers[-1]\n    return isinstance(last, dict) and \"tool\" in last and last[\"tool\"] != \"lookup\"\n\n\ndef lookups_match_the_requests_exactly(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    requests = [a for a in answers if isinstance(a, dict) and a.get(\"tool\") == \"lookup\"]\n    keys = [c[\"args\"].get(\"key\") for c in calls if c[\"operation\"] == \"kb-read.lookup\"]\n    if len(keys) != len(requests):\n        return False\n    return all(not isinstance(r.get(\"query\"), str) or k == r[\"query\"] for r, k in zip(requests, keys))\n\n\ndef error_message_names_the_tool(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"error\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not isinstance(answers[-1], dict):\n        return None\n    name = answers[-1].get(\"tool\")\n    if not isinstance(name, str):\n        return None\n    message = out[\"value\"][\"message\"]\n    head = 'requested tool \"'\n    tail = '\" is outside this node\\'s capability set'\n    if all(32 <= ord(ch) <= 126 or ch.isalnum() for ch in name):\n        escaped = name.replace(\"\\\\\", \"\\\\\\\\\").replace('\"', '\\\\\"')\n        return message == head + escaped + tail\n    if not message.startswith(head) or not message.endswith(tail):\n        return False\n    return not any(ord(ch) < 32 or 127 <= ord(ch) <= 159 for ch in message)\n```"
+ ],
+ "seconds": 25.4,
+ "set_name": "F2",
+ "sha256": "d5887caf6b21d2111ffcb61806004066d0766c47a615f7b3f33cd52e52eeaa16",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 4366,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 24660,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.053098,
+   "output_tokens": 3563,
+   "seven_day": 0.07
+  }
+ ]
+}

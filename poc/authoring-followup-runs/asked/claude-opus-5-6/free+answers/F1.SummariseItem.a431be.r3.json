@@ -1,0 +1,42 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def identity_fields_are_the_items_own(inputs, params, sent, out, calls):\n    item = inputs[0][\"item\"]\n    return all(out[k] == item[k] for k in [\"id\", \"feed\", \"title\", \"link\"])",
+  "def category_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"category\"] == inputs[0][\"category\"]",
+  "def importance_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"importance\"] == inputs[0][\"importance\"]",
+  "def item_not_skipped_is_marked_kept(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\":\n        return None\n    return out[\"kept\"] is True",
+  "def model_is_asked_when_there_is_text_to_summarise(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\":\n        return None\n    if len(inputs[0][\"item\"][\"text\"].split()) < 50:\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)",
+  "def summary_draws_on_the_answer_or_the_item(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not all(isinstance(a, str) for a in answers):\n        return None\n    if any(\"\\\\u\" in a for a in answers):\n        return None\n    if not all(len([w for w in a.split() if any(ch.isalpha() for ch in w)]) >= 5 for a in answers):\n        return None\n    item = inputs[0][\"item\"]\n    source = \" \".join(answers + [item[\"title\"], item[\"text\"]]).casefold()\n    words = [w.strip(\".,;:!?\u2026\\\"'`*_()[]{}#-\") for w in out[\"summary\"].casefold().split()]\n    return any(w != \"\" and w in source for w in words)"
+ ],
+ "key": "SummariseItem",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "e06cc6d465cd451c94fa62b7e6a11d4a29d91cb8e74d7da9fb06ac9ca7cfc7bc",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover three things:\n\n- **Copied fields:** `id`, `feed`, `title`, `link`, `category` and `importance` must come through unchanged.\n- **`kept`:** it must be true, but only when importance is not `skip`. The types allow a `skip` item here, and the description does not say what `kept` should be in that case.\n- **The summary:** the model must be asked when there is text to summarise. When it answers with substantial text, the summary must share something with that answer or with the item. This leaves room for trimming, truncating, unwrapping, or falling back to the item's own words.\n\nThere is no check on summary length, format or number of model calls, since the specification does not fix them.\n\n```python\ndef identity_fields_are_the_items_own(inputs, params, sent, out, calls):\n    item = inputs[0][\"item\"]\n    return all(out[k] == item[k] for k in [\"id\", \"feed\", \"title\", \"link\"])\n\n\ndef category_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"category\"] == inputs[0][\"category\"]\n\n\ndef importance_is_carried_over(inputs, params, sent, out, calls):\n    return out[\"importance\"] == inputs[0][\"importance\"]\n\n\ndef item_not_skipped_is_marked_kept(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\":\n        return None\n    return out[\"kept\"] is True\n\n\ndef model_is_asked_when_there_is_text_to_summarise(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\":\n        return None\n    if len(inputs[0][\"item\"][\"text\"].split()) < 50:\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef summary_draws_on_the_answer_or_the_item(inputs, params, sent, out, calls):\n    if inputs[0][\"importance\"] == \"skip\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if not answers or not all(isinstance(a, str) for a in answers):\n        return None\n    if any(\"\\\\u\" in a for a in answers):\n        return None\n    if not all(len([w for w in a.split() if any(ch.isalpha() for ch in w)]) >= 5 for a in answers):\n        return None\n    item = inputs[0][\"item\"]\n    source = \" \".join(answers + [item[\"title\"], item[\"text\"]]).casefold()\n    words = [w.strip(\".,;:!?\u2026\\\"'`*_()[]{}#-\") for w in out[\"summary\"].casefold().split()]\n    return any(w != \"\" and w in source for w in words)\n```"
+ ],
+ "seconds": 18.2,
+ "set_name": "F1",
+ "sha256": "97d22e32c703aaa389f94c726bc67cad6d98645ba11d94db89a4602ba8a2ad20",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 413,
+   "cache_read_input_tokens": 3438,
+   "duration_ms": 17401,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.0421396,
+   "output_tokens": 1907,
+   "seven_day": 0.07
+  }
+ ]
+}

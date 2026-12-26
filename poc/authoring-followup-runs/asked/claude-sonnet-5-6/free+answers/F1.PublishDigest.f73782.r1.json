@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def date_is_the_digests_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]",
+  "def considered_ids_are_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]",
+  "def published_only_if_the_notifier_accepted(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" and c[\"answer\"] is True for c in calls)",
+  "def published_if_every_send_was_accepted(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True",
+  "def a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0",
+  "def what_is_sent_is_not_blank(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    has_content = bool(digest[\"overview\"].strip()) or any(e[\"kept\"] for e in digest[\"entries\"])\n    if not sent or not has_content:\n        return None\n    return all(bool(s[\"message\"].strip()) for s in sent)",
+  "def message_carries_something_of_the_digest(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    kept = [e for e in digest[\"entries\"] if e[\"kept\"]]\n    if not sent or not kept:\n        return None\n    texts = [digest[\"overview\"]]\n    for e in kept:\n        texts.extend([e[\"title\"], e[\"summary\"], e[\"link\"]])\n    # Only short plain words: escaping or truncation would leave these intact.\n    plain = [t.strip() for t in texts\n             if len(t) <= 80 and t.replace(\" \", \"\").isalnum()]\n    # The overview or a title must be among them, so there is something a message should show.\n    headline = [digest[\"overview\"]] + [e[\"title\"] for e in kept]\n    if not any(t.strip() in plain for t in headline if t.strip()):\n        return None\n    message = \" \".join([s[\"message\"] for s in sent]).casefold()\n    return any(t.casefold() in message for t in plain)"
+ ],
+ "key": "PublishDigest",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "7433f4acf927d4b21da2c83ebdb8edf8de2cdcf87074be945cc3530eb298af37",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover three things: what gets passed through, whether `published` matches what the notifier answered, and whether the digest was actually sent.\n\nI left some things open on purpose, so that correct code isn't stopped:\n\n- **Message format:** layout, escaping, truncation and splitting into several messages are free. The content check only uses short, plain-word texts, and only asks that at least one of them appears.\n- **Mixed answers:** if some `notify` calls answer `True` and others don't, `published` is not constrained beyond needing one `True`. This allows both retries and split messages.\n- **Empty digests:** a send is only required when at least one entry is kept, so skipping an empty digest is allowed.\n\n```python\ndef date_is_the_digests_date(inputs, params, sent, out, calls):\n    return out[\"date\"] == inputs[0][\"date\"]\n\n\ndef considered_ids_are_passed_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"considered\"] == inputs[0][\"considered\"]\n\n\ndef published_only_if_the_notifier_accepted(inputs, params, sent, out, calls):\n    if not out[\"published\"]:\n        return None\n    return any(c[\"operation\"] == \"notifier.notify\" and c[\"answer\"] is True for c in calls)\n\n\ndef published_if_every_send_was_accepted(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"notifier.notify\"]\n    if not answers or not all(a is True for a in answers):\n        return None\n    return out[\"published\"] is True\n\n\ndef a_digest_with_kept_entries_is_sent(inputs, params, sent, out, calls):\n    if not any(e[\"kept\"] for e in inputs[0][\"entries\"]):\n        return None\n    return len(sent) > 0\n\n\ndef what_is_sent_is_not_blank(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    has_content = bool(digest[\"overview\"].strip()) or any(e[\"kept\"] for e in digest[\"entries\"])\n    if not sent or not has_content:\n        return None\n    return all(bool(s[\"message\"].strip()) for s in sent)\n\n\ndef message_carries_something_of_the_digest(inputs, params, sent, out, calls):\n    digest = inputs[0]\n    kept = [e for e in digest[\"entries\"] if e[\"kept\"]]\n    if not sent or not kept:\n        return None\n    texts = [digest[\"overview\"]]\n    for e in kept:\n        texts.extend([e[\"title\"], e[\"summary\"], e[\"link\"]])\n    # Only short plain words: escaping or truncation would leave these intact.\n    plain = [t.strip() for t in texts\n             if len(t) <= 80 and t.replace(\" \", \"\").isalnum()]\n    # The overview or a title must be among them, so there is something a message should show.\n    headline = [digest[\"overview\"]] + [e[\"title\"] for e in kept]\n    if not any(t.strip() in plain for t in headline if t.strip()):\n        return None\n    message = \" \".join([s[\"message\"] for s in sent]).casefold()\n    return any(t.casefold() in message for t in plain)\n```"
+ ],
+ "seconds": 23.5,
+ "set_name": "F1",
+ "sha256": "9f755727b129d8a742cb73b5348af356f0cc8192532d565c45f242a79bf464ee",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3879,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 22850,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.04274,
+   "output_tokens": 2722,
+   "seven_day": 0.07
+  }
+ ]
+}

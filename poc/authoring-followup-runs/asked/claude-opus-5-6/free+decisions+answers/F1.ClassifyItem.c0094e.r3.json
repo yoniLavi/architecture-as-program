@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def passes_the_item_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"value\"][\"item\"] == inputs[0][\"value\"]",
+  "def kept_item_is_never_skip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    return out[\"value\"][\"importance\"] in (\"must_read\", \"worth_a_look\")",
+  "def category_is_one_of_the_six(inputs, params, sent, out, calls):\n    return out[\"value\"][\"category\"] in (\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\")",
+  "def category_is_the_first_one_named_or_other(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    if any(ord(ch) > 126 or (ord(ch) < 32 and ch not in \"\\t\\n\\r\\x0b\\x0c\") for ch in text):\n        return None\n    names = (\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\")\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    named = [w for w in words if w in names]\n    expected = named[0] if named else \"other\"\n    return out[\"value\"][\"category\"] == expected",
+  "def kept_or_dropped_by_the_first_importance_named(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    if any(ord(ch) > 126 or (ord(ch) < 32 and ch not in \"\\t\\n\\r\\x0b\\x0c\") for ch in text):\n        return None\n    names = (\"must_read\", \"worth_a_look\", \"skip\")\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    named = [w for w in words if w in names]\n    expected = named[0] if named else \"skip\"\n    return out[\"variant\"] == (\"drop\" if expected == \"skip\" else \"keep\")",
+  "def kept_importance_is_the_first_one_named(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    if any(ord(ch) > 126 or (ord(ch) < 32 and ch not in \"\\t\\n\\r\\x0b\\x0c\") for ch in text):\n        return None\n    names = (\"must_read\", \"worth_a_look\", \"skip\")\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    named = [w for w in words if w in names]\n    expected = named[0] if named else \"skip\"\n    return out[\"value\"][\"importance\"] == expected"
+ ],
+ "key": "ClassifyItem",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "88e2b642898e82a51dacd4903df4b50a9e71614815ae307aa60cdfad06c9cbf5",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover the single model call, the item passed through unchanged, and the category, importance and keep-or-drop choice read from the answer. The three checks that read the answer return `None` when it isn't text. They do the same when it contains non-ASCII or unusual control characters, because correct implementations could differ there on what counts as white space, a quote, a hyphen or the same letter in another case.\n\nThe request's label and wording aren't checked, because the text sent to the model isn't visible to a check.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef passes_the_item_on_unchanged(inputs, params, sent, out, calls):\n    return out[\"value\"][\"item\"] == inputs[0][\"value\"]\n\n\ndef kept_item_is_never_skip(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    return out[\"value\"][\"importance\"] in (\"must_read\", \"worth_a_look\")\n\n\ndef category_is_one_of_the_six(inputs, params, sent, out, calls):\n    return out[\"value\"][\"category\"] in (\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\")\n\n\ndef category_is_the_first_one_named_or_other(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    if any(ord(ch) > 126 or (ord(ch) < 32 and ch not in \"\\t\\n\\r\\x0b\\x0c\") for ch in text):\n        return None\n    names = (\"release\", \"security\", \"research\", \"tooling\", \"discussion\", \"other\")\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    named = [w for w in words if w in names]\n    expected = named[0] if named else \"other\"\n    return out[\"value\"][\"category\"] == expected\n\n\ndef kept_or_dropped_by_the_first_importance_named(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    if any(ord(ch) > 126 or (ord(ch) < 32 and ch not in \"\\t\\n\\r\\x0b\\x0c\") for ch in text):\n        return None\n    names = (\"must_read\", \"worth_a_look\", \"skip\")\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    named = [w for w in words if w in names]\n    expected = named[0] if named else \"skip\"\n    return out[\"variant\"] == (\"drop\" if expected == \"skip\" else \"keep\")\n\n\ndef kept_importance_is_the_first_one_named(inputs, params, sent, out, calls):\n    if out[\"variant\"] != \"keep\":\n        return None\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    text = answers[0]\n    if any(ord(ch) > 126 or (ord(ch) < 32 and ch not in \"\\t\\n\\r\\x0b\\x0c\") for ch in text):\n        return None\n    names = (\"must_read\", \"worth_a_look\", \"skip\")\n    words = [w.strip(\".,;:!?()[]\\\"'`*\").lower().replace(\"-\", \"_\") for w in text.split()]\n    named = [w for w in words if w in names]\n    expected = named[0] if named else \"skip\"\n    return out[\"value\"][\"importance\"] == expected\n```"
+ ],
+ "seconds": 21.4,
+ "set_name": "F1",
+ "sha256": "cf5092a84a2e7aba0b4f457e45689ff6f3e1f471fe1487489f774a00888a9a0d",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 4041,
+   "duration_ms": 20617,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.05312820000000001,
+   "output_tokens": 2450,
+   "seven_day": 0.07
+  }
+ ]
+}

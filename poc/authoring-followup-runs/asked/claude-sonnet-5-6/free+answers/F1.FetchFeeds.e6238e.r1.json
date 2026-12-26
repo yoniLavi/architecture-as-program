@@ -1,0 +1,44 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def documents_only_for_subscribed_urls(inputs, params, sent, out, calls):\n    docs = out[\"value\"][\"documents\"]\n    if not docs:\n        return None\n    return all(d[\"url\"] in inputs[0][\"urls\"] for d in docs)",
+  "def failures_only_for_subscribed_urls(inputs, params, sent, out, calls):\n    fails = out[\"value\"][\"failures\"]\n    if not fails:\n        return None\n    return all(f[\"url\"] in inputs[0][\"urls\"] for f in fails)",
+  "def every_subscription_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in seen for u in urls)",
+  "def no_more_entries_than_subscriptions(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    seen = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    if not seen:\n        return None\n    return all(seen.count(u) <= urls.count(u) for u in seen)",
+  "def body_is_the_raw_answer_for_its_url(inputs, params, sent, out, calls):\n    docs = out[\"value\"][\"documents\"]\n    if not docs:\n        return None\n    for d in docs:\n        found = False\n        for c in calls:\n            if c[\"operation\"] not in [\"http-client.get\", \"http-client.fetch\"]:\n                continue\n            if c[\"args\"].get(\"url\") != d[\"url\"]:\n                continue\n            answer = c[\"answer\"]\n            if c[\"operation\"] == \"http-client.get\":\n                if answer == d[\"body\"]:\n                    found = True\n            elif isinstance(answer, dict) and \"ok\" in answer:\n                if answer[\"ok\"] == d[\"body\"]:\n                    found = True\n        if not found:\n            return False\n    return True",
+  "def successful_fetch_becomes_a_document(inputs, params, sent, out, calls):\n    got = []\n    for c in calls:\n        answer = c[\"answer\"]\n        url = c[\"args\"].get(\"url\")\n        if c[\"operation\"] != \"http-client.fetch\" or url not in inputs[0][\"urls\"]:\n            continue\n        if isinstance(answer, dict) and isinstance(answer.get(\"ok\"), str) and answer[\"ok\"].strip():\n            got.append(url)\n    if not got:\n        return None\n    documented = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    return all(u in documented for u in got)",
+  "def allowed_feeds_are_actually_tried(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    plain = [u for u in inputs[0][\"urls\"]\n             if u.split() == [u] and any(u.startswith(\"https://\" + h + \"/\") for h in hosts)]\n    if not plain:\n        return None\n    tried = [c[\"args\"].get(\"url\") for c in calls\n             if c[\"operation\"] in [\"http-client.get\", \"http-client.fetch\"]]\n    return all(u in tried for u in plain)",
+  "def only_subscribed_feeds_are_requested(inputs, params, sent, out, calls):\n    requested = [c[\"args\"].get(\"url\") for c in calls\n                 if c[\"operation\"] in [\"http-client.get\", \"http-client.fetch\"]]\n    if not requested:\n        return None\n    wanted = [u.strip().rpartition(\"://\")[2].rstrip(\"/\").lower() for u in inputs[0][\"urls\"]]\n    return all(r.strip().rpartition(\"://\")[2].rstrip(\"/\").lower() in wanted for r in requested)"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "cb66ba4d4378a2c862407687aee987802f00aa67df0ea4f66cece6200f2fc083",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks assume the following about a correct implementation:\n\n- **Every subscription is accounted for.** Each subscribed URL ends up as a document or a failure, including empty or disallowed ones. Duplicate URLs may be collapsed into one entry.\n- **Bodies are raw.** A document's body is exactly the text a call for that URL returned, with no trimming or rewriting.\n- **Allowed hosts are left to the grant.** An implementation may either call a disallowed URL and record the refusal, or reject it without calling. No check depends on which.\n\n```python\ndef documents_only_for_subscribed_urls(inputs, params, sent, out, calls):\n    docs = out[\"value\"][\"documents\"]\n    if not docs:\n        return None\n    return all(d[\"url\"] in inputs[0][\"urls\"] for d in docs)\n\n\ndef failures_only_for_subscribed_urls(inputs, params, sent, out, calls):\n    fails = out[\"value\"][\"failures\"]\n    if not fails:\n        return None\n    return all(f[\"url\"] in inputs[0][\"urls\"] for f in fails)\n\n\ndef every_subscription_is_accounted_for(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    if not urls:\n        return None\n    batch = out[\"value\"]\n    seen = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return all(u in seen for u in urls)\n\n\ndef no_more_entries_than_subscriptions(inputs, params, sent, out, calls):\n    urls = inputs[0][\"urls\"]\n    batch = out[\"value\"]\n    seen = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    if not seen:\n        return None\n    return all(seen.count(u) <= urls.count(u) for u in seen)\n\n\ndef body_is_the_raw_answer_for_its_url(inputs, params, sent, out, calls):\n    docs = out[\"value\"][\"documents\"]\n    if not docs:\n        return None\n    for d in docs:\n        found = False\n        for c in calls:\n            if c[\"operation\"] not in [\"http-client.get\", \"http-client.fetch\"]:\n                continue\n            if c[\"args\"].get(\"url\") != d[\"url\"]:\n                continue\n            answer = c[\"answer\"]\n            if c[\"operation\"] == \"http-client.get\":\n                if answer == d[\"body\"]:\n                    found = True\n            elif isinstance(answer, dict) and \"ok\" in answer:\n                if answer[\"ok\"] == d[\"body\"]:\n                    found = True\n        if not found:\n            return False\n    return True\n\n\ndef successful_fetch_becomes_a_document(inputs, params, sent, out, calls):\n    got = []\n    for c in calls:\n        answer = c[\"answer\"]\n        url = c[\"args\"].get(\"url\")\n        if c[\"operation\"] != \"http-client.fetch\" or url not in inputs[0][\"urls\"]:\n            continue\n        if isinstance(answer, dict) and isinstance(answer.get(\"ok\"), str) and answer[\"ok\"].strip():\n            got.append(url)\n    if not got:\n        return None\n    documented = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    return all(u in documented for u in got)\n\n\ndef allowed_feeds_are_actually_tried(inputs, params, sent, out, calls):\n    hosts = [\"simonwillison.net\", \"rss.arxiv.org\", \"bytecodealliance.org\", \"lobste.rs\"]\n    plain = [u for u in inputs[0][\"urls\"]\n             if u.split() == [u] and any(u.startswith(\"https://\" + h + \"/\") for h in hosts)]\n    if not plain:\n        return None\n    tried = [c[\"args\"].get(\"url\") for c in calls\n             if c[\"operation\"] in [\"http-client.get\", \"http-client.fetch\"]]\n    return all(u in tried for u in plain)\n\n\ndef only_subscribed_feeds_are_requested(inputs, params, sent, out, calls):\n    requested = [c[\"args\"].get(\"url\") for c in calls\n                 if c[\"operation\"] in [\"http-client.get\", \"http-client.fetch\"]]\n    if not requested:\n        return None\n    wanted = [u.strip().rpartition(\"://\")[2].rstrip(\"/\").lower() for u in inputs[0][\"urls\"]]\n    return all(r.strip().rpartition(\"://\")[2].rstrip(\"/\").lower() in wanted for r in requested)\n```"
+ ],
+ "seconds": 25.3,
+ "set_name": "F1",
+ "sha256": "d72cba82b8436bb994f54de6a9abfc6060e7dc4ad26fc35963bf24755dcb27b9",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3922,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 24772,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.051662,
+   "output_tokens": 3597,
+   "seven_day": 0.07
+  }
+ ]
+}

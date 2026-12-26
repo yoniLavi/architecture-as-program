@@ -252,8 +252,8 @@ $(DIST)/coverage.json: poc/coverage_render.py poc/records.py $(wildcard poc/cove
 $(DIST)/coverage-banking.json: $(DIST)/coverage.json ;
 
 # Notebook entry 04's evidence (measure-stated-contracts), likewise from committed records.
-# There are 1,200 records, so the report stands for them.
-$(DIST)/contracts.json: poc/authoring_render.py poc/records.py poc/authoring-runs/report.json poc/authoring/posthoc.json poc/authoring/false-readings.json | $(DIST)
+# There are 2,200 records, so the reports stand for them.
+$(DIST)/contracts.json: poc/authoring_render.py poc/records.py poc/authoring-runs/report.json poc/authoring-followup-runs/report.json poc/authoring-followup-registration.json poc/authoring/posthoc.json poc/authoring/false-readings.json | $(DIST)
 	$(PY) -m poc.authoring_render
 
 # Each of the two artifacts above writes its .json in the same recipe as its .md;

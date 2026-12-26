@@ -1,0 +1,45 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\"",
+  "def writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0",
+  "def is_marked_kept(inputs, params, sent, out, calls):\n    return out[\"kept\"] is True",
+  "def copies_item_details_unchanged(inputs, params, sent, out, calls):\n    item = inputs[0][\"item\"]\n    return all(out[k] == item[k] for k in [\"id\", \"feed\", \"title\", \"link\"])",
+  "def copies_category_and_importance_unchanged(inputs, params, sent, out, calls):\n    given = inputs[0]\n    return out[\"category\"] == given[\"category\"] and out[\"importance\"] == given[\"importance\"]",
+  "def summary_is_the_answer_tidied_then_cut(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    disputed = [chr(28), chr(29), chr(30), chr(31), chr(133), chr(6158), chr(65279)]\n    if any(ch in disputed for ch in answer):\n        return None\n    tidy = \" \".join(answer.split())\n    head = tidy[:400]\n    if len(tidy) + sum(1 for ch in tidy if ord(ch) > 65535) > 400 and any(ord(ch) > 65535 for ch in head):\n        return None\n    return out[\"summary\"] == head",
+  "def summary_is_at_most_400_characters(inputs, params, sent, out, calls):\n    return len(out[\"summary\"]) <= 400",
+  "def summary_is_a_single_tidied_line(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    s = out[\"summary\"]\n    breaks = [\"\\n\", \"\\r\", \"\\t\", chr(11), chr(12), chr(8232), chr(8233)]\n    if any(ch in s for ch in breaks):\n        return False\n    if \"  \" in s or s.startswith(\" \"):\n        return False\n    units = len(s) + sum(1 for ch in s if ord(ch) > 65535)\n    if s.endswith(\" \") and units < 399:\n        return False\n    return True",
+  "def blank_answer_gives_empty_summary(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    if not all(ch in \" \\n\\r\\t\" for ch in answers[0]):\n        return None\n    return out[\"summary\"] == \"\""
+ ],
+ "key": "SummariseItem",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "41985cd516374888df7e40cd1f66e88a936a2a6f976c426536d4f3976a3a1807",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The checks cover the single model call, the fields copied from the input, the `kept` flag and the shape of the summary.\n\n- **What can't be checked:** the request's content and its `summarise` label aren't visible in `calls`, so nothing is asserted about them.\n- **Exact summary comparison:** this is skipped where correct implementations could reasonably differ. That covers the few characters that languages disagree on as white space, and cuts where counting code points or UTF-16 units gives different results. The looser checks on length and line shape still apply to most of those runs.\n- **Non-text answers:** if the model asks for a tool or gives no text, nothing is asserted about how the summary derives from it.\n\n```python\ndef asks_the_model_exactly_once(inputs, params, sent, out, calls):\n    return len(calls) == 1 and calls[0][\"operation\"] == \"model\"\n\n\ndef writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0\n\n\ndef is_marked_kept(inputs, params, sent, out, calls):\n    return out[\"kept\"] is True\n\n\ndef copies_item_details_unchanged(inputs, params, sent, out, calls):\n    item = inputs[0][\"item\"]\n    return all(out[k] == item[k] for k in [\"id\", \"feed\", \"title\", \"link\"])\n\n\ndef copies_category_and_importance_unchanged(inputs, params, sent, out, calls):\n    given = inputs[0]\n    return out[\"category\"] == given[\"category\"] and out[\"importance\"] == given[\"importance\"]\n\n\ndef summary_is_the_answer_tidied_then_cut(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    answer = answers[0]\n    disputed = [chr(28), chr(29), chr(30), chr(31), chr(133), chr(6158), chr(65279)]\n    if any(ch in disputed for ch in answer):\n        return None\n    tidy = \" \".join(answer.split())\n    head = tidy[:400]\n    if len(tidy) + sum(1 for ch in tidy if ord(ch) > 65535) > 400 and any(ord(ch) > 65535 for ch in head):\n        return None\n    return out[\"summary\"] == head\n\n\ndef summary_is_at_most_400_characters(inputs, params, sent, out, calls):\n    return len(out[\"summary\"]) <= 400\n\n\ndef summary_is_a_single_tidied_line(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    s = out[\"summary\"]\n    breaks = [\"\\n\", \"\\r\", \"\\t\", chr(11), chr(12), chr(8232), chr(8233)]\n    if any(ch in s for ch in breaks):\n        return False\n    if \"  \" in s or s.startswith(\" \"):\n        return False\n    units = len(s) + sum(1 for ch in s if ord(ch) > 65535)\n    if s.endswith(\" \") and units < 399:\n        return False\n    return True\n\n\ndef blank_answer_gives_empty_summary(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    if not all(ch in \" \\n\\r\\t\" for ch in answers[0]):\n        return None\n    return out[\"summary\"] == \"\"\n```"
+ ],
+ "seconds": 19.6,
+ "set_name": "F1",
+ "sha256": "a4233fd6ed9e1c6b83d820208d289f1bf7bb443df1b6c9d5934a19985f6dca37",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 416,
+   "cache_read_input_tokens": 3820,
+   "duration_ms": 18943,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.03084,
+   "output_tokens": 2879,
+   "seven_day": 0.07
+  }
+ ]
+}

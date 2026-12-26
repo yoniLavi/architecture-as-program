@@ -1,0 +1,40 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1",
+  "def intent_is_the_models_answer_or_unknown(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    names = [\"billing_question\", \"technical_support\", \"account_change\",\n             \"general_inquiry\", \"unknown\"]\n    lowered = answers[0].strip().lower()\n    folded = answers[0].strip().casefold()\n    by_lower = lowered if lowered in names else \"unknown\"\n    by_fold = folded if folded in names else \"unknown\"\n    if by_lower != by_fold:\n        return None\n    return out[\"intent\"] == by_lower",
+  "def question_is_the_first_512_characters(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"value\"][\"text\"][:512]",
+  "def entities_are_exactly_the_capitalised_runs(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = set(capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\")\n    runs = \"\".join([c if c in allowed else \" \" for c in text]).split(\" \")\n    expected = []\n    seen = set()\n    for run in runs:\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "62d1dabd6747e889047573ed69bab574f2828460334dc16dbd95cc0d12d35bf6",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These four checks cover the number of model calls, the intent, the question and the entities. Three points on how they behave:\n\n- **Characters:** I count characters as Unicode code points for the 512 limit.\n- **Intent:** the check asks nothing when the model's answer isn't text. It also asks nothing in the rare case where two reasonable ways of ignoring case disagree, such as an answer containing `\u017f`.\n- **Not checked:** the task label and the text shown to the model can't be checked, because `calls` doesn't show them.\n\n```python\ndef model_is_asked_exactly_once(inputs, params, sent, out, calls):\n    return len([c for c in calls if c[\"operation\"] == \"model\"]) == 1\n\n\ndef intent_is_the_models_answer_or_unknown(inputs, params, sent, out, calls):\n    answers = [c[\"answer\"] for c in calls if c[\"operation\"] == \"model\"]\n    if len(answers) != 1 or not isinstance(answers[0], str):\n        return None\n    names = [\"billing_question\", \"technical_support\", \"account_change\",\n             \"general_inquiry\", \"unknown\"]\n    lowered = answers[0].strip().lower()\n    folded = answers[0].strip().casefold()\n    by_lower = lowered if lowered in names else \"unknown\"\n    by_fold = folded if folded in names else \"unknown\"\n    if by_lower != by_fold:\n        return None\n    return out[\"intent\"] == by_lower\n\n\ndef question_is_the_first_512_characters(inputs, params, sent, out, calls):\n    return out[\"question\"] == inputs[0][\"value\"][\"text\"][:512]\n\n\ndef entities_are_exactly_the_capitalised_runs(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    capitals = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ\"\n    allowed = set(capitals + \"abcdefghijklmnopqrstuvwxyz0123456789_-\")\n    runs = \"\".join([c if c in allowed else \" \" for c in text]).split(\" \")\n    expected = []\n    seen = set()\n    for run in runs:\n        if len(run) >= 3 and run[0] in capitals and run not in seen:\n            seen.add(run)\n            expected.append(run)\n    return list(out[\"entities\"]) == expected\n```"
+ ],
+ "seconds": 14.7,
+ "set_name": "F2",
+ "sha256": "45b71c9d599e53248a28655c2fb02d7b78c0c28de95a088cd7e8e737e948f3cf",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 414,
+   "cache_read_input_tokens": 3937,
+   "duration_ms": 13930,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.035247400000000005,
+   "output_tokens": 1557,
+   "seven_day": 0.07
+  }
+ ]
+}

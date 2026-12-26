@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_feeds_exactly_once(inputs, params, sent, out, calls):\n    return (len(calls) == 1\n            and calls[0][\"operation\"] == \"state-read.get\"\n            and calls[0][\"args\"].get(\"key\") == \"feeds\")",
+  "def writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0",
+  "def missing_key_gives_empty_list(inputs, params, sent, out, calls):\n    if len(calls) != 1 or calls[0][\"answer\"] is not None:\n        return None\n    return len(out[\"urls\"]) == 0",
+  "def ordinary_text_is_parsed_exactly(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    text = calls[0][\"answer\"].replace(\"\\r\\n\", \"\\n\")\n    if any(c == \"\\ufeff\" or (c.isspace() and c not in \" \\t\\n\") for c in text):\n        return None\n    lines = [line.strip() for line in text.split(\"\\n\")]\n    expected = [line for line in lines if line != \"\" and not line.startswith(\"#\")]\n    return list(out[\"urls\"]) == expected",
+  "def every_url_is_trimmed_nonblank_and_not_a_comment(inputs, params, sent, out, calls):\n    if len(out[\"urls\"]) == 0:\n        return None\n    return all(u != \"\"\n               and u.strip(\" \\t\\r\\n\") == u\n               and \"\\n\" not in u\n               and not u.startswith(\"#\")\n               for u in out[\"urls\"])",
+  "def urls_come_from_the_stored_text_in_order(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    text = calls[0][\"answer\"]\n    position = 0\n    for url in out[\"urls\"]:\n        found = text.find(url, position)\n        if found < 0:\n            return False\n        position = found + len(url)\n    return True",
+  "def no_plain_url_line_is_lost(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    wanted = []\n    for line in calls[0][\"answer\"].split(\"\\n\"):\n        url = line.strip(\" \\t\\r\")\n        if (url != \"\" and not url.startswith(\"#\")\n                and all(32 <= ord(c) <= 126 for c in url)):\n            wanted.append(url)\n    if len(wanted) == 0:\n        return None\n    got = list(out[\"urls\"])\n    return all(got.count(u) >= wanted.count(u) for u in set(wanted))"
+ ],
+ "key": "LoadSubscriptions",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "06d3fe9e2f7eeb3b2317f73c913ed09140b29331834473d384ed2f531a0b4e94",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover the single read, the empty-store case, the exact parsing of ordinary text, and weaker rules that hold for any text.\n\n\"Line\" and \"white space\" are not pinned down for unusual characters, such as a lone carriage return, form feed, non-breaking space, Unicode line separator or byte order mark. Correct implementations could treat these differently. The exact comparison therefore skips text containing them, and the other checks ask only what holds under any of those readings. If you want them checked exactly, the node's decisions need to say which characters end a line and which count as white space.\n\nThe checks also ask nothing about the output when the read answers with something other than text or `None`, because no behaviour has been decided for that case.\n\n```python\ndef reads_feeds_exactly_once(inputs, params, sent, out, calls):\n    return (len(calls) == 1\n            and calls[0][\"operation\"] == \"state-read.get\"\n            and calls[0][\"args\"].get(\"key\") == \"feeds\")\n\n\ndef writes_nothing(inputs, params, sent, out, calls):\n    return len(sent) == 0\n\n\ndef missing_key_gives_empty_list(inputs, params, sent, out, calls):\n    if len(calls) != 1 or calls[0][\"answer\"] is not None:\n        return None\n    return len(out[\"urls\"]) == 0\n\n\ndef ordinary_text_is_parsed_exactly(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    text = calls[0][\"answer\"].replace(\"\\r\\n\", \"\\n\")\n    if any(c == \"\\ufeff\" or (c.isspace() and c not in \" \\t\\n\") for c in text):\n        return None\n    lines = [line.strip() for line in text.split(\"\\n\")]\n    expected = [line for line in lines if line != \"\" and not line.startswith(\"#\")]\n    return list(out[\"urls\"]) == expected\n\n\ndef every_url_is_trimmed_nonblank_and_not_a_comment(inputs, params, sent, out, calls):\n    if len(out[\"urls\"]) == 0:\n        return None\n    return all(u != \"\"\n               and u.strip(\" \\t\\r\\n\") == u\n               and \"\\n\" not in u\n               and not u.startswith(\"#\")\n               for u in out[\"urls\"])\n\n\ndef urls_come_from_the_stored_text_in_order(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    text = calls[0][\"answer\"]\n    position = 0\n    for url in out[\"urls\"]:\n        found = text.find(url, position)\n        if found < 0:\n            return False\n        position = found + len(url)\n    return True\n\n\ndef no_plain_url_line_is_lost(inputs, params, sent, out, calls):\n    if len(calls) != 1 or not isinstance(calls[0][\"answer\"], str):\n        return None\n    wanted = []\n    for line in calls[0][\"answer\"].split(\"\\n\"):\n        url = line.strip(\" \\t\\r\")\n        if (url != \"\" and not url.startswith(\"#\")\n                and all(32 <= ord(c) <= 126 for c in url)):\n            wanted.append(url)\n    if len(wanted) == 0:\n        return None\n    got = list(out[\"urls\"])\n    return all(got.count(u) >= wanted.count(u) for u in set(wanted))\n```"
+ ],
+ "seconds": 21.3,
+ "set_name": "F1",
+ "sha256": "c36025ab919a10daaa26a4aa35a17b2c1fb36b7047c2a01ddcd838ebf4e99136",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3994,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 20687,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.04591,
+   "output_tokens": 2993,
+   "seven_day": 0.07
+  }
+ ]
+}

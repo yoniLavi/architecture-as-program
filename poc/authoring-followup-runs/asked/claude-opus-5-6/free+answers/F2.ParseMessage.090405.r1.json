@@ -1,0 +1,41 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def intent_is_one_of_the_declared(inputs, params, sent, out, calls):\n    return out.get(\"intent\") in [\n        \"billing_question\",\n        \"technical_support\",\n        \"account_change\",\n        \"general_inquiry\",\n        \"unknown\",\n    ]",
+  "def entities_is_a_list_of_strings(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    if not isinstance(entities, list):\n        return False\n    return all(isinstance(e, str) for e in entities)",
+  "def question_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"question\"), str)",
+  "def no_understanding_without_the_model(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    if not any(c.isalnum() for c in text):\n        return None\n    if out.get(\"intent\") == \"unknown\" and not out.get(\"entities\"):\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)",
+  "def entities_come_from_the_message_or_the_model(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    if not isinstance(entities, list) or not entities:\n        return None\n    if not all(isinstance(e, str) for e in entities):\n        return None\n    parts = [inputs[0][\"value\"][\"text\"]]\n    for c in calls:\n        if c[\"operation\"] == \"model\":\n            parts.append(str(c[\"answer\"]))\n    source = \" \".join(parts)\n    # Escapes and non-ASCII text may be legitimately decoded or normalised.\n    if \"\\\\\" in source or any(ord(ch) > 127 for ch in source):\n        return None\n    source = source.casefold()\n    for e in entities:\n        words = \"\".join([ch if ch.isalnum() else \" \" for ch in e.casefold()]).split()\n        if not all(w in source for w in words):\n            return False\n    return True"
+ ],
+ "key": "ParseMessage",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "88799b6e41014d613a5e9919b3d3cfbfa93782c9427ad6ffe2527369feab7b30",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 1,
+ "replies": [
+  "These checks cover three things: the output has its declared type even when the model's answer is malformed, a real classification needs a model call, and entities come from the message or the model's answer.\n\nI left out several tempting statements because a correct implementation could break them:\n- **Model always called:** a node may skip the call for blank text.\n- **Entities quoted verbatim from the message:** the model may normalise them.\n- **Question never empty:** a message may ask nothing.\n- **Intent spelled out in the model's answer:** a node may map other labels to the declared ones.\n\n```python\ndef intent_is_one_of_the_declared(inputs, params, sent, out, calls):\n    return out.get(\"intent\") in [\n        \"billing_question\",\n        \"technical_support\",\n        \"account_change\",\n        \"general_inquiry\",\n        \"unknown\",\n    ]\n\n\ndef entities_is_a_list_of_strings(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    if not isinstance(entities, list):\n        return False\n    return all(isinstance(e, str) for e in entities)\n\n\ndef question_is_a_string(inputs, params, sent, out, calls):\n    return isinstance(out.get(\"question\"), str)\n\n\ndef no_understanding_without_the_model(inputs, params, sent, out, calls):\n    text = inputs[0][\"value\"][\"text\"]\n    if not any(c.isalnum() for c in text):\n        return None\n    if out.get(\"intent\") == \"unknown\" and not out.get(\"entities\"):\n        return None\n    return any(c[\"operation\"] == \"model\" for c in calls)\n\n\ndef entities_come_from_the_message_or_the_model(inputs, params, sent, out, calls):\n    entities = out.get(\"entities\")\n    if not isinstance(entities, list) or not entities:\n        return None\n    if not all(isinstance(e, str) for e in entities):\n        return None\n    parts = [inputs[0][\"value\"][\"text\"]]\n    for c in calls:\n        if c[\"operation\"] == \"model\":\n            parts.append(str(c[\"answer\"]))\n    source = \" \".join(parts)\n    # Escapes and non-ASCII text may be legitimately decoded or normalised.\n    if \"\\\\\" in source or any(ord(ch) > 127 for ch in source):\n        return None\n    source = source.casefold()\n    for e in entities:\n        words = \"\".join([ch if ch.isalnum() else \" \" for ch in e.casefold()]).split()\n        if not all(w in source for w in words):\n            return False\n    return True\n```"
+ ],
+ "seconds": 18.4,
+ "set_name": "F2",
+ "sha256": "8168f646a3095a7206d54e3d09642377b6592599b18aceda5a30fec42f948372",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 3809,
+   "cache_read_input_tokens": 0,
+   "duration_ms": 17734,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.06924,
+   "output_tokens": 1938,
+   "seven_day": 0.07
+  }
+ ]
+}

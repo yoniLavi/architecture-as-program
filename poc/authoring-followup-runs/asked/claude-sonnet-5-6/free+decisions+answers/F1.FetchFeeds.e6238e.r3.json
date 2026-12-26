@@ -1,0 +1,43 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def calls_only_fetch(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)",
+  "def requests_each_listed_url_once_in_order_as_written(inputs, params, sent, out, calls):\n    requested = [c[\"args\"][\"url\"] for c in calls if c[\"operation\"] == \"http-client.fetch\"]\n    return requested == list(inputs[0][\"urls\"])",
+  "def every_listed_url_gives_exactly_one_result(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    found = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(found) == sorted(inputs[0][\"urls\"])",
+  "def documents_follow_list_order(inputs, params, sent, out, calls):\n    found = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    i = 0\n    for url in inputs[0][\"urls\"]:\n        if i < len(found) and found[i] == url:\n            i += 1\n    return i == len(found)",
+  "def failures_follow_list_order(inputs, params, sent, out, calls):\n    found = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    i = 0\n    for url in inputs[0][\"urls\"]:\n        if i < len(found) and found[i] == url:\n            i += 1\n    return i == len(found)",
+  "def documents_are_exactly_the_successful_answers(inputs, params, sent, out, calls):\n    expected = []\n    for c in calls:\n        if c[\"operation\"] != \"http-client.fetch\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict) or len(a) != 1:\n            return None\n        if \"ok\" in a and isinstance(a[\"ok\"], str):\n            expected.append((c[\"args\"][\"url\"], a[\"ok\"]))\n        elif not (\"err\" in a and isinstance(a[\"err\"], str)):\n            return None\n    actual = [(d[\"url\"], d[\"body\"]) for d in out[\"value\"][\"documents\"]]\n    return actual == expected",
+  "def failures_are_exactly_the_error_answers(inputs, params, sent, out, calls):\n    expected = []\n    for c in calls:\n        if c[\"operation\"] != \"http-client.fetch\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict) or len(a) != 1:\n            return None\n        if \"err\" in a and isinstance(a[\"err\"], str):\n            expected.append((c[\"args\"][\"url\"], a[\"err\"]))\n        elif not (\"ok\" in a and isinstance(a[\"ok\"], str)):\n            return None\n    actual = [(f[\"url\"], f[\"error\"]) for f in out[\"value\"][\"failures\"]]\n    return actual == expected"
+ ],
+ "key": "FetchFeeds",
+ "malformed": null,
+ "model": "claude-sonnet-5-6",
+ "prompt_sha256": "1593ed8bc822f6235292d63b2c1956e3c0f6b355eda66d96adb1545c6809295d",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 3,
+ "replies": [
+  "These checks cover the calls made, the one-result-per-listed-URL rule, list order, and the exact contents of documents and failures.\n\nThe two content checks only apply when every fetch was answered with a well-formed `ok` or `err` text. Nothing decided says what the node must do with any other answer. The other checks apply to every run that returns an output.\n\nI left out a separate check for the empty list, because the request and accounting checks already cover it. I also asked nothing of `sent`, since the node has no writes.\n\n```python\ndef calls_only_fetch(inputs, params, sent, out, calls):\n    return all(c[\"operation\"] == \"http-client.fetch\" for c in calls)\n\n\ndef requests_each_listed_url_once_in_order_as_written(inputs, params, sent, out, calls):\n    requested = [c[\"args\"][\"url\"] for c in calls if c[\"operation\"] == \"http-client.fetch\"]\n    return requested == list(inputs[0][\"urls\"])\n\n\ndef every_listed_url_gives_exactly_one_result(inputs, params, sent, out, calls):\n    batch = out[\"value\"]\n    found = [d[\"url\"] for d in batch[\"documents\"]] + [f[\"url\"] for f in batch[\"failures\"]]\n    return sorted(found) == sorted(inputs[0][\"urls\"])\n\n\ndef documents_follow_list_order(inputs, params, sent, out, calls):\n    found = [d[\"url\"] for d in out[\"value\"][\"documents\"]]\n    i = 0\n    for url in inputs[0][\"urls\"]:\n        if i < len(found) and found[i] == url:\n            i += 1\n    return i == len(found)\n\n\ndef failures_follow_list_order(inputs, params, sent, out, calls):\n    found = [f[\"url\"] for f in out[\"value\"][\"failures\"]]\n    i = 0\n    for url in inputs[0][\"urls\"]:\n        if i < len(found) and found[i] == url:\n            i += 1\n    return i == len(found)\n\n\ndef documents_are_exactly_the_successful_answers(inputs, params, sent, out, calls):\n    expected = []\n    for c in calls:\n        if c[\"operation\"] != \"http-client.fetch\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict) or len(a) != 1:\n            return None\n        if \"ok\" in a and isinstance(a[\"ok\"], str):\n            expected.append((c[\"args\"][\"url\"], a[\"ok\"]))\n        elif not (\"err\" in a and isinstance(a[\"err\"], str)):\n            return None\n    actual = [(d[\"url\"], d[\"body\"]) for d in out[\"value\"][\"documents\"]]\n    return actual == expected\n\n\ndef failures_are_exactly_the_error_answers(inputs, params, sent, out, calls):\n    expected = []\n    for c in calls:\n        if c[\"operation\"] != \"http-client.fetch\":\n            continue\n        a = c[\"answer\"]\n        if not isinstance(a, dict) or len(a) != 1:\n            return None\n        if \"err\" in a and isinstance(a[\"err\"], str):\n            expected.append((c[\"args\"][\"url\"], a[\"err\"]))\n        elif not (\"ok\" in a and isinstance(a[\"ok\"], str)):\n            return None\n    actual = [(f[\"url\"], f[\"error\"]) for f in out[\"value\"][\"failures\"]]\n    return actual == expected\n```"
+ ],
+ "seconds": 18.7,
+ "set_name": "F1",
+ "sha256": "5092e39dc53a4f06db966d0f78ac1bd018a8b2f7be6611541c7ed56fc8a45f22",
+ "told": {
+  "answers": true,
+  "decisions": true
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 417,
+   "cache_read_input_tokens": 3780,
+   "duration_ms": 17863,
+   "input_tokens": 2,
+   "model": "claude-sonnet-5-6",
+   "notional_cost_usd": 0.028079999999999997,
+   "output_tokens": 2603,
+   "seven_day": 0.07
+  }
+ ]
+}

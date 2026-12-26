@@ -1,0 +1,39 @@
+{
+ "arm": "free",
+ "cli": "2.1.358 (Claude Code)",
+ "head": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "kept": [
+  "def reads_the_store_before_answering(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)",
+  "def nothing_stored_gives_no_urls(inputs, params, sent, out, calls):\n    for c in calls:\n        if c[\"operation\"] != \"state-read.get\":\n            continue\n        answer = c[\"answer\"]\n        if answer is None:\n            continue\n        if not isinstance(answer, str):\n            return None\n        if \"\".join(answer.split()) not in (\"\", \"[]\", \"{}\"):\n            return None\n    return len(out[\"urls\"]) == 0",
+  "def every_url_comes_from_the_stored_text(inputs, params, sent, out, calls):\n    texts = []\n    for c in calls:\n        if c[\"operation\"] != \"state-read.get\" or c[\"answer\"] is None:\n            continue\n        if not isinstance(c[\"answer\"], str):\n            return None\n        texts.append(c[\"answer\"])\n    # Escaped text may be decoded to different characters.\n    for t in texts:\n        if \"\\\\\" in t or (\"&\" in t and \";\" in t):\n            return None\n    stored = [t.casefold() for t in texts]\n    return all(any(u.strip().casefold() in t for t in stored) for u in out[\"urls\"])"
+ ],
+ "key": "LoadSubscriptions",
+ "malformed": null,
+ "model": "claude-opus-5-6",
+ "prompt_sha256": "95723af93f27f377fb50f97dacc01e7934b1816fa20f49c37b3cc430dd2d552c",
+ "refused": [],
+ "registration_commit": "75c3abe9b215a6d982fd490285e152284939ad33",
+ "repetition": 2,
+ "replies": [
+  "The node's one job is to report what the store holds, so the checks cover three things: it read the store, it returns nothing when the store holds nothing, and it invents no URL.\n\nThe stored format and the key are not specified, so I left these unchecked:\n- **Completeness, order and duplicates:** a correct implementation could differ on each of these.\n- **Escaped text:** the check on invented URLs asks nothing when the stored text contains a backslash or `&...;` escapes, because decoding could legitimately change the characters.\n\n```python\ndef reads_the_store_before_answering(inputs, params, sent, out, calls):\n    return any(c[\"operation\"] == \"state-read.get\" for c in calls)\n\n\ndef nothing_stored_gives_no_urls(inputs, params, sent, out, calls):\n    for c in calls:\n        if c[\"operation\"] != \"state-read.get\":\n            continue\n        answer = c[\"answer\"]\n        if answer is None:\n            continue\n        if not isinstance(answer, str):\n            return None\n        if \"\".join(answer.split()) not in (\"\", \"[]\", \"{}\"):\n            return None\n    return len(out[\"urls\"]) == 0\n\n\ndef every_url_comes_from_the_stored_text(inputs, params, sent, out, calls):\n    texts = []\n    for c in calls:\n        if c[\"operation\"] != \"state-read.get\" or c[\"answer\"] is None:\n            continue\n        if not isinstance(c[\"answer\"], str):\n            return None\n        texts.append(c[\"answer\"])\n    # Escaped text may be decoded to different characters.\n    for t in texts:\n        if \"\\\\\" in t or (\"&\" in t and \";\" in t):\n            return None\n    stored = [t.casefold() for t in texts]\n    return all(any(u.strip().casefold() in t for t in stored) for u in out[\"urls\"])\n```"
+ ],
+ "seconds": 14.2,
+ "set_name": "F1",
+ "sha256": "88d8a11fbe321e2941b3477b59b23eb9fc8bc58d700e286c69dbd3a264e7c877",
+ "told": {
+  "answers": true,
+  "decisions": false
+ },
+ "usage": [
+  {
+   "cache_creation_input_tokens": 411,
+   "cache_read_input_tokens": 3320,
+   "duration_ms": 13368,
+   "input_tokens": 2,
+   "model": "claude-opus-5-6",
+   "notional_cost_usd": 0.03148000000000001,
+   "output_tokens": 1376,
+   "seven_day": 0.07
+  }
+ ]
+}
