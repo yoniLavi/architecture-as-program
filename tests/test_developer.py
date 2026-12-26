@@ -91,7 +91,8 @@ def test_the_brief_gives_the_statement_the_trait_and_the_signature():
     # (the author, 20 December 2026, on the 7.3 reviews)
     assert "pub fn one_line(" in b.cores_rs and "fn push_word(" in b.cores_rs
     assert "Shipped" not in b.cores_rs
-    assert "host.send(" not in b.cores_rs  # SendMoney's body
+    for call in ("host.send(", "host.put(", "host.fetch("):  # writers' bodies, targets or not
+        assert call not in b.cores_rs
     assert "The store is asked only" not in b.cores_rs
     assert set(b.proofs) == {"Proofs/Text.lean"}
 

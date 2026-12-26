@@ -1046,6 +1046,257 @@
           "lean": "(∃ reply, out.2.2 = [reply] ∧ ∀ o, out.1 = some o →\n        o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧ o.val.IsInfix reply)"
         }
       ]
+    },
+    "SendReply": {
+      "definition": "Statements.send_reply_spec",
+      "correctness": "total",
+      "sha256": "262477e963c977c7fd7c62e3560ece592845a8c662bc6446eec424b95d3c94b5",
+      "prose": [
+        "Assumed (stated at the gate): the channel's calls return.",
+        "Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.",
+        "Ensures (from the graph): every message it attempts has input 0's `text` as its `text` (of none, if it attempts none).",
+        "Ensures (added at the gate): exactly one message is sent.",
+        "Ensures (added at the gate): the body returns the channel's own answer to it."
+      ],
+      "clauses": [
+        {
+          "part": "assumed",
+          "origin": "stated at the gate",
+          "source": "the channel's calls return",
+          "atom": [
+            "lean",
+            "(∀ h t, ∃ res, inst.send h t = ok res)"
+          ],
+          "prose": "Assumed (stated at the gate): the channel's calls return.",
+          "lean": "(∀ h t, ∃ res, inst.send h t = ok res)"
+        },
+        {
+          "part": "allows",
+          "origin": "from the graph",
+          "source": "ResponseChannel<user-session>",
+          "atom": [
+            "instance",
+            "ResponseChannel",
+            "user-session"
+          ],
+          "prose": "Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.",
+          "lean": ""
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "sent.text == in0.text",
+          "atom": [
+            "eq",
+            "sent.text",
+            "in0.text"
+          ],
+          "prose": "Ensures (from the graph): every message it attempts has input 0's `text` as its `text` (of none, if it attempts none).",
+          "lean": "(∀ m ∈ out.2.2, m = text.val)"
+        },
+        {
+          "part": "supplement",
+          "origin": "added at the gate",
+          "source": "exactly one message is sent",
+          "atom": [
+            "lean",
+            "out.2.2.length = 1"
+          ],
+          "prose": "Ensures (added at the gate): exactly one message is sent.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "supplement",
+          "origin": "added at the gate",
+          "source": "the body returns the channel's own answer to it",
+          "atom": [
+            "lean",
+            "inst.send host text = ok (out.1, out.2.1)"
+          ],
+          "prose": "Ensures (added at the gate): the body returns the channel's own answer to it.",
+          "lean": "inst.send host text = ok (out.1, out.2.1)"
+        }
+      ]
+    },
+    "RecordSeen": {
+      "definition": "Statements.record_seen_spec",
+      "correctness": "total",
+      "sha256": "433e9beb4a993b196d0bffe482eeeb815ffa4af5b3875eac2d2786c4ea82346e",
+      "prose": [
+        "Assumed (stated at the gate): the store's calls return.",
+        "Assumed (stated at the gate): fewer than 2^32 ids are considered, since the count is cut to 32 bits.",
+        "Allows (from the graph): for every StateHandle host offering only `put` (by its interface), whatever it answers; the instance, `'seen'`, is the shell's to route, and is not stated.",
+        "Ensures (from the graph): its output's `recorded` is at least 0.",
+        "Ensures (from the graph): its output's `date` equals input 0's `date`.",
+        "Ensures (from the graph): every write it attempts has input 0's `date` as its `value` (of none, if it attempts none).",
+        "Ensures (added at the gate): it writes once for each id considered, in order, under that id and with the run's date, and nothing else.",
+        "Ensures (added at the gate): the count it reports is how many ids were considered."
+      ],
+      "clauses": [
+        {
+          "part": "assumed",
+          "origin": "stated at the gate",
+          "source": "the store's calls return",
+          "atom": [
+            "lean",
+            "(∀ h k v, ∃ h', inst.put h k v = ok h')"
+          ],
+          "prose": "Assumed (stated at the gate): the store's calls return.",
+          "lean": "(∀ h k v, ∃ h', inst.put h k v = ok h')"
+        },
+        {
+          "part": "assumed",
+          "origin": "stated at the gate",
+          "source": "fewer than 2^32 ids are considered, since the count is cut to 32 bits",
+          "atom": [
+            "lean",
+            "published.considered.val.length < 2 ^ 32"
+          ],
+          "prose": "Assumed (stated at the gate): fewer than 2^32 ids are considered, since the count is cut to 32 bits.",
+          "lean": "published.considered.val.length < 2 ^ 32"
+        },
+        {
+          "part": "allows",
+          "origin": "from the graph",
+          "source": "StateHandle<'seen', read-write>",
+          "atom": [
+            "mode",
+            "StateHandle",
+            "seen",
+            "put"
+          ],
+          "prose": "Allows (from the graph): for every StateHandle host offering only `put` (by its interface), whatever it answers; the instance, `'seen'`, is the shell's to route, and is not stated.",
+          "lean": ""
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "recorded >= 0",
+          "atom": [
+            "cmp",
+            "out.recorded",
+            ">=",
+            0
+          ],
+          "prose": "Ensures (from the graph): its output's `recorded` is at least 0.",
+          "lean": "out.1.recorded.val ≥ 0"
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "out.date == in0.date",
+          "atom": [
+            "eq",
+            "out.date",
+            "in0.date"
+          ],
+          "prose": "Ensures (from the graph): its output's `date` equals input 0's `date`.",
+          "lean": "out.1.date.val = published.date.val"
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "sent.value == in0.date",
+          "atom": [
+            "eq",
+            "sent.value",
+            "in0.date"
+          ],
+          "prose": "Ensures (from the graph): every write it attempts has input 0's `date` as its `value` (of none, if it attempts none).",
+          "lean": "(∀ w ∈ out.2.2, w.2 = published.date.val)"
+        },
+        {
+          "part": "supplement",
+          "origin": "added at the gate",
+          "source": "it writes once for each id considered, in order, under that id and with the run's date, and nothing else",
+          "atom": [
+            "lean",
+            "out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val))"
+          ],
+          "prose": "Ensures (added at the gate): it writes once for each id considered, in order, under that id and with the run's date, and nothing else.",
+          "lean": "out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val))"
+        },
+        {
+          "part": "supplement",
+          "origin": "added at the gate",
+          "source": "the count it reports is how many ids were considered",
+          "atom": [
+            "lean",
+            "out.1.recorded.val = published.considered.val.length"
+          ],
+          "prose": "Ensures (added at the gate): the count it reports is how many ids were considered.",
+          "lean": "out.1.recorded.val = published.considered.val.length"
+        }
+      ]
+    },
+    "FetchFeeds": {
+      "definition": "Statements.fetch_feeds_spec",
+      "correctness": "total",
+      "sha256": "3893b95a5e0a7bcebabb233f57c099e416e6b9efa9bbd73d51bed52739a69756",
+      "prose": [
+        "Assumed (stated at the gate): every fetch returns, a failed one as a value (a URL off the allowlist is refused at the crossing and stops the node, so a list holding one is not covered).",
+        "Allows (from the graph): for every HTTPClient host, whatever it answers; which hosts may be reached is the handle's to enforce, and is not stated.",
+        "Ensures (added at the gate): it fetches each URL listed, once for each time it is listed, in order, and nothing else.",
+        "Ensures (added at the gate): its documents are the bodies that came back, each under the URL it was fetched from, in order.",
+        "Ensures (added at the gate): its failures are the fetches that failed, each error under its URL, in order."
+      ],
+      "clauses": [
+        {
+          "part": "assumed",
+          "origin": "stated at the gate",
+          "source": "every fetch returns, a failed one as a value (a URL off the allowlist is refused at the crossing and stops the node, so a list holding one is not covered)",
+          "atom": [
+            "lean",
+            "(∀ h u, ∃ res, inst.fetch h u = ok res)"
+          ],
+          "prose": "Assumed (stated at the gate): every fetch returns, a failed one as a value (a URL off the allowlist is refused at the crossing and stops the node, so a list holding one is not covered).",
+          "lean": "(∀ h u, ∃ res, inst.fetch h u = ok res)"
+        },
+        {
+          "part": "allows",
+          "origin": "from the graph",
+          "source": "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+          "atom": [
+            "allowlist",
+            "HTTPClient"
+          ],
+          "prose": "Allows (from the graph): for every HTTPClient host, whatever it answers; which hosts may be reached is the handle's to enforce, and is not stated.",
+          "lean": ""
+        },
+        {
+          "part": "supplement",
+          "origin": "added at the gate",
+          "source": "it fetches each URL listed, once for each time it is listed, in order, and nothing else",
+          "atom": [
+            "lean",
+            "out.2.2.map (·.1) = urls.val.map (·.val)"
+          ],
+          "prose": "Ensures (added at the gate): it fetches each URL listed, once for each time it is listed, in order, and nothing else.",
+          "lean": "out.2.2.map (·.1) = urls.val.map (·.val)"
+        },
+        {
+          "part": "supplement",
+          "origin": "added at the gate",
+          "source": "its documents are the bodies that came back, each under the URL it was fetched from, in order",
+          "atom": [
+            "lean",
+            "out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2"
+          ],
+          "prose": "Ensures (added at the gate): its documents are the bodies that came back, each under the URL it was fetched from, in order.",
+          "lean": "out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2"
+        },
+        {
+          "part": "supplement",
+          "origin": "added at the gate",
+          "source": "its failures are the fetches that failed, each error under its URL, in order",
+          "atom": [
+            "lean",
+            "out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2"
+          ],
+          "prose": "Ensures (added at the gate): its failures are the fetches that failed, each error under its URL, in order.",
+          "lean": "out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2"
+        }
+      ]
     }
   }
 }

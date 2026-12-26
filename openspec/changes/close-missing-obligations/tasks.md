@@ -45,7 +45,8 @@
 - [ ] 4.1 Mend `PublishDigest`'s link, date and white space in both bodies, and `EscalateToHuman`'s ticket number. Verify: the forged section, by link and by date, is a failing test first; the two bodies agree on every white-space code point; the number is the same in two processes.
 - [ ] 4.2 The statements of the seven, and what the generator needs to render them. Verify: an agent that has not seen the bodies reads each against the node's purpose, and what it finds is recorded here; a statement silent on what is sent
   is refused.
-- [ ] 4.3 `SendReply`, `RecordSeen`, `FetchFeeds`: cores, differential tests, proofs. Verify: `make proofs` accepts; planted mutations fail (`make mutations`).
+- [x] 4.3 `SendReply`, `RecordSeen`, `FetchFeeds`: cores, differential tests, proofs. Verify: `make proofs` accepts; planted mutations fail (`make mutations`).
+  *Done 26 December 2026:* the gate accepts all twelve; five mutations planted, five killed. A developer's brief hid only the sections of nodes on its own list, so these cores showed whole in it; every section is hidden now.
 - [ ] 4.4 `HandleLLMError`, `NotifyUser`, `EscalateToHuman`: components built as shells, with types in their own WIT file, then proofs. Verify: `caps.wit` and Paper 2's components unchanged by hash; the new ones are in a registry of their own; imports equal the clause's; both tiers agree
   on the same inputs.
 - [ ] 4.5 `LimitBatch`. Verify: as 4.4.

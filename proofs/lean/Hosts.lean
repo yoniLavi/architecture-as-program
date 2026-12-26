@@ -138,4 +138,43 @@ def profiling {H : Type} (inst : UserProfile H) : UserProfile (H × List Profile
     ok (res, (h', st.2 ++ [(first.map (·.val), last.map (·.val), street.map (·.val),
       city.map (·.val))]))
 
+/-- The customer's channel, wrapped: each message is logged whole, and then answered by
+`inst`. -/
+def replying {H : Type} (inst : Channel H) : Channel (H × List (List Std.U32)) where
+  send := fun st text => do
+    let (res, h') ← inst.send st.1 text
+    ok (res, (h', st.2 ++ [text.val]))
+
+/-- The `seen` store as a writer, wrapped: each write is logged as its key and value,
+and then made on `inst`. -/
+def marking {H : Type} (inst : SeenWriter H) :
+    SeenWriter (H × List (List Std.U32 × List Std.U32)) where
+  put := fun st key value => do
+    let h' ← inst.put st.1 key value
+    ok (h', st.2 ++ [(key.val, value.val)])
+
+/-- One fetch as the network saw it: the URL asked for, and what came back, a body or an
+error. -/
+abbrev Fetched :=
+  List Std.U32 × core.result.Result (alloc.vec.Vec Std.U32) (alloc.vec.Vec Std.U32)
+
+/-- The network, wrapped: each URL is logged with its answer, and then answered by
+`inst`. -/
+def fetching {H : Type} (inst : Fetcher H) : Fetcher (H × List Fetched) where
+  fetch := fun st url => do
+    let (res, h') ← inst.fetch st.1 url
+    ok (res, (h', st.2 ++ [(url.val, res)]))
+
+/-- The fetches that brought a body: each URL with its body, in order. -/
+def bodies (log : List Fetched) : List (List Std.U32 × List Std.U32) :=
+  log.filterMap fun e => match e.2 with
+    | core.result.Result.Ok body => some (e.1, body.val)
+    | core.result.Result.Err _ => none
+
+/-- The fetches that failed: each URL with its error, in order. -/
+def errors (log : List Fetched) : List (List Std.U32 × List Std.U32) :=
+  log.filterMap fun e => match e.2 with
+    | core.result.Result.Ok _ => none
+    | core.result.Result.Err error => some (e.1, error.val)
+
 end Statements

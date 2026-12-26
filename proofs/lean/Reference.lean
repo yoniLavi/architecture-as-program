@@ -158,4 +158,38 @@ def extract_spec : Prop :=
         o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧
         List.IsInfix o.val reply) ⦄
 
+/-- SendReply: every message has the reply's text (the graph's relational atom); exactly
+one is sent, and the channel's own answer is returned (added at the gate). -/
+def send_reply_spec : Prop :=
+  ∀ {H : Type} (inst : Channel H) (host : H) (text : alloc.vec.Vec Std.U32),
+    (∀ h t, ∃ res, inst.send h t = ok res) →
+    send_reply (Statements.replying inst) (host, []) text ⦃ out =>
+      (∀ m ∈ out.2.2, m = text.val) ∧
+      out.2.2.length = 1 ∧
+      inst.send host text = ok (out.1, out.2.1) ⦄
+
+/-- RecordSeen: the graph's three `ensures`; and, added at the gate, the whole log of
+writes, one per id considered with the run's date, and the count. -/
+def record_seen_spec : Prop :=
+  ∀ {H : Type} (inst : SeenWriter H) (host : H) (published : Published),
+    (∀ h k v, ∃ h', inst.put h k v = ok h') →
+    published.considered.val.length < 2 ^ 32 →
+    record_seen (Statements.marking inst) (host, []) published ⦃ out =>
+      out.1.recorded.val ≥ 0 ∧
+      out.1.date.val = published.date.val ∧
+      (∀ w ∈ out.2.2, w.2 = published.date.val) ∧
+      out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val)) ∧
+      out.1.recorded.val = published.considered.val.length ⦄
+
+/-- FetchFeeds: the URLs asked for are the list, in order; the documents are the bodies
+that came back and the failures the errors, each under its URL. All of it the gate's. -/
+def fetch_feeds_spec : Prop :=
+  ∀ {H : Type} (inst : Fetcher H) (host : H)
+    (urls : alloc.vec.Vec (alloc.vec.Vec Std.U32)),
+    (∀ h u, ∃ res, inst.fetch h u = ok res) →
+    fetch_feeds (Statements.fetching inst) (host, []) urls ⦃ out =>
+      out.2.2.map (·.1) = urls.val.map (·.val) ∧
+      out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2 ∧
+      out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2 ⦄
+
 end Reference

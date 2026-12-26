@@ -166,6 +166,47 @@ MUTATIONS = (
         "serde_json = { workspace = true }",
         "shells::send_money_shell_agrees",
     ),
+    # close-missing-obligations 4.3.
+    Mutation(
+        "reply-sent-twice",
+        "4.3",
+        CORES,
+        "    host.send(text)\n",
+        "    host.send(text);\n    host.send(text)\n",
+        "send_reply_agrees",
+    ),
+    Mutation(
+        "date-under-id",
+        "4.3",
+        CORES,
+        "host.put(&published.considered[i], &published.date);",
+        "host.put(&published.date, &published.considered[i]);",
+        "record_seen_agrees",
+    ),
+    Mutation(
+        "last-id-unrecorded",
+        "4.3",
+        CORES,
+        "    while i < published.considered.len() {",
+        "    while i + 1 < published.considered.len() {",
+        "record_seen_agrees",
+    ),
+    Mutation(
+        "fetched-twice",
+        "4.3",
+        CORES,
+        "        match host.fetch(&urls[i]) {",
+        "        let _ = host.fetch(&urls[i]);\n        match host.fetch(&urls[i]) {",
+        "fetch_feeds_agrees",
+    ),
+    Mutation(
+        "failure-filed-as-document",
+        "4.3",
+        CORES,
+        "Err(error) => failures.push(Failure { url: urls[i].clone(), error }),",
+        "Err(error) => documents.push(Document { url: urls[i].clone(), body: error }),",
+        "fetch_feeds_agrees",
+    ),
 )
 
 

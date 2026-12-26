@@ -13,3 +13,6 @@ import Proofs.ScheduleTransaction
 import Proofs.UpdateScheduled
 import Proofs.UpdateUserInfo
 import Proofs.Extract
+import Proofs.SendReply
+import Proofs.RecordSeen
+import Proofs.FetchFeeds

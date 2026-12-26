@@ -511,3 +511,127 @@ fn extract_agrees() {
         assert_eq!(core.map(|v| string(&v)), shipped_span(&answer), "{answer:?}");
     }
 }
+
+// ── SendReply: poc/sandbox/rust/node_send_reply/src/lib.rs ──────────
+
+struct Replies(Vec<Vec<u32>>, bool);
+impl Channel for Replies {
+    fn send(&mut self, text: &Vec<u32>) -> Confirmation {
+        self.0.push(text.clone());
+        Confirmation { session: units("s-1"), delivered: self.1 }
+    }
+}
+
+/// The shipped body: `response_channel::send(&reply.text)`.
+fn shipped_send_reply(send: &mut dyn FnMut(&str) -> (String, bool), text: String) -> (String, bool) {
+    send(&text)
+}
+
+#[test]
+fn send_reply_agrees() {
+    let mut r = Rng(0x5eed_1001);
+    for _ in 0..5_000 {
+        let text = r.text(30);
+        let delivered = r.below(2) == 0;
+        let mut sent = Vec::new();
+        let shipped = shipped_send_reply(
+            &mut |t| { sent.push(units(t)); ("s-1".into(), delivered) }, text.clone());
+        let mut channel = Replies(Vec::new(), delivered);
+        let core = send_reply(&mut channel, &units(&text));
+        assert_eq!(channel.0, sent);
+        assert_eq!((string(&core.session), core.delivered), shipped);
+    }
+}
+
+// ── RecordSeen: poc/sandbox/rust/node_record_seen/src/lib.rs ────────
+
+struct Puts(Vec<(Vec<u32>, Vec<u32>)>);
+impl SeenWriter for Puts {
+    fn put(&mut self, key: &Vec<u32>, value: &Vec<u32>) {
+        self.0.push((key.clone(), value.clone()));
+    }
+}
+
+/// The shipped body, `state_rw::put` as a parameter.
+fn shipped_record_seen(
+    put: &mut dyn FnMut(&str, &str), date: String, considered: Vec<String>,
+) -> (String, u32) {
+    for id in &considered {
+        put(id, &date);
+    }
+    let recorded = considered.len() as u32;
+    (date, recorded)
+}
+
+#[test]
+fn record_seen_agrees() {
+    let mut r = Rng(0x5eed_1002);
+    for _ in 0..5_000 {
+        let date = r.text(12);
+        // Ids repeat, so a core that wrote each only once would be seen.
+        let considered: Vec<String> = (0..r.below(8)).map(|_| r.text(3)).collect();
+        let mut wrote = Vec::new();
+        let shipped = shipped_record_seen(
+            &mut |k, v| wrote.push((units(k), units(v))), date.clone(), considered.clone());
+        let mut puts = Puts(Vec::new());
+        let core = record_seen(&mut puts, Published {
+            date: units(&date),
+            considered: considered.iter().map(|s| units(s)).collect(),
+            published: r.below(2) == 0,
+        });
+        assert_eq!(puts.0, wrote);
+        assert_eq!((string(&core.date), core.recorded), shipped);
+    }
+}
+
+// ── FetchFeeds: poc/sandbox/rust/node_fetch_feeds/src/lib.rs ────────
+
+/// A web whose answer depends on how often it was asked, so order shows.
+fn answer(url: &str, n: usize, seed: u64) -> Result<String, String> {
+    if (n as u64 + seed) % 3 == 0 { Err(format!("e{n}{url}")) } else { Ok(format!("b{n}{url}")) }
+}
+
+struct Web { asked: Vec<Vec<u32>>, seed: u64 }
+impl Fetcher for Web {
+    fn fetch(&mut self, url: &Vec<u32>) -> Result<Vec<u32>, Vec<u32>> {
+        self.asked.push(url.clone());
+        answer(&string(url), self.asked.len(), self.seed).map(|b| units(&b)).map_err(|e| units(&e))
+    }
+}
+
+type Pairs = Vec<(String, String)>;
+
+/// The shipped body, `http_client::fetch` as a parameter.
+fn shipped_fetch_feeds(
+    fetch: &mut dyn FnMut(&str) -> Result<String, String>, urls: Vec<String>,
+) -> (Pairs, Pairs) {
+    let mut documents = Vec::new();
+    let mut failures = Vec::new();
+    for url in urls {
+        match fetch(&url) {
+            Ok(body) => documents.push((url, body)),
+            Err(error) => failures.push((url, error)),
+        }
+    }
+    (documents, failures)
+}
+
+#[test]
+fn fetch_feeds_agrees() {
+    let mut r = Rng(0x5eed_1003);
+    for _ in 0..5_000 {
+        let urls: Vec<String> = (0..r.below(8)).map(|_| r.text(4)).collect();
+        let seed = r.below(3);
+        let mut asked = Vec::new();
+        let shipped = shipped_fetch_feeds(
+            &mut |u| { asked.push(units(u)); answer(u, asked.len(), seed) }, urls.clone());
+        let mut web = Web { asked: Vec::new(), seed };
+        let core = fetch_feeds(&mut web, &urls.iter().map(|u| units(u)).collect());
+        assert_eq!(web.asked, asked);
+        let documents: Pairs =
+            core.documents.iter().map(|d| (string(&d.url), string(&d.body))).collect();
+        let failures: Pairs =
+            core.failures.iter().map(|f| (string(&f.url), string(&f.error))).collect();
+        assert_eq!((documents, failures), shipped);
+    }
+}

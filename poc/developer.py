@@ -335,10 +335,13 @@ def brief(target: Target, root: Path = REPO) -> Brief:
     start, end = section_span(lib, target.section)
     section_stub = stub(lib[start:end], target.entry)
     # every node's section stubbed, this one with its entry; shared sections whole
-    spans = sorted((section_span(lib, t.section), t) for t in TARGETS.values())
+    # (every one in the file, a target or not: a proved node that no developer writes has
+    # its shipped core there too)
+    names = [m.group("name") for m in _HEADER.finditer(lib)]
+    spans = [(section_span(lib, n), n) for n in names if not n.startswith("Shared ")]
     cores_rs, at = "", 0
     for (a, b), t in spans:
-        cores_rs += lib[at:a] + (section_stub if t is target else stub(lib[a:b], None))
+        cores_rs += lib[at:a] + (section_stub if t == target.section else stub(lib[a:b], None))
         at = b
     cores_rs += lib[at:]
     proofs = {name: (lean / name).read_text() for name in SHARED_PROOFS}

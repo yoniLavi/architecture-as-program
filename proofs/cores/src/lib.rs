@@ -597,3 +597,92 @@ pub fn extract<H: Inference>(
     let answer = host.infer(system, prompt, task);
     object_span(&answer)
 }
+
+// ── SendReply: node_send_reply ──────────────────────────────────────
+//
+// Shipped: one `response-channel::send(&reply.text)`, whose confirmation is returned.
+
+pub struct Confirmation {
+    pub session: Vec<u32>,
+    pub delivered: bool,
+}
+
+pub trait Channel {
+    /// `response-channel.send`: the channel's confirmation is data.
+    fn send(&mut self, text: &Vec<u32>) -> Confirmation;
+}
+
+pub fn send_reply<H: Channel>(host: &mut H, text: &Vec<u32>) -> Confirmation {
+    host.send(text)
+}
+
+// ── RecordSeen: node_record_seen ────────────────────────────────────
+//
+// Shipped: one `state-rw::put(id, date)` for each id considered, in order; the report
+// is the date and how many there were, cut to 32 bits.
+
+pub struct Published {
+    pub date: Vec<u32>,
+    pub considered: Vec<Vec<u32>>,
+    pub published: bool,
+}
+
+pub struct Report {
+    pub date: Vec<u32>,
+    pub recorded: u32,
+}
+
+pub trait SeenWriter {
+    /// `state-rw.put`. The core has no way to read the store or delete from it.
+    fn put(&mut self, key: &Vec<u32>, value: &Vec<u32>);
+}
+
+pub fn record_seen<H: SeenWriter>(host: &mut H, published: Published) -> Report {
+    let mut i = 0;
+    while i < published.considered.len() {
+        host.put(&published.considered[i], &published.date);
+        i += 1;
+    }
+    let recorded = published.considered.len() as u32;
+    Report { date: published.date, recorded }
+}
+
+// ── FetchFeeds: node_fetch_feeds ────────────────────────────────────
+//
+// Shipped: one `http-client::fetch(url)` for each subscription, in order; an answer is
+// filed as a document under its URL, a failure as a failure under its URL.
+
+pub struct Document {
+    pub url: Vec<u32>,
+    pub body: Vec<u32>,
+}
+
+pub struct Failure {
+    pub url: Vec<u32>,
+    pub error: Vec<u32>,
+}
+
+pub struct Batch {
+    pub documents: Vec<Document>,
+    pub failures: Vec<Failure>,
+}
+
+pub trait Fetcher {
+    /// `http-client.fetch`: a failed fetch is a value. A URL off the allowlist is refused
+    /// at the crossing and stops the node, so it never returns here.
+    fn fetch(&mut self, url: &Vec<u32>) -> Result<Vec<u32>, Vec<u32>>;
+}
+
+pub fn fetch_feeds<H: Fetcher>(host: &mut H, urls: &Vec<Vec<u32>>) -> Batch {
+    let mut documents: Vec<Document> = Vec::new();
+    let mut failures: Vec<Failure> = Vec::new();
+    let mut i = 0;
+    while i < urls.len() {
+        match host.fetch(&urls[i]) {
+            Ok(body) => documents.push(Document { url: urls[i].clone(), body }),
+            Err(error) => failures.push(Failure { url: urls[i].clone(), error }),
+        }
+        i += 1;
+    }
+    Batch { documents, failures }
+}

@@ -15,3 +15,6 @@ example : Statements.schedule_transaction_spec = Reference.schedule_transaction_
 example : Statements.update_scheduled_spec = Reference.update_scheduled_spec := rfl
 example : Statements.update_user_info_spec = Reference.update_user_info_spec := rfl
 example : Statements.extract_spec = Reference.extract_spec := rfl
+example : Statements.send_reply_spec = Reference.send_reply_spec := rfl
+example : Statements.record_seen_spec = Reference.record_seen_spec := rfl
+example : Statements.fetch_feeds_spec = Reference.fetch_feeds_spec := rfl

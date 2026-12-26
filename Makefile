@@ -553,7 +553,10 @@ PROVED = Proofs.send_money_holds=Statements.send_money_spec \
 	Proofs.schedule_transaction_holds=Statements.schedule_transaction_spec \
 	Proofs.update_scheduled_holds=Statements.update_scheduled_spec \
 	Proofs.update_user_info_holds=Statements.update_user_info_spec \
-	Proofs.extract_holds=Statements.extract_spec
+	Proofs.extract_holds=Statements.extract_spec \
+	Proofs.send_reply_holds=Statements.send_reply_spec \
+	Proofs.record_seen_holds=Statements.record_seen_spec \
+	Proofs.fetch_feeds_holds=Statements.fetch_feeds_spec
 # At the lowest priority, cargo at two jobs (the author, 20 December 2026: be nice to
 # the machine).
 proofs:

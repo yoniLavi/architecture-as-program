@@ -47,6 +47,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from type_parser import WRITE_OPERATIONS, write_operations
+
 from . import contracts
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,6 +67,9 @@ AS_OVERLAID = "from the overlay, not the graph"
 AT_GATE = "added at the gate"
 ASSUMED = "stated at the gate"
 # The parts of `total allows pre run post`, in the order they are rendered.
+# The recorder's log, in every binding's `run`: what the body asked of its host.
+SENT_LOG = "out.2.2"
+
 PARTS = ("assumed", "pre", "allows", "post", "supplement")
 
 _LEAN_OPS = {"==": "=", "!=": "≠", "<=": "≤", ">=": "≥", "<": "<", ">": ">"}
@@ -105,6 +110,8 @@ class Statement:
     # "total": the core returns, and the clauses hold (Aeneas's `x ⦃ r => P r ⦄`).
     # "partial": if the core returns, the clauses hold; a receipt says "partial".
     correctness: str = "total"
+    # What one entry of the binding's log of what is sent is called.
+    sent_noun: str = "payment"
 
     def part(self, name: str) -> list[Clause]:
         return [c for c in self.clauses if c.part == name]
@@ -242,17 +249,41 @@ _TOOLS = re.compile(r"^\[(.*)\]$")
 _MODE = re.compile(r"^'([^']+)'\s*,\s*(read|read-write)$")
 
 
+def acts_outside(grant: str) -> bool:
+    """Whether a grant lets a node do something outside the graph: an operation that
+    writes, or a fetch, whose URL carries data out."""
+    kind, scope = _kind(grant)
+    writes = write_operations(grant) if scope is not None else kind in WRITE_OPERATIONS
+    return bool(writes) or kind == "HTTPClient"
+
+
+def _reads_only(host: str | dict) -> bool:
+    """The core is handed a host that offers reads only, so by its type it sends nothing,
+    whatever the grant would allow."""
+    scope = host.get("scope", {}) if isinstance(host, dict) else {}
+    return scope.get("form") == "mode" and scope.get("mode") == "read"
+
+
 def _scope_atom(name: str, kind: str, scope: str | None, host: str | dict) -> tuple:
     """A granted kind's place in the statement: a host quantified over, and its scope.
 
     - no scope, or `inference`: the host, and nothing more to state;
     - a tool list (`[lookup]`): stated by the binding's template, filled with the
       graph's list, so editing the list changes the statement;
+    - an allowlist, or the instance a channel is routed to: the handle's to enforce or
+      the shell's to route, and not stated, which the prose says;
     - a store's name and mode (`'seen', read`): the mode is stated by the host's
       interface (the quantified host offers only reads), checked here against the
       grant; the name is the shell's routing and is not stated (MISLEADING).
     """
     form = host.get("scope") if isinstance(host, dict) else None
+    if form and form.get("form") == "instance" and scope is not None:
+        return ("instance", kind, scope)
+    if kind == "HTTPClient" and scope is not None:
+        # Written like a tool list, and no such thing: it is enforced at the crossing.
+        if not form or form.get("form") != "allowlist":
+            raise StatementError(f"{name}: no rendering of the allowlist of {kind}<{scope}>")
+        return ("allowlist", kind)
     if scope in (None, "inference"):
         return ("host", kind, scope or "")
     if (m := _TOOLS.match(scope)) is not None:
@@ -282,7 +313,8 @@ def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Stateme
     correctness = binding.get("correctness", "total")
     if correctness not in ("total", "partial"):
         raise StatementError(f"{name}: correctness is total or partial, not {correctness!r}")
-    st = Statement(name, binding["def"], correctness=correctness)
+    st = Statement(name, binding["def"], correctness=correctness,
+                   sent_noun=binding.get("sent", {}).get("noun", "payment"))  # fmt: skip
     for a in binding.get("assumptions", []):
         st.clauses.append(Clause("assumed", ASSUMED, a["prose"], ("lean", a["lean"])))
 
@@ -330,6 +362,17 @@ def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Stateme
             st.clauses.append(Clause("post", origin, line, _atom(line, side="out", join=join)))
     for s in binding.get("supplement", []):
         st.clauses.append(Clause("supplement", AT_GATE, s["prose"], ("lean", s["lean"])))
+    # A node that acts outside says what it sends. The mark is set by hand, and the check
+    # is that the clause names the log: whether it says enough is for review.
+    said = [s for s in binding.get("supplement", []) if s.get("sends")]
+    if bad := [s["prose"] for s in said if SENT_LOG not in s["lean"]]:
+        raise StatementError(f"{name}: marked as speaking of what is sent, without naming the "
+                             f"log: {bad[0]!r}")  # fmt: skip
+    if not said and any(
+        acts_outside(g) and not _reads_only(binding["hosts"][_kind(g)[0]]) for g in src["grants"]
+    ):
+        raise StatementError(f"{name}: it acts outside the graph, and its statement does not "
+                             f"speak of what is sent")  # fmt: skip
     return st
 
 
@@ -357,6 +400,11 @@ def _lean_atom(name: str, binding: dict, atom: tuple) -> str:
         value = atom[3]
         if isinstance(value, bool):
             return f"{_path(name, binding, atom[1])} {_LEAN_OPS[atom[2]]} {str(value).lower()}"
+        path = _path(name, binding, atom[1])
+        if isinstance(value, int) and value >= 0 and path.endswith(".val"):
+            # Of the number itself. An amount is mapped as its bits, with no `.val`, and a
+            # comparison of those would be of another number: refused below.
+            return f"{path} {_LEAN_OPS[atom[2]]} {value}"
         raise StatementError(f"{name}: no Lean rendering of a comparison with {value!r}")
     if form == "present":
         # A typed core's field is always there (MISLEADING's `present`).
@@ -385,7 +433,7 @@ def _lean_atom(name: str, binding: dict, atom: tuple) -> str:
         if count is None:
             raise StatementError(f"{name}: the binding cannot count calls on {atom[1]}")
         return f"{count} ≤ {atom[2]}"
-    if form in ("host", "mode"):
+    if form in ("host", "mode", "instance", "allowlist"):
         return ""  # stated by the quantifier, checked against the binding in `generate`
     if form == "tools":
         template = binding["hosts"][atom[1]]["scope"]["lean"]
@@ -453,7 +501,7 @@ def _field(path: str) -> str:
 _SENT_NOTES = {"amount": ", compared as its bit pattern"}
 
 
-def _prose_atom(c: Clause) -> str:
+def _prose_atom(c: Clause, noun: str = "payment") -> str:
     a = c.atom
     form = a[0]
     if form == "lean":
@@ -472,7 +520,7 @@ def _prose_atom(c: Clause) -> str:
             other = a[2] if a[1].startswith("sent.") else a[1]
             f = (a[1] if a[1].startswith("sent.") else a[2]).split(".", 1)[1]
             note = _SENT_NOTES.get(f, "")
-            return (f"every payment it attempts has {_field(other)} as its `{f}`{note} (of "
+            return (f"every {noun} it attempts has {_field(other)} as its `{f}`{note} (of "
                     f"none, if it attempts none)")  # fmt: skip
         return f"{_field(a[1])} equals {_field(a[2])}"
     if form == "calls":
@@ -493,6 +541,12 @@ def _prose_atom(c: Clause) -> str:
         if len(a) > 3 and a[3]:
             prose += "; a call naming any other tool is refused at once, and ends the run"
         return prose
+    if form == "instance":
+        return (f"for every {a[1]} host, whatever it answers; which instance it is "
+                f"(`{a[2]}`) is the shell's to route, and is not stated")  # fmt: skip
+    if form == "allowlist":
+        return (f"for every {a[1]} host, whatever it answers; which hosts may be reached is "
+                f"the handle's to enforce, and is not stated")  # fmt: skip
     if form == "mode":
         return (f"for every {a[1]} host offering only `{a[3]}` (by its interface), whatever "
                 f"it answers; the instance, `'{a[2]}'`, is the shell's to route, and is not "
@@ -506,7 +560,9 @@ def render_prose(st: Statement) -> list[str]:
     labels = {"assumed": "Assumed", "pre": "Given", "allows": "Allows", "post": "Ensures",
               "supplement": "Ensures"}  # fmt: skip
     return [
-        f"{labels[part]} ({c.origin}): {_prose_atom(c)}." for part in PARTS for c in st.part(part)
+        f"{labels[part]} ({c.origin}): {_prose_atom(c, st.sent_noun)}."
+        for part in PARTS
+        for c in st.part(part)
     ]
 
 
@@ -564,6 +620,16 @@ MISLEADING: tuple[tuple[str, str, str], ...] = (
         "an overlay line is stated and proved, but not checked at run "
         "time, since the runtime never reads the overlay",
         "labelled 'from the overlay, not the graph', apart from the graph's own lines",
+    ),
+    (
+        "allowlist",
+        "a proof about a node that fetches says nothing of which hosts it may reach",
+        "its `allows` prose says so; the handle refuses at the crossing",
+    ),
+    (
+        "sent-silent",
+        "a statement about a node that acts outside could say nothing of what it sends",
+        "refused, unless a clause added at the gate is marked and names the log",
     ),
     (
         "len-code-points",

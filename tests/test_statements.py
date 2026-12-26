@@ -344,6 +344,21 @@ def misleading_reply_form(tmp_path):
         assert any("first line cut to length" in h for h in receipts.receipt(g, node)["holes"])
 
 
+def misleading_allowlist(tmp_path):
+    overlay, binding = S.load()
+    b = binding["nodes"]["FetchFeeds"]
+    st = S.generate("FetchFeeds", overlay["nodes"]["FetchFeeds"], b)
+    assert any("which hosts may be reached is the handle's" in x for x in S.render_prose(st))
+    # And it is not taken for a tool list, which is written the same way.
+    b["hosts"]["HTTPClient"]["scope"] = {"form": "tools", "lean": "{tools}"}
+    with pytest.raises(S.StatementError, match="no rendering of the allowlist"):
+        S.generate("FetchFeeds", overlay["nodes"]["FetchFeeds"], b)
+
+
+def misleading_sent_silent(tmp_path):
+    test_a_sender_whose_statement_is_silent_is_refused("SendReply")
+
+
 CASES = {
     "present": misleading_present,
     "sent-vacuous": misleading_sent_vacuous,
@@ -357,7 +372,49 @@ CASES = {
     "len-code-points": misleading_len_code_points,
     "amount-bits": misleading_amount_bits,
     "reply-form": misleading_reply_form,
+    "allowlist": misleading_allowlist,
+    "sent-silent": misleading_sent_silent,
 }
+
+
+SENDERS = ("SendMoney", "ScheduleTransaction", "UpdateScheduledTransaction", "UpdateUserInfo",
+           "SendReply", "RecordSeen", "FetchFeeds")  # fmt: skip
+
+
+@pytest.mark.parametrize("name", SENDERS)
+def test_a_sender_whose_statement_is_silent_is_refused(name):
+    """Every proved node that acts outside, a fetch included. And only those: the others
+    generate with no clause marked."""
+    overlay, binding = S.load()
+    marked = {
+        n for n, b in binding["nodes"].items() if any(s.get("sends") for s in b["supplement"])
+    }
+    assert marked == set(SENDERS)
+    b = binding["nodes"][name]
+    b["supplement"] = [s for s in b["supplement"] if not s.get("sends")]
+    with pytest.raises(S.StatementError, match="does not speak of what is sent"):
+        S.generate(name, overlay["nodes"][name], b)
+
+
+def test_a_mark_on_a_clause_that_does_not_name_the_log_is_refused():
+    overlay, binding = S.load()
+    b = binding["nodes"]["SendReply"]
+    b["supplement"][0]["lean"] = "out.1.delivered = true"
+    with pytest.raises(S.StatementError, match="without naming the log"):
+        S.generate("SendReply", overlay["nodes"]["SendReply"], b)
+
+
+def test_a_number_is_compared_only_where_the_binding_reads_a_number(tmp_path):
+    """An amount is mapped as its bits, so `amount <= 100` would be of another number."""
+    overlay, binding = S.load()
+    st = S.generate("RecordSeen", overlay["nodes"]["RecordSeen"], binding["nodes"]["RecordSeen"])
+    atom = ("cmp", "out.recorded", ">=", 0)
+    assert atom in [c.atom for c in st.clauses]
+    assert (
+        S._lean_atom("RecordSeen", binding["nodes"]["RecordSeen"], atom) == "out.1.recorded.val ≥ 0"
+    )
+    with pytest.raises(S.StatementError, match="no Lean rendering of a comparison"):
+        S._lean_atom("SendMoney", binding["nodes"]["SendMoney"], ("cmp", "in0.amount", "<=", 100))
 
 
 def test_every_misleading_entry_has_a_test():

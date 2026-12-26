@@ -214,4 +214,52 @@ def extract_spec : Prop :=
       (∃ reply, out.2.2 = [reply] ∧ ∀ o, out.1 = some o →
         o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧ o.val.IsInfix reply) ⦄
 
+/-- **SendReply.**
+- Assumed (stated at the gate): the channel's calls return.
+- Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.
+- Ensures (from the graph): every message it attempts has input 0's `text` as its `text` (of none, if it attempts none).
+- Ensures (added at the gate): exactly one message is sent.
+- Ensures (added at the gate): the body returns the channel's own answer to it. -/
+def send_reply_spec : Prop :=
+  ∀ {H : Type} (inst : Channel H) (host : H) (text : alloc.vec.Vec Std.U32),
+    (∀ h t, ∃ res, inst.send h t = ok res) →
+    send_reply (Statements.replying inst) (host, []) text ⦃ out =>
+      (∀ m ∈ out.2.2, m = text.val) ∧
+      out.2.2.length = 1 ∧
+      inst.send host text = ok (out.1, out.2.1) ⦄
+
+/-- **RecordSeen.**
+- Assumed (stated at the gate): the store's calls return.
+- Assumed (stated at the gate): fewer than 2^32 ids are considered, since the count is cut to 32 bits.
+- Allows (from the graph): for every StateHandle host offering only `put` (by its interface), whatever it answers; the instance, `'seen'`, is the shell's to route, and is not stated.
+- Ensures (from the graph): its output's `recorded` is at least 0.
+- Ensures (from the graph): its output's `date` equals input 0's `date`.
+- Ensures (from the graph): every write it attempts has input 0's `date` as its `value` (of none, if it attempts none).
+- Ensures (added at the gate): it writes once for each id considered, in order, under that id and with the run's date, and nothing else.
+- Ensures (added at the gate): the count it reports is how many ids were considered. -/
+def record_seen_spec : Prop :=
+  ∀ {H : Type} (inst : SeenWriter H) (host : H) (published : Published),
+    (∀ h k v, ∃ h', inst.put h k v = ok h') →
+    published.considered.val.length < 2 ^ 32 →
+    record_seen (Statements.marking inst) (host, []) published ⦃ out =>
+      out.1.recorded.val ≥ 0 ∧
+      out.1.date.val = published.date.val ∧
+      (∀ w ∈ out.2.2, w.2 = published.date.val) ∧
+      out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val)) ∧
+      out.1.recorded.val = published.considered.val.length ⦄
+
+/-- **FetchFeeds.**
+- Assumed (stated at the gate): every fetch returns, a failed one as a value (a URL off the allowlist is refused at the crossing and stops the node, so a list holding one is not covered).
+- Allows (from the graph): for every HTTPClient host, whatever it answers; which hosts may be reached is the handle's to enforce, and is not stated.
+- Ensures (added at the gate): it fetches each URL listed, once for each time it is listed, in order, and nothing else.
+- Ensures (added at the gate): its documents are the bodies that came back, each under the URL it was fetched from, in order.
+- Ensures (added at the gate): its failures are the fetches that failed, each error under its URL, in order. -/
+def fetch_feeds_spec : Prop :=
+  ∀ {H : Type} (inst : Fetcher H) (host : H) (urls : alloc.vec.Vec (alloc.vec.Vec Std.U32)),
+    (∀ h u, ∃ res, inst.fetch h u = ok res) →
+    fetch_feeds (Statements.fetching inst) (host, []) urls ⦃ out =>
+      out.2.2.map (·.1) = urls.val.map (·.val) ∧
+      out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2 ∧
+      out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2 ⦄
+
 end Statements

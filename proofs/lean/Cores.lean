@@ -1262,4 +1262,192 @@ def extract
   let o ← object_span answer
   ok (o, host1)
 
+/-- [cores::Confirmation]
+    Source: 'src/lib.rs', lines 605:0-608:1
+    Visibility: public -/
+structure Confirmation where
+  session : alloc.vec.Vec Std.U32
+  delivered : Bool
+
+/-- Trait declaration: [cores::Channel]
+    Source: 'src/lib.rs', lines 610:0-613:1
+    Visibility: public -/
+structure Channel (Self : Type _) where
+  send : Self → alloc.vec.Vec Std.U32 → Result (Confirmation × Self)
+
+/-- [cores::send_reply]:
+    Source: 'src/lib.rs', lines 615:0-617:1
+    Visibility: public -/
+def send_reply
+  {H : Type _} (ChannelInst : Channel H) (host : H)
+  (text : alloc.vec.Vec Std.U32) :
+  Result (Confirmation × H)
+  := do
+  ChannelInst.send host text
+
+/-- [cores::Published]
+    Source: 'src/lib.rs', lines 624:0-628:1
+    Visibility: public -/
+structure Published where
+  date : alloc.vec.Vec Std.U32
+  considered : alloc.vec.Vec (alloc.vec.Vec Std.U32)
+  published : Bool
+
+/-- [cores::Report]
+    Source: 'src/lib.rs', lines 630:0-633:1
+    Visibility: public -/
+structure Report where
+  date : alloc.vec.Vec Std.U32
+  recorded : Std.U32
+
+/-- Trait declaration: [cores::SeenWriter]
+    Source: 'src/lib.rs', lines 635:0-638:1
+    Visibility: public -/
+structure SeenWriter (Self : Type _) where
+  put : Self → alloc.vec.Vec Std.U32 → alloc.vec.Vec Std.U32 → Result
+    Self
+
+/-- [cores::record_seen]: loop body 0:
+    Source: 'src/lib.rs', lines 642:4-645:5
+    Visibility: public -/
+@[rust_loop_body]
+def record_seen_loop.body
+  {H : Type _} (SeenWriterInst : SeenWriter H) (published : Published)
+  (host : H) (i : Std.Usize) :
+  Result (ControlFlow (H × Std.Usize) (H × (alloc.vec.Vec Std.U32) ×
+    (alloc.vec.Vec (alloc.vec.Vec Std.U32))))
+  := do
+  let i1 := alloc.vec.Vec.len published.considered
+  if i < i1
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U32)) published.considered i
+    let host1 ← SeenWriterInst.put host v published.date
+    let i2 ← i + 1#usize
+    ok (cont (host1, i2))
+  else ok (done (host, published.date, published.considered))
+
+/-- [cores::record_seen]: loop 0:
+    Source: 'src/lib.rs', lines 642:4-645:5
+    Visibility: public -/
+@[rust_loop]
+def record_seen_loop
+  {H : Type _} (SeenWriterInst : SeenWriter H) (host : H)
+  (published : Published) (i : Std.Usize) :
+  Result (H × (alloc.vec.Vec Std.U32) × (alloc.vec.Vec (alloc.vec.Vec
+    Std.U32)))
+  := do
+  loop
+    (fun (host1, i1) => record_seen_loop.body SeenWriterInst published host1
+      i1)
+    (host, i)
+
+/-- [cores::record_seen]:
+    Source: 'src/lib.rs', lines 640:0-648:1
+    Visibility: public -/
+def record_seen
+  {H : Type _} (SeenWriterInst : SeenWriter H) (host : H)
+  (published : Published) :
+  Result (Report × H)
+  := do
+  let (host1, v, v1) ← record_seen_loop SeenWriterInst host published 0#usize
+  let i := alloc.vec.Vec.len v1
+  let recorded ← lift (UScalar.cast .U32 i)
+  ok ({ date := v, recorded }, host1)
+
+/-- [cores::Document]
+    Source: 'src/lib.rs', lines 655:0-658:1
+    Visibility: public -/
+structure Document where
+  url : alloc.vec.Vec Std.U32
+  body : alloc.vec.Vec Std.U32
+
+/-- [cores::Failure]
+    Source: 'src/lib.rs', lines 660:0-663:1
+    Visibility: public -/
+structure Failure where
+  url : alloc.vec.Vec Std.U32
+  error : alloc.vec.Vec Std.U32
+
+/-- [cores::Batch]
+    Source: 'src/lib.rs', lines 665:0-668:1
+    Visibility: public -/
+structure Batch where
+  documents : alloc.vec.Vec Document
+  failures : alloc.vec.Vec Failure
+
+/-- Trait declaration: [cores::Fetcher]
+    Source: 'src/lib.rs', lines 670:0-674:1
+    Visibility: public -/
+structure Fetcher (Self : Type _) where
+  fetch : Self → alloc.vec.Vec Std.U32 → Result ((core.result.Result
+    (alloc.vec.Vec Std.U32) (alloc.vec.Vec Std.U32)) × Self)
+
+/-- [cores::fetch_feeds]: loop body 0:
+    Source: 'src/lib.rs', lines 680:4-686:5
+    Visibility: public -/
+@[rust_loop_body]
+def fetch_feeds_loop.body
+  {H : Type _} (FetcherInst : Fetcher H)
+  (urls : alloc.vec.Vec (alloc.vec.Vec Std.U32)) (host : H)
+  (documents : alloc.vec.Vec Document) (failures : alloc.vec.Vec Failure)
+  (i : Std.Usize) :
+  Result (ControlFlow (H × (alloc.vec.Vec Document) × (alloc.vec.Vec Failure)
+    × Std.Usize) (H × (alloc.vec.Vec Document) × (alloc.vec.Vec Failure)))
+  := do
+  let i1 := alloc.vec.Vec.len urls
+  if i < i1
+  then
+    let v ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec
+        Std.U32)) urls i
+    let (r, host1) ← FetcherInst.fetch host v
+    let (documents1, failures1) ←
+      match r with
+      | core.result.Result.Ok body =>
+        do
+        let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU32 v
+        let documents2 ←
+          alloc.vec.Vec.push documents ({ url := v1, body } : Document)
+        ok (documents2, failures)
+      | core.result.Result.Err error =>
+        do
+        let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU32 v
+        let failures2 ←
+          alloc.vec.Vec.push failures ({ url := v1, error } : Failure)
+        ok (documents, failures2)
+    let i2 ← i + 1#usize
+    ok (cont (host1, documents1, failures1, i2))
+  else ok (done (host, documents, failures))
+
+/-- [cores::fetch_feeds]: loop 0:
+    Source: 'src/lib.rs', lines 680:4-686:5
+    Visibility: public -/
+@[rust_loop]
+def fetch_feeds_loop
+  {H : Type _} (FetcherInst : Fetcher H) (host : H)
+  (urls : alloc.vec.Vec (alloc.vec.Vec Std.U32))
+  (documents : alloc.vec.Vec Document) (failures : alloc.vec.Vec Failure)
+  (i : Std.Usize) :
+  Result (H × (alloc.vec.Vec Document) × (alloc.vec.Vec Failure))
+  := do
+  loop
+    (fun (host1, documents1, failures1, i1) => fetch_feeds_loop.body
+      FetcherInst urls host1 documents1 failures1 i1)
+    (host, documents, failures, i)
+
+/-- [cores::fetch_feeds]:
+    Source: 'src/lib.rs', lines 676:0-688:1
+    Visibility: public -/
+def fetch_feeds
+  {H : Type _} (FetcherInst : Fetcher H) (host : H)
+  (urls : alloc.vec.Vec (alloc.vec.Vec Std.U32)) :
+  Result (Batch × H)
+  := do
+  let (host1, documents, failures) ←
+    fetch_feeds_loop FetcherInst host urls (alloc.vec.Vec.new Document)
+      (alloc.vec.Vec.new Failure) 0#usize
+  ok ({ documents, failures }, host1)
+
 end cores
