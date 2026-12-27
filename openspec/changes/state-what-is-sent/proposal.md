@@ -1,6 +1,6 @@
 # State what is sent
 
-**Status: proposed, not approved, 27 December 2026.** `measure-change-review` waits for it at its group 2.
+**Status: approved in principle by the author, 27 December 2026, with `sent` as a second return value in place of a `sends` list; to be built if a fresh reviewer agrees.** `measure-change-review` waits for it at its group 2.
 
 ## Why
 
@@ -25,10 +25,12 @@ It comes now because `measure-change-review` is about to measure this language, 
 
 ## What Changes
 
-- **A node states `sends`**: the exact list of outward calls it makes, in order, with each argument written as a template over its input and output.
+- **A node returns two things: its output, and the calls it made.** `sent` becomes a value like `out`, typed by the node's grants, and the ordinary forms apply to it: `len(sent) == 1`, `each sent.send: it.text == …`,
+  `when out is ok: len(sent) == 1`. A node promises as much of it as is true.
+- **Joined text**: an equality may compare a field with fixed text that has holes in it.
 - **A text table over an enum** gives one fixed text for each value, and is refused if a value is missing.
-- **The Lean and the prose of what is sent are both generated** from `sends`, and the same line is checked in the run, outside the shell.
-- **BREAKING:** `sent.f == in0.g` and `present(f)` leave the language.
+- **The Lean and the prose of what is sent are both generated** from these lines, and the same lines are checked in the run, outside the shell. What a node leaves unsaid is reported.
+- **BREAKING:** `sent.f == in0.g`, which holds of a node that sends nothing and does not say so, and `present(f)` leave the language.
 - **BREAKING:** every path starts with `out`, `inN` or `it`.
 - **BREAKING:** two absent values are equal.
 - A literal must fit the type of the field it is compared with.
@@ -41,6 +43,7 @@ It comes now because `measure-change-review` is about to measure this language, 
 - `it.url in in0.urls`. It is cheap, and no measured defect needs it.
 - `out` stated to be the service's own answer, and limits on calls stated in the graph.
 - Conditions, loops or formatting in a template. `PublishDigest`'s page stays a hand-written clause.
+- The order of calls, one call for each element of a list, or how a call depends on an earlier answer. `RecordSeen` and `FetchFeeds` keep their hand-written clauses.
 - Computed values, such as how a ticket's number is made, and text that a model composes.
 - A solver, arithmetic, or relations between two lists.
 - Any change to wiring, types or grants of a live graph, to a published paper, or to a closed entry's data.
@@ -54,7 +57,7 @@ None.
 
 ### Modified Capabilities
 
-- `contract-composition`: `sends`, text tables, typed literals, rooted paths and one equality are added; the `sent` atom is removed.
+- `contract-composition`: `sent` as a value, joined text, text tables, typed literals, rooted paths and one equality; the former `sent` atom is removed.
 - `graph-obligations`: every need is guaranteed; closed work keeps its own evaluator and is not rechecked when unchanged.
 
 ## Impact
@@ -63,4 +66,4 @@ None.
   `poc/effects.py`, `graphs/schema.json`, `graphs/records/records.json`.
 - The three graphs under obligation: their contract lines only. `proofs/overlay.json`, `proofs/lean/nodes.json`, `proofs/lean/Hosts.lean` and the proofs of the nodes they touch.
 - Closed tools change one import: `vocabulary`, `adjudicate`, `authoring_judge`, `generation/check`, `generation/subjects`, `agentdojo/library`, `architect/valueflow`.
-- `measure-change-review`: its task 2.2a is answered by `sends`, and both views show the text tables.
+- `measure-change-review`: its task 2.2a is answered by this, and both views show the text tables.

@@ -1,10 +1,11 @@
 # Tasks
 
-**Proposed, not approved.**
+**Approved in principle 27 December 2026**, on the condition in 0.2.
 
 ## 0. Approval
 
-- [ ] 0.1 The author approves the change and answers the design's two open questions.
+- [x] 0.1 The author approves the change and answers the design's two open questions. *27 December 2026: approved in principle, both answered yes; the exact ordered list was questioned and replaced by D1.*
+- [ ] 0.2 A fresh read-only reviewer reads the revised design. The author: "if you achieve consensus, go ahead". Verify: its findings and what was done are recorded here.
 
 ## 1. Set the old language aside
 
@@ -17,10 +18,10 @@
 - [ ] 2.2 One parser to one tree, with rooted paths, one equality and no `present` (D3). Verify: each old form is refused with the new one named; the three modules hold no grammar of their own.
 - [ ] 2.3 Respelling of the published graphs at load (D5). Verify: old and new agree on generated values for every contract line; Paper 2's and Paper 3's pinned verdicts do not move.
 - [ ] 2.4 Text tables, and literals that fit their field (D2, D3). Verify: a missing value, an extra one, and `out.title >= 3` are refused.
-- [ ] 2.5 `sends` in the validator and the run (D1). Verify: a second message, a missing one, a wrong order and a wrong word each break it on both tiers; an unknown operation, an ungranted one and an enum in text are refused at validation; the swapped shell of
+- [ ] 2.5 `sent` as a value, and joined text, in the validator and the run (D1). Verify: a second message, a missing one and a wrong word each break it on both tiers; a node that retries and one that sends on one outcome can state their limits; an unknown operation, an ungranted one and an enum in text are refused at validation; what is unsaid is reported; the swapped shell of
   `spikes/change-review/by-hand/` is caught.
 - [ ] 2.6 Every need implied (D4). Verify: a need dropped, loosened, or no longer implied stops; `guaranteed` is refused.
-- [ ] 2.7 `sends` to Lean and prose, from the tree. Verify: `out.2.2 = out.2.2` can no longer be written for a node that states `sends`; the prose names every `"*"`.
+- [ ] 2.7 These lines to Lean and prose, from the tree. Verify: a line that speaks of `sent` needs no hand-written mark; a hand-written clause about what is sent is shown as such in the report.
 
 ## 3. Move the live graphs
 

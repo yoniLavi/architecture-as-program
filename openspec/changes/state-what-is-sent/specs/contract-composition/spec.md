@@ -2,38 +2,49 @@
 
 ## ADDED Requirements
 
-### Requirement: A node states exactly what it sends
-A node SHALL be able to state `sends`, an ordered list of outward calls with a template for each argument, where an entry may range over a list. It SHALL hold only if the calls that the node's body attempted are exactly those, in that order. A break SHALL be blamed on the body, on both tiers.
+### Requirement: What a node sent is a value like its output
+`sent` SHALL be the list of outward calls that a node's leaf body attempted, and `sent.<operation>` the list of those of one operation, each with that operation's arguments as fields. The forms that apply to a list on the output SHALL apply to them in an `ensures`. A break SHALL be blamed on the body, on both tiers.
 
 #### Scenario: A second message
-- **WHEN** a node states one `send` and its body sends that message twice
+- **WHEN** a node states `len(sent) == 1` and its body sends its message twice
 - **THEN** the contract breaks
 
 #### Scenario: Nothing sent
-- **WHEN** a node states one `send` and its body returns without sending
+- **WHEN** a node states `len(sent) == 1` and its body returns without sending
 - **THEN** the contract breaks
 
-#### Scenario: A list to range over is empty
-- **WHEN** an entry ranges over `in0.considered`, which is empty
-- **THEN** it stands for no calls
+#### Scenario: Sent on one outcome only
+- **WHEN** a node states `when out is ok: len(sent) == 1`, sends nothing and returns its other variant
+- **THEN** the contract holds
+
+#### Scenario: A node that retries
+- **WHEN** a node states `len(sent) <= 3` and its body tries twice
+- **THEN** the contract holds
+
+#### Scenario: A call through a nested handle
+- **WHEN** a body calls once through a handle that was narrowed on the way
+- **THEN** `sent` holds one call
 
 #### Scenario: A mistake outside the proved core
 - **WHEN** a component's shell swaps two values of an enum, so that a proved core sends the wrong text
 - **THEN** the contract breaks in the run
 
 #### Scenario: A call the node may not make
-- **WHEN** `sends` names an operation that none of the node's grants has, or stands on a sub-graph node
+- **WHEN** a contract names an operation that none of the node's grants has, or speaks of `sent` on a sub-graph node or in a `requires`
 - **THEN** validation refuses the graph
 
-#### Scenario: An argument left unstated
-- **WHEN** an argument is given as `"*"`
-- **THEN** any value satisfies it, and the obligations report says that it is not stated
+### Requirement: What is not promised of a call is reported
+For each node that acts outside, the obligations report SHALL say whether the number of its calls is bounded, and SHALL name each argument of an operation it holds that no contract speaks of.
+
+#### Scenario: A text left open
+- **WHEN** a node promises `len(sent) == 1` and nothing of the text
+- **THEN** the graph validates, and the report says that the text is not stated
 
 ### Requirement: A template only joins values
-A template SHALL be fixed text with holes, each a path or a text table applied to a path. A hole that is the whole argument SHALL stand for the value itself. A hole inside text SHALL be a string or a table's text, and any other type SHALL be refused at validation.
+The right side of an equality SHALL accept quoted text with holes, each a path or a text table applied to a path, compared with any string field. A hole SHALL be a string or a table's text, and any other type SHALL be refused at validation.
 
 #### Scenario: Joined text
-- **WHEN** `EscalateToHuman` states `emit` with `{out.ticket_id}: {in0.reason}`
+- **WHEN** `EscalateToHuman` states `each sent.emit: it.event == "{out.ticket_id}: {in0.reason}"`
 - **THEN** an event with another separator breaks the contract
 
 #### Scenario: An enum in text
@@ -52,14 +63,14 @@ A text table SHALL name one enum and give one text for each of its values. Valid
 - **THEN** validation refuses every graph that uses the table, naming the value
 
 ### Requirement: What is sent is proved from the same line
-The Lean statement and the prose of what a node sends SHALL both be generated from its `sends`. A node that states `sends` SHALL NOT also have a hand-written clause about what is sent.
+The Lean statement and the prose of what a node sends SHALL both be generated from its contract. A hand-written clause about what is sent SHALL be shown as hand-written in the report.
 
 #### Scenario: Prose that says more than its proof
-- **WHEN** someone adds a hand-written clause about what is sent to a node that states `sends`
-- **THEN** the generator refuses it
+- **WHEN** a clause is generated from a contract line
+- **THEN** its prose is rendered from the same tree as its Lean, and cannot be edited apart from it
 
 #### Scenario: A page the template cannot say
-- **WHEN** a node that acts outside states no `sends`
+- **WHEN** no contract of a node that acts outside speaks of `sent`
 - **THEN** its statement needs a hand-written clause about what is sent, or the node an exemption
 
 ### Requirement: Every path names its side
@@ -71,7 +82,7 @@ Every path in a contract SHALL start with `out`, `inN` or, inside `each`, `it`. 
 
 #### Scenario: A form that is gone
 - **WHEN** a contract states `sent.text == in0.text` or `present(urls)`
-- **THEN** parsing refuses it, and names `sends` for the first
+- **THEN** parsing refuses it, and gives `each sent.send: it.text == in0.text` for the first
 
 ### Requirement: Two absent values are equal
 Equality SHALL hold between two absent values and SHALL NOT hold where a path does not resolve. The evaluator and the generated statement SHALL agree on this.
@@ -101,7 +112,7 @@ The contract vocabulary SHALL have one relational atom form, path equality betwe
 - **THEN** the contract breaks, blamed on the body, on both tiers
 
 #### Scenario: A payment bound to the bill's value
-- **WHEN** a payment node's `sends` states `"recipient": "{in0.recipient}"`
+- **WHEN** a payment node's contract states `len(sent) == 1` and `each sent.send: it.recipient == in0.recipient`
 - **THEN** at run time a body paying another recipient breaks the contract, blamed on the body, on both tiers
 - **AND** the gate's generated statement of it says that the one payment the body attempts goes to its input's recipient, for every model reply, and claims nothing about whether that input is right
 
@@ -110,7 +121,7 @@ The contract vocabulary SHALL have one relational atom form, path equality betwe
 - **THEN** parsing refuses it as outside the vocabulary
 
 ### Requirement: An atom may range over a list's elements
-The vocabulary SHALL accept an atom over each element of a list on the output (`each out.items: A`), where A names the element as `it`, and the form `each out.items: it in in0.items`, true when every element equals some element of the input's list. It SHALL hold of an empty list. Nesting `each`, or a length relation between two lists, SHALL be refused.
+The vocabulary SHALL accept an atom over each element of a list on the output or of `sent` (`each out.items: A`), where A names the element as `it`, and the form `each out.items: it in in0.items`, true when every element equals some element of the input's list. It SHALL hold of an empty list. Nesting `each`, or a length relation between two lists, SHALL be refused.
 
 #### Scenario: A filter that invents an item
 - **WHEN** a node states `each out.items: it in in0.items` and its body returns an item not in its input
@@ -124,4 +135,4 @@ The vocabulary SHALL accept an atom over each element of a list on the output (`
 
 ### Requirement: `sent` ranges over every declared write
 **Reason**: It held of a node that sends nothing, and could not state fixed text, joined text, order or a count.
-**Migration**: State `sends`. Closed work keeps the former evaluator in `poc/as_published/`.
+**Migration**: State a count and `each sent.<operation>: it.f == in0.g`. Closed work keeps the former evaluator in `poc/as_published/`.

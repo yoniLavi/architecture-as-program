@@ -13,33 +13,41 @@ rendered to Lean and prose. Nothing here changes that bar: stdlib only, no solve
 
 ## Decisions
 
-### D1. `sends` is the whole list
+### D1. `sent` is a second return value
+
+A node returns its output and the calls it made. In the terms of functional programming it is a Writer: `sent` is the log. Its type needs no new declaration, since the node's grants say which calls there can be.
 
 ```json
 {"name": "ConfirmEscalation",
- "sends": [{"send": {"text": "A person on our team has your question. Your ticket is {in0.ticket_id}.{EscalationTopic(in0.intent)}"}}]}
+ "ensures": ["len(sent) == 1",
+             "each sent.send: it.text == \"A person on our team has your question. Your ticket is {in0.ticket_id}.{EscalationTopic(in0.intent)}\""]}
 {"name": "RecordSeen",
- "sends": [{"each": "in0.considered", "put": {"key": "{it}", "value": "{in0.date}"}}]}
-{"name": "EscalateToHuman",
- "sends": [{"emit": {"event": "{out.ticket_id}: {in0.reason}"}}]}
+ "ensures": ["each sent.put: it.value == in0.date", "each sent.put: it.key in in0.considered"]}
 ```
 
-*If the node returns, the outward calls it attempted are exactly these, in this order.*
+- `sent` is the list of every outward call the body attempted, whatever came of it. `sent.<operation>` is the list of those calls of one operation, and each element has that operation's arguments as fields.
+- The existing forms apply: `len`, `each`, `when out is V`. None is special to `sent`.
+- An operation that no grant of the node has is refused when the graph is validated. So is `sent` on a sub-graph node or in a `requires`.
+- **What is not promised is reported**: for a node that acts outside, whether the number of calls is bounded, and each argument that no line speaks of. A gap is allowed and never silent.
+- Fetches count as calls here, though they are not writes. Reads of a store and calls to a model do not.
 
-| Case | Meaning |
+| A node that | Can promise |
 |---|---|
-| `"sends": []` | It sends nothing |
-| `each` over an empty list | No calls |
-| An argument that is one hole and nothing else | The value itself, of any type, compared by D3's equality |
-| A hole inside text | Must be a string or a table lookup. An enum, number or optional field is refused when the graph is validated |
-| `"*"` | The argument is not stated, and the report says so |
-| No `sends` on a node that acts outside | A hand-written clause must say it, as today, or the node is exempt |
+| sends one message | `len(sent) == 1`, and its text |
+| sends on one outcome only | `when out is ok: len(sent) == 1` |
+| may retry | `len(sent) <= 3` |
+| chooses its calls as it goes | the limits that always hold |
 
-Fetches count as calls here, though they are not writes. Braces in fixed text are doubled.
+**Joined text.** The right side of an equality may be a quoted text with holes, each `{path}` or `{Table(path)}`. It may be compared with any string field, sent or not. A hole must be a string or a table's text: an enum, a number or an optional field is refused when the graph is validated. Braces in
+fixed text are doubled.
 
-*Why not two new atoms, a count and a joined text?* They would be a second way to say part of this, and would leave order and a node with several calls unsaid.
+*Refused: a `sends` block holding the exact, ordered list of calls* (this change's first draft). It fitted the nodes we have. A node that retries, or sends on one outcome, could not have used it.
 
-**It must be true that a call is logged once.** On the host tier a facade's call to the handle inside it can be logged as well. "Every write" did not mind; "exactly" does. The log is mended first (task 2.1).
+*Refused: a full monad, where the type says how each call depends on the answers before it.* It is the general answer for interactive nodes, and amounts to writing the program in the graph. Such a node may exist, and promises less.
+
+*Left as a pattern, not a rule: effects as data.* A pure node returns the message and a small generic node sends it. The graphs can say that today. Requiring it would change the wiring of the live graphs.
+
+**It must be true that a call is logged once.** On the host tier a facade's call to the handle inside it can be logged as well. "Every write" did not mind; a count does. The log is mended first (task 2.1).
 
 ### D2. The words of an enum are a table beside it
 
@@ -86,16 +94,16 @@ The limit, stated: such a tool also imports live code, such as the runtime, and 
 
 ### D7. Proofs
 
-Ten hand-written clauses become `sends`: six in the three graphs, four in `proofs/overlay.json`. Each statement is generated again and its node proved again, though the cores stay as they are. The wording constants in `Hosts.lean` go. The other 26 clauses stay.
+Eight hand-written clauses become contract lines: four in the three graphs, four in `proofs/overlay.json`. Each statement is generated again and its node proved again, though the cores stay as they are. The wording constants in `Hosts.lean` go. The other 28 clauses stay.
 
 ## Risks / Trade-offs
 
-- **For a node with a fixed message, `sends` says nearly all that the body does.** → `measure-change-review` reports such nodes apart, and says that the form was designed after its example by hand.
+- **For a node with a fixed message, its contract says nearly all that the body does.** → `measure-change-review` reports such nodes apart, and says that the form was designed after its example by hand.
 - **A respelling could change a meaning.** → Old and new are evaluated on the same generated values, for every contract line of the published and live graphs, before the old evaluator leaves.
 - **A change to a proved statement could hide a weakening.** → Each new statement is proved to imply the clause it replaces, once, before that clause is deleted.
 - **A larger change before the experiment.** → One break now, in place of several around it.
 
-## Open questions
+## The author's answers
 
-1. *Should every path be respelt now?* Recommended: yes. It is what makes the translation in D5 necessary, and it touches 15 lines of the live graphs. Without it the published graphs load as they are, and two ways to write a path stay.
-2. *Is D6's limit acceptable?* Recommended: yes. It follows from the author's instruction of 27 December 2026.
+1. *Should every path be respelt now?* **Yes** (the author, 27 December 2026). It is what makes the translation in D5 necessary, and it touches 15 lines of the live graphs. Without it the published graphs load as they are, and two ways to write a path stay.
+2. *Is D6's limit acceptable?* **Yes** (the author, 27 December 2026). It follows from the author's instruction of 27 December 2026.
