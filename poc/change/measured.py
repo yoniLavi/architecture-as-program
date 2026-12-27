@@ -144,6 +144,14 @@ def pairs(c: Change, at: Path, cap: int) -> list[tuple[judge.Pair, str]]:
 # ── The judges ───────────────────────────────────────────────────────
 
 
+class _Writable(Caller):
+    """Half a character in a reply, which no file can hold, is a question mark from here on."""
+
+    def __call__(self, system: str, prompt: str, stage: str) -> tuple[str, float]:
+        text, seconds = super().__call__(system, prompt, stage)
+        return text.encode("utf-8", "replace").decode(), seconds
+
+
 def ask(
     todo: Sequence[tuple[judge.Pair, str]], out: Path, most: int,
     backend: Callable[[str], LLMBackend], *, check_model: bool = True, log: Log = print,
@@ -165,8 +173,8 @@ def ask(
             return job, UsageLimitReached("stopped")
         try:
             model, began = backend(job[2]), time.monotonic()
-            got = judge.judge(Caller(model, job[2] if check_model else None, role="change-judge"),
-                              job[1])  # fmt: skip
+            call = _Writable(model, job[2] if check_model else None, role="change-judge")
+            got = judge.judge(call, job[1])
             if any(a["reply"].startswith(f"[{CALL_FAILED}") for a in got["attempts"]):
                 raise ModelCallError(got["attempts"][-1]["reply"][:200])
             return job, {**got, "seconds": round(time.monotonic() - began, 1),
