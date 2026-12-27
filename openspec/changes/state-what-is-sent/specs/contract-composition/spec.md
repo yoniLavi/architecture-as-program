@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: What a node sent is a value like its output
-`sent` SHALL be the list of outward calls that a node's leaf body attempted, and `sent.<operation>` the list of those of one operation, each with that operation's arguments as fields. The forms that apply to a list on the output SHALL apply to them in an `ensures`. A break SHALL be blamed on the body, on both tiers.
+`sent` SHALL be the list of outward calls that a node's leaf body attempted, and `sent.<operation>` those of one operation, with its arguments as fields and null for one left out. The forms that apply to a list on the output SHALL apply to them in an `ensures`. A break SHALL be blamed on the body, on both tiers.
 
 #### Scenario: A second message
 - **WHEN** a node states `len(sent) == 1` and its body sends its message twice
@@ -32,6 +32,17 @@
 #### Scenario: A call the node may not make
 - **WHEN** a contract names an operation that none of the node's grants has, or speaks of `sent` on a sub-graph node or in a `requires`
 - **THEN** validation refuses the graph
+
+### Requirement: An operation shared by two grants is qualified
+Where two of a node's grants have an operation of one name, a contract SHALL name the grant's kind (`sent.Payments.send`), and validation SHALL refuse the unqualified name.
+
+#### Scenario: A node that pays and also messages
+- **WHEN** a node holding both grants states `each sent.Payments.send: it.recipient == in0.recipient`, pays the right payee and sends a message
+- **THEN** the contract holds; and if it pays another payee, it breaks
+
+#### Scenario: Two grants of one kind
+- **WHEN** a node holds two response channels
+- **THEN** a contract cannot tell their calls apart, and the report says so
 
 ### Requirement: What is not promised of a call is reported
 For each node that acts outside, the obligations report SHALL say whether the number of its calls is bounded, and SHALL name each argument of an operation it holds that no contract speaks of.
@@ -105,7 +116,7 @@ Where the shape of a record is known, validation SHALL refuse a contract that co
 ## MODIFIED Requirements
 
 ### Requirement: A contract can relate a node's output to its input
-The contract vocabulary SHALL have one relational atom form, path equality between a node's output (`out.f`) and an input (`in0.g`), or between two of either, in the evaluator and the parser on both tiers. A precondition SHALL relate inputs only. Any other relation, except the membership of an element (below), SHALL be refused at parse.
+The contract vocabulary SHALL have one relational atom form, path equality between a node's output (`out.f`) and an input (`in0.g`), or between two of either, in the evaluator and the parser on both tiers. A precondition SHALL relate inputs only. Any other relation, except membership of an element and joined text, SHALL be refused at parse.
 
 #### Scenario: A date handed on
 - **WHEN** a node states `out.date == in0.date` and its body returns another date
@@ -121,7 +132,7 @@ The contract vocabulary SHALL have one relational atom form, path equality betwe
 - **THEN** parsing refuses it as outside the vocabulary
 
 ### Requirement: An atom may range over a list's elements
-The vocabulary SHALL accept an atom over each element of a list on the output or of `sent` (`each out.items: A`), where A names the element as `it`, and the form `each out.items: it in in0.items`, true when every element equals some element of the input's list. It SHALL hold of an empty list. Nesting `each`, or a length relation between two lists, SHALL be refused.
+The vocabulary SHALL accept an atom over each element of a list on the output or of `sent` (`each out.items: A`), where A names the element as `it`, and the forms `it in in0.items` and `it.f in in0.items`, true when the element, or its field, equals some element of the input's list. It SHALL hold of an empty list. Nesting `each`, or a length relation between two lists, SHALL be refused.
 
 #### Scenario: A filter that invents an item
 - **WHEN** a node states `each out.items: it in in0.items` and its body returns an item not in its input
@@ -130,6 +141,59 @@ The vocabulary SHALL accept an atom over each element of a list on the output or
 #### Scenario: Nested quantification
 - **WHEN** a contract states `each out.groups: each it.items: it.score >= 0`
 - **THEN** parsing refuses it
+
+### Requirement: Contracts are compared along edges
+Validation SHALL decide, for each precondition on each edge, whether the contracts upstream imply it, contradict it, or leave it open. It SHALL refuse a contradicted precondition and a node whose own promises cannot all hold, and SHALL list what is left open. A form it cannot decide SHALL be listed as undecided and never as implied.
+
+#### Scenario: A contradiction
+- **WHEN** a producer ensures `len(out.overview) <= 600` and its consumer requires `len(in0.overview) >= 700`
+- **THEN** validation refuses the graph, naming the edge and both contracts
+
+#### Scenario: A need nothing promises
+- **WHEN** a consumer requires a bound on a field and its producer's contract says nothing of it
+- **THEN** the need is listed as open, and the graph is refused only if it is under obligation
+
+#### Scenario: A merge
+- **WHEN** two exclusive edges feed one input, and the need is implied on one of them only
+- **THEN** it is not implied
+
+#### Scenario: Promises on different variants
+- **WHEN** a node promises `len(out.a.text) <= 5` of one variant and `len(out.b.text) >= 9` of another
+- **THEN** its promises can all hold, since they never apply together
+
+#### Scenario: A clean value on an untrusted input
+- **WHEN** an edge carries `T` to an input of `Untrusted<T>`
+- **THEN** the needs of that input are undecided
+
+#### Scenario: The run-time check stays
+- **WHEN** a precondition is implied
+- **THEN** the runtime still evaluates it
+
+#### Scenario: The comparison agrees with the evaluator
+- **WHEN** random pairs of contracts, covering every verdict, are compared and then evaluated on concrete values
+- **THEN** no value contradicts a verdict of implied, contradicted or unsatisfiable
+
+### Requirement: A promise passes through a node that hands a value on
+Where a node promises that part of its output equals part of its input, validation SHALL carry what is known of that input to that output, for the variant the promise is about.
+
+#### Scenario: A wrapped question
+- **WHEN** `ParseMessage` ensures `len(out.question) <= 512` and `ModerateContent` ensures that its `ok` output holds the query it was given
+- **THEN** `FetchContext`'s need of `len(in0.query.question) <= 512` is implied
+
+#### Scenario: Another variant
+- **WHEN** the equality is promised of `ok` only
+- **THEN** nothing is carried to an edge that leaves by another variant
+
+### Requirement: A contract names only fields that exist
+The shape of every record named by a graph under obligation SHALL be written in one committed file, and validation SHALL refuse a contract path that the shapes do not hold in every variant it applies to. A test SHALL hold the file equal to the types that both tiers run with.
+
+#### Scenario: A field that is not there
+- **WHEN** a node emitting a `Selection` ensures `len(out.nothing) <= 12`
+- **THEN** validation refuses the graph, naming the path and the record
+
+#### Scenario: A graph whose records have no shape
+- **WHEN** a graph names a record that the file does not hold, and is not under obligation
+- **THEN** its contracts are checked for form alone, as before
 
 ## REMOVED Requirements
 

@@ -1,13 +1,13 @@
 # State what is sent
 
-**Status: approved in principle by the author, 27 December 2026, with `sent` as a second return value in place of a `sends` list; to be built if a fresh reviewer agrees.** `measure-change-review` waits for it at its group 2.
+**Status: approved in principle by the author, 27 December 2026, with `sent` as a second return value in place of a `sends` list; a fresh reviewer agreed the same day, with changes that are made here (tasks 0.2).** `measure-change-review` waits for it at its group 2.
 
 ## Why
 
 A graph says which node may send, and cannot say what it sends. Measured at `7d30f00c`:
 
 - **The gap is filled by hand, in Lean.** `proofs/lean/nodes.json` holds 36 hand-written clauses over 17 nodes. 12 of them, on 11 nodes, say what is sent, and 10 of those say
-  only "exactly these calls, in this order, from these fields and fixed words".
+  "exactly these calls, from these fields and fixed words" (two of them also that the channel's answer is returned).
 - **Nothing holds the prose of such a clause to its Lean.** The generator took `out.2.2 = out.2.2` under prose that promised one decided message
   (`measure-change-review`, task 1.1).
 - **What the language does say of it is weak.** `sent.text == in0.text` holds of a node that sends nothing. Fixed text, joined text and a count are refused.
@@ -27,6 +27,7 @@ It comes now because `measure-change-review` is about to measure this language, 
 
 - **A node returns two things: its output, and the calls it made.** `sent` becomes a value like `out`, typed by the node's grants, and the ordinary forms apply to it: `len(sent) == 1`, `each sent.send: it.text == …`,
   `when out is ok: len(sent) == 1`. A node promises as much of it as is true.
+- **An element's field may be held to a list**: `each sent.put: it.key in in0.considered`.
 - **Joined text**: an equality may compare a field with fixed text that has holes in it.
 - **A text table over an enum** gives one fixed text for each value, and is refused if a value is missing.
 - **The Lean and the prose of what is sent are both generated** from these lines, and the same lines are checked in the run, outside the shell. What a node leaves unsaid is reported.
@@ -40,7 +41,6 @@ It comes now because `measure-change-review` is about to measure this language, 
 
 ## Not in this change
 
-- `it.url in in0.urls`. It is cheap, and no measured defect needs it.
 - `out` stated to be the service's own answer, and limits on calls stated in the graph.
 - Conditions, loops or formatting in a template. `PublishDigest`'s page stays a hand-written clause.
 - The order of calls, one call for each element of a list, or how a call depends on an earlier answer. `RecordSeen` and `FetchFeeds` keep their hand-written clauses.
@@ -62,7 +62,7 @@ None.
 
 ## Impact
 
-- `poc/contracts.py`, `scripts/contract_composition.py`, `scripts/graph_obligations.py`, `scripts/graph_validator.py`, `poc/statements.py`, `poc/obligations.py`, `poc/runtime.py`,
+- A new shared parser in `scripts/`, `scripts/type_parser.py` (a typed table of calls), `poc/contracts.py`, `scripts/contract_composition.py`, `scripts/graph_obligations.py`, `scripts/graph_validator.py`, `poc/statements.py`, `poc/obligations.py`, `poc/runtime.py`,
   `poc/effects.py`, `graphs/schema.json`, `graphs/records/records.json`.
 - The three graphs under obligation: their contract lines only. `proofs/overlay.json`, `proofs/lean/nodes.json`, `proofs/lean/Hosts.lean` and the proofs of the nodes they touch.
 - Closed tools change one import: `vocabulary`, `adjudicate`, `authoring_judge`, `generation/check`, `generation/subjects`, `agentdojo/library`, `architect/valueflow`.

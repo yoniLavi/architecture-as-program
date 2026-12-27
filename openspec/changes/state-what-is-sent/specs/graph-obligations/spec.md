@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Every need is guaranteed
-In a graph under obligation, validation SHALL refuse a precondition that the contracts upstream do not imply on every edge that can deliver. A precondition of an entry node SHALL be listed as open and enforced in the run.
+In a graph under obligation, validation SHALL refuse a precondition that the contracts upstream do not imply on every edge that can deliver. A precondition on an input that no edge feeds, or that relates two inputs, SHALL be listed as open and enforced in the run.
 
 #### Scenario: The limiting step dropped
 - **WHEN** `TriageItem` needs at most 20 items and an edit drops `LimitBatch`
@@ -27,7 +27,7 @@ One committed list SHALL name the files and tests of closed work with their hash
 ## MODIFIED Requirements
 
 ### Requirement: Closed work reads the graphs it was made from
-The corpora, registrations and tools of published papers and closed notebook entries SHALL read a stored copy of the canonical graphs and of the contract evaluator, each held to the commit it was taken from. No live module SHALL use that evaluator. A test SHALL hold the live graphs to differ from the copy in contracts and obligations only.
+The corpora, registrations and tools of published papers and closed notebook entries SHALL read a stored copy of the canonical graphs and of the contract evaluator, each held to the commit it was taken from. No live contract SHALL be judged by that evaluator. A test SHALL hold the live graphs to differ from the copy in contracts and obligations only.
 
 #### Scenario: A contract is added to a live graph
 - **WHEN** an obligation is added to `graphs/customer-support.json`
@@ -39,7 +39,7 @@ The corpora, registrations and tools of published papers and closed notebook ent
 
 #### Scenario: The live language changes
 - **WHEN** a form is removed from the contract language
-- **THEN** closed tools still judge by the stored evaluator, and the published graphs load into the live runtime respelt, with their stored bytes unchanged
+- **THEN** closed tools still judge by the stored evaluator, and the published graphs enter the live runtime respelt, with their stored bytes unchanged
 
 ### Requirement: A change not known to be harmless stops
 `make build` SHALL compare each graph under obligation, its obligations and its record shapes with those last accepted, and SHALL fail on any difference until a committed acceptance names it with a reason. Only differences on a fixed list of harmless kinds SHALL pass without one.
