@@ -30,6 +30,7 @@ contract that a first attempt broke is counted."""
 from __future__ import annotations
 
 import ast
+import dataclasses
 import fcntl
 import hashlib
 import inspect
@@ -38,7 +39,7 @@ import random
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -47,6 +48,8 @@ from pathlib import Path
 from typing import Any
 
 import graph_obligations as go
+from contract_language import Length
+from contract_language import Path as At
 from type_parser import TApp, TName, TSum, Type, parse_type, sum_roles
 
 from .. import contracts, developer_agent, trace
@@ -61,7 +64,7 @@ from ..runtime import REGISTRY, _crossing_interface, _sent
 from ..sandbox import host
 from ..sandbox.interfaces import UnmappedCapability, interfaces_for_node
 from ..slice.developer import CARGO_TOML
-from ..values import Variant
+from ..values import Untrusted, Variant
 from . import boundary, proved
 from .architect import ROOT, SYSTEMS, Edit, System, given, load
 
@@ -342,6 +345,35 @@ def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
 # ── Run alone, against its contract ──────────────────────────────────
 
 
+def _sized(args: tuple, lengths: Sequence[Length]) -> tuple:
+    """The same inputs with each list as long as a need says it is, its items used again in turn. A
+    list of just seven days is hardly ever drawn."""
+    for need in lengths:
+        if not isinstance(need.of, At) or need.of.input is None:
+            continue
+        i = need.of.input
+        args = (*args[:i], _fit(args[i], need.of.rest, need), *args[i + 1 :])
+    return args
+
+
+def _fit(value: Any, rest: tuple[str, ...], need: Length) -> Any:
+    if isinstance(value, Untrusted):
+        return Untrusted(_fit(value.value, rest, need))
+    if rest:
+        if not hasattr(value, rest[0]):
+            return value
+        inner = _fit(getattr(value, rest[0]), rest[1:], need)
+        return dataclasses.replace(value, **{rest[0]: inner})
+    if not isinstance(value, tuple) or not value:
+        return value
+    size = len(value)
+    if need.op in ("==", ">=", ">"):
+        size = max(size, need.n + (need.op == ">"))
+    if need.op in ("==", "<=", "<"):
+        size = min(size, need.n - (need.op == "<"))
+    return tuple(value[i % len(value)] for i in range(size))
+
+
 def inputs(node: Mapping[str, Any], caps: list[str], records: boundary.Records) -> list[tuple]:
     """Values of a node's inputs on which its `requires` holds: each boundary value of each
     input, then seeded draws. A need so narrow that few are found gives few."""
@@ -353,6 +385,8 @@ def inputs(node: Mapping[str, Any], caps: list[str], records: boundary.Records) 
     made = [base] + [(*base[:i], v, *base[i + 1 :]) for i, vs in enumerate(per) for v in vs[1:]]
     rng = random.Random(f"{SEED}:{node['name']}")
     made += [tuple(ot._drawn(s, rng) for s in shapes) for _ in range(CASES)]
+    lengths = [r.atom for r in requires if isinstance(r.atom, Length) and not (r.guard or r.each)]
+    made += [m for d in made if (m := _sized(d, lengths)) != d]
     out: list[tuple] = []
     for drawn in made:
         # Over the boundary and back: a constant that a class carries is drawn like a field, and no

@@ -148,3 +148,15 @@ def test_what_became_of_a_request_is_read_from_its_files(tmp_path):
     assert registered.outcome(tmp_path) == "wrong by a run"
     put("clean.json", {"wrong": []})
     assert registered.outcome(tmp_path) == "stands"
+
+
+def test_an_input_with_no_time_comes_a_day_after_the_last():
+    """As the author is told of the cases there are. A reply of eight such cases was once lost."""
+    row = support(inputs=[{"session_id": "k", "body": "one"},
+                          {"session_id": "k", "body": "two", "at": "2026-10-20T08:00:00Z"},
+                          {"session_id": "k", "body": "three"}])  # fmt: skip
+    (case,), bad = scenarios.read({"cases": [row]}, "customer-support", HAD)
+    assert not bad
+    assert [accept.iso(s.at).split()[-1] for s in case.steps] == [
+        "2026-10-09T12:00:00Z", "2026-10-20T08:00:00Z", "2026-10-21T08:00:00Z",
+    ]  # fmt: skip

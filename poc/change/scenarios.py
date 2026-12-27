@@ -24,7 +24,7 @@ from ..values import HTTPRoute
 from . import accept
 from .architect import Edit
 from .blind import PURPOSES
-from .run import Case, Step
+from .run import DAY, NOW, Case, Step
 from .voice import TOLD
 
 COUNT, MOST_INPUTS = 8, 25
@@ -93,7 +93,9 @@ def case(row: Mapping[str, Any], system: str, taken: set[str]) -> Case:
         raise ValueError(f"a case has from one to {MOST_INPUTS} inputs")
     steps, values = [], []
     for i in inputs:
-        at = datetime.fromisoformat(i["at"])
+        # Where none is given: what the author is told of the cases there are, a day after the last.
+        at = datetime.fromtimestamp(steps[-1].at + DAY if steps else NOW, UTC)
+        at = datetime.fromisoformat(i["at"]) if "at" in i else at
         at = at if at.tzinfo else at.replace(tzinfo=UTC)
         fails = i.get("fails", [])
         fails = [fails] if isinstance(fails, str) else fails

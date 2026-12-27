@@ -44,8 +44,10 @@ PILOT = Path(__file__).with_name("pilot")
 BUILT = ROOT / "var" / "change" / "pilot"
 JUDGES = ("claude-opus-5-6", "claude-sonnet-5-6")
 # What was left of the 288 that the author approved on 27 December 2026, and 102 more, approved the
-# same day to make the pilot again.
-MOST_PILOT = 150 + 102
+# same day to make the pilot again; then 30 of the 1000 more that the author allowed that evening.
+# The registered run may take the rest.
+MOST_PILOT = 150 + 102 + 30
+MOST_REGISTERED = 1000 - 30
 AT_ONCE = 4
 
 Log = Callable[[str], None]

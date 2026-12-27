@@ -33,6 +33,12 @@ order, and a test holds that both orders can be read off a page. The trial's "ef
 morning.", for something nobody had asked for. That wording is now plainer, so these controls are not made again word for word. The one disputed
 pair stands for four alterations that give every escalation the number `ESC-00000`.
 
+**Cases of a change's own** (22 readings, `cases/`). The registered changes also get cases written for them, up to 25 inputs long and with times of their own, and no judge
+had read such a page. "Limit messages per session" was used, which its own checks had condemned: its architect granted no clock, so the hour never ends. On all six
+pairs both judges objected to both versions, named that fault, and named what the alteration had done besides. Of the five controls, which have the
+same fault, Sonnet saw it in five and Opus in one. Where a change is wrong as built, then, a judge may not say so, and its mistakes are left out only
+if both versions are objected to. These readings are in no share.
+
 ## What it shows of the way round
 
 Three requests, so no finding.

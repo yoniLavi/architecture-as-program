@@ -150,6 +150,8 @@
 
 - [ ] 5.1 Twelve new requests, six a graph, none from the trial, by a blind agent and checked by another; the changes and their acceptance checks made from them, and no alteration
   run. Verify: what each agent was shown is recorded; the requests that came to nothing are counted, and not replaced.
+  *Under way. Two faults of ours stopped a change and were mended before going on: a node that takes exactly seven days was never given any, and a case with no time was thrown
+  away though its author had been told to leave out what is not needed. All eight cases of one reply were lost so. No finished change was touched.*
 - [ ] 5.2 Draft it: hashes, models by full ID, S1 to S5 with labels and units, priors with reasons, the cap, what holds by construction, and a simulation of what this many
   requests can tell. **If that is too little, the author is asked before anything else.**
 - [x] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name whether a judge can tell which version was
@@ -177,7 +179,10 @@
   *Done: S1 to S4 at 0 and at 1 and S5 either way (`test_change_judge.py`, `test_change_stress.py`), the beliefs either way (`test_change_registration.py`). Twelve made-up runs
   with judges who answer with rubbish end in a report that a recount by other code agrees with, S1 never above S2 and S3 their difference. The pass found that half a character
   in a reply stopped the run; mended.*
-- [ ] 5.5 Pilot path coverage: every layer and outcome counted on was reached. Verify: a committed coverage report.
+- [x] 5.5 Pilot path coverage: every layer and outcome counted on was reached. Verify: a committed coverage report.
+  *Done: `poc/change/pilot/reached.json`, held to the records by a test. The last path, a judge on cases written for the change, took 22 readings of
+  `limit-messages-per-session`, which its own checks had condemned and which is in no share (the author allowed up to 1000 more, 27 December 2026; 30 for this and the rest for
+  the run, whose registration still needs its own approval). Both judges named the change's own fault on all six pairs.*
 - [ ] 5.6 The author approves the registration. Verify: recorded here, at a commit.
 
 ## 6. The run

@@ -97,13 +97,15 @@ def test_a_file_that_moves_during_the_run_stops_it(tree, design):
         session.stamp({"index": 0})
 
 
-def test_the_pilot_reached_every_path_that_is_counted_on_but_one():
-    """No judge has yet read a page with cases of the change's own, so nothing can be registered."""
-    paths = [dict(p) for p in reg.COUNTS_ON]
-    last = {"path": "a case of the change's own is judged"}
-    with pytest.raises(coverage.UnreachedPath, match="change's own"):
-        coverage.check_registration(paths, reg.reached())
-    coverage.check_registration([p for p in paths if p != last], reg.reached())
+def test_the_pilot_reached_every_path_that_is_counted_on():
+    got = reg.reached()
+    coverage.check_registration([dict(p) for p in reg.COUNTS_ON], got)
+    assert got == json.loads((measured.PILOT / "reached.json").read_text())
+    for path in got["rows"]:
+        less = {"rows": {k: n for k, n in got["rows"].items() if k != path}}
+        if {"path": path} in [dict(p) for p in reg.COUNTS_ON]:
+            with pytest.raises(coverage.UnreachedPath):
+                coverage.check_registration([dict(p) for p in reg.COUNTS_ON], less)
 
 
 def test_every_outcome_has_its_label_and_unit_and_every_share_an_outcome(design):

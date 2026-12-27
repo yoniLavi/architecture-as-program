@@ -9,6 +9,7 @@ import re
 import shutil
 from concurrent.futures import ThreadPoolExecutor
 
+import graph_obligations as go
 import pytest
 from type_parser import parse_type
 
@@ -401,3 +402,16 @@ def test_a_record_that_holds_a_changed_one_changes_with_it():
             query = getattr(value, "query", value)
             assert isinstance(query.session_id, str)
             assert query.MAX_QUESTION_LEN == 512  # a constant of the class, and never drawn
+
+
+@pytest.mark.parametrize("need", ["== 7", ">= 7", "> 6"])
+def test_a_list_of_a_length_that_is_hardly_ever_drawn_is_made(need):
+    """A node of one of the registered changes takes the seven days of a week, and none was found."""
+    shape = {"DaySpan": {"date": "String", "days": "List<String>"}}
+    records = boundary.Records(go.Shapes(shape))
+    node = {"name": "N", "inputs": ["DaySpan"], "requires": [f"len(in0.days) {need}"]}
+    got = d.inputs(node, [], records)
+    assert len(got) > 5 and all(len(x.days) >= 7 for (x,) in got)
+    assert need != "== 7" or {len(x.days) for (x,) in got} == {7}
+    few = {**node, "requires": ["len(in0.days) < 2"]}
+    assert {len(x.days) for (x,) in d.inputs(few, [], records)} == {0, 1}

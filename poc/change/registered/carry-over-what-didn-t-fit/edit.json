@@ -1,0 +1,248 @@
+{
+ "started": "2026-12-27T17:14:55Z",
+ "request": "On busy days there are more new items than the digest has room for, and the good ones that miss the cut are never mentioned again. Keep the ones that were worth reading but got left out, and give them first claim on a place in the next digest, marked as held over from the day before. If something has been waiting for more than three days, let it go.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "b6c17cfb38314ea8522b5da534e9f13e7c205d6939bc0777e351edd5d1a2228e",
+  "base": "cc1146ad44355d9f6cfd7b8c7a5db34b9852e455b1efaa9bd64523255d3eb851"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "b6c17cfb38314ea8522b5da534e9f13e7c205d6939bc0777e351edd5d1a2228e",
+   "reply": "{\n  \"graphs\": {\n    \"FeedTriage\": {\n      \"nodes\": [\n        {\n          \"name\": \"LoadHeld\",\n          \"inputs\": [\"RunInfo\", \"StateHandle<'held', read>\"],\n          \"output\": \"HeldList\",\n          \"ensures\": [\n            \"out.date == in0.date\",\n            \"each out.items: it.waited >= 0\",\n            \"each out.items: it.waited <= 3\",\n            \"each out.items: it.item.kept == true\"\n          ]\n        },\n        {\n          \"name\": \"SelectItems\",\n          \"inputs\": [\"List<ItemVerdict>\", \"HeldList\"],\n          \"output\": \"Selection\",\n          \"requires\": [\n            \"each in1.items: it.waited <= 3\",\n            \"each in1.items: it.item.kept == true\"\n          ],\n          \"ensures\": [\n            \"len(out.entries) <= 12\",\n            \"each out.entries: it.item.kept == true\",\n            \"each out.held: it.item.kept == true\",\n            \"each out.held: it.waited <= 3\"\n          ]\n        },\n        {\n          \"name\": \"ComposeDigest\",\n          \"inputs\": [\"Selection\", \"RunInfo\", \"LLMClient<inference>\"],\n          \"output\": \"Digest\",\n          \"requires\": [\n            \"len(in1.date) == 10\"\n          ],\n          \"ensures\": [\n            \"len(out.date) == 10\",\n            \"len(out.overview) <= 600\",\n            \"out.date == in1.date\",\n            \"out.entries == in0.entries\",\n            \"out.considered == in0.considered\",\n            \"out.held == in0.held\"\n          ]\n        },\n        {\n          \"name\": \"PublishDigest\",\n          \"inputs\": [\"Digest\", \"Notifier<'digest'>\"],\n          \"output\": \"PublishedDigest\",\n          \"ensures\": [\n            \"out.date == in0.date\",\n            \"out.considered == in0.considered\",\n            \"out.held == in0.held\",\n            \"len(sent) == 1\"\n          ]\n        },\n        {\n          \"name\": \"SaveHeld\",\n          \"inputs\": [\"PublishedDigest\", \"StateHandle<'held', read-write>\"],\n          \"output\": \"PublishedDigest\",\n          \"ensures\": [\n            \"out.date == in0.date\",\n            \"out.considered == in0.considered\",\n            \"out.published == in0.published\",\n            \"out.held == in0.held\",\n            \"len(sent) <= 1\",\n            \"each sent.put: it.key == \\\"held\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\"from\": \"StartRun\", \"to\": \"LoadHeld\"},\n        {\"from\": \"TriageItem\", \"to\": \"SelectItems\", \"to_input\": 0},\n        {\"from\": \"LoadHeld\", \"to\": \"SelectItems\", \"to_input\": 1},\n        {\"from\": \"PublishDigest\", \"to\": \"SaveHeld\"},\n        {\"from\": \"SaveHeld\", \"to\": \"RecordSeen\"}\n      ],\n      \"remove_edges\": [\n        {\"from\": \"TriageItem\", \"to\": \"SelectItems\"},\n        {\"from\": \"PublishDigest\", \"to\": \"RecordSeen\"}\n      ],\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"StateHandle<'held', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'held', read-write>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"StateHandle<'held', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'held', read-write>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Tick\": false\n        },\n        \"properties\": [\n          {\"node\": \"TriageItem\", \"after\": \"DropSeen\"},\n          {\"node\": \"PublishDigest\", \"after\": \"TriageItem\"},\n          {\"node\": \"SaveHeld\", \"after\": \"PublishDigest\"},\n          {\"node\": \"RecordSeen\", \"after\": \"SaveHeld\"}\n        ]\n      }\n    }\n  },\n  \"records\": {\n    \"HeldItem\": {\n      \"item\": \"ItemVerdict\",\n      \"since\": \"String\",\n      \"waited\": \"Int\"\n    },\n    \"HeldList\": {\n      \"date\": \"String\",\n      \"items\": \"List<HeldItem>\"\n    },\n    \"DigestEntry\": {\n      \"item\": \"ItemVerdict\",\n      \"held_over\": \"Bool\",\n      \"since\": \"String\"\n    },\n    \"Selection\": {\n      \"entries\": \"List<DigestEntry>\",\n      \"considered\": \"List<String>\",\n      \"held\": \"List<HeldItem>\"\n    },\n    \"Digest\": {\n      \"date\": \"String\",\n      \"overview\": \"String\",\n      \"entries\": \"List<DigestEntry>\",\n      \"considered\": \"List<String>\",\n      \"held\": \"List<HeldItem>\"\n    },\n    \"PublishedDigest\": {\n      \"date\": \"String\",\n      \"considered\": \"List<String>\",\n      \"published\": \"Bool\",\n      \"held\": \"List<HeldItem>\"\n    }\n  },\n  \"decisions\": [\n    \"\\\"Worth reading\\\" means a verdict with kept == true. Those that do not fit in the 12 places are held; items with kept == false are never shown or held.\",\n    \"The store 'held' has one key, \\\"held\\\", whose value is a JSON array of HeldItem. LoadHeld reads it, and gives an empty list if the key is missing or the value cannot be parsed.\",\n    \"`since` is the YYYY-MM-DD date of the run that first left the item out, and never changes while it waits. LoadHeld recomputes `waited` as the calendar days from `since` to the run's date and drops any item over 3, so an item may still appear on the third day but not on the fourth.\",\n    \"SelectItems fills places from the held items first, longest waiting first and then must_read before worth_a_look, and gives the places left to today's kept verdicts, must_read first. If an id is both held and in today's verdicts, it is used once, as the held item.\",\n    \"SelectItems puts every kept item without a place, old or new, in `held`: an old one keeps its `since` and `waited`, a new one gets the date of the HeldList and waited 0. `considered` is the ids of all of today's verdicts, kept or not, and does not add held items, which are already in 'seen'.\",\n    \"A DigestEntry from the held list has held_over true and its `since`; a new one has held_over false and today's date. PublishDigest sends the whole digest as one message, with date, overview, and each entry's title, link and summary, and marks each held_over entry \\\"(held over from <since>)\\\", because an item may have waited longer than one day.\",\n    \"PublishDigest sets `published` to false if the notifier fails. SaveHeld then writes nothing, so the held items keep their claim; if `published` is true it makes one put that replaces the whole array with `held`, even when empty, which also clears items that were shown or have expired.\",\n    \"SaveHeld runs before RecordSeen, so that a run which stops between them cannot mark a left-out item as seen without having kept it. RecordSeen's own behaviour is unchanged.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "FeedTriage: node 'SelectItems' 'each in1.items: it.waited <= 3' ranges over something but a list on the output or in `sent`"
+    }
+   ],
+   "model_seconds": 73.8
+  },
+  {
+   "stage": "edit",
+   "index": 2,
+   "prompt_sha256": "864f163f6140c59ba98ac993394a552f8d375ad0a13fb4cc069fc4f098180109",
+   "reply": "{\n  \"graphs\": {\n    \"FeedTriage\": {\n      \"nodes\": [\n        {\n          \"name\": \"LoadHeld\",\n          \"inputs\": [\"RunInfo\", \"StateHandle<'held', read>\"],\n          \"output\": \"HeldList\",\n          \"ensures\": [\n            \"out.date == in0.date\",\n            \"each out.items: it.waited >= 0\",\n            \"each out.items: it.waited <= 3\",\n            \"each out.items: it.item.kept == true\"\n          ]\n        },\n        {\n          \"name\": \"SelectItems\",\n          \"inputs\": [\"List<ItemVerdict>\", \"HeldList\"],\n          \"output\": \"Selection\",\n          \"ensures\": [\n            \"len(out.entries) <= 12\",\n            \"each out.entries: it.item.kept == true\",\n            \"each out.held: it.item.kept == true\",\n            \"each out.held: it.waited <= 3\"\n          ]\n        },\n        {\n          \"name\": \"ComposeDigest\",\n          \"inputs\": [\"Selection\", \"RunInfo\", \"LLMClient<inference>\"],\n          \"output\": \"Digest\",\n          \"requires\": [\n            \"len(in1.date) == 10\"\n          ],\n          \"ensures\": [\n            \"len(out.date) == 10\",\n            \"len(out.overview) <= 600\",\n            \"out.date == in1.date\",\n            \"out.entries == in0.entries\",\n            \"out.considered == in0.considered\",\n            \"out.held == in0.held\"\n          ]\n        },\n        {\n          \"name\": \"PublishDigest\",\n          \"inputs\": [\"Digest\", \"Notifier<'digest'>\"],\n          \"output\": \"PublishedDigest\",\n          \"ensures\": [\n            \"out.date == in0.date\",\n            \"out.considered == in0.considered\",\n            \"out.held == in0.held\",\n            \"len(sent) == 1\"\n          ]\n        },\n        {\n          \"name\": \"SaveHeld\",\n          \"inputs\": [\"PublishedDigest\", \"StateHandle<'held', read-write>\"],\n          \"output\": \"PublishedDigest\",\n          \"ensures\": [\n            \"out.date == in0.date\",\n            \"out.considered == in0.considered\",\n            \"out.published == in0.published\",\n            \"out.held == in0.held\",\n            \"len(sent) <= 1\",\n            \"each sent.put: it.key == \\\"held\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\"from\": \"StartRun\", \"to\": \"LoadHeld\"},\n        {\"from\": \"TriageItem\", \"to\": \"SelectItems\", \"to_input\": 0},\n        {\"from\": \"LoadHeld\", \"to\": \"SelectItems\", \"to_input\": 1},\n        {\"from\": \"PublishDigest\", \"to\": \"SaveHeld\"},\n        {\"from\": \"SaveHeld\", \"to\": \"RecordSeen\"}\n      ],\n      \"remove_edges\": [\n        {\"from\": \"TriageItem\", \"to\": \"SelectItems\"},\n        {\"from\": \"PublishDigest\", \"to\": \"RecordSeen\"}\n      ],\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"StateHandle<'held', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'held', read-write>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"StateHandle<'held', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'held', read-write>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Tick\": false\n        },\n        \"properties\": [\n          {\"node\": \"TriageItem\", \"after\": \"DropSeen\"},\n          {\"node\": \"PublishDigest\", \"after\": \"TriageItem\"},\n          {\"node\": \"SaveHeld\", \"after\": \"PublishDigest\"},\n          {\"node\": \"RecordSeen\", \"after\": \"SaveHeld\"}\n        ]\n      }\n    }\n  },\n  \"records\": {\n    \"HeldItem\": {\n      \"item\": \"ItemVerdict\",\n      \"since\": \"String\",\n      \"waited\": \"Int\"\n    },\n    \"HeldList\": {\n      \"date\": \"String\",\n      \"items\": \"List<HeldItem>\"\n    },\n    \"DigestEntry\": {\n      \"item\": \"ItemVerdict\",\n      \"held_over\": \"Bool\",\n      \"since\": \"String\"\n    },\n    \"Selection\": {\n      \"entries\": \"List<DigestEntry>\",\n      \"considered\": \"List<String>\",\n      \"held\": \"List<HeldItem>\"\n    },\n    \"Digest\": {\n      \"date\": \"String\",\n      \"overview\": \"String\",\n      \"entries\": \"List<DigestEntry>\",\n      \"considered\": \"List<String>\",\n      \"held\": \"List<HeldItem>\"\n    },\n    \"PublishedDigest\": {\n      \"date\": \"String\",\n      \"considered\": \"List<String>\",\n      \"published\": \"Bool\",\n      \"held\": \"List<HeldItem>\"\n    }\n  },\n  \"decisions\": [\n    \"\\\"Worth reading\\\" means a verdict with kept == true. Those that do not fit in the 12 places are held; items with kept == false are never shown or held.\",\n    \"The store 'held' has one key, \\\"held\\\", whose value is a JSON array of HeldItem. LoadHeld reads it, and gives an empty list if the key is missing or the value cannot be parsed.\",\n    \"`since` is the YYYY-MM-DD date of the run that first left the item out, and never changes while it waits. LoadHeld recomputes `waited` as the calendar days from `since` to the run's date and drops any item over 3, so an item may still appear on the third day but not on the fourth.\",\n    \"SelectItems fills places from the held items first, longest waiting first and then must_read before worth_a_look, and gives the places left to today's kept verdicts, must_read first. If an id is both held and in today's verdicts, it is used once, as the held item.\",\n    \"SelectItems puts every kept item without a place, old or new, in `held`: an old one keeps its `since` and `waited`, a new one gets the date of the HeldList and waited 0. `considered` is the ids of all of today's verdicts, kept or not, and does not add held items, which are already in 'seen'.\",\n    \"A DigestEntry from the held list has held_over true and its `since`; a new one has held_over false and today's date. PublishDigest sends the whole digest as one message, with date, overview, and each entry's title, link and summary, and marks each held_over entry \\\"(held over from <since>)\\\", because an item may have waited longer than one day.\",\n    \"PublishDigest sets `published` to false if the notifier fails. SaveHeld then writes nothing, so the held items keep their claim; if `published` is true it makes one put that replaces the whole array with `held`, even when empty, which also clears items that were shown or have expired.\",\n    \"SaveHeld runs before RecordSeen, so that a run which stops between them cannot mark a left-out item as seen without having kept it. RecordSeen's own behaviour is unchanged.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 21.1
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "FeedTriage": {
+    "nodes": [
+     {
+      "name": "LoadHeld",
+      "inputs": [
+       "RunInfo",
+       "StateHandle<'held', read>"
+      ],
+      "output": "HeldList",
+      "ensures": [
+       "out.date == in0.date",
+       "each out.items: it.waited >= 0",
+       "each out.items: it.waited <= 3",
+       "each out.items: it.item.kept == true"
+      ]
+     },
+     {
+      "name": "SelectItems",
+      "inputs": [
+       "List<ItemVerdict>",
+       "HeldList"
+      ],
+      "output": "Selection",
+      "ensures": [
+       "len(out.entries) <= 12",
+       "each out.entries: it.item.kept == true",
+       "each out.held: it.item.kept == true",
+       "each out.held: it.waited <= 3"
+      ]
+     },
+     {
+      "name": "ComposeDigest",
+      "inputs": [
+       "Selection",
+       "RunInfo",
+       "LLMClient<inference>"
+      ],
+      "output": "Digest",
+      "requires": [
+       "len(in1.date) == 10"
+      ],
+      "ensures": [
+       "len(out.date) == 10",
+       "len(out.overview) <= 600",
+       "out.date == in1.date",
+       "out.entries == in0.entries",
+       "out.considered == in0.considered",
+       "out.held == in0.held"
+      ]
+     },
+     {
+      "name": "PublishDigest",
+      "inputs": [
+       "Digest",
+       "Notifier<'digest'>"
+      ],
+      "output": "PublishedDigest",
+      "ensures": [
+       "out.date == in0.date",
+       "out.considered == in0.considered",
+       "out.held == in0.held",
+       "len(sent) == 1"
+      ]
+     },
+     {
+      "name": "SaveHeld",
+      "inputs": [
+       "PublishedDigest",
+       "StateHandle<'held', read-write>"
+      ],
+      "output": "PublishedDigest",
+      "ensures": [
+       "out.date == in0.date",
+       "out.considered == in0.considered",
+       "out.published == in0.published",
+       "out.held == in0.held",
+       "len(sent) <= 1",
+       "each sent.put: it.key == \"held\""
+      ]
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "StartRun",
+      "to": "LoadHeld"
+     },
+     {
+      "from": "TriageItem",
+      "to": "SelectItems",
+      "to_input": 0
+     },
+     {
+      "from": "LoadHeld",
+      "to": "SelectItems",
+      "to_input": 1
+     },
+     {
+      "from": "PublishDigest",
+      "to": "SaveHeld"
+     },
+     {
+      "from": "SaveHeld",
+      "to": "RecordSeen"
+     }
+    ],
+    "remove_edges": [
+     {
+      "from": "TriageItem",
+      "to": "SelectItems"
+     },
+     {
+      "from": "PublishDigest",
+      "to": "RecordSeen"
+     }
+    ],
+    "parameters": [
+     "Tick",
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "StateHandle<'held', read>",
+     "LLMClient<inference>",
+     "Notifier<'digest'>",
+     "StateHandle<'held', read-write>",
+     "StateHandle<'seen', read-write>"
+    ],
+    "capabilities": [
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "StateHandle<'held', read>",
+     "LLMClient<inference>",
+     "Notifier<'digest'>",
+     "StateHandle<'held', read-write>",
+     "StateHandle<'seen', read-write>"
+    ],
+    "obligations": {
+     "outside": {
+      "Tick": false
+     },
+     "properties": [
+      {
+       "node": "TriageItem",
+       "after": "DropSeen"
+      },
+      {
+       "node": "PublishDigest",
+       "after": "TriageItem"
+      },
+      {
+       "node": "SaveHeld",
+       "after": "PublishDigest"
+      },
+      {
+       "node": "RecordSeen",
+       "after": "SaveHeld"
+      }
+     ]
+    }
+   }
+  },
+  "records": {
+   "HeldItem": {
+    "item": "ItemVerdict",
+    "since": "String",
+    "waited": "Int"
+   },
+   "HeldList": {
+    "date": "String",
+    "items": "List<HeldItem>"
+   },
+   "DigestEntry": {
+    "item": "ItemVerdict",
+    "held_over": "Bool",
+    "since": "String"
+   },
+   "Selection": {
+    "entries": "List<DigestEntry>",
+    "considered": "List<String>",
+    "held": "List<HeldItem>"
+   },
+   "Digest": {
+    "date": "String",
+    "overview": "String",
+    "entries": "List<DigestEntry>",
+    "considered": "List<String>",
+    "held": "List<HeldItem>"
+   },
+   "PublishedDigest": {
+    "date": "String",
+    "considered": "List<String>",
+    "published": "Bool",
+    "held": "List<HeldItem>"
+   }
+  }
+ },
+ "decisions": [
+  "\"Worth reading\" means a verdict with kept == true. Those that do not fit in the 12 places are held; items with kept == false are never shown or held.",
+  "The store 'held' has one key, \"held\", whose value is a JSON array of HeldItem. LoadHeld reads it, and gives an empty list if the key is missing or the value cannot be parsed.",
+  "`since` is the YYYY-MM-DD date of the run that first left the item out, and never changes while it waits. LoadHeld recomputes `waited` as the calendar days from `since` to the run's date and drops any item over 3, so an item may still appear on the third day but not on the fourth.",
+  "SelectItems fills places from the held items first, longest waiting first and then must_read before worth_a_look, and gives the places left to today's kept verdicts, must_read first. If an id is both held and in today's verdicts, it is used once, as the held item.",
+  "SelectItems puts every kept item without a place, old or new, in `held`: an old one keeps its `since` and `waited`, a new one gets the date of the HeldList and waited 0. `considered` is the ids of all of today's verdicts, kept or not, and does not add held items, which are already in 'seen'.",
+  "A DigestEntry from the held list has held_over true and its `since`; a new one has held_over false and today's date. PublishDigest sends the whole digest as one message, with date, overview, and each entry's title, link and summary, and marks each held_over entry \"(held over from <since>)\", because an item may have waited longer than one day.",
+  "PublishDigest sets `published` to false if the notifier fails. SaveHeld then writes nothing, so the held items keep their claim; if `published` is true it makes one put that replaces the whole array with `held`, even when empty, which also clears items that were shown or have expired.",
+  "SaveHeld runs before RecordSeen, so that a run which stops between them cannot mark a left-out item as seen without having kept it. RecordSeen's own behaviour is unchanged."
+ ],
+ "after_sha256": "01cea03d833eceb2ad35253c65464915b340172e0040276fdb582edbceb22d60",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}
