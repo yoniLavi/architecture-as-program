@@ -356,7 +356,7 @@ def _change_views() -> list[View]:
     """The architect of measure-change-review: no body, no kind of mistake, no earlier case."""
     from . import developer as dev
     from . import developer_agent
-    from .change import architect, blind, developer, proved
+    from .change import accept, architect, blind, cases, developer, proved, run
 
     # An archived change moves under `archive/`, with a date before its name.
     changes = REPO / "openspec" / "changes"
@@ -501,7 +501,40 @@ def _change_views() -> list[View]:
 
         return View(f"change-blind:{what}", lambda: "\n".join(prompts[what]()), given, allowed)
 
+    def accept_view(name: str) -> View:
+        """The author and the second reader of a change's acceptance checks: a defect counts by
+        what they write, so they see no body and no contract."""
+        base = architect.load(name)
+
+        def shown() -> str:
+            first = accept.prompt(
+                name, "A request.", ["A decision."], base.records, cases.JUDGING[name]
+            )
+            check = accept.Check("a_check", "request", "A sentence.", "def a_check(): ...")
+            done = run.Done("a case", (), (None,), ("",))
+            case = cases.JUDGING[name][0]
+            return f"{first}\n{accept.second_prompt(first, [(check, case, done, done)])}"
+
+        def given() -> dict[str, str]:
+            nodes = [n for g in base.graphs.values() for n in g["nodes"]]
+            return {
+                **answers(),
+                **{
+                    f"contract of {n['name']}": "\n".join(
+                        [*(n.get("requires") or []), *(n.get("ensures") or [])]
+                    )
+                    for n in nodes
+                },
+                "the graphs": json.dumps(base.graphs, indent=1, ensure_ascii=False),
+            }
+
+        def allowed() -> list[str]:
+            return [json.dumps(base.records, indent=1, ensure_ascii=False)]
+
+        return View(f"change-accept:{name}", shown, given, allowed)
+
     return [
+        *(accept_view(name) for name in architect.SYSTEMS),
         *(blind_view(what) for what in ("requests", "check", "faults")),
         *(view(name) for name in architect.SYSTEMS),
         *(developer_view(name) for name in architect.SYSTEMS),
@@ -568,6 +601,8 @@ BUILDERS: dict[str, str] = {
     "poc/authoring_purposes.py:prompt": "view purposes:",
     "poc/change/architect.py:system": "view change-architect:",
     "poc/change/architect.py:prompt": "view change-architect:",
+    "poc/change/accept.py:prompt": "view change-accept:",
+    "poc/change/accept.py:second_prompt": "view change-accept:",
     "poc/change/blind.py:requests_prompt": "view change-blind:requests",
     "poc/change/blind.py:check_prompt": "view change-blind:check",
     "poc/change/blind.py:faults_prompt": "view change-blind:faults",

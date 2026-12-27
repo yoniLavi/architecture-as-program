@@ -38,6 +38,7 @@ import random
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -65,6 +66,7 @@ from .architect import ROOT, SYSTEMS, Edit, System, given, load
 PROMPT = Path(__file__).with_name("developer.md")
 TARGET_DIR = ROOT / "var" / "change" / "target"
 
+PROOFS_DIR = TARGET_DIR.parent / "proofs"
 MAX_ATTEMPTS = 4
 BODY, FAILED, UNWRITABLE = "body", "failed", "unwritable"
 KEPT = "kept"  # it could not be written again, and its shipped body still does what it did
@@ -264,6 +266,17 @@ def to_write(before: System, after: System) -> list[tuple[str, str]]:
 # ── Build ────────────────────────────────────────────────────────────
 
 
+@contextmanager
+def alone(target: Path) -> Iterator[None]:
+    """One build at a time in a target directory, its sources written inside. To cargo the crates
+    made here are one package, fresh if their files are older than the last build: one written
+    while another was being built was once given the other's module."""
+    target.mkdir(parents=True, exist_ok=True)
+    with (target / ".building").open("w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        yield
+
+
 def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
     """The component of two files, or None and what the tools said."""
     fixed = {
@@ -278,12 +291,8 @@ def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
         "--target", p3.TARGET, "--manifest-path", str(crate / "Cargo.toml"),
     ]  # fmt: skip
     component = crate / "node.wasm"
-    TARGET_DIR.mkdir(parents=True, exist_ok=True)
-    # One target directory, so the dependencies are built once; one build in it at a time, so
-    # that no crate is given another's module. The files are written under the same lock: to cargo
-    # these crates are one package, and fresh if their files are older than the last build.
-    with (TARGET_DIR / ".building").open("w") as held:
-        fcntl.flock(held, fcntl.LOCK_EX)
+    # One target directory, so that the dependencies are built once.
+    with alone(TARGET_DIR):
         if crate.exists():
             shutil.rmtree(crate)
         for name, text in fixed.items():
@@ -518,6 +527,12 @@ def develop(edit: Edit, graph: str, name: str, call: Caller, crate: Path) -> dic
 
 
 def prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
+    """`_prove`, with the shells' target directory to itself from the first file it writes."""
+    with alone(PROOFS_DIR):
+        return _prove(edit, graph, name, call, out)
+
+
+def _prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
     """A core and a proof for a node that acts outside, in at most `dev.MAX_ATTEMPTS` attempts.
     With none accepted the change is one the build refuses, and the record says why."""
     node = boundary.node_of(edit.after.graphs[graph], name)
@@ -555,7 +570,7 @@ def prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
             submission, stage, detail = None, FORMAT, e.detail
         else:
             verdict = dev.gate(
-                made.target, submission, out / "gate", cache=TARGET_DIR.parent / "proofs",
+                made.target, submission, out / "gate", cache=PROOFS_DIR,
                 root=made.root, judge=by_run,
             )  # fmt: skip
             shutil.rmtree(out / "gate", ignore_errors=True)

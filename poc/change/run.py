@@ -24,6 +24,7 @@ called `'*'` is one more store or queue, since its operations name none."""
 
 from __future__ import annotations
 
+import copy
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -167,6 +168,7 @@ class Done:
     outside: tuple[Outside, ...]
     returned: tuple[Any, ...]  # for each input: what left the graph, by node, or None if it broke
     broke: tuple[str, ...]  # for each input: why the run stopped, or nothing
+    contracts: tuple[str, ...] = ()  # each line of a contract that stopped a run
 
     def as_dict(self) -> dict:
         return {"case": self.case, "outside": [o.as_dict() for o in self.outside],
@@ -219,19 +221,42 @@ def _plain(value: Any) -> Any:
     return getattr(value, "value", value)
 
 
+def _contract_line(error: BaseException | None) -> list[str]:
+    """The contract line behind an error, which a graph around the node has wrapped in its own."""
+    while error is not None:
+        if isinstance(error, contracts.ContractViolation):
+            return [f"{error.node}: {error.predicate}"]
+        error = error.__cause__
+    return []
+
+
 @cache
 def _committed(system: str) -> System:
     return load(system)
 
 
-def run(system: System, bodies: Bodies, case: Case) -> Done:
+def _uncontracted(system: System) -> System:
+    """The same graphs with no contract, and none of the obligations that rest on them."""
+    graphs = copy.deepcopy(system.graphs)
+    for g in graphs.values():
+        g.pop("obligations", None)
+        for n in g["nodes"]:
+            n.pop("requires", None)
+            n.pop("ensures", None)
+    return System(graphs, system.records)
+
+
+def run(system: System, bodies: Bodies, case: Case, *, checked: bool = True) -> Done:
     """One case, from its first input to its last. A run that breaks is a result like another,
-    and the next input is sent all the same."""
+    and the next input is sent all the same. Without `checked`, the graphs state no contract, so
+    that what a body does is seen even where a contract would have stopped it."""
     missing = [
         n for g, n in to_write(_committed(case.system), system) if n not in bodies.get(g, {})
     ]
     if missing:
         raise Unwritten(f"no body was given for {', '.join(missing)}")
+    if not checked:
+        system = _uncontracted(system)
     clock = [NOW]
     world = _World(web=dict(case.web), clock=lambda: WallTime(clock[0], 0))
     for name, rows in case.state.items():
@@ -241,7 +266,7 @@ def run(system: System, bodies: Bodies, case: Case) -> Done:
     graph = system.graphs[top(system)]
     wide = "HTTPClient<['*']>"
     handles = {wide: _EveryHost(frozenset({"*"}), dict(case.web))}
-    outside, returned, broke = [], [], []
+    outside, returned, broke, lines = [], [], [], []
     with reading(system.graphs, system.shapes), contracts.tables(system.shapes.texts):
         for step, value in enumerate(case.inputs):
             clock[0] = NOW + step * DAY
@@ -256,11 +281,12 @@ def run(system: System, bodies: Bodies, case: Case) -> Done:
             except Exception as e:  # a body's own fault included: the system did not answer
                 broke.append(f"{type(e).__name__}: {e}")
                 returned.append(None)
+                lines += _contract_line(e)
             else:
                 broke.append("")
                 returned.append({n: _plain(v) for n, v in result.terminals.items()})
             outside += _outside(step, result.trace)
-    return Done(case.name, tuple(outside), tuple(returned), tuple(broke))
+    return Done(case.name, tuple(outside), tuple(returned), tuple(broke), tuple(lines))
 
 
 # ── Two runs compared ────────────────────────────────────────────────

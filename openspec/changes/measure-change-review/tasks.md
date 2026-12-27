@@ -75,8 +75,13 @@
   Found on the way, in 2.2, with no model called yet, and mended with tests: (a) a node that takes a changed record in a union without roles was not
   written again (`RecordAudit`); (b) two bodies built at once could be given one module, because cargo took the second crate for the first, already
   built. Paper 3's trials built in a folder for each worker, one at a time, so (b) does not reach them.*
-- [ ] 2.5 Code faults from the seeder, kept only where running them breaks an acceptance check (D7). Verify: fixtures for one kept and
+- [x] 2.5 Code faults from the seeder, kept only where running them breaks an acceptance check (D7). Verify: fixtures for one kept and
   one left out; the withheld check fails if the checks' author is shown a body or a contract.
+  *Done 27 December 2026* (`poc/change/accept.py`, `defects.py`). The checks are written by an agent shown the request, the decisions, the
+  record shapes, the outside vocabulary and the judging cases, and never a node's name, a body or a contract line. A check that raises never
+  counts against a change, and one its author stands by though the clean change breaks it is counted and not used. Harm is judged with
+  contracts off, and what a contract would have caught is recorded beside it, for V4. An alteration that only stops the run is loud, so it is
+  left out (the correction made in entries 02 and 03). No model has been called yet.
 
 - [ ] 2.6 What each fault meets: refused outright, stopped until accepted, or silent (V0, R1). Verify: a fixture for each; a clean change is
   stopped until accepted and is not counted as a catch.

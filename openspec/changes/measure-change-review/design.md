@@ -166,6 +166,9 @@ is asked is not counted. The cases hold ordinary and hostile input, and a model 
 
 A mistake that always counts is run as well, and reported as **shown to do harm** or **latent**. The two are never merged silently.
 
+*A code fault that only stops the run is not counted.* Someone sees it stop, so it is loud and not silent: entries 02 and 03 each had
+to take such defects out afterwards. Harm is judged with contracts off, so that a contract's catch can be reported as its own (V4).
+
 *There is no contract kind.* A loosened contract does nothing outside by itself. If the code written under it misbehaves, that is a
 code fault.
 
