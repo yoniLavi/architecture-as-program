@@ -191,7 +191,9 @@
   *Done: `poc/change/pilot/reached.json`, held to the records by a test. The last path, a judge on cases written for the change, took 22 readings of
   `limit-messages-per-session`, which its own checks had condemned and which is in no share (the author allowed up to 1000 more, 27 December 2026; 30 for this and the rest for
   the run, whose registration still needs its own approval). Both judges named the change's own fault on all six pairs.*
-- [ ] 5.6 The author approves the registration. Verify: recorded here, at a commit.
+- [x] 5.6 The author approves the registration. Verify: recorded here, at a commit.
+  *Approved 27 December 2026, with the run: eight requests, both judges, at most 720 readings on the subscription. The draft is that of `6ba9f10b`; notebook entry 05 is opened
+  in the commit that registers it.*
 
 ## 6. The run
 
