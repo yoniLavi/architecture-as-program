@@ -168,6 +168,8 @@ def test_a_change_is_sent_back_once_and_only_if_it_was_refused(
 
 def test_a_change_that_the_pilot_used_is_not_sent_back_and_not_in_the_run():
     assert registered.ending(NAME)["in the end"] == "used in the pilot"
+    [out] = registered.LEFT_OUT
+    assert registered.ending(out)["in the end"].startswith("left out")
 
 
 def test_a_body_that_was_never_accepted_comes_back_with_its_developers_last_words(tmp_path):

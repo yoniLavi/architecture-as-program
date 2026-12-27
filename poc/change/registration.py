@@ -105,11 +105,10 @@ LIMITS = (
     "follows none. Where a function answers a change's own questions it knows them by words of "
     "their instructions, so there the loss of such a word shows, and may show "
     "as more than it would be",
-    "how much of a change its cases bring out differs. 'Reply in the customer's language' shows in "
-    "one case of 18, of refused messages: the stand-in quotes the question and writes in no "
-    "language, and the cases in which the model fails are set aside. For 'log questions' the "
-    "function says that the passages answer the question once in 26 times. Mistakes in what is "
-    "seldom reached are seldom seen, and are in no share",
+    "how much of a change its cases bring out differs. For 'log questions' the written function "
+    "says that the passages answer the question in one case only, so a mistake with covered "
+    "questions has one case to show in. Mistakes in what is seldom reached are seldom seen, and "
+    "are in no share",
     "a question that a change adds is answered by rules of plain words, written for that change by "
     "a model: a mistake that only a good model's answer would bring out is not seen",
     "where a component written for a change asks a model, the cases in which the model fails are "
@@ -154,11 +153,12 @@ BEFORE = (
     "though the event that the checks are shown holds it. It is left in, "
     "since the rule and not a reading of the code says what stands; a judge may object to it as "
     "built, and such pairs are counted apart",
-    "a reviewer of the second draft found that 'reply in the customer's language' did the same as "
-    "the system before it in all its 19 cases. They were written before the stand-in could answer "
-    "a new question, and ordered answers in a form that was no longer followed. Its cases and "
-    "checks were written again once, by the author's choice, and a change that shows in no case "
-    "is now not in the run (design C11)",
+    "'reply in the customer's language' stood and is left out, by the author's choice. It did the "
+    "same as the system before it in all its 19 cases. Its cases and checks were written again "
+    "once; it then showed in one case of 18, its translations came back as 'ok', and no check "
+    "noticed when they were switched off. The stand-in writes in no language, so what the change "
+    "is for cannot be tested here. A change that shows in no case is now not in the run at all "
+    "(design C11)",
 )
 RULE = (
     "no outcome passes or fails. Harmful is harmful to both judges; harmful to either is the other "

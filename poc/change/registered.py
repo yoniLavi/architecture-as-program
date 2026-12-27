@@ -105,6 +105,9 @@ KNOWN = "known.json"
 AGAIN = "again"  # where the second attempt at a change is kept, beside the first
 # Alterations of it were run in the pilot, so it cannot be in the run, and is not sent back.
 IN_THE_PILOT = {"limit-messages-per-session"}
+# Left out by the author's choice, before any alteration was run: what it does cannot be tested
+# with a stand-in that writes in no language (design C11).
+LEFT_OUT = {"reply-in-the-customer-s-language"}
 
 
 @dataclasses.dataclass
@@ -217,6 +220,8 @@ def ending(name: str) -> dict[str, str]:
     first = outcome(HERE / name)
     if name in IN_THE_PILOT:
         return {"at first": first, "in the end": "used in the pilot"}
+    if name in LEFT_OUT:
+        return {"at first": first, "in the end": "left out: its main behaviour cannot be tested"}
     back = HERE / name / AGAIN
     return {"at first": first, "in the end": outcome(back) if back.exists() else first}
 
