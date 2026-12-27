@@ -1,7 +1,7 @@
 # graph-obligations Specification
 
 ## Purpose
-What a graph that states obligations is held to, and how each is held. A node that acts outside has an accepted proof of what it sends, or is listed as exempt. What must run after what, and which needs are guaranteed, is decided on the graph by a check that is tested and not proved. The build stops on any change not known to be harmless until someone accepts it with a reason. A report names each obligation once, by the weakest fact that it rests on. None of this says that a statement is the right one, or that a grant in use is justified.
+What a graph that states obligations is held to, and how each is held. A node that acts outside has an accepted proof of what it sends, or is listed as exempt. What must run after what, and that every need an edge brings a value to is implied by the promises before it, is decided on the graph by a check that is tested and not proved. The build stops on any change not known to be harmless until someone accepts it with a reason. A report names each obligation once, by the weakest fact that it rests on. None of this says that a statement is the right one, or that a grant in use is justified.
 
 ## Requirements
 
@@ -32,7 +32,7 @@ The contracts, properties and outside inputs of a graph SHALL be stated in the g
 - **THEN** the build fails, because the accepted record names the graph
 
 ### Requirement: Closed work reads the graphs it was made from
-The corpora, registrations and tools of published papers and closed notebook entries SHALL read a stored copy of the canonical graphs, and a test SHALL hold that copy to the commit a published paper describes. A test SHALL hold the live graphs to differ from the copy in contracts and obligations only.
+The corpora, registrations and tools of published papers and closed notebook entries SHALL read a stored copy of the canonical graphs and of the contract evaluator, each held to the commit it was taken from. No live contract SHALL be judged by that evaluator. A test SHALL hold the live graphs to differ from the copy in contracts and obligations only.
 
 #### Scenario: A contract is added to a live graph
 - **WHEN** an obligation is added to `graphs/customer-support.json`
@@ -41,6 +41,10 @@ The corpora, registrations and tools of published papers and closed notebook ent
 #### Scenario: The wiring of a live graph changes
 - **WHEN** an edge, type or grant of a live graph is changed
 - **THEN** the test fails, saying that the papers no longer describe the live graph, until it is changed on purpose
+
+#### Scenario: The live language changes
+- **WHEN** a form is removed from the contract language
+- **THEN** closed tools still judge by the stored evaluator, and the published graphs enter the live runtime respelt, with their stored bytes unchanged
 
 ### Requirement: A property can require that a node runs only after another
 An obligation SHALL be able to state that a node runs only after a named output port has delivered a value, and validation SHALL refuse the graph if some path lets the node run without it. The check SHALL follow joins, merges and exclusive branches as the runtime does.
@@ -65,26 +69,11 @@ An obligation SHALL be able to state that a node runs only after a named output 
 - **WHEN** the property holds of a node whose port a model's answer chose
 - **THEN** its report says that the port was passed, and not that the model was right
 
-### Requirement: A property can require that a need is guaranteed
-An obligation SHALL be able to name a node's precondition as guaranteed. Validation SHALL refuse the graph unless the node states that precondition and the contracts upstream imply it on every edge that can deliver.
-
-#### Scenario: The limiting step dropped
-- **WHEN** feed triage names the need of at most 20 items at `TriageItem` as guaranteed, and an edit drops `LimitBatch`
-- **THEN** validation refuses the graph, naming the need and the edge
-
-#### Scenario: The need itself dropped
-- **WHEN** the node no longer states the named precondition, or states a looser one
-- **THEN** validation refuses the graph
-
-#### Scenario: Guaranteed by a promise that is not proved
-- **WHEN** the promise that guarantees a need is kept by a run-time check and not by a proof
-- **THEN** the need is reported as enforced in the run, and not as proved
-
 ### Requirement: A change not known to be harmless stops
 `make build` SHALL compare each graph under obligation, its obligations and its record shapes with those last accepted, and SHALL fail on any difference until a committed acceptance names it with a reason. Only differences on a fixed list of harmless kinds SHALL pass without one.
 
 #### Scenario: What is harmless
-- **WHEN** a promise implies the accepted one, a precondition is loosened that no property names, a grant is removed or narrowed, a trust mark or a property is added, a discharger is removed, or an exempt node is now proved
+- **WHEN** a promise implies the accepted one, a grant is removed or narrowed, a trust mark or a property is added, a discharger is removed, or an exempt node is now proved
 - **THEN** the build does not stop for acceptance, though a proof that the edit makes stale must still be redone
 
 #### Scenario: An edge moved
@@ -103,6 +92,10 @@ An obligation SHALL be able to name a node's precondition as guaranteed. Validat
 - **WHEN** a difference has been accepted
 - **THEN** the record holds what changed and the reason, and claims no more than that it was committed
 
+#### Scenario: A need loosened or removed
+- **WHEN** a node's precondition is loosened or removed
+- **THEN** the build fails until the change is accepted
+
 ### Requirement: Each obligation says how it is held
 A generated report SHALL give, for each graph under obligation, every obligation with exactly one of: proved, checked on the graph, enforced in the run, or not held. It SHALL say for a proof what it assumes, which tier it speaks of and what links the proved code to the code that runs.
 
@@ -117,3 +110,25 @@ A generated report SHALL give, for each graph under obligation, every obligation
 #### Scenario: The graph check is not called a proof
 - **WHEN** an obligation is decided by a check of the graph
 - **THEN** the report says checked on the graph, and says that the check itself is tested and not proved
+
+### Requirement: Every need is guaranteed
+In a graph under obligation, validation SHALL refuse a precondition that the contracts upstream do not imply on every edge that can deliver. A precondition on an input that no edge feeds, or that relates two inputs, SHALL be listed as open and enforced in the run.
+
+#### Scenario: The limiting step dropped
+- **WHEN** `TriageItem` needs at most 20 items and an edit drops `LimitBatch`
+- **THEN** validation refuses the graph, naming the need and the edge
+
+#### Scenario: Guaranteed by a promise that is not proved
+- **WHEN** the promise that guarantees a need is kept by a run-time check and not by a proof
+- **THEN** the need is reported as enforced in the run, and not as proved
+
+### Requirement: Closed work is not rechecked while unchanged
+One committed list SHALL name the files and tests of closed notebook entries, those from 02 on, with their hashes. The hooks and the build SHALL run those tests only where a listed file differs from its hash.
+
+#### Scenario: Nothing changed
+- **WHEN** a commit changes the live language and no listed file
+- **THEN** no test of closed work runs, and the hashes are still checked
+
+#### Scenario: A closed tool is edited
+- **WHEN** a listed file differs from its hash
+- **THEN** its tests run, and the build fails until the list is updated

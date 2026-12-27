@@ -190,7 +190,7 @@ What Opus 5.6 and Sonnet 5.6 state of a node they know only by purpose and signa
 - `authoring_report.without` counts "strictly" one too low for the secondary nodes without the pilot's; the entry gives the corrected figures, and the registered report stands.
 - `dist/contracts.json` is rendered from committed records (`poc/authoring_render.py`), as part of `make build`.
 
-### What a graph must be shown to satisfy (`openspec/changes/archive/2026-12-27-close-missing-obligations`)
+### What a graph must be shown to satisfy (`openspec/changes/archive/2026-12-27-close-missing-obligations`; its contract language, `2026-12-27-state-what-is-sent`)
 
 Built 26 and 27 December 2026. Customer support, feed triage and its child state their contracts and an `obligations` block **in the graph file**; other graphs are asked only that no contract contradict another.
 

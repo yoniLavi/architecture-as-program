@@ -56,4 +56,4 @@
   - *Conformance, behaviour that no test held (ten breakages survived).* Tests added for each named one. Refusals now give the whole line respelt.
   - *Conformance, words that said more or less than the code.* The report's line on the host tier, the comments of `Reference.lean`, the claim about the swapped shell in `measure-change-review`, and the scope of the closed-work list (entries 02 on) are corrected.
   - *Not done:* the swapped shell as a component (see 2.5). A list's length is still called "code points" in a statement's prose; no statement has one on a list today.
-- [ ] 4.3 `make build` and `make spec-check` pass; archive on the author's go.
+- [x] 4.3 `make build` and `make spec-check` pass; archive on the author's go. *27 December 2026: both pass, CI too (`17c0117a`); the author: "Great, yes please".*
