@@ -24,8 +24,10 @@
 
 ## 2. Making the changes
 
-- [ ] 2.1 The architect's edit of an existing graph, with decisions and contracts (D1). Verify: a test rebuilds its request from
+- [x] 2.1 The architect's edit of an existing graph, with decisions and contracts (D1). Verify: a test rebuilds its request from
   the allowed pieces alone; the withheld check fails on a planted body or kind of fault.
+  *Done 27 December 2026: `poc/change/architect.py`, its instructions in `architect.md`. The answer is a set of named changes that code applies, so what is not named cannot move. The validator
+  is in the loop, against the changed copy's own records; what a node leaves unsaid is not. No model has been asked yet: the prompt is settled in 4.2.*
 - [ ] 2.2 The developer's step for new and changed nodes. Verify: a body that over-reaches is stopped by the gate, and so is one
   that leaves a grant unused; the record holds the hash of the graph it was given; a body whose brief a fault does not change is
   the clean one, byte for byte.

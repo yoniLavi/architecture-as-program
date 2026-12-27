@@ -1353,9 +1353,12 @@ def _contract_error(node: dict, caps: Sequence[str]) -> str | None:
     return None
 
 
-def validate_files(files: Iterable[Path]) -> list[str]:
+def validate_files(
+    files: Iterable[Path], shapes: graph_obligations.Shapes | None = None
+) -> list[str]:
     """Validate a set of graph JSON files. Returns a list of error
-    messages; the list is empty iff every graph is valid."""
+    messages; the list is empty iff every graph is valid. `shapes` are the records the
+    graphs name, for a changed copy that has its own; the committed ones otherwise."""
     errors: list[str] = []
     graphs: dict[str, dict] = {}
     graphs_path: dict[str, Path] = {}
@@ -1386,7 +1389,7 @@ def validate_files(files: Iterable[Path]) -> list[str]:
     _validate_cross_graph(graphs, graphs_path, errors)
     if not errors:
         # Asked only of graphs that are otherwise sound: both read edges and types as given.
-        _validate_contracts_and_obligations(graphs, graphs_path, errors)
+        _validate_contracts_and_obligations(graphs, graphs_path, errors, shapes)
     return errors
 
 
@@ -1396,12 +1399,15 @@ UNSATISFIABLE = "cannot be kept"
 
 
 def _validate_contracts_and_obligations(
-    graphs: dict[str, dict], graphs_path: dict[str, Path], errors: list[str]
+    graphs: dict[str, dict],
+    graphs_path: dict[str, Path],
+    errors: list[str],
+    shapes: graph_obligations.Shapes | None = None,
 ) -> None:
     """Compare the contracts along every edge, and hold each graph that states obligations
     to them (close-missing-obligations). A need that is merely open is no error here:
     `contract_composition.check` lists it, and the runtime checks it."""
-    shapes = graph_obligations.load_shapes()
+    shapes = shapes or graph_obligations.load_shapes()
     if any("obligations" in g for g in graphs.values()):
         errors += [
             f"graphs/records/records.json: {e}" for e in graph_obligations.table_errors(shapes)

@@ -15,6 +15,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from graph_obligations import Shapes
 from graph_validator import validate_files
 
 from .contracts import ContractError, Line, parse_all
@@ -236,14 +237,15 @@ def validate_graph_dict(graph: dict) -> list[str]:
         return validate_files([p])
 
 
-def validate_graph_dicts(graphs: list[dict]) -> list[str]:
+def validate_graph_dicts(graphs: list[dict], shapes: Shapes | None = None) -> list[str]:
     """Validate several in-memory graphs *together*, so the cross-graph checks
     (a sub-graph node's inputs and output against the referenced graph) fire.
 
     `validate_graph_dict` validates one graph in isolation, where a sub-graph
     reference resolves to nothing and the cross-graph layer is silent. A composition
     mistake — a sub-graph node misdescribing its boundary output — is only visible
-    when the referenced graph is in the same batch, which is what this provides."""
+    when the referenced graph is in the same batch, which is what this provides. `shapes` are
+    the records of a changed copy, where they are not the committed ones."""
     with tempfile.TemporaryDirectory() as td:
         paths = []
         # Files are named by position, not by graph name: two graphs sharing a
@@ -253,7 +255,7 @@ def validate_graph_dicts(graphs: list[dict]) -> list[str]:
             p = Path(td) / f"{i:02d}-{g.get('name', 'graph')}.json"
             p.write_text(json.dumps(g))
             paths.append(p)
-        return validate_files(paths)
+        return validate_files(paths, shapes)
 
 
 def _referenced_graphs(graph: dict) -> list[dict]:

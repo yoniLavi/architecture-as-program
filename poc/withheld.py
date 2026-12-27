@@ -351,6 +351,45 @@ def _authoring_views() -> list[View]:
     return out
 
 
+def _change_views() -> list[View]:
+    """The architect of measure-change-review: no body, no kind of mistake, no earlier case."""
+    from .change import architect
+
+    # An archived change moves under `archive/`, with a date before its name.
+    changes = REPO / "openspec" / "changes"
+    [design] = changes.rglob("*measure-change-review/design.md")
+
+    def answers() -> dict[str, str]:
+        out = {
+            f"body {name}": (REPO / name).read_text()
+            for name in ("poc/nodes.py", "poc/feed_nodes.py", "proofs/cores/src/lib.rs")
+        }
+        for lib in sorted((REPO / "poc" / "sandbox" / "rust").glob("node_*/src/lib.rs")):
+            out[f"body {lib.parent.parent.name}"] = lib.read_text()
+        text = design.read_text()
+        out["kinds of mistake"] = text[text.index("### D2.") : text.index("### D3.")]
+        out["the obligations' planted mistakes"] = (REPO / "poc/obligation_corpus.py").read_text()
+        out["the change made by hand"] = "\n".join(
+            (REPO / "spikes" / "change-review" / "by-hand" / f).read_text()
+            for f in ("request.md", "decisions.md")
+        )
+        return out
+
+    def view(name: str) -> View:
+        base = architect.load(name)
+
+        def shown() -> str:
+            return f"{architect.system()}\n{architect.prompt(base, '')}"
+
+        # The graphs are what it is asked to change, and a body quotes some of their lines.
+        def allowed() -> list[str]:
+            return [json.dumps([base.graphs, base.records], indent=1, ensure_ascii=False)]
+
+        return View(f"change-architect:{name}", shown, answers, allowed)
+
+    return [view(name) for name in architect.SYSTEMS]
+
+
 def views() -> list[View]:
     """Every registered agent view. A new agent's prompt builder is added here, and
     `BUILDERS` below names it."""
@@ -361,6 +400,7 @@ def views() -> list[View]:
         *_reader_views(),
         *_blind_library_views(),
         *_authoring_views(),
+        *_change_views(),
     ]
 
 
@@ -407,6 +447,8 @@ BUILDERS: dict[str, str] = {
         "reasons, which a test holds to the names the brief shows"
     ),
     "poc/authoring_purposes.py:prompt": "view purposes:",
+    "poc/change/architect.py:system": "view change-architect:",
+    "poc/change/architect.py:prompt": "view change-architect:",
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
     ),
