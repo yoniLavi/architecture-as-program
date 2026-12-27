@@ -18,6 +18,7 @@ import shutil
 
 import pytest
 
+from poc.as_published import respell
 from poc.generation import harness, pipeline, report, task
 from poc.generation.subjects import BY_NODE, SUBJECTS, graph_for, subjects
 from poc.graph import load_graph_dict, validate_graph_dict
@@ -132,7 +133,7 @@ def test_the_contract_overlay_leaves_the_canonical_graph_alone():
         n for n in canonical["nodes"] if n["name"] == "ParseMessage"
     )
     assert canonical == before and load_graph_dict("customer-support") == before
-    assert validate_graph_dict(overlaid) == []
+    assert validate_graph_dict(respell.graph(overlaid)) == []
 
 
 def test_the_subjects_are_the_six_ported_nodes_and_the_nine_of_the_toy():

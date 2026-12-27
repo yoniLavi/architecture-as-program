@@ -30,7 +30,8 @@
   that leaves a grant unused; the record holds the hash of the graph it was given; a body whose brief a fault does not change is
   the clean one, byte for byte.
 - [ ] 2.2a The developer model's proof of a new node that acts outside (R3). Verify: a body with no accepted proof is refused and counted; a statement
-  weaker than the architect's contracts and decisions is found by a planted case.
+  weaker than the architect's contracts and decisions is found by a planted case. What is sent is stated by the architect in the graph (`sent`, and tables of words), and
+  the statement is made from that; what the language leaves unsaid is listed with the change, and nodes with a fixed message are reported apart.
 - [ ] 2.3 The faults, chosen by an agent that has not seen the checks (R4), and their planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
   recorded as stopped, and changes exactly the place recorded.
 - [ ] 2.4 What the system did outside itself, by node, from `poc/effects.py`; and the shown and judging cases (D2, D3). Verify: the two sets share no

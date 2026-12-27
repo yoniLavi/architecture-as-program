@@ -2,14 +2,16 @@
 
 A graph opts in by carrying the block (graphs/schema.json). It is then refused if
 
-- a contract names a field that its records do not have (`graphs/records/records.json`);
+- a contract names a field that its records do not have (`graphs/records/records.json`), or
+  holds one to a literal or a text that can never fit it;
+- a node needs what the contracts before it do not imply;
 - a node takes a value from outside and emits an output that is not marked `Untrusted<_>`;
 - a property it states does not hold of its wiring.
 
 **What each says, and does not.** `after` says that a node runs only once a port has delivered
 a value: not that the value is right, nor that a model behind the port judged well.
-`guaranteed` says that the contracts before a node imply its precondition: each of them is
-kept by a proof or by a check in the run, and `poc/obligations.py` reports which. The rule on
+A need that is implied rests on the contracts before it: each of them is kept by a proof or by
+a check in the run, and `poc/obligations.py` reports which. The rule on
 what comes from outside knows one kind of capability that fetches, and the inputs the graph
 declares. A store or a database whose contents an outsider wrote is not known to it.
 
@@ -19,11 +21,12 @@ These are checks of the graph, tested against runs. The checks themselves are no
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import contract_composition as cc
+import contract_language as cl
+import outward_calls as oc
 from type_parser import (
     ParseError,
     TApp,
@@ -44,7 +47,7 @@ FETCHES = frozenset({"HTTPClient"})
 
 # What each refusal says of itself, so that a test can pin the check that made it.
 FIELD, OUTSIDE, AFTER, GUARANTEED = (
-    "names a field that is not there",
+    "does not fit the fields it names",
     "takes a value from outside",
     "can run without",
     "is not guaranteed",
@@ -55,23 +58,42 @@ FIELD, OUTSIDE, AFTER, GUARANTEED = (
 class Shapes:
     records: dict[str, dict[str, str]] = field(default_factory=dict)
     enums: dict[str, list[str]] = field(default_factory=dict)
+    # A table of texts: the enum it is of, and the words for each of its values (D2).
+    text_of: dict[str, str] = field(default_factory=dict)
+    texts: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 def load_shapes(path: Path = RECORDS_PATH) -> Shapes:
-    if not path.exists():
-        return Shapes()
-    data = json.loads(path.read_text())
-    return Shapes(data["records"], data["enums"])
+    return shapes_of(json.loads(path.read_text())) if path.exists() else Shapes()
+
+
+def shapes_of(data: dict) -> Shapes:
+    tables = {name: dict(rows) for name, rows in data.get("texts", {}).items()}
+    of = {name: rows.pop("of", "") for name, rows in tables.items()}
+    return Shapes(data["records"], data["enums"], of, tables)
+
+
+def table_errors(shapes: Shapes) -> list[str]:
+    """Each table of texts that does not word every value of its enum, and no other."""
+    errors = []
+    for name, rows in shapes.texts.items():
+        of = shapes.text_of[name]
+        if of not in shapes.enums:
+            errors.append(f"the table of texts {name!r} is of {of!r}, which is no enum")
+            continue
+        values = shapes.enums[of]
+        if gone := [v for v in values if v not in rows]:
+            errors.append(f"the table of texts {name!r} has no words for {', '.join(gone)}")
+        if more := [v for v in rows if v not in values]:
+            errors.append(f"the table of texts {name!r} words {', '.join(more)}, no value of {of}")
+        if any(not isinstance(v, str) for v in rows.values()):
+            errors.append(f"the table of texts {name!r} holds something other than text")
+    return errors
 
 
 # ── The fields a contract names ──────────────────────────────────────
 
 _PLAIN = frozenset({"String", "Int", "Bool"})
-_SEG = r"[A-Za-z][A-Za-z0-9_]*"
-_RE_EACH = re.compile(rf"^each\s+((?:out|sent)(?:\.{_SEG})*)\s*:\s*(.+)$", re.DOTALL)
-_RE_WHEN = re.compile(rf"^when\s+out\s+is\s+({_SEG})\s*:\s*(.+)$", re.DOTALL)
-_RE_ROOTED = re.compile(rf"^(?:out|sent|it|in(?:0|[1-9]\d*))(?:\.{_SEG})*$")
-_RE_IT_IN = re.compile(rf"^it\s+in\s+(in(?:0|[1-9]\d*)(?:\.{_SEG})*)$")
 
 
 def _list_of(t: Type) -> Type | None:
@@ -98,108 +120,228 @@ def field_type(t: Type, path: tuple[str, ...], shapes: Shapes) -> Type | str:
     return t
 
 
-@dataclass(frozen=True)
-class _Sides:
-    """The types a node's contract may read: each data input, and each output variant."""
+class _Checker:
+    """One contract line against the types its paths have. An unguarded `out` is every variant,
+    so a path must resolve on each."""
 
-    inputs: list[Type]
-    outputs: dict[str | None, Type]
+    def __init__(self, line: cl.Line, node: dict, caps: list[str], shapes: Shapes) -> None:
+        self.shapes = shapes
+        self.errors: list[str] = []
+        self.inputs = [parse_type(i) for i in node["inputs"] if i not in caps]
+        out = parse_type(node["output"])
+        variants: dict[str | None, Type] = {None: out}
+        if isinstance(out, TSum):
+            named = {r: sum_variant_type(out, r) for r in sum_roles(out)}
+            variants = {r: t for r, t in named.items() if t is not None}
+        self.outputs = [t for r, t in variants.items() if line.guard in (None, r)]
+        # What `it` may be: values of a type, or a call with named arguments.
+        self.element: list[Type] = []
+        self.call: dict[str, oc.Argument] | None = None
+        if isinstance(line.each, cl.Path):
+            self.element = self.lists(line.each)
+        elif line.each is not None:
+            made = oc.named(line.each, [i for i in node["inputs"] if i in caps])
+            args = {} if isinstance(made, str) else made[0][2]  # a wrong name is refused before
+            if line.each.argument is None:
+                self.call = args
+            elif line.each.argument in args:
+                t = parse_type(args[line.each.argument].type)
+                if (inner := _list_of(t)) is None:
+                    self.errors.append(f"`{line.each}` is {unparse(t)}, not a list")
+                else:
+                    self.element = [inner]
+        self.atom(line.atom)
 
-
-def _path_errors(kind: str, text: str, sides: _Sides, shapes: Shapes) -> list[str]:
-    """Why each path that one contract line names does not resolve."""
-    text = text.strip()
-    outputs = sides.outputs
-    if m := _RE_WHEN.match(text):
-        text = m.group(2).strip()
-        outputs = {r: t for r, t in outputs.items() if r == m.group(1)}
-    element: list[Type] = []
-    errors: list[str] = []
-
-    def rooted(path: str) -> list[Type]:
-        """The types a rooted path may have; an unguarded `out` is every variant."""
-        root, *rest = path.split(".")
-        if root == "sent":
-            # The validator holds a write's argument names; what is inside one is not typed.
-            if len(rest) > 1:
-                errors.append(f"`{path}` looks inside an argument of a write")
-            return []
-        if root == "out":
-            bases = list(outputs.values())
-        elif root == "it":
-            bases = element
-        elif int(root[2:]) < len(sides.inputs):
-            bases = [sides.inputs[int(root[2:])]]
+    def types(self, path: cl.Path, *, text: bool = False) -> list[Type]:
+        """The types a path may have. A `text` may not be one that can be absent."""
+        if path.root == "it" and self.call is not None:
+            if len(path.rest) != 1 or path.rest[0] not in self.call:
+                has = ", ".join(self.call)
+                self.errors.append(f"`{path}` is no argument of the call (it has {has})")
+                return []
+            arg = self.call[path.rest[0]]
+            if text and arg.optional:
+                self.errors.append(f"`{path}` may be left out, so it is no text to join")
+            return [parse_type(arg.type)]
+        if path.input is None:
+            bases = self.element if path.root == "it" else self.outputs
+        elif path.input < len(self.inputs):
+            bases = [self.inputs[path.input]]
         else:
-            errors.append(f"the node has {len(sides.inputs)} data input(s), so no `{root}`")
-            return []
-        found = [field_type(t, tuple(rest), shapes) for t in bases]
-        errors.extend(f for f in found if isinstance(f, str))
+            return []  # an input the node lacks is refused before
+        found = [field_type(t, path.rest, self.shapes) for t in bases]
+        self.errors += [f for f in found if isinstance(f, str)]
         return [f for f in found if not isinstance(f, str)]
 
-    def lists(path: str) -> list[Type]:
+    def lists(self, path: cl.Path) -> list[Type]:
         inner = []
-        for t in rooted(path):
+        for t in self.types(path):
             if (of := _list_of(t)) is None:
-                errors.append(f"`{path}` is {unparse(t)}, not a list")
+                self.errors.append(f"`{path}` is {unparse(t)}, not a list")
             else:
                 inner.append(of)
         return inner
 
-    if m := _RE_EACH.match(text):
-        element = lists(m.group(1))
-        text = m.group(2).strip()
-        if m := _RE_IT_IN.match(text):
-            lists(m.group(1))
-            return errors
-        left, equals, right = (s.strip() for s in text.partition("=="))
-        if equals and _RE_ROOTED.match(left) and _RE_ROOTED.match(right):
-            rooted(left), rooted(right)
-            return errors
-        line = cc.parse(text)
-        if isinstance(line.says, cc.Atom):  # its path starts at `it`
-            _sized(line.says, rooted(".".join(line.says.path)), errors)
-        return errors
-
-    line = cc.parse(text)
-    if isinstance(line.says, cc.Equal):
-        for root, rest in (line.says.left, line.says.right):
-            rooted(".".join((root, *rest)))
-    elif isinstance(line.says, cc.Atom):
-        path = ".".join(line.says.path)
-        whole = line.says.kind == "len" and re.fullmatch(r"out|in\d+", path)
-        if kind == "ensures":
-            path = path if whole else f"out.{path}"
-        elif len(sides.inputs) == 1 and not whole:
-            path = f"in0.{path}"
-        if not re.match(r"(?:out|in\d+)(?:\.|$)", path):
-            errors.append(f"`{path}` names no input: with several, a path starts at `in0`, `in1`…")
+    def atom(self, a: cl.Atom) -> None:
+        if isinstance(a, cl.Length):
+            for t in self.types(a.of) if isinstance(a.of, cl.Path) else []:
+                if _list_of(t) is None and t != TName("String"):
+                    self.errors.append(f"`{a.of}` is {unparse(t)}, which has no length")
+        elif isinstance(a, cl.Among):
+            self.types(a.path), self.lists(a.pool)
+        elif isinstance(a, cl.Equal):
+            left = self.types(a.left)
+            if isinstance(a.right, cl.Path):
+                self.types(a.right)
+                return
+            for t in left:
+                if t != TName("String"):
+                    self.errors.append(f"`{a.left}` is {unparse(t)}, and is held to a text")
+            for part in a.right.parts:
+                self.hole(part)
         else:
-            _sized(line.says, rooted(path), errors)
-    return errors
+            values = a.values if isinstance(a, cl.Member) else (a.value,)
+            order = isinstance(a, cl.Compare) and a.op not in ("==", "!=")
+            for t in self.types(a.path):
+                for v in values:
+                    if (why := _misfit(t, v, order, self.shapes)) is not None:
+                        self.errors.append(f"`{a.path}` is {unparse(t)}, {why}")
+
+    def hole(self, part: str | cl.Path | cl.Lookup) -> None:
+        if isinstance(part, str):
+            return
+        if isinstance(part, cl.Path):
+            for t in self.types(part, text=True):
+                if t != TName("String"):
+                    self.errors.append(
+                        f"the hole `{{{part}}}` is {unparse(t)}, and only a String may stand in a "
+                        f"text; the words for an enum are a table's, `{{Table({part})}}`"
+                    )
+            return
+        of = self.shapes.text_of.get(part.table)
+        if of is None:
+            have = ", ".join(sorted(self.shapes.text_of)) or "none"
+            self.errors.append(f"there is no table of texts `{part.table}` (there are: {have})")
+            return
+        for t in self.types(part.path, text=True):
+            if t != TName(of):
+                self.errors.append(
+                    f"the table `{part.table}` is of {of}, and `{part.path}` is {unparse(t)}"
+                )
 
 
-def _sized(atom: cc.Atom, types: list[Type], errors: list[str]) -> None:
-    """A length is asked of a list or a string only."""
-    for t in types if atom.kind == "len" else []:
-        if _list_of(t) is None and t != TName("String"):
-            errors.append(f"`{'.'.join(atom.path)}` is {unparse(t)}, which has no length")
+def _misfit(t: Type, value: object, order: bool, shapes: Shapes) -> str | None:
+    """Why a literal is no value of a type, or cannot be ordered against one."""
+    name = t.name if isinstance(t, TName) else ""
+    if name in shapes.enums:
+        if value not in shapes.enums[name]:
+            return f"which has no value {value!r} (it has {', '.join(shapes.enums[name])})"
+        return "whose values have no order" if order else None
+    if name == "Bool":
+        if not isinstance(value, bool):
+            return f"which is never {value!r}"
+        return "whose values have no order" if order else None
+    if name in ("Int", "Number"):
+        fits = isinstance(value, int) and not isinstance(value, bool)
+        return None if fits else f"which is never {value!r}"
+    if name == "String":
+        return None if isinstance(value, str) else f"which is never {value!r}"
+    return "which is no plain value to compare with a literal"
 
 
 def missing_fields(graph: dict, node: dict, shapes: Shapes) -> list[str]:
-    caps = graph["capabilities"]
-    out = parse_type(node["output"])
-    variants: dict[str | None, Type] = {None: out}
-    if isinstance(out, TSum):
-        named = {r: sum_variant_type(out, r) for r in sum_roles(out)}
-        variants = {r: t for r, t in named.items() if t is not None}
-    sides = _Sides([parse_type(i) for i in node["inputs"] if i not in caps], variants)
+    """Every path that names nothing, and every literal or text that cannot fit its field."""
     return [
-        f"node {node['name']!r}: `{kind}` predicate {text!r} {FIELD}: {why}"
+        f"node {node['name']!r}: `{kind}` line {text!r} {FIELD}: {why}"
         for kind in ("requires", "ensures")
         for text in node.get(kind) or []
-        for why in dict.fromkeys(_path_errors(kind, text, sides, shapes))
+        for why in dict.fromkeys(
+            _Checker(cl.parse(text), node, graph["capabilities"], shapes).errors
+        )
     ]
+
+
+# ── What a node does not say of what it sends ────────────────────────
+
+
+def _settles(a: cl.Atom) -> bool:
+    """Whether an atom says what a value is, or one of what: not only how long or how large."""
+    return isinstance(a, cl.Equal | cl.Among | cl.Member) or (
+        isinstance(a, cl.Compare) and a.op == "=="
+    )
+
+
+def _settles_path(line: cl.Line, path: cl.Path) -> bool:
+    """Whether a line on every outcome ties `out.x`, or a value it is in, to something else."""
+    if line.guard is not None or line.each is not None or not _settles(line.atom):
+        return False
+    mine = [p for p in line.paths if p.root == "out"]
+    return len(mine) == 1 and path.rest[: len(mine[0].rest)] == mine[0].rest
+
+
+def unsaid(graph: dict, node: dict) -> list[str]:
+    """What no contract line of a node settles of the calls it makes outside: whether their
+    number is bounded, and what each argument is. A bound on an argument's length, or an order,
+    leaves it to the body, and so does a text made from an output nothing else settles. A gap
+    is allowed, and is reported (D1)."""
+    grants = [i for i in node["inputs"] if i in graph["capabilities"]]
+    can = oc.of(grants)
+    lines = [cl.parse(s) for s in node.get("ensures") or []]
+    gaps = []
+
+    def among(calls: cl.Calls | None, kind: str, op: str) -> bool:
+        return calls is not None and calls.kind in (None, kind) and calls.operation in (None, op)
+
+    def when(speaking: list[cl.Line], what: str) -> None:
+        """A line under a guard speaks of one outcome only."""
+        roles = sum_roles(parse_type(node["output"]))
+        if any(x.guard is None for x in speaking):
+            return
+        silent = [r for r in roles if r not in {x.guard for x in speaking}]
+        if not speaking:
+            gaps.append(what)
+        elif silent:
+            gaps.append(f"{what}, when out is {' or '.join(silent)}")
+
+    for kind, op, args in can:
+        call = op if sum(o == op for _, o, _ in can) == 1 else f"{kind}.{op}"
+        bounds = [
+            x
+            for x in lines
+            if isinstance(x.atom, cl.Length)
+            and isinstance(x.atom.of, cl.Calls)
+            and x.atom.op in ("==", "<", "<=")
+            and among(x.atom.of, kind, op)
+        ]
+        when(bounds, f"how many times it may `{call}`")
+        for arg in args:
+            said = [
+                x
+                for x in lines
+                if isinstance(x.each, cl.Calls)
+                and among(x.each, kind, op)
+                and _settles(x.atom)
+                and (
+                    x.each.argument == arg
+                    or (x.each.argument is None and cl.Path("it", (arg,)) in x.paths)
+                )
+            ]
+            when(said, f"the `{arg}` of each `{call}`")
+            free = {
+                str(p)
+                for x in said
+                for p in x.paths
+                if p.root == "out" and not any(_settles_path(y, p) for y in lines)
+            }
+            gaps.extend(
+                f"`{p}`, which the body chooses and puts in the `{arg}` of each `{call}`"
+                for p in sorted(free)
+            )
+    kinds = [oc.granted(g)[0] for g in grants if oc.granted(g)[1]]
+    for kind in sorted({k for k in kinds if kinds.count(k) > 1}):
+        which = " or ".join(g for g in grants if oc.granted(g)[0] == kind)
+        gaps.append(f"which grant a call goes by: {which}")
+    return gaps
 
 
 # ── What comes from outside ──────────────────────────────────────────
@@ -298,7 +440,7 @@ def _way_round(graph: dict, port: str, node: str) -> str:
         path.insert(0, feeding[0])
 
 
-def properties(graph: dict, findings: list[cc.Finding]) -> list[str]:
+def properties(graph: dict) -> list[str]:
     by_name = {n["name"]: n for n in graph["nodes"]}
     errors = []
     for p in graph["obligations"].get("properties", []):
@@ -306,33 +448,26 @@ def properties(graph: dict, findings: list[cc.Finding]) -> list[str]:
         if node not in by_name:
             errors.append(f"a property names {node!r}, which is no node of the graph")
             continue
-        if "after" in p:
-            source, _, role = p["after"].partition(".")
-            ports = cc.roles(by_name[source]["output"]) if source in by_name else {}
-            if source not in by_name or (role and role not in ports):
-                errors.append(f"a property names {p['after']!r}, which is no port of the graph")
-            elif node not in runs_after(graph, p["after"]):
-                errors.append(
-                    f"node {node!r} {AFTER} {p['after']!r}: {_way_round(graph, p['after'], node)}"
-                )
-            continue
-        need = p["guaranteed"].strip()
-        if need not in [r.strip() for r in by_name[node].get("requires") or []]:
+        source, _, role = p["after"].partition(".")
+        ports = cc.roles(by_name[source]["output"]) if source in by_name else {}
+        if source not in by_name or (role and role not in ports):
+            errors.append(f"a property names {p['after']!r}, which is no port of the graph")
+        elif node not in runs_after(graph, p["after"]):
             errors.append(
-                f"{need!r} {GUARANTEED} at {node!r}: the node does not state it in `requires`"
+                f"node {node!r} {AFTER} {p['after']!r}: {_way_round(graph, p['after'], node)}"
             )
-            continue
-        here = [f for f in findings if f.node == node and f.contract.strip() == need]
-        edges = [f for f in here if f.source is not None]
-        if not edges:
-            errors.append(f"{need!r} {GUARANTEED} at {node!r}: no edge brings the value it is of")
-        errors += [
-            f"{need!r} {GUARANTEED} at {node!r} on the edge from {f.source!r}: {f.verdict}"
-            f"{f' ({f.why})' if f.why else ''}"
-            for f in edges
-            if f.verdict != cc.IMPLIED
-        ]
     return errors
+
+
+def unmet(findings: list[cc.Finding]) -> list[str]:
+    """Each need that an edge brings a value to, and that the contracts before it do not imply
+    (D4). A need with no edge, or between two inputs, is listed as open and held in the run."""
+    return [
+        f"{f.contract!r} {GUARANTEED} at {f.node!r} on the edge from {f.source!r}: {f.verdict}"
+        f"{f' ({f.why})' if f.why else ''}"
+        for f in findings
+        if f.source is not None and f.verdict in (cc.OPEN, cc.UNDECIDED)
+    ]
 
 
 def check(graph: dict, findings: list[cc.Finding], shapes: Shapes) -> list[str]:
@@ -341,4 +476,4 @@ def check(graph: dict, findings: list[cc.Finding], shapes: Shapes) -> list[str]:
     if "obligations" not in graph:
         return []
     fields = [e for n in graph["nodes"] for e in missing_fields(graph, n, shapes)]
-    return [*fields, *outside(graph), *properties(graph, findings)]
+    return [*fields, *outside(graph), *properties(graph), *unmet(findings)]

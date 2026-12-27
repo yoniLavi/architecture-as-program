@@ -106,10 +106,10 @@ def test_swapping_the_positions_swaps_the_arguments(join_impls):
 
 def test_a_join_precondition_reads_its_inputs_by_position(join_impls):
     graph = copy.deepcopy(JOIN)
-    graph["nodes"][3]["requires"] = ["len(in0) > 0", "len(in1) > 100"]
+    graph["nodes"][3]["requires"] = ["in0 != ''", "in1 == 'never'"]
     with pytest.raises(ContractViolation) as caught:
         _run(graph)
-    assert caught.value.predicate == "len(in1) > 100" and caught.value.blame == "caller"
+    assert caught.value.predicate == "in1 == 'never'" and caught.value.blame == "caller"
 
 
 def test_the_trace_of_a_join_is_schema_valid(join_impls):

@@ -198,7 +198,7 @@ def _graph_name(path: str) -> str | None:
 def proof_of_library(entry: str, predicate: str) -> str | None:
     """The theorem proving `predicate` of the library entry `entry`'s shipped body, if
     the gate accepted one. A graph that puts one of the statement's proved lines on a
-    node using that entry (`sent.recipient == in0.recipient` on a SendMoney, say) has
+    node using that entry (`each sent.send: it.recipient == in0.recipient` on a SendMoney) has
     the runtime evaluate it there (the 5.9 conformance review). Lines the overlay adds
     are proved but are not the graph's, so they reach here only if a graph states
     them too."""

@@ -117,7 +117,7 @@ def _exempt(state: dict, reason: str = "its proof did not come out") -> None:
 
 def test_a_stronger_promise_passes_and_only_alone(now):
     n = node(now, FT, "SelectItems")
-    n["ensures"] = ["len(entries) <= 10", "len(considered) <= 20"]
+    n["ensures"] = ["len(out.entries) <= 10", "len(out.considered) <= 20"]
     assert harmless(now) == {"promise"}
     n["description"] = "And more."
     assert any("promises" in s for s in stopping(now))
@@ -126,14 +126,16 @@ def test_a_stronger_promise_passes_and_only_alone(now):
 @pytest.mark.parametrize(
     ("old", "new"),
     [
-        (["len(entries) <= 12"], ["len(entries) <= 13"]),
-        (["len(entries) <= 12"], []),
+        (["len(out.entries) <= 12"], ["len(out.entries) <= 13"]),
+        (["len(out.entries) <= 12"], []),
         (["each out: it in in0"], ["len(out) <= 20"]),
-        (["when out is ok: len(a) <= 5"], ["when out is error: len(a) <= 5"]),
-        (["len(a) <= 5"], ["when out is ok: len(a) <= 5"]),
-        (["len(a) <= 5"], ["len(b) <= 5"]),
-        (["len(a) <= 5"], ["len(a) == 3", "len(a) == 4"]),
-        (["sent.text == in0.text"], ["out.text == in0.text"]),
+        (["when out is ok: len(out.a) <= 5"], ["when out is error: len(out.a) <= 5"]),
+        (["len(out.a) <= 5"], ["when out is ok: len(out.a) <= 5"]),
+        (["len(out.a) <= 5"], ["len(out.b) <= 5"]),
+        (["len(out.a) <= 5"], ["len(out.a) == 3", "len(out.a) == 4"]),
+        (["each sent.send: it.text == in0.text"], ["out.text == in0.text"]),
+        (["len(sent) == 1"], ["len(sent) <= 1"]),
+        (["an older spelling"], ["len(out.a) <= 5"]),
     ],
 )
 def test_a_promise_not_implied_stops(now, old, new):
@@ -143,15 +145,16 @@ def test_a_promise_not_implied_stops(now, old, new):
     assert [d.harmless for d in ob.differences(now, was)] == [""]
 
 
-def test_a_smaller_need_passes_and_a_larger_or_named_one_stops(now):
-    n = node(now, FT, "ComposeDigest")
-    n["requires"] = ["len(in1.date) <= 10"]
-    assert harmless(now) == {"need"}
-    n["requires"] = ["len(in1.date) == 10", "len(in0.entries) <= 5"]
-    assert stopping(now)
-    n["requires"] = ["len(in1.date) == 10"]
-    node(now, FT, "TriageItem")["requires"] = []  # a `guaranteed` property names it
-    assert stopping(now)
+def test_a_need_changed_either_way_stops_and_only_its_order_does_not(now):
+    """Asking for less lets a value through that nothing asks about any more (D4)."""
+    n, was = node(now, FT, "ComposeDigest"), copy.deepcopy(now)
+    two = ["len(in1.date) == 10", "len(in0.entries) <= 12"]
+    for lines in (["len(in1.date) <= 10"], [], two):
+        n["requires"] = lines
+        assert stopping(now), lines
+    node(was, FT, "ComposeDigest")["requires"] = two
+    n["requires"] = two[::-1]
+    assert {d.harmless for d in ob.differences(now, was)} == {"order"}
 
 
 def test_a_grant_removed_or_narrowed_passes_and_a_wider_one_stops(now):
@@ -281,7 +284,13 @@ def test_a_definition_is_followed_to_what_it_uses(now):
 @pytest.fixture
 def tree(tmp_path) -> Path:
     shutil.copytree(ROOT / "graphs", tmp_path / "graphs")
-    for f in ("overlay.json", "accepted.json", "lean/nodes.json", "lean/Hosts.lean"):
+    for f in (
+        "overlay.json",
+        "accepted.json",
+        "statements.json",
+        "lean/nodes.json",
+        "lean/Hosts.lean",
+    ):
         (tmp_path / "proofs" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "proofs" / f, tmp_path / "proofs" / f)
     shutil.copyfile(ROOT / "proofs/receipts.json", tmp_path / "proofs/receipts.json")
@@ -304,7 +313,7 @@ def test_a_loosened_promise_stops_however_its_proof_stands(tree):
 
     def loosen(g):
         lines = _named(g, "ComposeDigest")["ensures"]
-        lines[lines.index("len(overview) <= 600")] = "len(overview) <= 60000"
+        lines[lines.index("len(out.overview) <= 600")] = "len(out.overview) <= 60000"
 
     _edit(tree / "graphs/feed-triage.json", loosen)
     _edit(tree / "proofs/accepted.json", lambda a: a["nodes"]["ComposeDigest"].update(new=1))
@@ -436,6 +445,12 @@ def test_a_child_graph_under_no_obligation_hides_no_sender():
     assert ob.outward(graphs[FT], graphs)["TriageItem"] == [held]
 
 
+def _without_calls(statements: dict) -> None:
+    of_node = statements["statements"]["RecordSeen"]
+    calls = ("count", "call-eq", "call-in")
+    of_node["clauses"] = [c for c in of_node["clauses"] if c["atom"][0] not in calls]
+
+
 def test_a_proof_of_another_graphs_node_or_silent_on_sending_does_not_cover(tree):
     other = "graphs/customer-support.json"
     _edit(
@@ -446,6 +461,8 @@ def test_a_proof_of_another_graphs_node_or_silent_on_sending_does_not_cover(tree
         tree / "proofs/lean/nodes.json",
         lambda b: [c.pop("sends", None) for c in b["nodes"]["RecordSeen"]["supplement"]],
     )
+    assert "FeedTriage.RecordSeen" not in " ".join(ob.uncovered(tree))  # its lines speak of it
+    _edit(tree / "proofs/statements.json", _without_calls)
     said = " ".join(ob.uncovered(tree))
     assert "FeedTriage.PublishDigest" in said and "FeedTriage.RecordSeen" in said
 

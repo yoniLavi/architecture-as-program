@@ -17,7 +17,7 @@ from pathlib import Path
 
 from graph_validator import validate_files
 
-from .contracts import ContractError, Predicate, parse_all
+from .contracts import ContractError, Line, parse_all
 from .handles import Revoker, Rotator, World, manage, provision
 from .llm import LLMBackend
 
@@ -47,7 +47,7 @@ TIER_SANDBOX = "sandbox"
 TIER_GRAPH = "graph"
 
 
-def _contract(node: dict, key: str) -> tuple[Predicate, ...]:
+def _contract(node: dict, key: str) -> tuple[Line, ...]:
     """Parse a node's contract, re-raising as an assembly error so a malformed
     contract fails the same gate an unsafe wiring does rather than mid-run."""
     try:
@@ -70,8 +70,8 @@ class Node:
     binds_principal: bool = False
     # Parsed pre/postconditions. Empty tuples for a node declaring none, so a graph
     # without contracts costs nothing at run time beyond two empty loops.
-    requires: tuple[Predicate, ...] = ()
-    ensures: tuple[Predicate, ...] = ()
+    requires: tuple[Line, ...] = ()
+    ensures: tuple[Line, ...] = ()
     # A per-item map: the node is a sub-graph applied to each element of its
     # `List<_>` input, one isolated child run per element.
     each: bool = False
@@ -286,7 +286,8 @@ def load_published(name: str) -> dict:
     """A canonical graph as the papers were published with it, from `poc/as_published/`.
 
     What published papers and closed entries read, so that a contract added to a live
-    graph moves none of their figures (see the README there)."""
+    graph moves none of their figures (see the README there). Its contracts are in the
+    language of their day; `respell.graph` puts them in the live one, for the live code."""
     return json.loads((PUBLISHED_GRAPHS_DIR / f"{name}.json").read_text())
 
 

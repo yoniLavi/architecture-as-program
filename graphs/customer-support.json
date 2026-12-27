@@ -29,7 +29,7 @@
       "inputs": ["Untrusted<RawMessage>", "LLMClient<inference>"],
       "output": "CustomerQuery",
       "ensures": [
-        "len(question) <= 512"
+        "len(out.question) <= 512"
       ],
       "discharges_trust": true
     },
@@ -47,7 +47,7 @@
       "inputs": ["ModeratedQuery", "DBHandle<'knowledge-base', read>"],
       "output": "ConversationContext",
       "requires": [
-        "len(query.question) <= 512"
+        "len(in0.query.question) <= 512"
       ],
       "ensures": [
         "out.question == in0.query.question",
@@ -64,23 +64,36 @@
       "inputs": ["AgentResponse", "ResponseChannel<user-session>"],
       "output": "DeliveryConfirmation",
       "ensures": [
-        "sent.text == in0.text"
+        "len(sent) == 1",
+        "each sent.send: it.text == in0.text"
       ]
     },
     {
       "name": "HandleLLMError",
       "inputs": ["LLMError", "ResponseChannel<user-session>"],
-      "output": "DeliveryConfirmation"
+      "output": "DeliveryConfirmation",
+      "ensures": [
+        "len(sent) == 1",
+        "each sent.send: it.text == \"Sorry — something went wrong on our side, and we could not answer your message.\""
+      ]
     },
     {
       "name": "NotifyUser",
       "inputs": ["PolicyViolation", "ResponseChannel<user-session>"],
-      "output": "DeliveryConfirmation"
+      "output": "DeliveryConfirmation",
+      "ensures": [
+        "len(sent) == 1",
+        "each sent.send: it.text == \"Your message could not be processed: {in0.reason}\""
+      ]
     },
     {
       "name": "EscalateToHuman",
       "inputs": ["EscalationRequest", "EventEmitter<'support-queue'>"],
-      "output": "EscalationTicket"
+      "output": "EscalationTicket",
+      "ensures": [
+        "len(sent) == 1",
+        "each sent.emit: it.event == \"{out.ticket_id}: {in0.reason}\""
+      ]
     }
   ],
 
@@ -107,10 +120,6 @@
       {
         "node": "HandleLLMError",
         "after": "ModerateContent.ok"
-      },
-      {
-        "node": "FetchContext",
-        "guaranteed": "len(query.question) <= 512"
       }
     ]
   },

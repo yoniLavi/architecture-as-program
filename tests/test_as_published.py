@@ -80,7 +80,9 @@ def test_only_closed_tools_judge_by_the_stored_evaluator():
         str(p.relative_to(ROOT))
         for top in ("poc", "scripts")
         for p in (ROOT / top).rglob("*.py")
-        if re.search(r"^\s*(?:from|import)\s.*as_published", p.read_text(), re.MULTILINE)
+        if re.search(
+            r"^\s*(?:from|import)\s.*as_published.*\bcontracts\b", p.read_text(), re.MULTILINE
+        )
     }
     assert users == CLOSED_TOOLS
 

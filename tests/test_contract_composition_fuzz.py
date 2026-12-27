@@ -11,6 +11,7 @@ import random
 from collections import Counter
 
 import contract_composition as cc
+import contract_language as cl
 
 from poc import contracts
 from tests.contractworlds import OPS, RECORDS, holds, small_graph
@@ -20,32 +21,39 @@ LITERALS = ["-1", "0", "1", "2", "3", "true", "false", "''", "'a'", "'bb'", "'b'
 
 
 def _atom(rng: random.Random, path: str) -> str:
-    kind = rng.choice(["len", "len", "cmp", "cmp", "cmp", "in", "present"])
+    kind = rng.choice(["len", "len", "cmp", "cmp", "cmp", "in"])
     if kind == "len":
         return f"len({path}) {rng.choice(OPS)} {rng.randint(-1, 4)}"
     if kind == "cmp":
         return f"{path} {rng.choice(OPS)} {rng.choice(LITERALS)}"
-    if kind == "in":
-        return f"{path} in [{', '.join(rng.sample(LITERALS, rng.randint(1, 3)))}]"
-    return f"present({path})"
+    return f"{path} in [{', '.join(rng.sample(LITERALS, rng.randint(1, 3)))}]"
+
+
+def _fact(line: str) -> cc.Atom:
+    atom = cc.bound(cl.parse(line))
+    assert atom is not None
+    return atom
+
+
+def _holds(line: str, value: dict) -> bool:
+    return contracts.holds(contracts.parse(line), contracts.Sides((), value))
 
 
 def test_every_verdict_on_one_value_agrees_with_the_evaluator():
     rng = random.Random(20261226)
     seen: Counter = Counter()
     for _ in range(40_000):
-        given = [_atom(rng, "x") for _ in range(rng.randint(1, 3))]
-        need = _atom(rng, "x")
-        facts = [cc.parse(s).says for s in given]
-        holding = [contracts.parse(s) for s in given]
-        left = [v for v in [*({"x": v} for v in VALUES), {}] if all(p.holds(v) for p in holding)]
+        given = [_atom(rng, "out.x") for _ in range(rng.randint(1, 3))]
+        need = _atom(rng, "out.x")
+        facts = [_fact(s) for s in given]
+        left = [v for v in [*({"x": v} for v in VALUES), {}] if all(_holds(s, v) for s in given)]
         if cc.unsatisfiable(facts) is not None:
             seen[cc.UNSATISFIABLE] += 1
             assert not left, (given, left)
             continue
-        verdict = cc.implies(facts, cc.parse(need).says)
+        verdict = cc.implies(facts, _fact(need))
         seen[verdict] += 1
-        passing = [contracts.parse(need).holds(v) for v in left]
+        passing = [_holds(need, v) for v in left]
         if verdict == cc.IMPLIED:
             assert all(passing), (given, need, left)
         if verdict == cc.CONTRADICTED:
@@ -58,23 +66,23 @@ def test_bounds_on_lengths_and_numbers_are_decided_exactly():
     """Not only sound: where a need is left open, some value meets it and some does not."""
     rng = random.Random(3)
     worlds = {
-        "len(x)": [{"x": "a" * n} for n in range(9)],
-        "x": [{"x": n / 2} for n in range(-6, 13)],
+        "len(out.x)": [{"x": "a" * n} for n in range(9)],
+        "out.x": [{"x": n / 2} for n in range(-6, 13)],
     }
     for _ in range(6000):
         for path, world in worlds.items():
             given = [f"{path} {rng.choice(OPS)} {rng.randint(0, 4)}" for _ in range(2)]
-            if path == "x":  # an order first, so that the value is a number
-                given.append(f"x {rng.choice(['<', '<=', '>', '>='])} {rng.randint(0, 4)}")
+            if path == "out.x":  # an order first, so that the value is a number
+                given.append(f"out.x {rng.choice(['<', '<=', '>', '>='])} {rng.randint(0, 4)}")
             need = f"{path} {rng.choice(OPS)} {rng.randint(0, 4)}"
-            facts = [cc.parse(s).says for s in given]
-            left = [v for v in world if all(contracts.parse(s).holds(v) for s in given)]
+            facts = [_fact(s) for s in given]
+            left = [v for v in world if all(_holds(s, v) for s in given)]
             assert (cc.unsatisfiable(facts) is not None) == (not left), given
             if left:
-                passing = {contracts.parse(need).holds(v) for v in left}
+                passing = {_holds(need, v) for v in left}
                 expected = {(True,): cc.IMPLIED, (False,): cc.CONTRADICTED}
                 want = expected.get(tuple(passing), cc.OPEN)
-                assert cc.implies(facts, cc.parse(need).says) == want, (given, need)
+                assert cc.implies(facts, _fact(need)) == want, (given, need)
 
 
 def _run_everything(graph: dict) -> tuple[dict, dict]:
@@ -89,11 +97,10 @@ def _run_everything(graph: dict) -> tuple[dict, dict]:
                 source, _, role = e["from"].partition(".")
                 arrives[e["from"], node["name"]] = leaves[source, role or None]
                 positions[e.get("to_input", 0)] += leaves[source, role or None]
-        join = len(positions) > 1
         accepted = [
             way
             for way in itertools.product(*positions)
-            if all(holds(x, way[0], way, None, join) for x in node.get("requires", []))
+            if all(holds(x, None, way, None) for x in node.get("requires", []))
         ]
         for role in cc.roles(node["output"]):
             leaves[node["name"], role] = [
@@ -122,13 +129,14 @@ def test_every_verdict_on_small_graphs_agrees_with_every_value_that_can_arrive()
                 assert not all(gone), context  # some port, at least, never delivers
             if f.source is None or f.verdict not in (cc.IMPLIED, cc.CONTRADICTED):
                 continue
-            join = len(by_name[f.node]["inputs"]) > 1
             passing = []
             for v in arrives[f.source, f.node]:
                 position = next(e.get("to_input", 0) for e in graph["data_edges"]
                                 if e["from"] == f.source and e["to"] == f.node)  # fmt: skip
-                way = tuple(v if i == position else {} for i in range(2 if join else 1))
-                passing.append(holds(f.contract, v, way, None, join))
+                way = tuple(
+                    v if i == position else {} for i in range(len(by_name[f.node]["inputs"]))
+                )
+                passing.append(holds(f.contract, None, way, None))
             assert all(passing) if f.verdict == cc.IMPLIED else not any(passing), context
     for verdict in (cc.IMPLIED, cc.CONTRADICTED, cc.OPEN, cc.UNSATISFIABLE):
         assert seen[verdict] > 100, seen

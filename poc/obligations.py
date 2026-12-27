@@ -32,6 +32,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 import contract_composition as cc  # noqa: E402
+import contract_language as cl  # noqa: E402
 from type_parser import (  # noqa: E402
     ParseError,
     is_assignable,
@@ -50,7 +51,7 @@ SHAPES = Path("graphs/records/records.json")
 
 HARMLESS = {
     "promise": "the new promises imply the old, and nothing else of the node changed",
-    "need": "the old needs imply the new, and no property names one that changed",
+    "order": "the same needs, listed in another order",
     "grant": "a grant is removed, or narrower than the old one",
     "trust": "a mark is added, a discharger removed, or an input now from outside",
     "property": "a property is added",
@@ -215,15 +216,15 @@ def _implied(line: str, by: Iterable[str]) -> bool:
     by = [s.strip() for s in by]
     if line.strip() in by:
         return True
-    need = cc.parse(line)
-    if not isinstance(need.says, cc.Atom):
+    try:
+        need, others = cl.parse(line), [cl.parse(s) for s in by]
+    except cl.ContractError:
+        return False  # accepted in an earlier language, which nothing here reads
+    if (bound := cc.bound(need)) is None:
         return False
-    facts = [
-        x.says
-        for x in map(cc.parse, by)
-        if isinstance(x.says, cc.Atom) and x.guard in (None, need.guard)
-    ]
-    return cc.unsatisfiable(facts) is None and cc.implies(facts, need.says) == cc.IMPLIED
+    lines = [x for x in others if x.guard in (None, need.guard)]
+    facts = [b for x in lines if (b := cc.bound(x)) is not None]
+    return cc.unsatisfiable(facts) is None and cc.implies(facts, bound) == cc.IMPLIED
 
 
 def _lines(node: Mapping[str, Any], clause: str) -> list[str]:
@@ -273,7 +274,7 @@ def _inputs(new: dict, old: dict, held: set[str], whole: bool = False) -> Iterab
         yield "it takes them in another order", ""
 
 
-def _node(graph: str, new: dict, old: dict, held: set[str], named: set[str]) -> list[Difference]:
+def _node(graph: str, new: dict, old: dict, held: set[str]) -> list[Difference]:
     where = f"node {old['name']}"
     out = [Difference(graph, where, w, h) for w, h in _inputs(new, old, held)]
     if new["output"] != old["output"]:
@@ -289,12 +290,11 @@ def _node(graph: str, new: dict, old: dict, held: set[str], named: set[str]) -> 
             out.append(Difference(graph, where, f"its `{key}` changed"))
     needs_new, needs_old = _lines(new, "requires"), _lines(old, "requires")
     if needs_new != needs_old:
-        # Another order of the same lines asks for the same.
-        ok = all(_implied(s, needs_old) for s in needs_new) and not (
-            named & (set(needs_old) - set(needs_new))
-        )
+        # Another order of the same lines asks for the same. Fewer or looser needs do not:
+        # what the node was promised, and its proof assumed, is no longer asked for (D4).
+        ok = sorted(needs_new) == sorted(needs_old)
         what = f"it needs {_moved(needs_new, needs_old)}"
-        out.append(Difference(graph, where, what, "need" if ok else ""))
+        out.append(Difference(graph, where, what, "order" if ok else ""))
     said_new, said_old = _lines(new, "ensures"), _lines(old, "ensures")
     if said_new != said_old:
         ok = not out and all(_implied(s, said_new) for s in said_old)
@@ -328,8 +328,6 @@ def _obligations(graph: str, new: dict, old: dict) -> list[Difference]:
 def _graph(name: str, new: dict, old: dict) -> list[Difference]:
     out = []
     held = set(new["capabilities"]) | set(old["capabilities"])
-    named = {p["guaranteed"].strip() for g in (new, old)
-             for p in g["obligations"].get("properties", []) if "guaranteed" in p}  # fmt: skip
     was = {n["name"]: n for n in old["nodes"]}
     now = {n["name"]: n for n in new["nodes"]}
     for n in now.keys() - was.keys():
@@ -337,7 +335,7 @@ def _graph(name: str, new: dict, old: dict) -> list[Difference]:
     for n in was.keys() - now.keys():
         out.append(Difference(name, f"node {n}", "it is gone"))
     for n in [n for n in was if n in now]:
-        out += _node(name, now[n], was[n], held, named)
+        out += _node(name, now[n], was[n], held)
     if now.keys() == was.keys() and list(now) != list(was):
         out.append(Difference(name, "nodes", "they are listed in another order"))
     old_edges, new_edges = old["data_edges"], new["data_edges"]
@@ -432,6 +430,7 @@ def uncovered(root: Path = ROOT, graphs: Mapping[str, dict] | None = None) -> li
     under = {n: g for n, g in live.items() if "obligations" in g}
     exempt = _json(root, EXEMPTIONS)["nodes"]
     proved = _json(root, "proofs/accepted.json")["nodes"]
+    stated = _json(root, "proofs/statements.json")["statements"]
     marked = _json(root, "proofs/lean/nodes.json")["nodes"]
     problems = []
     known = set()
@@ -442,7 +441,10 @@ def uncovered(root: Path = ROOT, graphs: Mapping[str, dict] | None = None) -> li
             source = proved.get(node, {}).get("source", {}).get("graph")
             # A node of a graph's name runs that graph, so no proof of a body speaks of it.
             has = node not in live and source is not None and _json(root, source)["name"] == name
-            speaks = has and any(s.get("sends") for s in marked[node]["supplement"])
+            speaks = has and (
+                any(c["atom"][0] in statements.OF_SENT for c in stated[node]["clauses"])
+                or any(s.get("sends") for s in marked[node]["supplement"])
+            )
             if speaks and key in exempt:
                 problems.append(f"{key} is proved, and still listed as exempt")
             elif not speaks and not exempt.get(key, "").strip():

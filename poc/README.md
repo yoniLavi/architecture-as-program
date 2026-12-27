@@ -47,7 +47,7 @@ existing `graph_validator` — it does not re-implement type checking. The fault
 
 The rest (`delegate_via_edge`, caught as a capability in a data position;
 `mislabel_subgraph_output`, by the cross-graph output check; `unevaluatable_contract`, by the
-contract vocabulary) are listed with their reason classes in `dist/evaluation.md`.
+contract language) are listed with their reason classes in `dist/evaluation.md`.
 
 `launder_trust` (and its disguise) is the one that matters. It type-checks on the edge; the trust
 lattice catches it (the sink rule does too, and the harness pins the lattice's own error so the

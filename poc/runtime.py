@@ -35,9 +35,9 @@ import copy
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from types import SimpleNamespace
 
-from type_parser import TApp, TList, TName, TString, parse_type, write_operations
+import outward_calls
+from type_parser import TApp, TList, TName, TString, parse_type
 
 from . import contracts, proved
 from .attenuate import AttenuationError, BindError, attenuate, bind_from
@@ -560,31 +560,29 @@ def _entry_node(graph: AssembledGraph) -> Node:
     return entries[0]
 
 
-def _writes_attempted(entry: NodeTrace) -> list[contracts.Write]:
-    """The named arguments of every write the node's leaf body attempted through its
-    handles, whatever came of it: every call logged against the node, at any depth, to an
-    operation its grant's kind declares a write (`type_parser.WRITE_OPERATIONS`). Depth
-    matters on the host tier, where a write made from a tool callback is logged inside the
-    model call (depth 1) though the confined tier logs it at depth 0. A facade's call to its
-    inner handle may log the same write twice, with the same arguments, which a universal
-    equality cannot tell from once.
+def _sent(entry: NodeTrace) -> tuple[contracts.Call, ...]:
+    """The calls a node's leaf body made outside, in order: what a contract reads as `sent`.
+    Every call logged against the node to an operation in `outward_calls.OUTWARD`, whatever
+    came of it, a refusal too, and at any depth: on the host tier a call made from a tool
+    callback is logged inside the model's (depth 1), where the confined tier logs it at
+    depth 0. Each is one entry, through however many facades (`tests/test_poc_sent.py`).
 
-    What an `ensures` reads as `sent` (weave 3.4, payments only until second-coverage-run
-    2.1). A sub-graph node has no leaf body, and `sent` is refused on one. Two limits of the
-    host tier, neither the confined one's: a body that reaches past a handle's operations
-    logs nothing, as everywhere there; and an optional argument the body leaves out has no
-    value, so an atom that names it is false."""
+    An argument left out is null. A sub-graph node has no leaf body, and `sent` is refused on
+    one. On the host tier a body that reaches past its handles logs nothing, as everywhere
+    there, and a thread it leaves running may call after its promises were checked."""
     from . import codec
 
     sent = []
     for e in entry.effects:
-        if e.kind == "call" and e.grant and e.operation in (ops := write_operations(e.grant)):
-            try:
-                args = codec.decode(e.args)
-            except codec.CodecError:
-                args = e.args
-            sent.append(contracts.Write(args, ops[e.operation]))
-    return sent
+        if e.kind != "call" or not e.grant:
+            continue
+        kind = outward_calls.granted(e.grant)[0]
+        declared = outward_calls.OUTWARD.get(kind, {}).get(e.operation)
+        if declared is None:
+            continue
+        args = {a: codec.decode(e.args.get(a)) for a in declared}
+        sent.append(contracts.Call(kind, e.operation, args))
+    return tuple(sent)
 
 
 def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles: list) -> object:
@@ -738,15 +736,9 @@ def execute(
         # agreement rather than only the fact of breakage. The precondition is
         # checked before either branch, so a sub-graph node's `requires` is
         # evaluated exactly as a leaf's is.
-        # A join's precondition reads its inputs by position: `in0.field`, `in1.field`.
-        subject = (
-            SimpleNamespace(**{f"in{i}": v for i, v in enumerate(value)})  # type: ignore[arg-type]
-            if is_join
-            else value
-        )
         inputs = tuple(value) if is_join else (value,)  # type: ignore[arg-type]
-        contracts.check(node.requires, subject, node=node_name, kind="requires", inputs=inputs)
-        if any(p.relational for p in node.ensures):
+        contracts.check(node.requires, contracts.Sides(inputs), node=node_name, kind="requires")
+        if any(p.input is not None for x in node.ensures for p in x.paths):
             # The body is handed `value` itself. On the host tier it could change it in
             # place, and the postcondition would then compare the output with that.
             inputs = copy.deepcopy(inputs)
@@ -755,10 +747,10 @@ def execute(
         # registered implementation. Resolution is checked first so composition is
         # decided by the graph, not by whatever happens to be in the registry.
         child = resolve(node_name)
-        if child is not None and any(p.over_sent for p in node.ensures):
+        if child is not None and any(x.calls is not None for x in node.ensures):
             raise ExecutionError(
                 f"node {node_name!r} is a sub-graph and states `sent` in its ensures; its "
-                f"writes are its child's, so the atom would hold of none"
+                f"calls are its child's, so the line would speak of none"
             )
         if child is not None and node.budget:
             raise ExecutionError(
@@ -804,18 +796,21 @@ def execute(
             else:
                 output = impl(*data, *handles)  # type: ignore[misc]
 
+        sent = _sent(entry) if any(x.calls for x in node.ensures) else ()
         # Postconditions see the value the node actually emitted. A Variant is
         # checked on its payload, so a contract talks about the value that flows
         # rather than about the routing wrapper around it.
         try:
             contracts.check(
                 node.ensures,
-                output.value if isinstance(output, Variant) else output,
+                contracts.Sides(
+                    inputs,
+                    out=output.value if isinstance(output, Variant) else output,
+                    sent=sent,
+                    variant=output.role if isinstance(output, Variant) else None,
+                ),
                 node=node_name,
                 kind="ensures",
-                inputs=inputs,
-                sent=_writes_attempted(entry) if any(p.relational for p in node.ensures) else None,
-                variant=output.role if isinstance(output, Variant) else None,
             )
         except contracts.ContractViolation as violation:
             # A proved ensures is still checked (D9). Failing on the shipped confined
@@ -837,6 +832,10 @@ def execute(
                 blame=contracts.BLAME_TRUSTED_BASE,
                 proof=proof,
             ) from violation
+
+        if sent != (_sent(entry) if any(x.calls for x in node.ensures) else ()):
+            # On the host tier an output may be an object that acts when it is read.
+            raise ExecutionError(f"node {node_name!r} made a call after it had returned")
 
         entry.output_trust = trust_label(output)
         if record_timing:

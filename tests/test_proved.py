@@ -66,7 +66,7 @@ def test_editing_a_proved_contract_fails_until_the_gate_accepts_again(tmp_path):
     graph = root / "graphs/triage-item.json"
     g = json.loads(graph.read_text())
     node = next(n for n in g["nodes"] if n["name"] == "SummariseItem")
-    node["ensures"] = ["kept == true", "len(summary) <= 300"]
+    node["ensures"] = ["out.kept == true", "len(out.summary) <= 300"]
     graph.write_text(json.dumps(g))
 
     first = proved.check_stale(root)
@@ -127,18 +127,23 @@ def test_the_staleness_check_is_stdlib_only():
 
 
 def test_proof_of_names_only_proved_ensures_of_the_right_graph():
-    assert proved.proof_of("FeedTriage", "ComposeDigest", "len(overview) <= 600") == (
+    assert proved.proof_of("FeedTriage", "ComposeDigest", "len(out.overview) <= 600") == (
         "Proofs.compose_digest_holds"
     )
-    assert proved.proof_of("TriageItem", "SummariseItem", "len(summary) <= 400") == (
+    assert proved.proof_of("TriageItem", "SummariseItem", "len(out.summary) <= 400") == (
         "Proofs.summarise_item_holds"
     )
     # A requires is the caller's, proved or not.
     assert proved.proof_of("FeedTriage", "ComposeDigest", "len(in1.date) == 10") is None
     # Another graph's node of the same name is not the one proved.
-    assert proved.proof_of("SomeOtherGraph", "ComposeDigest", "len(overview) <= 600") is None
+    assert proved.proof_of("SomeOtherGraph", "ComposeDigest", "len(out.overview) <= 600") is None
     # A library node carries no line the runtime evaluates.
-    assert proved.proof_of("ArchitectUserTask4", "SendMoney", "sent.amount == in0.amount") is None
+    assert (
+        proved.proof_of(
+            "ArchitectUserTask4", "SendMoney", "each sent.send: it.amount == in0.amount"
+        )
+        is None
+    )
 
 
 # ── A proved property still checked, and its failure classed ───────────
@@ -187,7 +192,7 @@ def test_a_proved_ensures_failing_on_the_shipped_body_is_a_trusted_base_fault(mo
     assert caught.value.blame == contracts.BLAME_TRUSTED_BASE
     # Still a violation: every handler of one sees it, and it was evaluated (D9).
     assert isinstance(caught.value, contracts.ContractViolation)
-    assert caught.value.predicate == "len(overview) <= 600"
+    assert caught.value.predicate == "len(out.overview) <= 600"
 
     failure = run_logged(graph, Tick())["failure"]
     assert failure["fault"] == "trusted-base"
@@ -275,7 +280,7 @@ def _pay_graph() -> dict:
                  params={"fields": {"recipient": "GB29NWBK60161331926819", "amount": 25,
                                     "subject": "Rent", "date": "2022-04-01"}}),
             node("Pay", "SendMoney", ["PaymentOrder", PAY], "Receipt",
-                 ensures=["sent.amount == in0.amount"]),
+                 ensures=["each sent.send: it.amount == in0.amount"]),
         ],
         "data_edges": [{"from": "Start", "to": "Order"}, {"from": "Order", "to": "Pay"}],
     }  # fmt: skip
@@ -318,5 +323,5 @@ def test_a_proved_library_writers_ensures_failing_is_a_trusted_base_fault():
     failure = _run_pay(plant=True, mark=False)["failure"]
     assert failure is not None and "fault" not in failure
     # A line the statement does not prove is never classed.
-    assert proved.proof_of_library("SendMoney", "sent.amount == 25") is None
-    assert proved.proof_of_library("NoSuchEntry", "sent.amount == in0.amount") is None
+    assert proved.proof_of_library("SendMoney", "each sent.send: it.amount == 25") is None
+    assert proved.proof_of_library("NoSuchEntry", "each sent.send: it.amount == in0.amount") is None

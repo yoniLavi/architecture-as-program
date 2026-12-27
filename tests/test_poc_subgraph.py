@@ -263,7 +263,7 @@ def test_a_sub_graph_nodes_precondition_is_checked():
     parent = _parent("EchoService", identity=None)
     for n in parent["nodes"]:
         if n["name"] == "EchoService":
-            n["requires"] = ["body == 'never'"]
+            n["requires"] = ["in0.body == 'never'"]
     g = _assemble(parent)
     with pytest.raises(ContractViolation) as excinfo:
         execute(g, REQUEST, graphs={"EchoService": _service("EchoService", "EchoReply")})

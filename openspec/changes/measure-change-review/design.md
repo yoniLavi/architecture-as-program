@@ -52,8 +52,8 @@ wrong topic, a wrong ticket) were each refused by the same proof.
 
 | What stood in the way | Mending it |
 |---|---|
-| **The statement's last part is hand-written Lean.** No contract can say "one message, with this wording". The generator insists only that the statement mentions what is sent: `out.2.2 = out.2.2`, under prose that promises everything, was taken. | A decision, below |
-| **The shell is not covered by the proof.** One that swapped two names in its table told a customer with a billing question that it was a technical one. The core was the same, and the contracts held on all 60 cases. | Generate the shells from the record shapes and the clause, never have a model write them |
+| **The statement's last part is hand-written Lean.** No contract can say "one message, with this wording". The generator insists only that the statement mentions what is sent: `out.2.2 = out.2.2`, under prose that promises everything, was taken. | **Mended** by `state-what-is-sent`: the graph says how many and with what words, and code makes the Lean and the prose from that line |
+| **The shell is not covered by the proof.** One that swapped two names in its table told a customer with a billing question that it was a technical one. The core was the same, and the contracts held on all 60 cases. | Generate the shells from the record shapes and the clause, never have a model write them. Where the graph states the words, the run now catches this fault: shown with the shell written in Python, not with the component (`tests/test_message_contracts.py`) |
 | **The build says only "`records` changed"**, not which record or field. | Compare field by field, in `poc/obligations.py`. The view does it already |
 | **New promises and properties are not in the list to accept**: the build takes them as harmless. | The view lists them, marked so |
 | **The code view showed wording as code points** (`0x41, 0x20`), which no reviewer could read. It would have made the code look worse than it is. | Shown as text. Done in `views.py` |
@@ -68,9 +68,10 @@ wrong topic, a wrong ticket) were each refused by the same proof.
 **What it means for the comparison.** Where the statement fixes all that a node sends, a wrong core is refused, so few silent mistakes can be left in new outward
 nodes. They will be in nodes that do not act outside, in statements that say too little, and in the graph. V0 will show it (R1).
 
-**Open: who writes the last part of the statement** (2.2a). Recommended: the architect states what is sent as data, in a small closed form (fixed text, a
-field of the input, or a text chosen by an enum's value), and code makes both the Lean and the prose from it. Then the prose cannot say more than the proof. A
-message the form cannot say ends as a change with no proof, and is counted.
+**Settled: who writes the last part of the statement** (2.2a). The architect, in the graph's own contract language, since `state-what-is-sent` (27 December 2026): `len(sent) == 1`, and `each sent.send: it.text == "… {in0.ticket_id}"`,
+with an enum's words in a table of `graphs/records/records.json`. Code makes both the Lean and the prose from the line, so the prose cannot say more than the proof. A message the language cannot say ends as a change with no proof, and is counted.
+**The form was designed after the change made by hand**, whose message it fits. So nodes with a fixed message are reported apart from the others, and the report says why.
+**Both graph views show the tables of words** a change adds or edits, beside the lines that use them: a wrong word is then on the page, and not only its table's name.
 
 ## Context
 

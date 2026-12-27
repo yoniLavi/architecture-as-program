@@ -33,7 +33,7 @@ A node returns its output and the calls it made. In the terms of functional prog
 - Each call's arguments have types, in a table made for the live language. `WRITE_OPERATIONS` stays as it is, since closed tools read it.
 - **A body that raises returns nothing**, so its promises are not evaluated, `len(sent) <= 3` among them. The run has failed, and what it had sent is in the trace.
 - An operation that no grant of the node has is refused when the graph is validated. So is `sent` on a sub-graph node or in a `requires`.
-- **What is not promised is reported**: for a node that acts outside, whether the number of calls is bounded, and each argument that no line speaks of. A gap is allowed and never silent.
+- **What is not promised is reported**: for a node that acts outside, whether the number of calls is bounded, and each argument that no line settles. A bound on a length does not settle a value, nor does a text made from an output that nothing else settles. A gap is allowed and never silent.
 - Fetches count as calls here, though they are not writes. Reads of a store and calls to a model do not.
 
 | A node that | Can promise |

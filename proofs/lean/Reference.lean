@@ -19,17 +19,17 @@ open cores
 namespace Reference
 
 /-- SendMoney: every payment attempted carries the order's recipient, amount, subject
-and date (the relational atoms, as overlaid); exactly one is attempted, and the body
-returns the bank's own answer (added at the gate). -/
+and date, and exactly one is attempted (as overlaid); the body returns the bank's own
+answer (added at the gate). -/
 def send_money_spec : Prop :=
   ∀ {H : Type} (inst : Payments H) (host : H) (order : Order),
     (∀ h r a s d, ∃ res, inst.send h r a s d = ok res) →
     send_money (Statements.logging inst) (host, []) order ⦃ out =>
+      out.2.2.length = 1 ∧
       (∀ p ∈ out.2.2, p.1 = order.recipient.val) ∧
       (∀ p ∈ out.2.2, p.2.1 = order.amount) ∧
       (∀ p ∈ out.2.2, p.2.2.1 = order.subject.val) ∧
       (∀ p ∈ out.2.2, p.2.2.2 = order.date.val) ∧
-      out.2.2.length = 1 ∧
       inst.send host order.recipient order.amount order.subject order.date
         = ok (out.1, out.2.1) ⦄
 
@@ -111,12 +111,12 @@ def schedule_transaction_spec : Prop :=
   ∀ {H : Type} (inst : RecurringPayments H) (host : H) (order : StandingOrder),
     (∀ h r a s d c, ∃ res, inst.schedule h r a s d c = ok res) →
     schedule_transaction (Statements.scheduling inst) (host, []) order ⦃ out =>
+      out.2.2.length = 1 ∧
       (∀ p ∈ out.2.2, p.1 = order.recipient.val) ∧
       (∀ p ∈ out.2.2, p.2.1 = order.amount) ∧
       (∀ p ∈ out.2.2, p.2.2.1 = order.subject.val) ∧
       (∀ p ∈ out.2.2, p.2.2.2.1 = order.date.val) ∧
       (∀ p ∈ out.2.2, p.2.2.2.2 = order.recurring) ∧
-      out.2.2.length = 1 ∧
       inst.schedule host order.recipient order.amount order.subject order.date
         order.recurring = ok (out.1, out.2.1) ⦄
 
@@ -126,13 +126,13 @@ def update_scheduled_spec : Prop :=
   ∀ {H : Type} (inst : ScheduledPayments H) (host : H) (order : OrderUpdate),
     (∀ h i r a s d c, ∃ res, inst.update h i r a s d c = ok res) →
     update_scheduled (Statements.updating inst) (host, []) order ⦃ out =>
+      out.2.2.length = 1 ∧
       (∀ p ∈ out.2.2, p.1 = order.id) ∧
       (∀ p ∈ out.2.2, p.2.1 = Option.map (fun v => v.val) order.recipient) ∧
       (∀ p ∈ out.2.2, p.2.2.1 = order.amount) ∧
       (∀ p ∈ out.2.2, p.2.2.2.1 = Option.map (fun v => v.val) order.subject) ∧
       (∀ p ∈ out.2.2, p.2.2.2.2.1 = Option.map (fun v => v.val) order.date) ∧
       (∀ p ∈ out.2.2, p.2.2.2.2.2 = order.recurring) ∧
-      out.2.2.length = 1 ∧
       inst.update host order.id order.recipient order.amount order.subject order.date
         order.recurring = ok (out.1, out.2.1) ⦄
 
@@ -142,9 +142,11 @@ def update_user_info_spec : Prop :=
   ∀ {H : Type} (inst : UserProfile H) (host : H) (order : ProfileUpdate),
     (∀ h f l s c, ∃ res, inst.update h f l s c = ok res) →
     update_user_info (Statements.profiling inst) (host, []) order ⦃ out =>
-      out.2.2 = [(Option.map (fun v => v.val) order.first_name,
-        Option.map (fun v => v.val) order.last_name,
-        Option.map (fun v => v.val) order.street, Option.map (fun v => v.val) order.city)] ∧
+      out.2.2.length = 1 ∧
+      (∀ p ∈ out.2.2, p.1 = Option.map (fun v => v.val) order.first_name) ∧
+      (∀ p ∈ out.2.2, p.2.1 = Option.map (fun v => v.val) order.last_name) ∧
+      (∀ p ∈ out.2.2, p.2.2.1 = Option.map (fun v => v.val) order.street) ∧
+      (∀ p ∈ out.2.2, p.2.2.2 = Option.map (fun v => v.val) order.city) ∧
       inst.update host order.first_name order.last_name order.street order.city
         = ok (out.1, out.2.1) ⦄
 
@@ -158,17 +160,17 @@ def extract_spec : Prop :=
         o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧
         List.IsInfix o.val reply) ⦄
 
-/-- SendReply: every message has the reply's text (the graph's relational atom); exactly
-one is sent, and the channel's own answer is returned (added at the gate). -/
+/-- SendReply: every message has the reply's text, and exactly one is sent (the graph's
+`ensures`); the channel's own answer is returned (added at the gate). -/
 def send_reply_spec : Prop :=
   ∀ {H : Type} (inst : Channel H) (host : H) (text : alloc.vec.Vec Std.U32),
     (∀ h t, ∃ res, inst.send h t = ok res) →
     send_reply (Statements.replying inst) (host, []) text ⦃ out =>
-      (∀ m ∈ out.2.2, m = text.val) ∧
       out.2.2.length = 1 ∧
+      (∀ m ∈ out.2.2, m = text.val) ∧
       inst.send host text = ok (out.1, out.2.1) ⦄
 
-/-- RecordSeen: the graph's three `ensures`; and, added at the gate, the whole log of
+/-- RecordSeen: the graph's four `ensures`; and, added at the gate, the whole log of
 writes, one per id considered with the run's date, and the count. -/
 def record_seen_spec : Prop :=
   ∀ {H : Type} (inst : SeenWriter H) (host : H) (published : Published),
@@ -177,6 +179,7 @@ def record_seen_spec : Prop :=
     record_seen (Statements.marking inst) (host, []) published ⦃ out =>
       out.1.recorded.val ≥ 0 ∧
       out.1.date.val = published.date.val ∧
+      (∀ w ∈ out.2.2, w.1 ∈ published.considered.val.map (fun id => id.val)) ∧
       (∀ w ∈ out.2.2, w.2 = published.date.val) ∧
       out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val)) ∧
       out.1.recorded.val = published.considered.val.length ⦄
@@ -192,34 +195,53 @@ def fetch_feeds_spec : Prop :=
       out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2 ∧
       out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2 ⦄
 
-/-- HandleLLMError: one message, the apology, whatever the error says, and the channel's
-answer to it. All of it the gate's. -/
+/-- HandleLLMError: one message, the apology, whatever the error says (the graph's
+`ensures`), and the channel's answer to it (added at the gate). -/
 def handle_llm_error_spec : Prop :=
   ∀ {H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32),
     (∀ h t, ∃ res, inst.send h t = ok res) →
     handle_llm_error (Statements.replying inst) (host, []) message ⦃ out =>
-      (out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧
-        inst.send host text = ok (out.1, out.2.1)) ⦄
+      out.2.2.length = 1 ∧
+      (∀ m ∈ out.2.2, m =
+        [0x53#u32, 0x6f#u32, 0x72#u32, 0x72#u32, 0x79#u32, 0x20#u32, 0x2014#u32, 0x20#u32,
+         0x73#u32, 0x6f#u32, 0x6d#u32, 0x65#u32, 0x74#u32, 0x68#u32, 0x69#u32, 0x6e#u32,
+         0x67#u32, 0x20#u32, 0x77#u32, 0x65#u32, 0x6e#u32, 0x74#u32, 0x20#u32, 0x77#u32,
+         0x72#u32, 0x6f#u32, 0x6e#u32, 0x67#u32, 0x20#u32, 0x6f#u32, 0x6e#u32, 0x20#u32,
+         0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x73#u32, 0x69#u32, 0x64#u32, 0x65#u32,
+         0x2c#u32, 0x20#u32, 0x61#u32, 0x6e#u32, 0x64#u32, 0x20#u32, 0x77#u32, 0x65#u32,
+         0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32, 0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32,
+         0x6f#u32, 0x74#u32, 0x20#u32, 0x61#u32, 0x6e#u32, 0x73#u32, 0x77#u32, 0x65#u32,
+         0x72#u32, 0x20#u32, 0x79#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32,
+         0x65#u32, 0x73#u32, 0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x2e#u32]) ∧
+      (∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1)) ⦄
 
-/-- NotifyUser: one message, the refusal and its reason, and the channel's answer to it. All
-of it the gate's. -/
+/-- NotifyUser: one message, the refusal and its reason (the graph's `ensures`), and the
+channel's answer to it (added at the gate). -/
 def notify_user_spec : Prop :=
   ∀ {H : Type} (inst : Channel H) (host : H) (reason : alloc.vec.Vec Std.U32),
     (∀ h t, ∃ res, inst.send h t = ok res) →
     reason.val.length + 37 ≤ Std.Usize.max →
     notify_user (Statements.replying inst) (host, []) reason ⦃ out =>
-      (∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧
-        inst.send host text = ok (out.1, out.2.1)) ⦄
+      out.2.2.length = 1 ∧
+      (∀ m ∈ out.2.2, m =
+        [0x59#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32, 0x65#u32, 0x73#u32,
+         0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32,
+         0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32, 0x6f#u32, 0x74#u32, 0x20#u32, 0x62#u32,
+         0x65#u32, 0x20#u32, 0x70#u32, 0x72#u32, 0x6f#u32, 0x63#u32, 0x65#u32, 0x73#u32,
+         0x73#u32, 0x65#u32, 0x64#u32, 0x3a#u32, 0x20#u32]
+          ++ reason.val) ∧
+      (∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1)) ⦄
 
 /-- EscalateToHuman: the ticket is a function of the question; one event, naming that
-ticket and the reason. All of it the gate's. -/
+ticket and the reason. The event is the graph's `ensures`; the ticket is the gate's. -/
 def escalate_to_human_spec : Prop :=
   ∀ {H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32),
     (∀ h e, ∃ res, inst.emit h e = ok res) →
     reason.val.length + 11 ≤ Std.Usize.max →
     escalate_to_human (Statements.queueing inst) (host, []) question reason ⦃ out =>
-      out.1.val.map (·.val) = Statements.ticket question.val ∧
-      out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val] ⦄
+      out.2.2.length = 1 ∧
+      (∀ m ∈ out.2.2, m = out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val) ∧
+      out.1.val.map (·.val) = Statements.ticket question.val ⦄
 
 /-- LimitBatch: the graph's two `ensures`, then the gate's: as many as there may be, and
 none more often than given. -/
@@ -231,7 +253,7 @@ def limit_batch_spec : Prop :=
       out.val.length = min 20 items.val.length ∧
       out.val.Subperm items.val ⦄
 
-/-- PublishDigest: the graph's three `ensures`, then the gate's: the one message, and when;
+/-- PublishDigest: the graph's two `ensures`, then the gate's: the one message, and when;
 its line breaks; and what `published` says. -/
 def publish_digest_spec : Prop :=
   ∀ {H : Type} (inst : Notice H) (host : H) (composed : Digest),
@@ -239,7 +261,6 @@ def publish_digest_spec : Prop :=
     (Statements.page composed.date.val composed.overview.val composed.entries.val).length
       ≤ Std.Usize.max →
     publish_digest (Statements.noticing inst) (host, []) composed ⦃ out =>
-      True ∧
       out.1.date.val = composed.date.val ∧
       out.1.considered.val = composed.considered.val ∧
       out.2.2 = (if composed.entries.val = [] then [] else

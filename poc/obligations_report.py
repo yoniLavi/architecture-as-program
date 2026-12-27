@@ -28,8 +28,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+import graph_obligations
+
 from . import obligations, receipts
-from .obligations import cc
+from .obligations import cc, cl
 
 PROVED, CHECKED, ENFORCED, UNHELD = HOW = (
     "proved",
@@ -151,7 +153,11 @@ def rows(
         elif node in children or not receipts.receipt(graph, node)["proof"]:
             held, why = UNHELD, "neither proved nor exempt"
         else:
-            why = f"{_link(node)}; on the host tier, not held"
+            stater = next(n for n in graph["nodes"] if n["name"] == node)
+            lines = [cl.parse(s) for s in _lines(stater, "ensures")]
+            stated = any(x.calls for x in lines)
+            host = "only what the graph's lines say of it, in the run" if stated else "not held"
+            why = f"{_link(node)}; on the host tier, {host}"
         out.append(
             Row(name, node, "sends", f"what it sends or writes by {', '.join(grants)}", held, why)
         )
@@ -170,17 +176,9 @@ def rows(
         for line in _lines(n, "requires"):
             out.append(Row(name, n["name"], "need", line, *need(n["name"], line)))
     for p in graph["obligations"].get("properties", []):
-        if "after" in p:
-            why = f"{TESTED}; it says that the port was passed, not that what passed it was right"
-            says = f"runs only after {p['after']}"
-            out.append(Row(name, p["node"], "property", says, CHECKED, why))
-        else:
-            line = p["guaranteed"].strip()
-            how, why = need(p["node"], line)
-            says = f"{line} is guaranteed"
-            if (p["node"], line) not in met:
-                how, why = UNHELD, "the contracts before it do not imply it"
-            out.append(Row(name, p["node"], "property", says, how, why))
+        why = f"{TESTED}; it says that the port was passed, not that what passed it was right"
+        says = f"runs only after {p['after']}"
+        out.append(Row(name, p["node"], "property", says, CHECKED, why))
     for n in graph["nodes"]:
         for i in n["inputs"]:
             if i in graph["capabilities"] and i.startswith("HTTPClient<"):
@@ -193,6 +191,28 @@ def rows(
         else:
             out.append(Row(name, "(input)", "outside", f"{value} is not from outside", UNHELD,
                            "taken on the graph's word"))  # fmt: skip
+    return out
+
+
+def sending(graph: dict, graphs: Mapping[str, dict]) -> list[dict]:
+    """For each node that acts outside: what the graph says of its calls, and what it leaves
+    unsaid. A clause added at the gate may still speak of the rest: it is proved where the
+    node is, and the graph does not say it."""
+    bindings = json.loads((obligations.ROOT / "proofs/lean/nodes.json").read_text())["nodes"]
+    out = []
+    for node in obligations.outward(graph, graphs):
+        n = _node(graph, node)
+        by_hand = []
+        if node not in graphs and receipts.receipt(graph, node)["proof"]:
+            by_hand = [s["prose"] for s in bindings[node]["supplement"] if s.get("sends")]
+        out.append(
+            {
+                "node": node,
+                "says": [s for s in _lines(n, "ensures") if cl.parse(s).calls is not None],
+                "unsaid": graph_obligations.unsaid(graph, n),
+                "by_hand": by_hand,
+            }
+        )
     return out
 
 
@@ -240,6 +260,7 @@ def report(graphs: Mapping[str, dict] | None = None) -> dict:
         out["graphs"][name] = {
             "rows": [asdict(r) for r in rs],
             "counts": {h: Counter(r.how for r in rs)[h] for h in HOW},
+            "sending": sending(g, live),
             "by_declaration": by_declaration(g),
             "proofs": proofs(g, live),
         }
@@ -278,6 +299,19 @@ def render(data: dict) -> str:
             out.append(
                 f"| {r['node']} | {r['kind']}: {cell(says)} | {r['how']} | {cell(r['why'])} |"
             )
+        if g["sending"]:
+            out += [
+                "",
+                "What each node sends, in the graph's own lines, and what they leave unsaid:",
+            ]
+        for s in g["sending"]:
+            out += ["", f"**{s['node']}**", ""]
+            out += [f"- `{line}`" for line in s["says"]] or ["- The graph says nothing of it."]
+            if s["unsaid"]:
+                out.append(f"- Not said in the graph: {'; '.join(s['unsaid'])}.")
+            out += [
+                f"- Added by hand at the gate, and proved: {h.rstrip('.')}." for h in s["by_hand"]
+            ]
         if g["by_declaration"]:
             out += ["", "Trusted by declaration only:", ""]
             out += [f"- {s}." for s in g["by_declaration"]]

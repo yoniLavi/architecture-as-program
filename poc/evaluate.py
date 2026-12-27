@@ -38,6 +38,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .as_published import respell
 from .demo import ADVERSARIAL, SANDBOXED_NODES, STORES
 from .graph import (
     REPO_ROOT,
@@ -173,7 +174,7 @@ REASON_SIGNATURES: dict[str, tuple[str, ...]] = {
     # is pinned to its own class so it cannot silently start being caught as a
     # different fault — the same reason laundering is pinned to the trust lattice
     # rather than to "rejected".
-    REASON_CONTRACT: ("contract vocabulary",),
+    REASON_CONTRACT: ("contract language",),
     # A handle carried along an edge: the reference passing the graph gives up.
     REASON_CAPABILITY_DATA: ("capability type in a data",),
 }
@@ -436,15 +437,15 @@ def run_corpus(corpus: tuple[Case, ...] = CORPUS) -> list[Outcome]:
     outcomes: list[Outcome] = []
     for case in corpus:
         if case.kind == "canonical":
-            graph = load_published(case.name)
+            graph = respell.graph(load_published(case.name))
         else:
-            graph = UNSAFE_VARIANTS[case.name](load_published(case.base))
+            graph = UNSAFE_VARIANTS[case.name](respell.graph(load_published(case.base)))
 
         # A composition case names the child graph in `with_graphs`, so the
         # cross-graph analysis has it in the batch; an intra-graph case validates
         # alone, exactly as before.
         if case.with_graphs:
-            others = [load_published(g) for g in case.with_graphs]
+            others = [respell.graph(load_published(g)) for g in case.with_graphs]
             errors = validate_graph_dicts([graph, *others])
         else:
             errors = validate_graph_dict(graph)

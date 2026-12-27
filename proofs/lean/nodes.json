@@ -21,6 +21,7 @@
         "in0.date": "order.date.val"
       },
       "sent": {
+        "operation": "send",
         "log": "out.2.2",
         "var": "p",
         "fields": {
@@ -31,11 +32,6 @@
         }
       },
       "supplement": [
-        {
-          "lean": "out.2.2.length = 1",
-          "prose": "exactly one payment is attempted",
-          "sends": true
-        },
         {
           "lean": "inst.send host order.recipient order.amount order.subject order.date\n        = ok (out.1, out.2.1)",
           "prose": "the body returns the bank's own answer to that payment, a refusal included"
@@ -242,6 +238,7 @@
         "in0.recurring": "order.recurring"
       },
       "sent": {
+        "operation": "schedule",
         "log": "out.2.2",
         "var": "p",
         "fields": {
@@ -250,14 +247,10 @@
           "subject": "p.2.2.1",
           "date": "p.2.2.2.1",
           "recurring": "p.2.2.2.2"
-        }
+        },
+        "noun": "standing order"
       },
       "supplement": [
-        {
-          "lean": "out.2.2.length = 1",
-          "prose": "exactly one standing order is asked for",
-          "sends": true
-        },
         {
           "lean": "inst.schedule host order.recipient order.amount order.subject order.date order.recurring\n        = ok (out.1, out.2.1)",
           "prose": "the body returns the bank's own answer to it, a refusal included"
@@ -286,6 +279,7 @@
         "in0.recurring": "order.recurring"
       },
       "sent": {
+        "operation": "update",
         "log": "out.2.2",
         "var": "p",
         "fields": {
@@ -295,14 +289,10 @@
           "subject": "p.2.2.2.1",
           "date": "p.2.2.2.2.1",
           "recurring": "p.2.2.2.2.2"
-        }
+        },
+        "noun": "update"
       },
       "supplement": [
-        {
-          "lean": "out.2.2.length = 1",
-          "prose": "exactly one update is asked for",
-          "sends": true
-        },
         {
           "lean": "inst.update host order.id order.recipient order.amount order.subject order.date order.recurring\n        = ok (out.1, out.2.1)",
           "prose": "the body returns the bank's own answer to it, a refusal included"
@@ -322,13 +312,25 @@
         }
       ],
       "run": "update_user_info (Statements.profiling inst) (host, []) order",
-      "paths": {},
+      "paths": {
+        "in0.first_name": "order.first_name.map (·.val)",
+        "in0.last_name": "order.last_name.map (·.val)",
+        "in0.street": "order.street.map (·.val)",
+        "in0.city": "order.city.map (·.val)"
+      },
+      "sent": {
+        "operation": "update",
+        "log": "out.2.2",
+        "var": "p",
+        "noun": "update",
+        "fields": {
+          "first_name": "p.1",
+          "last_name": "p.2.1",
+          "street": "p.2.2.1",
+          "city": "p.2.2.2"
+        }
+      },
       "supplement": [
-        {
-          "lean": "out.2.2 = [(order.first_name.map (·.val), order.last_name.map (·.val),\n        order.street.map (·.val), order.city.map (·.val))]",
-          "prose": "exactly one profile update is asked for, with the update's four fields",
-          "sends": true
-        },
         {
           "lean": "inst.update host order.first_name order.last_name order.street order.city\n        = ok (out.1, out.2.1)",
           "prose": "the body returns the service's own answer to it, a refusal included"
@@ -381,6 +383,7 @@
         "in0.text": "text.val"
       },
       "sent": {
+        "operation": "send",
         "log": "out.2.2",
         "var": "m",
         "noun": "message",
@@ -389,11 +392,6 @@
         }
       },
       "supplement": [
-        {
-          "lean": "out.2.2.length = 1",
-          "prose": "exactly one message is sent",
-          "sends": true
-        },
         {
           "lean": "inst.send host text = ok (out.1, out.2.1)",
           "prose": "the body returns the channel's own answer to it"
@@ -428,7 +426,11 @@
         "out.date": "out.1.date.val",
         "out.recorded": "out.1.recorded.val"
       },
+      "pools": {
+        "in0.considered": "published.considered.val.map (·.val)"
+      },
       "sent": {
+        "operation": "put",
         "log": "out.2.2",
         "var": "w",
         "noun": "write",
@@ -503,11 +505,19 @@
       ],
       "run": "handle_llm_error (Statements.replying inst) (host, []) message",
       "paths": {},
+      "sent": {
+        "operation": "send",
+        "log": "out.2.2",
+        "var": "m",
+        "noun": "message",
+        "fields": {
+          "text": "m"
+        }
+      },
       "supplement": [
         {
-          "lean": "(out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧\n        inst.send host text = ok (out.1, out.2.1))",
-          "prose": "it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it",
-          "sends": true
+          "lean": "(∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1))",
+          "prose": "the body returns the channel's own answer to the message it sent"
         }
       ]
     },
@@ -533,12 +543,22 @@
         }
       ],
       "run": "notify_user (Statements.replying inst) (host, []) reason",
-      "paths": {},
+      "paths": {
+        "in0.reason": "reason.val"
+      },
+      "sent": {
+        "operation": "send",
+        "log": "out.2.2",
+        "var": "m",
+        "noun": "message",
+        "fields": {
+          "text": "m"
+        }
+      },
       "supplement": [
         {
-          "lean": "(∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))",
-          "prose": "it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it",
-          "sends": true
+          "lean": "(∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1))",
+          "prose": "the body returns the channel's own answer to the message it sent"
         }
       ]
     },
@@ -564,16 +584,23 @@
         }
       ],
       "run": "escalate_to_human (Statements.queueing inst) (host, []) question reason",
-      "paths": {},
+      "paths": {
+        "in0.reason": "reason.val",
+        "out.ticket_id": "out.1.val"
+      },
+      "sent": {
+        "operation": "emit",
+        "log": "out.2.2",
+        "var": "m",
+        "noun": "event",
+        "fields": {
+          "event": "m"
+        }
+      },
       "supplement": [
         {
           "lean": "out.1.val.map (·.val) = Statements.ticket question.val",
-          "prose": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket)"
-        },
-        {
-          "lean": "out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val]",
-          "prose": "exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run)",
-          "sends": true
+          "prose": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket); what the queue answered is not read, and the hosts here answer yes or stop the run"
         }
       ]
     },
@@ -624,8 +651,7 @@
         "in0.date": "composed.date.val",
         "out.date": "out.1.date.val",
         "in0.considered": "composed.considered.val",
-        "out.considered": "out.1.considered.val",
-        "out.published": "out.1.published"
+        "out.considered": "out.1.considered.val"
       },
       "supplement": [
         {

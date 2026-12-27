@@ -44,8 +44,16 @@ def _qualname(cls: type) -> str:
 
 def encode(value: Any) -> Any:
     """`value` as tagged JSON. Raises `CodecError` for a value with no encoding."""
-    if value is None or isinstance(value, bool | int | float | str):
+    if value is None or type(value) in (bool, int, float, str):
         return value
+    # What a subclass holds, and not what it says of itself: its own `__eq__` or `value`
+    # could make a contract read something other than what crossed.
+    if isinstance(value, str):
+        return str.__str__(value)
+    if isinstance(value, int):
+        return int.__int__(value)
+    if isinstance(value, float):
+        return float.__float__(value)
     if isinstance(value, enum.Enum):
         return {"$t": _qualname(type(value)), "enum": encode(value.value)}
     if dataclasses.is_dataclass(value) and not isinstance(value, type):

@@ -1039,14 +1039,5 @@ class TestNoToolClientIntoAnInferenceSlot(unittest.TestCase):
         self.assertTrue(any("inference-only slot" in e for e in errors), errors)
 
 
-class TestContractPaths(unittest.TestCase):
-    def test_a_dunder_path_is_outside_the_vocabulary(self):
-        from graph_validator import _contract_syntax_error
-
-        node = {"name": "N", "requires": ["__class__.__init__.__globals__.__name__ == 'x'"]}
-        self.assertIsNotNone(_contract_syntax_error(node))
-        self.assertIsNone(_contract_syntax_error({"name": "N", "requires": ["intent == 'x'"]}))
-
-
 if __name__ == "__main__":
     unittest.main()

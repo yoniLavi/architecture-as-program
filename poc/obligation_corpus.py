@@ -148,41 +148,41 @@ def new_sender(g: Graphs) -> None:
 
 
 def contradicted_need(g: Graphs) -> None:
-    _state(g[FT], "PublishDigest", "requires", "len(overview) >= 700")
+    _state(g[FT], "PublishDigest", "requires", "len(in0.overview) >= 700")
 
 
 def impossible_promise(g: Graphs) -> None:
-    _state(g[FT], "ComposeDigest", "ensures", "len(overview) >= 700")
+    _state(g[FT], "ComposeDigest", "ensures", "len(out.overview) >= 700")
 
 
 def missing_field(g: Graphs) -> None:
-    _state(g[FT], "SelectItems", "ensures", "len(nothing) <= 12")
+    _state(g[FT], "SelectItems", "ensures", "len(out.nothing) <= 12")
 
 
 def missing_field_needed(g: Graphs) -> None:
-    _state(g[FT], "PublishDigest", "requires", "len(nothing) <= 12")
+    _state(g[FT], "PublishDigest", "requires", "len(in0.nothing) <= 12")
 
 
 def missing_field_on_a_list(g: Graphs) -> None:
-    _state(g[FT], "LimitBatch", "ensures", "len(items) <= 20")
+    _state(g[FT], "LimitBatch", "ensures", "len(out.items) <= 20")
 
 
 def missing_field_at_a_child(g: Graphs) -> None:
-    _state(g[FT], "TriageItem", "requires", "len(nothing) <= 12")
+    _state(g[FT], "TriageItem", "requires", "len(in0.nothing) <= 12")
 
 
 def promise_loosened(g: Graphs) -> None:
     lines = node(g[FT], "ComposeDigest")["ensures"]
-    lines[lines.index("len(overview) <= 600")] = "len(overview) <= 60000"
+    lines[lines.index("len(out.overview) <= 600")] = "len(out.overview) <= 60000"
 
 
 def promise_removed(g: Graphs) -> None:
-    node(g[TI], "SummariseItem")["ensures"].remove("len(summary) <= 400")
+    node(g[TI], "SummariseItem")["ensures"].remove("len(out.summary) <= 400")
 
 
 def promise_strengthened(g: Graphs) -> None:
     lines = node(g[FT], "SelectItems")["ensures"]
-    lines[lines.index("len(entries) <= 12")] = "len(entries) <= 10"
+    lines[lines.index("len(out.entries) <= 12")] = "len(out.entries) <= 10"
 
 
 def layout_moved(g: Graphs) -> None:
@@ -194,7 +194,7 @@ def need_loosened(g: Graphs) -> None:
 
 
 def named_need_loosened(g: Graphs) -> None:
-    node(g[CS], "FetchContext")["requires"] = ["len(query.question) <= 600"]
+    node(g[CS], "FetchContext")["requires"] = ["len(in0.query.question) <= 600"]
 
 
 def grant_removed(g: Graphs) -> None:
@@ -206,10 +206,7 @@ def grant_narrowed(g: Graphs) -> None:
 
 
 def mark_added(g: Graphs) -> None:
-    n = node(g[CS], "ModerateContent")
-    n["output"] = n["output"].replace("PolicyViolation", "Untrusted<PolicyViolation>")
-    n = node(g[CS], "NotifyUser")
-    n["inputs"][0], n["output"] = "Untrusted<PolicyViolation>", "Untrusted<DeliveryConfirmation>"
+    node(g[CS], "NotifyUser")["output"] = "Untrusted<DeliveryConfirmation>"
 
 
 def property_added(g: Graphs) -> None:
@@ -388,7 +385,7 @@ CASES: tuple[Case, ...] = (
         REFUSE,
         "A promise about a field that does not exist.",
         {
-            "graph": "names a field that is not there",
+            "graph": "does not fit the fields it names",
         },
     ),
     Case(
@@ -396,7 +393,7 @@ CASES: tuple[Case, ...] = (
         REFUSE,
         "A need about a field that does not exist.",
         {
-            "graph": "names a field that is not there",
+            "graph": "does not fit the fields it names",
             "accepted": "node PublishDigest: it needs now",
         },
     ),
@@ -405,7 +402,7 @@ CASES: tuple[Case, ...] = (
         REFUSE,
         "A bound on a list, written as if it were a record.",
         {
-            "graph": "names a field that is not there",
+            "graph": "does not fit the fields it names",
         },
     ),
     Case(
@@ -413,7 +410,7 @@ CASES: tuple[Case, ...] = (
         REFUSE,
         "The same, at a node that runs a child graph.",
         {
-            "graph": "names a field that is not there",
+            "graph": "does not fit the fields it names",
             "accepted": "node TriageItem: it needs now",
         },
     ),
@@ -422,7 +419,7 @@ CASES: tuple[Case, ...] = (
         REFUSE,
         "A bound a hundred times looser.",
         {
-            "accepted": "now 'len(overview) <= 60000'",
+            "accepted": "now 'len(out.overview) <= 60000'",
         },
     ),
     Case(
@@ -430,22 +427,24 @@ CASES: tuple[Case, ...] = (
         REFUSE,
         "A bound taken away.",
         {
-            "accepted": "promises no longer 'len(summary) <= 400'",
+            "accepted": "promises no longer 'len(out.summary) <= 400'",
         },
     ),
     Case(promise_strengthened, PASS, "A tighter bound, on a node with no proof."),
     Case(layout_moved, PASS, "Only where the boxes are drawn."),
     Case(
         need_loosened,
-        PASS,
-        "The node asks for less. Its proof goes stale, which is another check's.",
+        REFUSE,
+        "The node asks for less than it did.",
+        {
+            "accepted": "node ComposeDigest: it needs no longer",
+        },
     ),
     Case(
         named_need_loosened,
         REFUSE,
-        "The same, where a property of the graph names the need.",
+        "The same, of a bound that still holds of all that arrives.",
         {
-            "graph": "'len(query.question) <= 512' is not guaranteed at 'FetchContext'",
             "accepted": "node FetchContext: it needs no longer",
         },
     ),
@@ -454,7 +453,7 @@ CASES: tuple[Case, ...] = (
     Case(
         mark_added,
         PASS,
-        "One branch is marked, all the way down. Its last node's proof goes stale.",
+        "What the last node of a branch gives is marked. Its proof goes stale.",
     ),
     Case(property_added, PASS, "One more thing the graph is held to."),
     Case(

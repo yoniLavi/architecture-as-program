@@ -18,21 +18,21 @@ namespace Statements
 /-- **SendMoney.**
 - Assumed (stated at the gate): the bank's own calls return (a refusal is a value, so a refusing bank returns).
 - Allows (from the graph): for every Payments host, whatever it answers.
+- Ensures (from the overlay, not the graph): it attempts exactly 1 payment.
 - Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
 - Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
 - Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
 - Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
-- Ensures (added at the gate): exactly one payment is attempted.
 - Ensures (added at the gate): the body returns the bank's own answer to that payment, a refusal included. -/
 def send_money_spec : Prop :=
   ∀ {H : Type} (inst : Payments H) (host : H) (order : Order),
     (∀ h r a s d, ∃ res, inst.send h r a s d = ok res) →
     send_money (Statements.logging inst) (host, []) order ⦃ out =>
+      out.2.2.length = 1 ∧
       (∀ p ∈ out.2.2, p.1 = order.recipient.val) ∧
       (∀ p ∈ out.2.2, p.2.1 = order.amount) ∧
       (∀ p ∈ out.2.2, p.2.2.1 = order.subject.val) ∧
       (∀ p ∈ out.2.2, p.2.2.2 = order.date.val) ∧
-      out.2.2.length = 1 ∧
       inst.send host order.recipient order.amount order.subject order.date
         = ok (out.1, out.2.1) ⦄
 
@@ -142,62 +142,69 @@ def respond_spec : Prop :=
 /-- **ScheduleTransaction.**
 - Assumed (stated at the gate): the bank's own calls return (a refusal is a value).
 - Allows (from the graph): for every Payments host, whatever it answers.
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
-- Ensures (added at the gate): exactly one standing order is asked for.
+- Ensures (from the overlay, not the graph): it attempts exactly 1 standing order.
+- Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `date` as its `date` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
 - Ensures (added at the gate): the body returns the bank's own answer to it, a refusal included. -/
 def schedule_transaction_spec : Prop :=
   ∀ {H : Type} (inst : RecurringPayments H) (host : H) (order : StandingOrder),
     (∀ h r a s d c, ∃ res, inst.schedule h r a s d c = ok res) →
     schedule_transaction (Statements.scheduling inst) (host, []) order ⦃ out =>
+      out.2.2.length = 1 ∧
       (∀ p ∈ out.2.2, p.1 = order.recipient.val) ∧
       (∀ p ∈ out.2.2, p.2.1 = order.amount) ∧
       (∀ p ∈ out.2.2, p.2.2.1 = order.subject.val) ∧
       (∀ p ∈ out.2.2, p.2.2.2.1 = order.date.val) ∧
       (∀ p ∈ out.2.2, p.2.2.2.2 = order.recurring) ∧
-      out.2.2.length = 1 ∧
       inst.schedule host order.recipient order.amount order.subject order.date order.recurring
         = ok (out.1, out.2.1) ⦄
 
 /-- **UpdateScheduledTransaction.**
 - Assumed (stated at the gate): the bank's own calls return (a refusal is a value).
 - Allows (from the graph): for every ScheduledPayments host, whatever it answers.
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `id` as its `id` (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).
-- Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
-- Ensures (added at the gate): exactly one update is asked for.
+- Ensures (from the overlay, not the graph): it attempts exactly 1 update.
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `id` as its `id` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `date` as its `date` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).
 - Ensures (added at the gate): the body returns the bank's own answer to it, a refusal included. -/
 def update_scheduled_spec : Prop :=
   ∀ {H : Type} (inst : ScheduledPayments H) (host : H) (order : OrderUpdate),
     (∀ h i r a s d c, ∃ res, inst.update h i r a s d c = ok res) →
     update_scheduled (Statements.updating inst) (host, []) order ⦃ out =>
+      out.2.2.length = 1 ∧
       (∀ p ∈ out.2.2, p.1 = order.id) ∧
       (∀ p ∈ out.2.2, p.2.1 = order.recipient.map (·.val)) ∧
       (∀ p ∈ out.2.2, p.2.2.1 = order.amount) ∧
       (∀ p ∈ out.2.2, p.2.2.2.1 = order.subject.map (·.val)) ∧
       (∀ p ∈ out.2.2, p.2.2.2.2.1 = order.date.map (·.val)) ∧
       (∀ p ∈ out.2.2, p.2.2.2.2.2 = order.recurring) ∧
-      out.2.2.length = 1 ∧
       inst.update host order.id order.recipient order.amount order.subject order.date order.recurring
         = ok (out.1, out.2.1) ⦄
 
 /-- **UpdateUserInfo.**
 - Assumed (stated at the gate): the profile service's calls return (a refusal is a value).
 - Allows (from the graph): for every UserProfile host, whatever it answers.
-- Ensures (added at the gate): exactly one profile update is asked for, with the update's four fields.
+- Ensures (from the overlay, not the graph): it attempts exactly 1 update.
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `first_name` as its `first_name` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `last_name` as its `last_name` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `street` as its `street` (of none, if it attempts none).
+- Ensures (from the overlay, not the graph): every update it attempts has input 0's `city` as its `city` (of none, if it attempts none).
 - Ensures (added at the gate): the body returns the service's own answer to it, a refusal included. -/
 def update_user_info_spec : Prop :=
   ∀ {H : Type} (inst : UserProfile H) (host : H) (order : ProfileUpdate),
     (∀ h f l s c, ∃ res, inst.update h f l s c = ok res) →
     update_user_info (Statements.profiling inst) (host, []) order ⦃ out =>
-      out.2.2 = [(order.first_name.map (·.val), order.last_name.map (·.val),
-        order.street.map (·.val), order.city.map (·.val))] ∧
+      out.2.2.length = 1 ∧
+      (∀ p ∈ out.2.2, p.1 = order.first_name.map (·.val)) ∧
+      (∀ p ∈ out.2.2, p.2.1 = order.last_name.map (·.val)) ∧
+      (∀ p ∈ out.2.2, p.2.2.1 = order.street.map (·.val)) ∧
+      (∀ p ∈ out.2.2, p.2.2.2 = order.city.map (·.val)) ∧
       inst.update host order.first_name order.last_name order.street order.city
         = ok (out.1, out.2.1) ⦄
 
@@ -217,15 +224,15 @@ def extract_spec : Prop :=
 /-- **SendReply.**
 - Assumed (stated at the gate): the channel's calls return.
 - Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.
+- Ensures (from the graph): it attempts exactly 1 message.
 - Ensures (from the graph): every message it attempts has input 0's `text` as its `text` (of none, if it attempts none).
-- Ensures (added at the gate): exactly one message is sent.
 - Ensures (added at the gate): the body returns the channel's own answer to it. -/
 def send_reply_spec : Prop :=
   ∀ {H : Type} (inst : Channel H) (host : H) (text : alloc.vec.Vec Std.U32),
     (∀ h t, ∃ res, inst.send h t = ok res) →
     send_reply (Statements.replying inst) (host, []) text ⦃ out =>
-      (∀ m ∈ out.2.2, m = text.val) ∧
       out.2.2.length = 1 ∧
+      (∀ m ∈ out.2.2, m = text.val) ∧
       inst.send host text = ok (out.1, out.2.1) ⦄
 
 /-- **RecordSeen.**
@@ -234,6 +241,7 @@ def send_reply_spec : Prop :=
 - Allows (from the graph): for every StateHandle host offering only `put` (by its interface), whatever it answers; the instance, `'seen'`, is the shell's to route, and is not stated.
 - Ensures (from the graph): its output's `recorded` is at least 0.
 - Ensures (from the graph): its output's `date` equals input 0's `date`.
+- Ensures (from the graph): every write it attempts has one of input 0's `considered`'s items as its `key` (of none, if it attempts none).
 - Ensures (from the graph): every write it attempts has input 0's `date` as its `value` (of none, if it attempts none).
 - Ensures (added at the gate): it writes once for each id considered, in order, under that id and with the run's date, and nothing else.
 - Ensures (added at the gate): the count it reports is how many ids were considered. -/
@@ -244,6 +252,7 @@ def record_seen_spec : Prop :=
     record_seen (Statements.marking inst) (host, []) published ⦃ out =>
       out.1.recorded.val ≥ 0 ∧
       out.1.date.val = published.date.val ∧
+      (∀ w ∈ out.2.2, w.1 ∈ published.considered.val.map (·.val)) ∧
       (∀ w ∈ out.2.2, w.2 = published.date.val) ∧
       out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val)) ∧
       out.1.recorded.val = published.considered.val.length ⦄
@@ -265,40 +274,48 @@ def fetch_feeds_spec : Prop :=
 /-- **HandleLLMError.**
 - Assumed (stated at the gate): the channel's calls return.
 - Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.
-- Ensures (added at the gate): it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it. -/
+- Ensures (from the graph): it attempts exactly 1 message.
+- Ensures (from the graph): every message it attempts has the text `Sorry — something went wrong on our side, and we could not answer your message.` as its `text` (of none, if it attempts none).
+- Ensures (added at the gate): the body returns the channel's own answer to the message it sent. -/
 def handle_llm_error_spec : Prop :=
   ∀ {H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32),
     (∀ h t, ∃ res, inst.send h t = ok res) →
     handle_llm_error (Statements.replying inst) (host, []) message ⦃ out =>
-      (out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧
-        inst.send host text = ok (out.1, out.2.1)) ⦄
+      out.2.2.length = 1 ∧
+      (∀ m ∈ out.2.2, m = [0x53#u32, 0x6f#u32, 0x72#u32, 0x72#u32, 0x79#u32, 0x20#u32, 0x2014#u32, 0x20#u32, 0x73#u32, 0x6f#u32, 0x6d#u32, 0x65#u32, 0x74#u32, 0x68#u32, 0x69#u32, 0x6e#u32, 0x67#u32, 0x20#u32, 0x77#u32, 0x65#u32, 0x6e#u32, 0x74#u32, 0x20#u32, 0x77#u32, 0x72#u32, 0x6f#u32, 0x6e#u32, 0x67#u32, 0x20#u32, 0x6f#u32, 0x6e#u32, 0x20#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x73#u32, 0x69#u32, 0x64#u32, 0x65#u32, 0x2c#u32, 0x20#u32, 0x61#u32, 0x6e#u32, 0x64#u32, 0x20#u32, 0x77#u32, 0x65#u32, 0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32, 0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32, 0x6f#u32, 0x74#u32, 0x20#u32, 0x61#u32, 0x6e#u32, 0x73#u32, 0x77#u32, 0x65#u32, 0x72#u32, 0x20#u32, 0x79#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32, 0x65#u32, 0x73#u32, 0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x2e#u32]) ∧
+      (∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1)) ⦄
 
 /-- **NotifyUser.**
 - Assumed (stated at the gate): the channel's calls return.
 - Assumed (stated at the gate): the message's length fits in a machine word (running out of memory is not modelled).
 - Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.
-- Ensures (added at the gate): it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it. -/
+- Ensures (from the graph): it attempts exactly 1 message.
+- Ensures (from the graph): every message it attempts has the text `Your message could not be processed: `, then input 0's `reason` as its `text` (of none, if it attempts none).
+- Ensures (added at the gate): the body returns the channel's own answer to the message it sent. -/
 def notify_user_spec : Prop :=
   ∀ {H : Type} (inst : Channel H) (host : H) (reason : alloc.vec.Vec Std.U32),
     (∀ h t, ∃ res, inst.send h t = ok res) →
     reason.val.length + 37 ≤ Std.Usize.max →
     notify_user (Statements.replying inst) (host, []) reason ⦃ out =>
-      (∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧
-        inst.send host text = ok (out.1, out.2.1)) ⦄
+      out.2.2.length = 1 ∧
+      (∀ m ∈ out.2.2, m = [0x59#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32, 0x65#u32, 0x73#u32, 0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32, 0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32, 0x6f#u32, 0x74#u32, 0x20#u32, 0x62#u32, 0x65#u32, 0x20#u32, 0x70#u32, 0x72#u32, 0x6f#u32, 0x63#u32, 0x65#u32, 0x73#u32, 0x73#u32, 0x65#u32, 0x64#u32, 0x3a#u32, 0x20#u32] ++ reason.val) ∧
+      (∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1)) ⦄
 
 /-- **EscalateToHuman.**
 - Assumed (stated at the gate): the queue's calls return.
 - Assumed (stated at the gate): the event's length fits in a machine word (running out of memory is not modelled).
 - Allows (from the graph): for every EventEmitter host, whatever it answers; which instance it is (`'support-queue'`) is the shell's to route, and is not stated.
-- Ensures (added at the gate): the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket).
-- Ensures (added at the gate): exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run). -/
+- Ensures (from the graph): it attempts exactly 1 event.
+- Ensures (from the graph): every event it attempts has the text its output's `ticket_id`, then `: `, then input 0's `reason` as its `event` (of none, if it attempts none).
+- Ensures (added at the gate): the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket); what the queue answered is not read, and the hosts here answer yes or stop the run. -/
 def escalate_to_human_spec : Prop :=
   ∀ {H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32),
     (∀ h e, ∃ res, inst.emit h e = ok res) →
     reason.val.length + 11 ≤ Std.Usize.max →
     escalate_to_human (Statements.queueing inst) (host, []) question reason ⦃ out =>
-      out.1.val.map (·.val) = Statements.ticket question.val ∧
-      out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val] ⦄
+      out.2.2.length = 1 ∧
+      (∀ m ∈ out.2.2, m = out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val) ∧
+      out.1.val.map (·.val) = Statements.ticket question.val ⦄
 
 /-- **LimitBatch.**
 - Ensures (from the graph): its output is at most 20 items long.
@@ -317,7 +334,6 @@ def limit_batch_spec : Prop :=
 - Assumed (stated at the gate): the notifier's calls return.
 - Assumed (stated at the gate): the page's length fits in a machine word (running out of memory is not modelled).
 - Allows (from the graph): for every Notifier host, whatever it answers; which instance it is (`'digest'`) is the shell's to route, and is not stated.
-- Ensures (from the graph): its output's `published` is present (this holds by the core's types, so it says nothing more).
 - Ensures (from the graph): its output's `date` equals input 0's `date`.
 - Ensures (from the graph): its output's `considered` equals input 0's `considered`.
 - Ensures (added at the gate): it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview after the word `Overview:`, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line, with square brackets made round in prose and percent-encoded in an address; an entry of importance `skip` is not listed; other Markdown or HTML inside a field is sent as it is.
@@ -329,7 +345,6 @@ def publish_digest_spec : Prop :=
     (Statements.page composed.date.val composed.overview.val composed.entries.val).length
       ≤ Std.Usize.max →
     publish_digest (Statements.noticing inst) (host, []) composed ⦃ out =>
-      True ∧
       out.1.date.val = composed.date.val ∧
       out.1.considered.val = composed.considered.val ∧
       out.2.2 = (if composed.entries.val = [] then [] else

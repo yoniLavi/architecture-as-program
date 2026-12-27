@@ -79,7 +79,7 @@
             }
           },
           "binds_principal": {
-            "description": "Set to true on nodes licensed to bind or rebind the principal on whose authority downstream work is done \u2014 the acting-on-behalf-of hop. Mirrors discharges_trust: it is the sole marker that lets a node change a propagating annotation, so delegation is visible in the graph source rather than hidden in node logic. A node declaring it must hold at least one capability; a binder with no authority to scope is a declaration with no meaning.",
+            "description": "Set to true on nodes licensed to bind or rebind the principal on whose authority downstream work is done — the acting-on-behalf-of hop. Mirrors discharges_trust: it is the sole marker that lets a node change a propagating annotation, so delegation is visible in the graph source rather than hidden in node logic. A node declaring it must hold at least one capability; a binder with no authority to scope is a declaration with no meaning.",
             "type": "boolean"
           },
           "each": {
@@ -91,7 +91,7 @@
             "type": "boolean"
           },
           "requires": {
-            "description": "Preconditions on the node's input, as a list of predicates in the closed contract vocabulary: `path <op> literal`, `path in [a, b]`, `present(path)`, `len(path) <op> integer`. A violation blames the upstream wiring that supplied the value.",
+            "description": "Preconditions, in the contract language (scripts/contract_language.py). Every path starts with its input, `in0`, `in1`…: `len(in0.question) <= 512`. A violation blames whatever supplied the input.",
             "type": "array",
             "items": {
               "type": "string",
@@ -104,13 +104,22 @@
             "additionalProperties": false,
             "minProperties": 1,
             "properties": {
-              "fuel": {"type": "integer", "minimum": 1},
-              "memory_bytes": {"type": "integer", "minimum": 1},
-              "deadline_ms": {"type": "integer", "minimum": 1}
+              "fuel": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "memory_bytes": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "deadline_ms": {
+                "type": "integer",
+                "minimum": 1
+              }
             }
           },
           "ensures": {
-            "description": "Postconditions on the node's output, in the same vocabulary as `requires`. A violation blames the node's implementation.",
+            "description": "Promises on what the node returns: its output, `out`, and the calls it made outside, `sent`. In the same language as `requires`: `out.date == in0.date`, `len(sent) == 1`, `each sent.send: it.text == \"Your ticket is {out.ticket_id}.\"`. A violation blames the node's body.",
             "type": "array",
             "items": {
               "type": "string",
@@ -158,7 +167,7 @@
       }
     },
     "obligations": {
-      "description": "What the graph states of itself as a whole. A graph that has this block is held to it by the validator, and so at assembly: every contract must name fields that exist, what comes from outside must be marked untrusted, and each property must hold of the wiring.",
+      "description": "What the graph states of itself as a whole. A graph that has this block is held to it by the validator, and so at assembly: every contract must name fields that exist, every need must be implied by the contracts before it, what comes from outside must be marked untrusted, and each property must hold of the wiring.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -175,11 +184,12 @@
         "properties": {
           "type": "array",
           "items": {
-            "description": "Either `after`: `node` runs only once that output port (`Node` or `Node.role`) has delivered a value. Or `guaranteed`: `node` states this precondition, and the contracts before it imply it on every edge.",
+            "description": "`node` runs only once that output port (`Node` or `Node.role`) has delivered a value.",
             "type": "object",
             "additionalProperties": false,
             "required": [
-              "node"
+              "node",
+              "after"
             ],
             "properties": {
               "node": {
@@ -189,24 +199,8 @@
               "after": {
                 "type": "string",
                 "pattern": "^[A-Z][A-Za-z0-9]*(\\.[A-Za-z][A-Za-z0-9_-]*)?$"
-              },
-              "guaranteed": {
-                "type": "string",
-                "minLength": 1
               }
-            },
-            "oneOf": [
-              {
-                "required": [
-                  "after"
-                ]
-              },
-              {
-                "required": [
-                  "guaranteed"
-                ]
-              }
-            ]
+            }
           }
         }
       }

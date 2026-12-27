@@ -20,7 +20,7 @@ import json
 
 import pytest
 
-from poc import codec, trace
+from poc import codec, contracts, trace
 from poc.effects import (
     Divergence,
     log_document,
@@ -184,6 +184,8 @@ def test_a_handle_kind_whose_calls_are_not_logged_makes_the_replay_diverge(monke
         return real(self, name)
 
     monkeypatch.setattr(trace.RecordingHandle, "__getattr__", unlogged)
+    # Without the promise that one reply is sent, which would stop the run first.
+    monkeypatch.setattr(contracts, "check", lambda *_, **__: None)
     document, _ = _support_log()
     with pytest.raises(Divergence, match=r"send.*without going through a recording proxy"):
         replay(_support_graph(), document)

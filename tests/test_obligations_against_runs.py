@@ -139,7 +139,7 @@ def test_a_wrong_rule_is_found_by_the_runs(wrong):
 def test_no_run_breaks_a_need_that_was_called_implied():
     rng = random.Random(5)
     seen: Counter = Counter()
-    while seen["accepted"] < 800:
+    while seen["accepted"] < 1600:
         graph = small_graph(rng)
         shape = graph.pop("shape")
         implied = {(f.node, f.contract) for f in cc.check(graph) if f.verdict == cc.IMPLIED}

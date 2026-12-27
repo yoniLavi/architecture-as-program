@@ -26,3 +26,6 @@ python by_hand.py; python cases_and_developer.py; python views.py "$REPO"
 
 `proofs/lean/.lake/packages` and `spikes/specified-architecture/s3/vendor/aeneas` are not in the archive: link them from a
 checkout that has them. `views.py` reads the unchanged graph from the path it is given, so that must be at `96c9f001` too.
+
+*Added 27 December 2026.* The code here reads the contract language as it was before `state-what-is-sent`, and is kept as a record. To run it,
+use a commit no later than `8c91f684`.

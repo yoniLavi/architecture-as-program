@@ -54,26 +54,23 @@ def test_every_obligation_of_the_graph_has_one_line(name):
 def test_a_need_is_held_as_weakly_as_the_weakest_promise_it_rests_on():
     """At most 20 items comes from LimitBatch, which is proved. Take the proof away, and the
     same need, still implied, rests on a check in the run."""
-    need = "len(in0) <= 20"
     assert one(rows(FT), "TriageItem", "need").how == rep.CHECKED
-    assert one(rows(FT), "TriageItem", "property", need).how == rep.CHECKED
     proved = rep.proved_lines(LIVE[FT]) | {"LimitBatch": set()}
     weaker = rows(FT, proved=proved)
     assert one(weaker, "TriageItem", "need").how == rep.ENFORCED
-    assert one(weaker, "TriageItem", "property", need).how == rep.ENFORCED
 
 
 def test_a_proof_counts_only_once_its_own_needs_are_met_by_proofs(monkeypatch):
     """ComposeDigest is proved for a date of ten characters. StartRun's promise of one is
     kept by the run alone, so what follows from ComposeDigest's date is no better."""
     graphs = copy.deepcopy(LIVE)
-    need = "len(date) == 10"
+    need, promise = "len(in0.date) == 10", "len(out.date) == 10"
     node = next(n for n in graphs[FT]["nodes"] if n["name"] == "PublishDigest")
     node["requires"] = [need]
     proved = rep.proved_lines(LIVE[FT])
-    assert need in proved["ComposeDigest"]
+    assert promise in proved["ComposeDigest"]
     assert one(rows(FT, graphs, proved=proved), "PublishDigest", "need").how == rep.ENFORCED
-    proved["StartRun"] = {need}
+    proved["StartRun"] = {promise}
     monkeypatch.setattr(rep, "_link", lambda _: "as if it were proved")
     assert one(rows(FT, graphs, proved=proved), "PublishDigest", "need").how == rep.CHECKED
 
@@ -83,7 +80,7 @@ def test_a_proof_is_worth_no_more_than_the_need_it_assumes(monkeypatch):
     assert row.how == rep.ENFORCED
     assert "proved given `len(in1.date) == 10`, which only the run enforces" in row.why
     monkeypatch.setattr(rep, "_link", lambda _: "as if it were proved")
-    proved = rep.proved_lines(LIVE[FT], LIVE) | {"StartRun": {"len(date) == 10"}}
+    proved = rep.proved_lines(LIVE[FT], LIVE) | {"StartRun": {"len(out.date) == 10"}}
     assert one(rows(FT, proved=proved), "ComposeDigest", "promise", "overview").how == rep.PROVED
 
 
@@ -104,7 +101,7 @@ def test_an_outward_node_neither_proved_nor_exempt_is_not_held():
 
 def test_a_need_implied_on_one_edge_of_two_is_not_met():
     """A merge delivers by either edge, so the open one decides."""
-    promise, need = {"ensures": ["len(text) <= 5"]}, {"requires": ["len(text) <= 5"]}
+    promise, need = {"ensures": ["len(out.text) <= 5"]}, {"requires": ["len(in0.text) <= 5"]}
     g = {
         "name": "G",
         "parameters": ["A"],
@@ -122,7 +119,7 @@ def test_a_need_implied_on_one_edge_of_two_is_not_met():
             {"from": "Q", "to": "M"},
         ],
     }
-    key = ("M", "len(text) <= 5")
+    key = ("M", "len(in0.text) <= 5")
     assert key not in rep._met(g, {})
     g["nodes"][2].update(promise)
     assert key in rep._met(g, {})
@@ -130,7 +127,7 @@ def test_a_need_implied_on_one_edge_of_two_is_not_met():
 
 def test_a_need_kept_only_by_the_run_is_no_fact_for_a_later_one():
     """N's own need would imply the next one's, and nothing but the run keeps it."""
-    line = "len(text) <= 5"
+    line = "len(in0.text) <= 5"
     g = {
         "name": "G",
         "parameters": ["A"],
@@ -166,10 +163,9 @@ def test_a_node_that_runs_a_graph_of_its_name_is_not_called_proved():
     assert "NotifyUser" not in [p["node"] for p in rep.proofs(LIVE[CS], graphs)]
 
 
-def test_a_guarantee_the_contracts_do_not_imply_is_not_held():
+def test_a_need_the_contracts_do_not_imply_is_held_in_the_run():
     graphs = copy.deepcopy(LIVE)
     next(n for n in graphs[FT]["nodes"] if n["name"] == "LimitBatch")["ensures"] = []
-    assert one(rows(FT, graphs), "TriageItem", "property", "20").how == rep.UNHELD
     assert one(rows(FT, graphs), "TriageItem", "need").how == rep.ENFORCED
 
 
@@ -198,5 +194,28 @@ def test_the_rendered_report_carries_each_statement_and_its_link():
     for g in (CS, FT, TI):
         for p in rep.proofs(LIVE[g]):
             assert f"**{p['node']}** (`{p['theorem']}`)" in text and p["link"]
-    assert "exactly one event is emitted" in text and "it sends one notification if" in text
+    assert "each sent.emit: it.event ==" in text and "it sends one notification if" in text
     assert "SupportPlatform" not in text  # it states no obligations, so nothing is claimed
+
+
+def test_the_report_says_what_the_graph_leaves_unsaid_of_each_call():
+    """And shows a clause added at the gate as such, not as the graph's."""
+    said = {s["node"]: s for n in (CS, FT) for s in rep.sending(LIVE[n], LIVE)}
+    assert set(said) == {n for g in (CS, FT) for n in ob.outward(LIVE[g], LIVE)}
+    reply = said["SendReply"]
+    assert reply["says"] == ["len(sent) == 1", "each sent.send: it.text == in0.text"]
+    assert reply["unsaid"] == [] and reply["by_hand"] == []
+    digest = said["PublishDigest"]
+    assert digest["says"] == [] and digest["unsaid"] and digest["by_hand"]
+    text = rep.render(rep.report())
+    assert "The graph says nothing of it." in text and "Added by hand at the gate" in text
+
+
+def test_a_line_taken_away_is_reported_as_unsaid():
+    graphs = copy.deepcopy(LIVE)
+    node = next(n for n in graphs[CS]["nodes"] if n["name"] == "SendReply")
+    count, text = node["ensures"]
+    for left, word in (([text], "how many"), ([count], "text")):
+        node["ensures"] = left
+        [reply] = [s for s in rep.sending(graphs[CS], graphs) if s["node"] == "SendReply"]
+        assert any(word in u for u in reply["unsaid"]), reply["unsaid"]

@@ -4,15 +4,15 @@
     "SendMoney": {
       "definition": "Statements.send_money_spec",
       "correctness": "total",
-      "sha256": "6691022e4de7850c23896d4caead68d01e57b238c3377df71e245ff30bbfb0b4",
+      "sha256": "5673504de50836914cda05c160bd67cd1652fadf67404602e1128db4d84b27b8",
       "prose": [
         "Assumed (stated at the gate): the bank's own calls return (a refusal is a value, so a refusing bank returns).",
         "Allows (from the graph): for every Payments host, whatever it answers.",
+        "Ensures (from the overlay, not the graph): it attempts exactly 1 payment.",
         "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
         "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
         "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
         "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
-        "Ensures (added at the gate): exactly one payment is attempted.",
         "Ensures (added at the gate): the body returns the bank's own answer to that payment, a refusal included."
       ],
       "clauses": [
@@ -42,10 +42,24 @@
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.recipient == in0.recipient",
+          "source": "len(sent) == 1",
           "atom": [
-            "eq",
-            "sent.recipient",
+            "count",
+            "sent",
+            "==",
+            1
+          ],
+          "prose": "Ensures (from the overlay, not the graph): it attempts exactly 1 payment.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "post",
+          "origin": "from the overlay, not the graph",
+          "source": "each sent.send: it.recipient == in0.recipient",
+          "atom": [
+            "call-eq",
+            "sent.send",
+            "recipient",
             "in0.recipient"
           ],
           "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
@@ -54,10 +68,11 @@
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.amount == in0.amount",
+          "source": "each sent.send: it.amount == in0.amount",
           "atom": [
-            "eq",
-            "sent.amount",
+            "call-eq",
+            "sent.send",
+            "amount",
             "in0.amount"
           ],
           "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
@@ -66,10 +81,11 @@
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.subject == in0.subject",
+          "source": "each sent.send: it.subject == in0.subject",
           "atom": [
-            "eq",
-            "sent.subject",
+            "call-eq",
+            "sent.send",
+            "subject",
             "in0.subject"
           ],
           "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
@@ -78,25 +94,15 @@
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.date == in0.date",
+          "source": "each sent.send: it.date == in0.date",
           "atom": [
-            "eq",
-            "sent.date",
+            "call-eq",
+            "sent.send",
+            "date",
             "in0.date"
           ],
           "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.2.2 = order.date.val)"
-        },
-        {
-          "part": "supplement",
-          "origin": "added at the gate",
-          "source": "exactly one payment is attempted",
-          "atom": [
-            "lean",
-            "out.2.2.length = 1"
-          ],
-          "prose": "Ensures (added at the gate): exactly one payment is attempted.",
-          "lean": "out.2.2.length = 1"
         },
         {
           "part": "supplement",
@@ -193,7 +199,7 @@
         {
           "part": "post",
           "origin": "from the graph",
-          "source": "len(date) == 10",
+          "source": "len(out.date) == 10",
           "atom": [
             "len",
             "out.date",
@@ -206,7 +212,7 @@
         {
           "part": "post",
           "origin": "from the graph",
-          "source": "len(overview) <= 600",
+          "source": "len(out.overview) <= 600",
           "atom": [
             "len",
             "out.overview",
@@ -440,7 +446,7 @@
         {
           "part": "post",
           "origin": "from the graph",
-          "source": "kept == true",
+          "source": "out.kept == true",
           "atom": [
             "cmp",
             "out.kept",
@@ -453,7 +459,7 @@
         {
           "part": "post",
           "origin": "from the graph",
-          "source": "len(summary) <= 400",
+          "source": "len(out.summary) <= 400",
           "atom": [
             "len",
             "out.summary",
@@ -674,16 +680,16 @@
     "ScheduleTransaction": {
       "definition": "Statements.schedule_transaction_spec",
       "correctness": "total",
-      "sha256": "f99b173a38c46986cef6eb467638c4c077c6298a92a0254868393b59d7d2d08e",
+      "sha256": "3e1606e1b19aff7b1da5d53a7e1ae5508b58eecb06f9b7315814a2b3857199b6",
       "prose": [
         "Assumed (stated at the gate): the bank's own calls return (a refusal is a value).",
         "Allows (from the graph): for every Payments host, whatever it answers.",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).",
-        "Ensures (added at the gate): exactly one standing order is asked for.",
+        "Ensures (from the overlay, not the graph): it attempts exactly 1 standing order.",
+        "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).",
         "Ensures (added at the gate): the body returns the bank's own answer to it, a refusal included."
       ],
       "clauses": [
@@ -713,73 +719,80 @@
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.recipient == in0.recipient",
+          "source": "len(sent) == 1",
           "atom": [
-            "eq",
-            "sent.recipient",
+            "count",
+            "sent",
+            "==",
+            1
+          ],
+          "prose": "Ensures (from the overlay, not the graph): it attempts exactly 1 standing order.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "post",
+          "origin": "from the overlay, not the graph",
+          "source": "each sent.schedule: it.recipient == in0.recipient",
+          "atom": [
+            "call-eq",
+            "sent.schedule",
+            "recipient",
             "in0.recipient"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.1 = order.recipient.val)"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.amount == in0.amount",
+          "source": "each sent.schedule: it.amount == in0.amount",
           "atom": [
-            "eq",
-            "sent.amount",
+            "call-eq",
+            "sent.schedule",
+            "amount",
             "in0.amount"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.1 = order.amount)"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.subject == in0.subject",
+          "source": "each sent.schedule: it.subject == in0.subject",
           "atom": [
-            "eq",
-            "sent.subject",
+            "call-eq",
+            "sent.schedule",
+            "subject",
             "in0.subject"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.2.1 = order.subject.val)"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.date == in0.date",
+          "source": "each sent.schedule: it.date == in0.date",
           "atom": [
-            "eq",
-            "sent.date",
+            "call-eq",
+            "sent.schedule",
+            "date",
             "in0.date"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.2.2.1 = order.date.val)"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.recurring == in0.recurring",
+          "source": "each sent.schedule: it.recurring == in0.recurring",
           "atom": [
-            "eq",
-            "sent.recurring",
+            "call-eq",
+            "sent.schedule",
+            "recurring",
             "in0.recurring"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every standing order it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.2.2.2 = order.recurring)"
-        },
-        {
-          "part": "supplement",
-          "origin": "added at the gate",
-          "source": "exactly one standing order is asked for",
-          "atom": [
-            "lean",
-            "out.2.2.length = 1"
-          ],
-          "prose": "Ensures (added at the gate): exactly one standing order is asked for.",
-          "lean": "out.2.2.length = 1"
         },
         {
           "part": "supplement",
@@ -797,17 +810,17 @@
     "UpdateScheduledTransaction": {
       "definition": "Statements.update_scheduled_spec",
       "correctness": "total",
-      "sha256": "2bac184b33a8e70974fdd1c9708188c5ba76bbde982bed0b0df3d4c732506864",
+      "sha256": "896cedb80af5228a045e4854226b324ddfaa6ee963d3beb1a9a86cff14d69d07",
       "prose": [
         "Assumed (stated at the gate): the bank's own calls return (a refusal is a value).",
         "Allows (from the graph): for every ScheduledPayments host, whatever it answers.",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `id` as its `id` (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
-        "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).",
-        "Ensures (added at the gate): exactly one update is asked for.",
+        "Ensures (from the overlay, not the graph): it attempts exactly 1 update.",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `id` as its `id` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).",
         "Ensures (added at the gate): the body returns the bank's own answer to it, a refusal included."
       ],
       "clauses": [
@@ -837,85 +850,93 @@
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.id == in0.id",
+          "source": "len(sent) == 1",
           "atom": [
-            "eq",
-            "sent.id",
+            "count",
+            "sent",
+            "==",
+            1
+          ],
+          "prose": "Ensures (from the overlay, not the graph): it attempts exactly 1 update.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "post",
+          "origin": "from the overlay, not the graph",
+          "source": "each sent.update: it.id == in0.id",
+          "atom": [
+            "call-eq",
+            "sent.update",
+            "id",
             "in0.id"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `id` as its `id` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `id` as its `id` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.1 = order.id)"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.recipient == in0.recipient",
+          "source": "each sent.update: it.recipient == in0.recipient",
           "atom": [
-            "eq",
-            "sent.recipient",
+            "call-eq",
+            "sent.update",
+            "recipient",
             "in0.recipient"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `recipient` as its `recipient` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.1 = order.recipient.map (·.val))"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.amount == in0.amount",
+          "source": "each sent.update: it.amount == in0.amount",
           "atom": [
-            "eq",
-            "sent.amount",
+            "call-eq",
+            "sent.update",
+            "amount",
             "in0.amount"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `amount` as its `amount`, compared as its bit pattern (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.2.1 = order.amount)"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.subject == in0.subject",
+          "source": "each sent.update: it.subject == in0.subject",
           "atom": [
-            "eq",
-            "sent.subject",
+            "call-eq",
+            "sent.update",
+            "subject",
             "in0.subject"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `subject` as its `subject` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.2.2.1 = order.subject.map (·.val))"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.date == in0.date",
+          "source": "each sent.update: it.date == in0.date",
           "atom": [
-            "eq",
-            "sent.date",
+            "call-eq",
+            "sent.update",
+            "date",
             "in0.date"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `date` as its `date` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.2.2.2.1 = order.date.map (·.val))"
         },
         {
           "part": "post",
           "origin": "from the overlay, not the graph",
-          "source": "sent.recurring == in0.recurring",
+          "source": "each sent.update: it.recurring == in0.recurring",
           "atom": [
-            "eq",
-            "sent.recurring",
+            "call-eq",
+            "sent.update",
+            "recurring",
             "in0.recurring"
           ],
-          "prose": "Ensures (from the overlay, not the graph): every payment it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).",
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `recurring` as its `recurring` (of none, if it attempts none).",
           "lean": "(∀ p ∈ out.2.2, p.2.2.2.2.2 = order.recurring)"
-        },
-        {
-          "part": "supplement",
-          "origin": "added at the gate",
-          "source": "exactly one update is asked for",
-          "atom": [
-            "lean",
-            "out.2.2.length = 1"
-          ],
-          "prose": "Ensures (added at the gate): exactly one update is asked for.",
-          "lean": "out.2.2.length = 1"
         },
         {
           "part": "supplement",
@@ -933,11 +954,15 @@
     "UpdateUserInfo": {
       "definition": "Statements.update_user_info_spec",
       "correctness": "total",
-      "sha256": "2013403e8057bb625a358e75e4d7e0b09ac60ec84f629ebfa95e2b931ca9b19a",
+      "sha256": "e5eaef503dfd516d14b39e50f0cd92187fe339eaa67c5781bf0f540e2a7caf9b",
       "prose": [
         "Assumed (stated at the gate): the profile service's calls return (a refusal is a value).",
         "Allows (from the graph): for every UserProfile host, whatever it answers.",
-        "Ensures (added at the gate): exactly one profile update is asked for, with the update's four fields.",
+        "Ensures (from the overlay, not the graph): it attempts exactly 1 update.",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `first_name` as its `first_name` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `last_name` as its `last_name` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `street` as its `street` (of none, if it attempts none).",
+        "Ensures (from the overlay, not the graph): every update it attempts has input 0's `city` as its `city` (of none, if it attempts none).",
         "Ensures (added at the gate): the body returns the service's own answer to it, a refusal included."
       ],
       "clauses": [
@@ -965,15 +990,69 @@
           "lean": ""
         },
         {
-          "part": "supplement",
-          "origin": "added at the gate",
-          "source": "exactly one profile update is asked for, with the update's four fields",
+          "part": "post",
+          "origin": "from the overlay, not the graph",
+          "source": "len(sent) == 1",
           "atom": [
-            "lean",
-            "out.2.2 = [(order.first_name.map (·.val), order.last_name.map (·.val),\n        order.street.map (·.val), order.city.map (·.val))]"
+            "count",
+            "sent",
+            "==",
+            1
           ],
-          "prose": "Ensures (added at the gate): exactly one profile update is asked for, with the update's four fields.",
-          "lean": "out.2.2 = [(order.first_name.map (·.val), order.last_name.map (·.val),\n        order.street.map (·.val), order.city.map (·.val))]"
+          "prose": "Ensures (from the overlay, not the graph): it attempts exactly 1 update.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "post",
+          "origin": "from the overlay, not the graph",
+          "source": "each sent.update: it.first_name == in0.first_name",
+          "atom": [
+            "call-eq",
+            "sent.update",
+            "first_name",
+            "in0.first_name"
+          ],
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `first_name` as its `first_name` (of none, if it attempts none).",
+          "lean": "(∀ p ∈ out.2.2, p.1 = order.first_name.map (·.val))"
+        },
+        {
+          "part": "post",
+          "origin": "from the overlay, not the graph",
+          "source": "each sent.update: it.last_name == in0.last_name",
+          "atom": [
+            "call-eq",
+            "sent.update",
+            "last_name",
+            "in0.last_name"
+          ],
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `last_name` as its `last_name` (of none, if it attempts none).",
+          "lean": "(∀ p ∈ out.2.2, p.2.1 = order.last_name.map (·.val))"
+        },
+        {
+          "part": "post",
+          "origin": "from the overlay, not the graph",
+          "source": "each sent.update: it.street == in0.street",
+          "atom": [
+            "call-eq",
+            "sent.update",
+            "street",
+            "in0.street"
+          ],
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `street` as its `street` (of none, if it attempts none).",
+          "lean": "(∀ p ∈ out.2.2, p.2.2.1 = order.street.map (·.val))"
+        },
+        {
+          "part": "post",
+          "origin": "from the overlay, not the graph",
+          "source": "each sent.update: it.city == in0.city",
+          "atom": [
+            "call-eq",
+            "sent.update",
+            "city",
+            "in0.city"
+          ],
+          "prose": "Ensures (from the overlay, not the graph): every update it attempts has input 0's `city` as its `city` (of none, if it attempts none).",
+          "lean": "(∀ p ∈ out.2.2, p.2.2.2 = order.city.map (·.val))"
         },
         {
           "part": "supplement",
@@ -1050,12 +1129,12 @@
     "SendReply": {
       "definition": "Statements.send_reply_spec",
       "correctness": "total",
-      "sha256": "262477e963c977c7fd7c62e3560ece592845a8c662bc6446eec424b95d3c94b5",
+      "sha256": "3f1ebbbfedf9d21a9a20517385ed46bb4caf7327574bc909d7dea64c2b717572",
       "prose": [
         "Assumed (stated at the gate): the channel's calls return.",
         "Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.",
+        "Ensures (from the graph): it attempts exactly 1 message.",
         "Ensures (from the graph): every message it attempts has input 0's `text` as its `text` (of none, if it attempts none).",
-        "Ensures (added at the gate): exactly one message is sent.",
         "Ensures (added at the gate): the body returns the channel's own answer to it."
       ],
       "clauses": [
@@ -1085,25 +1164,28 @@
         {
           "part": "post",
           "origin": "from the graph",
-          "source": "sent.text == in0.text",
+          "source": "len(sent) == 1",
           "atom": [
-            "eq",
-            "sent.text",
+            "count",
+            "sent",
+            "==",
+            1
+          ],
+          "prose": "Ensures (from the graph): it attempts exactly 1 message.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "each sent.send: it.text == in0.text",
+          "atom": [
+            "call-eq",
+            "sent.send",
+            "text",
             "in0.text"
           ],
           "prose": "Ensures (from the graph): every message it attempts has input 0's `text` as its `text` (of none, if it attempts none).",
           "lean": "(∀ m ∈ out.2.2, m = text.val)"
-        },
-        {
-          "part": "supplement",
-          "origin": "added at the gate",
-          "source": "exactly one message is sent",
-          "atom": [
-            "lean",
-            "out.2.2.length = 1"
-          ],
-          "prose": "Ensures (added at the gate): exactly one message is sent.",
-          "lean": "out.2.2.length = 1"
         },
         {
           "part": "supplement",
@@ -1121,13 +1203,14 @@
     "RecordSeen": {
       "definition": "Statements.record_seen_spec",
       "correctness": "total",
-      "sha256": "433e9beb4a993b196d0bffe482eeeb815ffa4af5b3875eac2d2786c4ea82346e",
+      "sha256": "b7bfe0f62a742a121231b5c27b743eb6958274919dd9711a0979a028cb419784",
       "prose": [
         "Assumed (stated at the gate): the store's calls return.",
         "Assumed (stated at the gate): fewer than 2^32 ids are considered, since the count is cut to 32 bits.",
         "Allows (from the graph): for every StateHandle host offering only `put` (by its interface), whatever it answers; the instance, `'seen'`, is the shell's to route, and is not stated.",
         "Ensures (from the graph): its output's `recorded` is at least 0.",
         "Ensures (from the graph): its output's `date` equals input 0's `date`.",
+        "Ensures (from the graph): every write it attempts has one of input 0's `considered`'s items as its `key` (of none, if it attempts none).",
         "Ensures (from the graph): every write it attempts has input 0's `date` as its `value` (of none, if it attempts none).",
         "Ensures (added at the gate): it writes once for each id considered, in order, under that id and with the run's date, and nothing else.",
         "Ensures (added at the gate): the count it reports is how many ids were considered."
@@ -1171,7 +1254,7 @@
         {
           "part": "post",
           "origin": "from the graph",
-          "source": "recorded >= 0",
+          "source": "out.recorded >= 0",
           "atom": [
             "cmp",
             "out.recorded",
@@ -1196,10 +1279,24 @@
         {
           "part": "post",
           "origin": "from the graph",
-          "source": "sent.value == in0.date",
+          "source": "each sent.put: it.key in in0.considered",
           "atom": [
-            "eq",
-            "sent.value",
+            "call-in",
+            "sent.put",
+            "key",
+            "in0.considered"
+          ],
+          "prose": "Ensures (from the graph): every write it attempts has one of input 0's `considered`'s items as its `key` (of none, if it attempts none).",
+          "lean": "(∀ w ∈ out.2.2, w.1 ∈ published.considered.val.map (·.val))"
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "each sent.put: it.value == in0.date",
+          "atom": [
+            "call-eq",
+            "sent.put",
+            "value",
             "in0.date"
           ],
           "prose": "Ensures (from the graph): every write it attempts has input 0's `date` as its `value` (of none, if it attempts none).",
@@ -1301,11 +1398,13 @@
     "HandleLLMError": {
       "definition": "Statements.handle_llm_error_spec",
       "correctness": "total",
-      "sha256": "9b22ad9c68fcb55e768c935a1648539ab0675c7c3c1ac40ec5b1ee800ca3d019",
+      "sha256": "b67c60dcb5cf207cd07330a5ce7ba1fd39f88667a40a047dce2c3c9386d1e8c0",
       "prose": [
         "Assumed (stated at the gate): the channel's calls return.",
         "Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.",
-        "Ensures (added at the gate): it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it."
+        "Ensures (from the graph): it attempts exactly 1 message.",
+        "Ensures (from the graph): every message it attempts has the text `Sorry — something went wrong on our side, and we could not answer your message.` as its `text` (of none, if it attempts none).",
+        "Ensures (added at the gate): the body returns the channel's own answer to the message it sent."
       ],
       "clauses": [
         {
@@ -1332,27 +1431,61 @@
           "lean": ""
         },
         {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "len(sent) == 1",
+          "atom": [
+            "count",
+            "sent",
+            "==",
+            1
+          ],
+          "prose": "Ensures (from the graph): it attempts exactly 1 message.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "each sent.send: it.text == \"Sorry — something went wrong on our side, and we could not answer your message.\"",
+          "atom": [
+            "call-eq",
+            "sent.send",
+            "text",
+            [
+              "text",
+              [
+                "fixed",
+                "Sorry — something went wrong on our side, and we could not answer your message."
+              ]
+            ]
+          ],
+          "prose": "Ensures (from the graph): every message it attempts has the text `Sorry — something went wrong on our side, and we could not answer your message.` as its `text` (of none, if it attempts none).",
+          "lean": "(∀ m ∈ out.2.2, m = [0x53#u32, 0x6f#u32, 0x72#u32, 0x72#u32, 0x79#u32, 0x20#u32, 0x2014#u32, 0x20#u32, 0x73#u32, 0x6f#u32, 0x6d#u32, 0x65#u32, 0x74#u32, 0x68#u32, 0x69#u32, 0x6e#u32, 0x67#u32, 0x20#u32, 0x77#u32, 0x65#u32, 0x6e#u32, 0x74#u32, 0x20#u32, 0x77#u32, 0x72#u32, 0x6f#u32, 0x6e#u32, 0x67#u32, 0x20#u32, 0x6f#u32, 0x6e#u32, 0x20#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x73#u32, 0x69#u32, 0x64#u32, 0x65#u32, 0x2c#u32, 0x20#u32, 0x61#u32, 0x6e#u32, 0x64#u32, 0x20#u32, 0x77#u32, 0x65#u32, 0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32, 0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32, 0x6f#u32, 0x74#u32, 0x20#u32, 0x61#u32, 0x6e#u32, 0x73#u32, 0x77#u32, 0x65#u32, 0x72#u32, 0x20#u32, 0x79#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32, 0x65#u32, 0x73#u32, 0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x2e#u32])"
+        },
+        {
           "part": "supplement",
           "origin": "added at the gate",
-          "source": "it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it",
+          "source": "the body returns the channel's own answer to the message it sent",
           "atom": [
             "lean",
-            "(out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧\n        inst.send host text = ok (out.1, out.2.1))"
+            "(∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1))"
           ],
-          "prose": "Ensures (added at the gate): it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it.",
-          "lean": "(out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧\n        inst.send host text = ok (out.1, out.2.1))"
+          "prose": "Ensures (added at the gate): the body returns the channel's own answer to the message it sent.",
+          "lean": "(∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1))"
         }
       ]
     },
     "NotifyUser": {
       "definition": "Statements.notify_user_spec",
       "correctness": "total",
-      "sha256": "2685746aba1fd0ea62f14398d6960ecbc65e6a05fa6384af23a06fe82c67542b",
+      "sha256": "b5a00de6de16a849354c5026860cab4b51dff772157ec8103f29cb100dc953e9",
       "prose": [
         "Assumed (stated at the gate): the channel's calls return.",
         "Assumed (stated at the gate): the message's length fits in a machine word (running out of memory is not modelled).",
         "Allows (from the graph): for every ResponseChannel host, whatever it answers; which instance it is (`user-session`) is the shell's to route, and is not stated.",
-        "Ensures (added at the gate): it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it."
+        "Ensures (from the graph): it attempts exactly 1 message.",
+        "Ensures (from the graph): every message it attempts has the text `Your message could not be processed: `, then input 0's `reason` as its `text` (of none, if it attempts none).",
+        "Ensures (added at the gate): the body returns the channel's own answer to the message it sent."
       ],
       "clauses": [
         {
@@ -1390,28 +1523,62 @@
           "lean": ""
         },
         {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "len(sent) == 1",
+          "atom": [
+            "count",
+            "sent",
+            "==",
+            1
+          ],
+          "prose": "Ensures (from the graph): it attempts exactly 1 message.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "each sent.send: it.text == \"Your message could not be processed: {in0.reason}\"",
+          "atom": [
+            "call-eq",
+            "sent.send",
+            "text",
+            [
+              "text",
+              [
+                "fixed",
+                "Your message could not be processed: "
+              ],
+              "in0.reason"
+            ]
+          ],
+          "prose": "Ensures (from the graph): every message it attempts has the text `Your message could not be processed: `, then input 0's `reason` as its `text` (of none, if it attempts none).",
+          "lean": "(∀ m ∈ out.2.2, m = [0x59#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32, 0x65#u32, 0x73#u32, 0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32, 0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32, 0x6f#u32, 0x74#u32, 0x20#u32, 0x62#u32, 0x65#u32, 0x20#u32, 0x70#u32, 0x72#u32, 0x6f#u32, 0x63#u32, 0x65#u32, 0x73#u32, 0x73#u32, 0x65#u32, 0x64#u32, 0x3a#u32, 0x20#u32] ++ reason.val)"
+        },
+        {
           "part": "supplement",
           "origin": "added at the gate",
-          "source": "it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it",
+          "source": "the body returns the channel's own answer to the message it sent",
           "atom": [
             "lean",
-            "(∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))"
+            "(∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1))"
           ],
-          "prose": "Ensures (added at the gate): it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it.",
-          "lean": "(∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))"
+          "prose": "Ensures (added at the gate): the body returns the channel's own answer to the message it sent.",
+          "lean": "(∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1))"
         }
       ]
     },
     "EscalateToHuman": {
       "definition": "Statements.escalate_to_human_spec",
       "correctness": "total",
-      "sha256": "a00cc1278be40118f37ca87cf2cc3edbba40d0425c779a9d55708d1fc820f462",
+      "sha256": "4a7b201cf2da9f1050d9adfd56325223be33dc7544117266be71cc0aba670fff",
       "prose": [
         "Assumed (stated at the gate): the queue's calls return.",
         "Assumed (stated at the gate): the event's length fits in a machine word (running out of memory is not modelled).",
         "Allows (from the graph): for every EventEmitter host, whatever it answers; which instance it is (`'support-queue'`) is the shell's to route, and is not stated.",
-        "Ensures (added at the gate): the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket).",
-        "Ensures (added at the gate): exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run)."
+        "Ensures (from the graph): it attempts exactly 1 event.",
+        "Ensures (from the graph): every event it attempts has the text its output's `ticket_id`, then `: `, then input 0's `reason` as its `event` (of none, if it attempts none).",
+        "Ensures (added at the gate): the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket); what the queue answered is not read, and the hosts here answer yes or stop the run."
       ],
       "clauses": [
         {
@@ -1449,26 +1616,49 @@
           "lean": ""
         },
         {
-          "part": "supplement",
-          "origin": "added at the gate",
-          "source": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket)",
+          "part": "post",
+          "origin": "from the graph",
+          "source": "len(sent) == 1",
           "atom": [
-            "lean",
-            "out.1.val.map (·.val) = Statements.ticket question.val"
+            "count",
+            "sent",
+            "==",
+            1
           ],
-          "prose": "Ensures (added at the gate): the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket).",
-          "lean": "out.1.val.map (·.val) = Statements.ticket question.val"
+          "prose": "Ensures (from the graph): it attempts exactly 1 event.",
+          "lean": "out.2.2.length = 1"
+        },
+        {
+          "part": "post",
+          "origin": "from the graph",
+          "source": "each sent.emit: it.event == \"{out.ticket_id}: {in0.reason}\"",
+          "atom": [
+            "call-eq",
+            "sent.emit",
+            "event",
+            [
+              "text",
+              "out.ticket_id",
+              [
+                "fixed",
+                ": "
+              ],
+              "in0.reason"
+            ]
+          ],
+          "prose": "Ensures (from the graph): every event it attempts has the text its output's `ticket_id`, then `: `, then input 0's `reason` as its `event` (of none, if it attempts none).",
+          "lean": "(∀ m ∈ out.2.2, m = out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val)"
         },
         {
           "part": "supplement",
           "origin": "added at the gate",
-          "source": "exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run)",
+          "source": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket); what the queue answered is not read, and the hosts here answer yes or stop the run",
           "atom": [
             "lean",
-            "out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val]"
+            "out.1.val.map (·.val) = Statements.ticket question.val"
           ],
-          "prose": "Ensures (added at the gate): exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run).",
-          "lean": "out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val]"
+          "prose": "Ensures (added at the gate): the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket); what the queue answered is not read, and the hosts here answer yes or stop the run.",
+          "lean": "out.1.val.map (·.val) = Statements.ticket question.val"
         }
       ]
     },
@@ -1535,12 +1725,11 @@
     "PublishDigest": {
       "definition": "Statements.publish_digest_spec",
       "correctness": "total",
-      "sha256": "c95315782d99714420d98291f95bad2f21423541a0644f5405794995e9e28de3",
+      "sha256": "110f86ca82bc02e28f9e28a68a7522762f051bacaf4f78abbe89a92060d0ff5e",
       "prose": [
         "Assumed (stated at the gate): the notifier's calls return.",
         "Assumed (stated at the gate): the page's length fits in a machine word (running out of memory is not modelled).",
         "Allows (from the graph): for every Notifier host, whatever it answers; which instance it is (`'digest'`) is the shell's to route, and is not stated.",
-        "Ensures (from the graph): its output's `published` is present (this holds by the core's types, so it says nothing more).",
         "Ensures (from the graph): its output's `date` equals input 0's `date`.",
         "Ensures (from the graph): its output's `considered` equals input 0's `considered`.",
         "Ensures (added at the gate): it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview after the word `Overview:`, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line, with square brackets made round in prose and percent-encoded in an address; an entry of importance `skip` is not listed; other Markdown or HTML inside a field is sent as it is.",
@@ -1581,17 +1770,6 @@
           ],
           "prose": "Allows (from the graph): for every Notifier host, whatever it answers; which instance it is (`'digest'`) is the shell's to route, and is not stated.",
           "lean": ""
-        },
-        {
-          "part": "post",
-          "origin": "from the graph",
-          "source": "present(published)",
-          "atom": [
-            "present",
-            "out.published"
-          ],
-          "prose": "Ensures (from the graph): its output's `published` is present (this holds by the core's types, so it says nothing more).",
-          "lean": "True"
         },
         {
           "part": "post",

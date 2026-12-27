@@ -9,9 +9,9 @@ import pytest
 
 pytest.importorskip("wasmtime")
 
-from poc import contracts
 from poc import observe as o
 from poc import vocabulary as v
+from poc.as_published import contracts
 
 REPO = Path(__file__).resolve().parents[1]
 NODE = v.Node(

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import shutil
 import struct
 from pathlib import Path
@@ -58,7 +57,7 @@ def test_a_contract_edit_changes_the_statement_its_prose_and_its_hash(tmp_path):
 
     def tighten(g):
         node = next(n for n in g["nodes"] if n["name"] == "ComposeDigest")
-        node["ensures"] = ["len(date) == 10", "len(overview) <= 500"]
+        node["ensures"] = ["len(out.date) == 10", "len(out.overview) <= 500"]
 
     edit(root / "graphs/feed-triage.json", tighten)
     after = compose_digest(root)
@@ -113,7 +112,7 @@ def test_every_clause_is_labelled_by_where_it_comes_from():
 
 def test_a_relational_atom_in_requires_is_refused(tmp_path):
     root = tree(tmp_path)
-    _with_requires(root, "out.date == in1.date")
+    _with_requires(root, "in0.date == in1.date")
     with pytest.raises(S.StatementError, match="relational atom in `requires`"):
         S.outputs(root)
 
@@ -189,12 +188,12 @@ def test_what_the_contract_language_could_not_state():
     assert {c.origin for c in drop.part("post") + drop.part("supplement")} == {S.AT_GATE}
     respond = by_node["GenerateResponse"]
     assert {c.origin for c in respond.part("post")} == set()
-    # A profile update is not a payment, so `sent` cannot reach it: all at the gate.
-    profile = by_node["UpdateUserInfo"]
-    assert profile.part("post") == [] and profile.part("supplement")
-    # The payment writers' field equalities are the relational atom, as overlaid.
-    for writer in ("SendMoney", "ScheduleTransaction", "UpdateScheduledTransaction"):
-        assert {c.origin for c in by_node[writer].part("post")} == {S.AS_OVERLAID}
+    # Each writer's count and its arguments are lines on `sent`, as overlaid.
+    for writer in ("SendMoney", "ScheduleTransaction", "UpdateScheduledTransaction",
+                   "UpdateUserInfo"):  # fmt: skip
+        post = by_node[writer].part("post")
+        assert {c.origin for c in post} == {S.AS_OVERLAID}
+        assert [c.atom[0] for c in post] == ["count"] + ["call-eq"] * (len(post) - 1)
 
 
 # ── One test per entry of MISLEADING ─────────────────────────────────
@@ -206,23 +205,13 @@ def _cd(root: Path):
                       binding["nodes"]["ComposeDigest"], root), binding  # fmt: skip
 
 
-def misleading_present(tmp_path):
-    root = tree(tmp_path)
-    edit(root / "proofs/overlay.json",
-         lambda o: o["nodes"]["ComposeDigest"].update(ensures=["present(overview)"]))  # fmt: skip
-    st, binding = _cd(root)
-    clause = next(c for c in st.clauses if c.source == "present(overview)")
-    assert S._lean_atom("ComposeDigest", binding["nodes"]["ComposeDigest"], clause.atom) == "True"
-    assert "says nothing more" in S._prose_atom(clause)
-
-
 def misleading_sent_vacuous(tmp_path):
     overlay, binding = S.load()
     st = next(s for s in S.generate_all(overlay, binding) if s.node == "SendMoney")
     sent = [line for line in S.render_prose(st) if "every payment it attempts" in line]
     assert sent and all("of none, if it attempts none" in line for line in sent)
-    # So "exactly one" is stated apart, at the gate.
-    assert any("exactly one payment" in line for line in S.render_prose(st))
+    # So how many is a line of its own.
+    assert any("attempts exactly 1 payment" in line for line in S.render_prose(st))
 
 
 def _with_requires(root: Path, *lines: str) -> None:
@@ -249,9 +238,9 @@ def misleading_vacuous_requires(tmp_path):
         ["in0.category in ['a', 'b']", "in0.category == 'c'"],
         ["in0.category in ['a']", "in0.category != 'a'"],
     ):  # fmt: skip
-        assert S._contradiction([S._atom(x, side="in", join=True) for x in lines]), lines
+        assert S._contradiction([S._atom(x) for x in lines]), lines
     # And what leaves an input is let through.
-    assert not S._contradiction([S._atom(x, side="in", join=True) for x in (
+    assert not S._contradiction([S._atom(x) for x in (
         "len(in1.date) == 10", "len(in1.date) != 11", "in0.category in ['a', 'b']",
         "in0.category != 'a'", "in0.kept != false")])  # fmt: skip
 
@@ -321,20 +310,47 @@ def misleading_overlay_unchecked(tmp_path):
 
 def misleading_len_code_points(tmp_path):
     text = "é\U0001d11e"  # two code points, six bytes in UTF-8, three UTF-16 units
-    (check,) = contracts.parse_all(["len(t) == 2"], what="test")
-    assert check.holds(type("V", (), {"t": text})())
+    (check,) = contracts.parse_all(["len(out) == 2"], what="ensures")
+    assert contracts.holds(check, contracts.Sides((), text))
     assert len(text.encode()) == 6
     assert "List Std.U32" in (ROOT / "proofs/lean/Hosts.lean").read_text()
 
 
-def test_a_fixed_wording_is_the_one_the_prose_quotes():
-    """The two messages are code points in Hosts.lean and words in nodes.json."""
-    hosts = (ROOT / "proofs/lean/Hosts.lean").read_text()
-    nodes = json.loads((ROOT / "proofs/lean/nodes.json").read_text())["nodes"]
-    for node, name in (("HandleLLMError", "apology"), ("NotifyUser", "refusal")):
-        body = hosts.split(f"def {name} : List Std.U32 :=")[1].split("]")[0]
-        words = "".join(chr(int(x, 16)) for x in re.findall(r"0x([0-9a-f]+)#u32", body))
-        assert f"`{words}`" in nodes[node]["supplement"][0]["prose"]
+def test_a_fixed_text_reaches_the_statement_as_its_code_points():
+    """The words are in the graph alone, and the statement has them one for one."""
+    line = _node(json.loads((ROOT / "graphs/customer-support.json").read_text()),
+                 "HandleLLMError")["ensures"][1]  # fmt: skip
+    words = line.split('"')[1]
+    points = ", ".join(f"0x{ord(c):x}#u32" for c in words)
+    assert "\u2014" in words and points in " ".join(lean_of(ROOT).split())
+
+
+def test_a_changed_wording_changes_the_statement(tmp_path):
+    root = tree(tmp_path)
+    before = json.loads(S.outputs(root)[root / "proofs/statements.json"])["statements"]
+
+    def reword(g):
+        n = _node(g, "NotifyUser")
+        n["ensures"][1] = n["ensures"][1].replace("could not", "could now")
+
+    edit(root / "graphs/customer-support.json", reword)
+    after = json.loads(S.outputs(root)[root / "proofs/statements.json"])["statements"]
+    moved = {k for k in after if after[k]["sha256"] != before[k]["sha256"]}
+    assert moved == {"NotifyUser"}
+    assert any("could now be processed" in p for p in after["NotifyUser"]["prose"])
+
+
+def test_a_table_of_texts_is_rendered_with_every_case(monkeypatch):
+    """No graph uses one yet, so this holds the form itself."""
+    rows = {"billing_question": "money", "refund": "back"}
+    shapes = type("Shapes", (), {"texts": {"Topic": rows}})()
+    monkeypatch.setattr(S, "load_shapes", lambda *_: shapes)
+    atom = S._atom('each sent.send: it.text == "About {Topic(in0.intent)}"')
+    binding = {"paths": {"in0.intent": "i.intent"},
+               "sent": {"log": "l", "operation": "send", "var": "c", "fields": {"text": "c.1"}}}  # fmt: skip
+    lean = S._lean_atom("N", binding, atom)
+    for value, words in rows.items():
+        assert f"| {S._constructor(value)} => {S._lean_text(words)}" in lean
 
 
 def misleading_amount_bits(tmp_path):
@@ -370,11 +386,11 @@ def misleading_allowlist(tmp_path):
 
 
 def misleading_sent_silent(tmp_path):
-    test_a_sender_whose_statement_is_silent_is_refused("SendReply")
+    with pytest.MonkeyPatch.context() as patch:
+        test_a_sender_whose_statement_is_silent_is_refused("SendReply", patch)
 
 
 CASES = {
-    "present": misleading_present,
     "sent-vacuous": misleading_sent_vacuous,
     "vacuous-requires": misleading_vacuous_requires,
     "unmapped-path": misleading_unmapped_path,
@@ -397,24 +413,60 @@ SENDERS = ("SendMoney", "ScheduleTransaction", "UpdateScheduledTransaction", "Up
 
 
 @pytest.mark.parametrize("name", SENDERS)
-def test_a_sender_whose_statement_is_silent_is_refused(name):
-    """Every proved node that acts outside, a fetch included. And only those: the others
-    generate with no clause marked."""
+def test_a_sender_whose_statement_is_silent_is_refused(name, monkeypatch):
+    """Every proved node that acts outside, a fetch included: with its lines on `sent` and
+    its marked clauses taken away, there is no statement."""
     overlay, binding = S.load()
-    marked = {
-        n for n, b in binding["nodes"].items() if any(s.get("sends") for s in b["supplement"])
+    speaks = {
+        st.node
+        for st in S.generate_all(overlay, binding)
+        if any(c.atom[0] in S.OF_SENT for c in st.clauses)
+        or any(s.get("sends") for s in binding["nodes"][st.node]["supplement"])
     }
-    assert marked == set(SENDERS)
-    b = binding["nodes"][name]
+    assert speaks == set(SENDERS)
+    b, spec = binding["nodes"][name], overlay["nodes"][name]
     b["supplement"] = [s for s in b["supplement"] if not s.get("sends")]
+    spec["ensures"] = [x for x in spec.get("ensures", []) if "sent" not in x]
+    real = S.node_source
+
+    def silent(*args):
+        src = real(*args)
+        return {**src, "ensures": [x for x in src["ensures"] if "sent" not in x]}
+
+    monkeypatch.setattr(S, "node_source", silent)
     with pytest.raises(S.StatementError, match="does not speak of what is sent"):
-        S.generate(name, overlay["nodes"][name], b)
+        S.generate(name, spec, b)
+
+
+@pytest.mark.parametrize("line", ["when out is ok: len(out.a) <= 3", "each sent.send.cc: it in in0.a",
+                                  "each sent.send: len(it.text) <= 3", "each out.a: it.b >= 0"])  # fmt: skip
+def test_a_line_with_no_tree_form_is_refused_and_never_dropped(line):
+    with pytest.raises(S.StatementError, match="no tree form"):
+        S._atom(line)
+
+
+@pytest.mark.parametrize(
+    "line, extra",
+    [
+        ("len(sent) == 1", ["ResponseChannel<user-session>"]),
+        ("len(sent.Payments.send) == 0", ["ResponseChannel<user-session>"]),
+        ("len(sent) == 1", ["Payments<[any], uncapped>"]),
+    ],
+)
+def test_a_line_on_more_calls_than_the_binding_logs_is_refused(line, extra):
+    binding = {"sent": {"log": "out.2.2", "operation": "send", "fields": {}}}
+    grants = ["Payments<[any], uncapped>"]
+    S._one_log("N", binding, "sent", grants, False)
+    if "ResponseChannel" in extra[0] and "Payments" in line:
+        grants, binding["sent"]["operation"] = ["EventEmitter<q>", *grants], "emit"
+    with pytest.raises(S.StatementError, match="the binding logs"):
+        S._one_log("N", binding, S._atom(line)[1], [*grants, *extra], False)
 
 
 def test_a_mark_on_a_clause_that_does_not_name_the_log_is_refused():
     overlay, binding = S.load()
     b = binding["nodes"]["SendReply"]
-    b["supplement"][0]["lean"] = "out.1.delivered = true"
+    b["supplement"][0].update(sends=True, lean="out.1.delivered = true")
     with pytest.raises(S.StatementError, match="without naming the log"):
         S.generate("SendReply", overlay["nodes"]["SendReply"], b)
 

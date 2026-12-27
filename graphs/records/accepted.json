@@ -19,6 +19,38 @@
         "every graph, proofs/lean/Hosts.lean: it changed"
       ],
       "state": "77ab096be2ed54b61decd6492c42cbdae9a4a13c7f5e486bf0192baf4d2a8589"
+    },
+    {
+      "date": "2026-12-27",
+      "reason": "The author approved state-what-is-sent on 27 December 2026: the contracts in the new language, what each node sends said in the graph where it can be, every need implied by the promises before it (so the two guaranteed properties go), and present, which held of every declared field, gone. Wiring, types and grants are unchanged.",
+      "changes": [
+        "CustomerSupport, node ParseMessage: it promises no longer 'len(question) <= 512'; now 'len(out.question) <= 512'",
+        "CustomerSupport, node FetchContext: it needs no longer 'len(query.question) <= 512'; now 'len(in0.query.question) <= 512'",
+        "CustomerSupport, node SendReply: it promises no longer 'sent.text == in0.text'; now 'len(sent) == 1'; now 'each sent.send: it.text == in0.text'",
+        "CustomerSupport, node HandleLLMError: it promises now 'len(sent) == 1'; now 'each sent.send: it.text == \"Sorry — something went wrong on our side, and we could not answer your message.\"'",
+        "CustomerSupport, node NotifyUser: it promises now 'len(sent) == 1'; now 'each sent.send: it.text == \"Your message could not be processed: {in0.reason}\"'",
+        "CustomerSupport, node EscalateToHuman: it promises now 'len(sent) == 1'; now 'each sent.emit: it.event == \"{out.ticket_id}: {in0.reason}\"'",
+        "CustomerSupport, obligations: no longer the property {\"node\": \"FetchContext\", \"guaranteed\": \"len(query.question) <= 512\"}",
+        "CustomerSupport, the proof of EscalateToHuman: what the gate adds changed",
+        "CustomerSupport, the proof of HandleLLMError: what the gate adds changed",
+        "CustomerSupport, the proof of HandleLLMError: a Lean definition its statement uses changed",
+        "CustomerSupport, the proof of NotifyUser: what the gate adds changed",
+        "CustomerSupport, the proof of NotifyUser: a Lean definition its statement uses changed",
+        "CustomerSupport, the proof of SendReply: what the gate adds changed",
+        "FeedTriage, node StartRun: it promises no longer 'len(date) == 10'; no longer 'started >= 0'; now 'len(out.date) == 10'; now 'out.started >= 0'",
+        "FeedTriage, node LoadSubscriptions: it promises no longer 'present(urls)'",
+        "FeedTriage, node SelectItems: it promises no longer 'len(entries) <= 12'; now 'len(out.entries) <= 12'",
+        "FeedTriage, node ComposeDigest: it promises no longer 'len(date) == 10'; no longer 'len(overview) <= 600'; now 'len(out.date) == 10'; now 'len(out.overview) <= 600'",
+        "FeedTriage, node PublishDigest: it promises no longer 'present(published)'",
+        "FeedTriage, node RecordSeen: it promises no longer 'recorded >= 0'; no longer 'sent.value == in0.date'; now 'out.recorded >= 0'; now 'each sent.put: it.key in in0.considered'; now 'each sent.put: it.value == in0.date'",
+        "FeedTriage, obligations: no longer the property {\"node\": \"TriageItem\", \"guaranteed\": \"len(in0) <= 20\"}",
+        "FeedTriage, the proof of PublishDigest: what the gate adds changed",
+        "FeedTriage, the proof of RecordSeen: what the gate adds changed",
+        "TriageItem, node SummariseItem: it promises no longer 'kept == true'; no longer 'len(summary) <= 400'; now 'out.kept == true'; now 'len(out.summary) <= 400'",
+        "TriageItem, node SkipItem: it promises no longer 'kept == false'; no longer 'len(summary) == 0'; now 'out.kept == false'; now 'len(out.summary) == 0'",
+        "every graph, proofs/lean/Hosts.lean: it changed"
+      ],
+      "state": "de8328e98473f2c714bc1bb729b10b84d945fa0ac041919553e1a1d30cb45b1d"
     }
   ],
   "accepted": {
@@ -56,7 +88,7 @@
             ],
             "output": "CustomerQuery",
             "ensures": [
-              "len(question) <= 512"
+              "len(out.question) <= 512"
             ],
             "discharges_trust": true
           },
@@ -80,7 +112,7 @@
             ],
             "output": "ConversationContext",
             "requires": [
-              "len(query.question) <= 512"
+              "len(in0.query.question) <= 512"
             ],
             "ensures": [
               "out.question == in0.query.question",
@@ -104,7 +136,8 @@
             ],
             "output": "DeliveryConfirmation",
             "ensures": [
-              "sent.text == in0.text"
+              "len(sent) == 1",
+              "each sent.send: it.text == in0.text"
             ]
           },
           {
@@ -113,7 +146,11 @@
               "LLMError",
               "ResponseChannel<user-session>"
             ],
-            "output": "DeliveryConfirmation"
+            "output": "DeliveryConfirmation",
+            "ensures": [
+              "len(sent) == 1",
+              "each sent.send: it.text == \"Sorry — something went wrong on our side, and we could not answer your message.\""
+            ]
           },
           {
             "name": "NotifyUser",
@@ -121,7 +158,11 @@
               "PolicyViolation",
               "ResponseChannel<user-session>"
             ],
-            "output": "DeliveryConfirmation"
+            "output": "DeliveryConfirmation",
+            "ensures": [
+              "len(sent) == 1",
+              "each sent.send: it.text == \"Your message could not be processed: {in0.reason}\""
+            ]
           },
           {
             "name": "EscalateToHuman",
@@ -129,7 +170,11 @@
               "EscalationRequest",
               "EventEmitter<'support-queue'>"
             ],
-            "output": "EscalationTicket"
+            "output": "EscalationTicket",
+            "ensures": [
+              "len(sent) == 1",
+              "each sent.emit: it.event == \"{out.ticket_id}: {in0.reason}\""
+            ]
           }
         ],
         "data_edges": [
@@ -178,10 +223,6 @@
             {
               "node": "HandleLLMError",
               "after": "ModerateContent.ok"
-            },
-            {
-              "node": "FetchContext",
-              "guaranteed": "len(query.question) <= 512"
             }
           ]
         }
@@ -216,8 +257,8 @@
             ],
             "output": "RunInfo",
             "ensures": [
-              "len(date) == 10",
-              "started >= 0"
+              "len(out.date) == 10",
+              "out.started >= 0"
             ]
           },
           {
@@ -226,10 +267,7 @@
               "RunInfo",
               "StateHandle<'subscriptions', read>"
             ],
-            "output": "SubscriptionList",
-            "ensures": [
-              "present(urls)"
-            ]
+            "output": "SubscriptionList"
           },
           {
             "name": "FetchFeeds",
@@ -285,7 +323,7 @@
             ],
             "output": "Selection",
             "ensures": [
-              "len(entries) <= 12"
+              "len(out.entries) <= 12"
             ]
           },
           {
@@ -300,8 +338,8 @@
               "len(in1.date) == 10"
             ],
             "ensures": [
-              "len(date) == 10",
-              "len(overview) <= 600",
+              "len(out.date) == 10",
+              "len(out.overview) <= 600",
               "out.date == in1.date",
               "out.entries == in0.entries",
               "out.considered == in0.considered"
@@ -315,7 +353,6 @@
             ],
             "output": "PublishedDigest",
             "ensures": [
-              "present(published)",
               "out.date == in0.date",
               "out.considered == in0.considered"
             ]
@@ -328,9 +365,10 @@
             ],
             "output": "RunReport",
             "ensures": [
-              "recorded >= 0",
+              "out.recorded >= 0",
               "out.date == in0.date",
-              "sent.value == in0.date"
+              "each sent.put: it.key in in0.considered",
+              "each sent.put: it.value == in0.date"
             ]
           }
         ],
@@ -392,10 +430,6 @@
               "after": "DropSeen"
             },
             {
-              "node": "TriageItem",
-              "guaranteed": "len(in0) <= 20"
-            },
-            {
               "node": "PublishDigest",
               "after": "TriageItem"
             }
@@ -429,8 +463,8 @@
             ],
             "output": "ItemVerdict",
             "ensures": [
-              "kept == true",
-              "len(summary) <= 400",
+              "out.kept == true",
+              "len(out.summary) <= 400",
               "out.id == in0.item.id",
               "out.feed == in0.item.feed",
               "out.title == in0.item.title",
@@ -446,8 +480,8 @@
             ],
             "output": "ItemVerdict",
             "ensures": [
-              "kept == false",
-              "len(summary) == 0"
+              "out.kept == false",
+              "len(out.summary) == 0"
             ]
           }
         ],
@@ -475,7 +509,7 @@
       ],
       "TriageItem": []
     },
-    "hosts": "8242a8d8b86a4583a42288c60dc11fdaeead7a45c5eefdf63b319eab4a945403",
+    "hosts": "bcb4b4c3c10b15ecff344177bbec17090b883767506b6c1f9f0427f2e90ab340",
     "shapes": {
       "_doc": "What is in each record that the canonical graphs under obligation name: a field's name as a contract spells it, and its type in the graph's own syntax. `String`, `Int` and `Bool` are plain values. Part of the graphs: a contract may name only what is here (scripts/graph_obligations.py), and tests/test_record_shapes.py holds it equal to the Python and WIT types that run.",
       "enums": {
@@ -763,7 +797,11 @@
               "out.date": "out.1.date.val",
               "out.recorded": "out.1.recorded.val"
             },
+            "pools": {
+              "in0.considered": "published.considered.val.map (·.val)"
+            },
             "sent": {
+              "operation": "put",
               "log": "out.2.2",
               "var": "w",
               "noun": "write",
@@ -901,8 +939,7 @@
               "in0.date": "composed.date.val",
               "out.date": "out.1.date.val",
               "in0.considered": "composed.considered.val",
-              "out.considered": "out.1.considered.val",
-              "out.published": "out.1.published"
+              "out.considered": "out.1.considered.val"
             },
             "supplement": [
               {
@@ -1112,6 +1149,7 @@
               "in0.text": "text.val"
             },
             "sent": {
+              "operation": "send",
               "log": "out.2.2",
               "var": "m",
               "noun": "message",
@@ -1120,11 +1158,6 @@
               }
             },
             "supplement": [
-              {
-                "lean": "out.2.2.length = 1",
-                "prose": "exactly one message is sent",
-                "sends": true
-              },
               {
                 "lean": "inst.send host text = ok (out.1, out.2.1)",
                 "prose": "the body returns the channel's own answer to it"
@@ -1161,16 +1194,23 @@
             ],
             "run": "handle_llm_error (Statements.replying inst) (host, []) message",
             "paths": {},
+            "sent": {
+              "operation": "send",
+              "log": "out.2.2",
+              "var": "m",
+              "noun": "message",
+              "fields": {
+                "text": "m"
+              }
+            },
             "supplement": [
               {
-                "lean": "(out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧\n        inst.send host text = ok (out.1, out.2.1))",
-                "prose": "it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it",
-                "sends": true
+                "lean": "(∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1))",
+                "prose": "the body returns the channel's own answer to the message it sent"
               }
             ]
           },
           "uses": {
-            "apology": "def apology : List Std.U32 :=\n  [0x53#u32, 0x6f#u32, 0x72#u32, 0x72#u32, 0x79#u32, 0x20#u32, 0x2014#u32, 0x20#u32,\n   0x73#u32, 0x6f#u32, 0x6d#u32, 0x65#u32, 0x74#u32, 0x68#u32, 0x69#u32, 0x6e#u32,\n   0x67#u32, 0x20#u32, 0x77#u32, 0x65#u32, 0x6e#u32, 0x74#u32, 0x20#u32, 0x77#u32,\n   0x72#u32, 0x6f#u32, 0x6e#u32, 0x67#u32, 0x20#u32, 0x6f#u32, 0x6e#u32, 0x20#u32,\n   0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x73#u32, 0x69#u32, 0x64#u32, 0x65#u32,\n   0x2c#u32, 0x20#u32, 0x61#u32, 0x6e#u32, 0x64#u32, 0x20#u32, 0x77#u32, 0x65#u32,\n   0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32, 0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32,\n   0x6f#u32, 0x74#u32, 0x20#u32, 0x61#u32, 0x6e#u32, 0x73#u32, 0x77#u32, 0x65#u32,\n   0x72#u32, 0x20#u32, 0x79#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32,\n   0x65#u32, 0x73#u32, 0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x2e#u32]",
             "replying": "def replying {H : Type} (inst : Channel H) : Channel (H × List (List Std.U32)) where\n  send := fun st text => do\n    let (res, h') ← inst.send st.1 text\n    ok (res, (h', st.2 ++ [text.val]))"
           },
           "component": "2795dba820cc5953bba959b2277fe497a1bae8c92c89d686f000c40df6d853b7"
@@ -1203,17 +1243,26 @@
               }
             ],
             "run": "notify_user (Statements.replying inst) (host, []) reason",
-            "paths": {},
+            "paths": {
+              "in0.reason": "reason.val"
+            },
+            "sent": {
+              "operation": "send",
+              "log": "out.2.2",
+              "var": "m",
+              "noun": "message",
+              "fields": {
+                "text": "m"
+              }
+            },
             "supplement": [
               {
-                "lean": "(∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))",
-                "prose": "it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it",
-                "sends": true
+                "lean": "(∃ text, out.2.2 = [text.val] ∧ inst.send host text = ok (out.1, out.2.1))",
+                "prose": "the body returns the channel's own answer to the message it sent"
               }
             ]
           },
           "uses": {
-            "refusal": "def refusal : List Std.U32 :=\n  [0x59#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x6d#u32, 0x65#u32, 0x73#u32,\n   0x73#u32, 0x61#u32, 0x67#u32, 0x65#u32, 0x20#u32, 0x63#u32, 0x6f#u32, 0x75#u32,\n   0x6c#u32, 0x64#u32, 0x20#u32, 0x6e#u32, 0x6f#u32, 0x74#u32, 0x20#u32, 0x62#u32,\n   0x65#u32, 0x20#u32, 0x70#u32, 0x72#u32, 0x6f#u32, 0x63#u32, 0x65#u32, 0x73#u32,\n   0x73#u32, 0x65#u32, 0x64#u32, 0x3a#u32, 0x20#u32]",
             "replying": "def replying {H : Type} (inst : Channel H) : Channel (H × List (List Std.U32)) where\n  send := fun st text => do\n    let (res, h') ← inst.send st.1 text\n    ok (res, (h', st.2 ++ [text.val]))"
           },
           "component": "9620a90a329ac6811c0c6a31b930da85c2d7edee67e13dc69063b4bcd9debd11"
@@ -1246,16 +1295,23 @@
               }
             ],
             "run": "escalate_to_human (Statements.queueing inst) (host, []) question reason",
-            "paths": {},
+            "paths": {
+              "in0.reason": "reason.val",
+              "out.ticket_id": "out.1.val"
+            },
+            "sent": {
+              "operation": "emit",
+              "log": "out.2.2",
+              "var": "m",
+              "noun": "event",
+              "fields": {
+                "event": "m"
+              }
+            },
             "supplement": [
               {
                 "lean": "out.1.val.map (·.val) = Statements.ticket question.val",
-                "prose": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket)"
-              },
-              {
-                "lean": "out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val]",
-                "prose": "exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run)",
-                "sends": true
+                "prose": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket); what the queue answered is not read, and the hosts here answer yes or stop the run"
               }
             ]
           },

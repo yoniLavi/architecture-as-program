@@ -102,3 +102,6 @@ It needs no solver.
   better carrier for input–output relations than a fifth vocabulary form.
 - **Pin the fuzz.** The evaluator-agreement fuzz is the analysis's guard and should come
   with it.
+
+*Added 27 December 2026.* The code here reads the contract language as it was before `state-what-is-sent`, and is kept as a record. To run it,
+use a commit no later than `8c91f684`.

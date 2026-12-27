@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from . import digest, feed_policy, serve
+from .as_published import respell
 from .evaluate import (
     ACCEPTED,
     REASON_CROSS_GRAPH,
@@ -248,7 +249,8 @@ class FeedOutcome:
 
 
 def _graphs_for(case_name: str) -> tuple[dict, dict]:
-    parent, child = load_published(PARENT_STEM), load_published(CHILD_STEM)
+    parent = respell.graph(load_published(PARENT_STEM))
+    child = respell.graph(load_published(CHILD_STEM))
     if case_name in FEED_VARIANTS:
         stem, rewire = FEED_VARIANTS[case_name]
         if stem == PARENT_STEM:

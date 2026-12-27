@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from poc.contracts import ContractError, parse_all, strategy
+from poc.as_published.contracts import ContractError, parse_all, strategy
 from poc.values import ConversationContext, CustomerQuery, Intent, RawMessage, Untrusted
 
 

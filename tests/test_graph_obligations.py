@@ -14,7 +14,7 @@ import pytest
 from graph_validator import CONTRADICTED, UNSATISFIABLE
 
 from poc import contracts
-from poc.feed_values import FeedItem
+from poc.as_published import respell
 from poc.graph import assemble, load_graph_dict, load_published, validate_graph_dicts
 from poc.runtime import execute
 
@@ -27,9 +27,13 @@ OUTSIDE = {
 }
 
 
+def published(stem: str) -> dict:
+    return respell.graph(load_published(stem))
+
+
 def graph(stem: str, *properties: dict) -> dict:
     """The graph as published, stating only what a test gives it."""
-    g = load_published(stem)
+    g = published(stem)
     g["obligations"] = {"outside": dict(OUTSIDE[stem]), "properties": list(properties)}
     return g
 
@@ -59,10 +63,10 @@ def test_a_graph_with_the_block_and_nothing_wrong_is_accepted(stem):
 @pytest.mark.parametrize(
     ("stem", "name", "kind", "line"),
     [
-        (FT, "SelectItems", "ensures", "len(nothing) <= 12"),
-        (FT, "PublishDigest", "requires", "len(nothing) <= 12"),
-        (FT, "LimitBatch", "ensures", "len(items) <= 20"),
-        (FT, "TriageItem", "requires", "len(nothing) <= 12"),
+        (FT, "SelectItems", "ensures", "len(out.nothing) <= 12"),
+        (FT, "PublishDigest", "requires", "len(in0.nothing) <= 12"),
+        (FT, "LimitBatch", "ensures", "len(out.items) <= 20"),
+        (FT, "TriageItem", "requires", "len(in0.nothing) <= 12"),
         (FT, "ComposeDigest", "requires", "len(in1.nothing) == 10"),
         (FT, "ComposeDigest", "ensures", "out.nothing == in1.date"),
         (FT, "ComposeDigest", "ensures", "out.date == in1.nothing"),
@@ -70,34 +74,35 @@ def test_a_graph_with_the_block_and_nothing_wrong_is_accepted(stem):
         (FT, "ComposeDigest", "ensures", "each out.nothing: len(it.title) <= 3"),
         (FT, "ComposeDigest", "ensures", "each out.entries: it in in0.nothing"),
         (FT, "ComposeDigest", "ensures", "each out.date: len(it.title) <= 3"),
-        (FT, "PublishDigest", "ensures", "sent.message == in0.nothing"),
-        (FT, "PublishDigest", "ensures", "sent.message.text == in0.date"),
-        (CS, "ModerateContent", "ensures", "when out is ok: present(reason)"),
+        (FT, "PublishDigest", "ensures", "each sent.notify: it.message == in0.nothing"),
+        (CS, "ModerateContent", "ensures", "when out is ok: len(out.reason) > 0"),
         (CS, "ModerateContent", "ensures", "when out is ok: out.query.nothing == in0.question"),
         # Unguarded, a promise is of every variant, and only one of them has the field.
-        (CS, "ModerateContent", "ensures", "present(reason)"),
+        (CS, "ModerateContent", "ensures", "len(out.reason) > 0"),
         # The wrapper is part of the path.
-        (CS, "ParseMessage", "requires", "len(text) <= 4000"),
-        (FT, "ComposeDigest", "ensures", "len(date.year) == 4"),
-        (FT, "PublishDigest", "ensures", "len(published) == 1"),
+        (CS, "ParseMessage", "requires", "len(in0.text) <= 4000"),
+        (FT, "ComposeDigest", "ensures", "len(out.date.year) == 4"),
+        (FT, "PublishDigest", "ensures", "len(out.published) == 1"),
     ],
 )
 def test_a_contract_on_a_field_that_is_not_there_is_refused(stem, name, kind, line):
     found = errors(state(graph(stem), name, kind, line))
-    assert found and all(go.FIELD in e and repr(name) in e for e in found), found
+    said = [e for e in found if go.GUARANTEED not in e]  # nothing settles a need of nothing
+    assert said and all(go.FIELD in e and repr(name) in e for e in said), found
     # And only where the graph states obligations: any other is judged as before.
-    bare = state(load_published(stem), name, kind, line)
+    bare = state(published(stem), name, kind, line)
     assert errors(bare) == []
 
 
 @pytest.mark.parametrize(
     ("stem", "name", "kind", "line"),
     [
-        (CS, "ModerateContent", "ensures", "when out is escalation: present(reason)"),
+        (CS, "ModerateContent", "ensures", "when out is escalation: len(out.reason) > 0"),
         (CS, "ModerateContent", "ensures", "when out is ok: out.query == in0"),
-        (CS, "ParseMessage", "requires", "len(value.text) <= 4000"),
-        (CS, "ParseMessage", "ensures", "intent in ['unknown', 'billing_question']"),
-        (CS, "SendReply", "ensures", "sent.text == in0.text"),
+        (CS, "ParseMessage", "ensures", "out.intent in ['unknown', 'billing_question']"),
+        (CS, "SendReply", "ensures", "each sent.send: it.text == in0.text"),
+        (CS, "SendReply", "ensures", 'each sent.send: it.text == "{in0.text}"'),
+        (CS, "SendReply", "ensures", "len(sent) == 1"),
         (FT, "ComposeDigest", "ensures", "each out.entries: it in in0.entries"),
         (FT, "ComposeDigest", "ensures", "each out.entries: len(it.title) <= 300"),
     ],
@@ -109,7 +114,7 @@ def test_a_contract_on_a_field_that_is_there_is_accepted(stem, name, kind, line)
 def test_a_record_with_no_shape_is_refused_under_obligation_only():
     g = graph(FT)
     node(g, "RecordSeen")["output"] = "SomethingNew"
-    state(g, "RecordSeen", "ensures", "present(recorded)")
+    state(g, "RecordSeen", "ensures", "out.recorded >= 0")
     assert any("SomethingNew has no shape" in e for e in errors(g))
     del g["obligations"]
     assert errors(g) == []
@@ -128,73 +133,71 @@ def test_the_length_of_a_list_is_bounded_on_either_side():
     [
         ("SelectItems", "ensures", "len(out) <= 20", "not a list"),
         ("PublishDigest", "requires", "len(in0) <= 20", "not a list"),
-        ("LimitBatch", "requires", "len(out) <= 20", "wrong side"),
-        ("LimitBatch", "ensures", "len(in0) <= 20", "wrong side"),
+        ("LimitBatch", "requires", "len(out) <= 20", "sees only the inputs"),
+        ("LimitBatch", "ensures", "len(in0) <= 20", "not of an input"),
         ("LimitBatch", "requires", "len(in3) <= 20", "data input(s)"),
         # A marked list is a wrapper, which has no length.
         ("FetchFeeds", "ensures", "len(out) <= 20", "not a list"),
     ],
 )
 def test_a_length_of_something_else_is_refused_on_any_graph(name, kind, line, why):
-    assert any(why in e for e in errors(state(load_published(FT), name, kind, line)))
+    assert any(why in e for e in errors(state(published(FT), name, kind, line)))
 
 
 def test_the_evaluator_counts_the_list_itself():
     promise = contracts.parse_all(["len(out) <= 2"], what="ensures")
     need = contracts.parse_all(["len(in0) <= 2"], what="requires")
-    contracts.check(promise, (1, 2), node="N", kind="ensures", inputs=((),))
-    contracts.check(need, (1, 2), node="N", kind="requires", inputs=((1, 2),))
+    check, sides = contracts.check, contracts.Sides
+    check(promise, sides(((),), (1, 2)), node="N", kind="ensures")
+    check(need, sides(((1, 2),)), node="N", kind="requires")
     with pytest.raises(contracts.ContractViolation, match="blame: implementation"):
-        contracts.check(promise, (1, 2, 3), node="N", kind="ensures", inputs=((),))
+        check(promise, sides(((),), (1, 2, 3)), node="N", kind="ensures")
     with pytest.raises(contracts.ContractViolation, match="blame: caller"):
-        contracts.check(need, (1, 2, 3), node="N", kind="requires", inputs=((1, 2, 3),))
+        check(need, sides(((1, 2, 3),)), node="N", kind="requires")
     with pytest.raises(contracts.ContractViolation):  # what has no length breaks it
-        contracts.check(promise, 1, node="N", kind="ensures", inputs=((),))
-    with pytest.raises(contracts.ContractError):
-        contracts.parse_all(["len(out) <= 2"], what="requires")
-    for line in ("len(in0) <= 2", "when out is V: len(in0) <= 2"):
-        with pytest.raises(contracts.ContractError, match="not of an input"):
-            contracts.parse_all([line], what="ensures")
+        check(promise, sides(((),), 1), node="N", kind="ensures")
 
 
-def test_a_joins_length_is_judged_as_before_unless_the_graph_states_obligations():
+def test_a_joins_length_is_judged_as_any_other():
     line = "len(in1) <= 9"  # its second input is a record, which has no length
-    assert errors(state(load_published(FT), "ComposeDigest", "requires", line)) == []
-    assert any(go.FIELD in e for e in errors(state(graph(FT), "ComposeDigest", "requires", line)))
+    assert any(
+        "not a list" in e for e in errors(state(published(FT), "ComposeDigest", "requires", line))
+    )
 
 
-def test_generated_inputs_reach_the_bound_and_keep_it():
-    need = contracts.parse_all(["len(in0) <= 4"], what="requires")
-    sizes = {len(v) for v in contracts.strategy(need, tuple[FeedItem, ...])}  # type: ignore[arg-type]
-    assert {3, 4} <= sizes and max(sizes) == 4
+@pytest.mark.parametrize("line", ["each sent.notify: it.message.text == in0.date",
+                                  "each sent.notify: it.nothing == in0.date"])  # fmt: skip
+def test_an_argument_that_is_not_there_is_refused_on_any_graph(line):
+    said = errors(state(published(FT), "PublishDigest", "ensures", line))
+    assert any("no argument of the call" in e for e in said), said
 
 
 # ── Contracts along edges, through the validator ─────────────────────
 
 
 def test_a_contradicted_need_is_refused_on_any_graph():
-    g = state(load_published(FT), "PublishDigest", "requires", "len(overview) >= 700")
+    g = state(published(FT), "PublishDigest", "requires", "len(in0.overview) >= 700")
     (error,) = errors(g)
     assert CONTRADICTED in error and "'ComposeDigest'" in error
 
 
 def test_a_promise_that_cannot_be_kept_is_refused_on_any_graph():
-    g = state(load_published(FT), "ComposeDigest", "ensures", "len(overview) >= 700")
+    g = state(published(FT), "ComposeDigest", "ensures", "len(out.overview) >= 700")
     (error,) = errors(g)
     assert UNSATISFIABLE in error
 
 
 def test_the_command_line_lists_a_need_left_open(tmp_path, capsys):
     main = runpy.run_path(str(ROOT / "scripts" / "validate-graphs.py"))["main"]
-    g = state(load_published(FT), "PublishDigest", "requires", "len(date) == 10",
-              "len(considered) <= 5")  # fmt: skip
+    g = state(published(FT), "PublishDigest", "requires", "len(in0.date) == 10",
+              "len(in0.considered) <= 5")  # fmt: skip
     path = tmp_path / "feed-triage.json"
     path.write_text(json.dumps(g))
     child = str(ROOT / "graphs" / "triage-item.json")
     assert main([str(path), child]) == 0  # listed, and no error
     said = capsys.readouterr().out
-    assert "PublishDigest needs 'len(considered) <= 5' from ComposeDigest: open" in said
-    assert "len(date)" not in said  # StartRun settles it, and ComposeDigest hands it on
+    assert "PublishDigest needs 'len(in0.considered) <= 5' from ComposeDigest: open" in said
+    assert "len(in0.date)" not in said  # StartRun settles it, and ComposeDigest hands it on
 
 
 def test_the_command_line_lists_a_need_between_two_inputs(tmp_path, capsys):
@@ -215,32 +218,32 @@ def test_a_need_that_is_implied_is_still_checked_in_the_run(monkeypatch):
     asked = []
     real = contracts.check
 
-    def seen(predicates, value, *, node, kind, **kw):
-        asked.append((node, kind, [p.source for p in predicates]))
-        return real(predicates, value, node=node, kind=kind, **kw)
+    def seen(lines, sides, *, node, kind):
+        asked.append((node, kind, [p.source for p in lines]))
+        return real(lines, sides, node=node, kind=kind)
 
     monkeypatch.setattr(contracts, "check", seen)
-    line = "len(text) <= 5"
+    promise, need = "len(out.text) <= 5", "len(in0.text) <= 5"
     g = {
         "name": "G",
         "parameters": ["Quote"],
         "capabilities": [],
         "nodes": [
-            {"name": "A", "inputs": ["Quote"], "output": "Quote", "ensures": [line]},
-            {"name": "B", "inputs": ["Quote"], "output": "Quote", "requires": [line]},
+            {"name": "A", "inputs": ["Quote"], "output": "Quote", "ensures": [promise]},
+            {"name": "B", "inputs": ["Quote"], "output": "Quote", "requires": [need]},
         ],
         "data_edges": [{"from": "A", "to": "B"}],
     }
     assert verdicts(g, "B") == {cc.IMPLIED}
     quote = SimpleNamespace(text="four")
     execute(assemble(g), quote, graphs={}, impls={"A": lambda v: v, "B": lambda v: v})
-    assert ("B", "requires", [line]) in asked
+    assert ("B", "requires", [need]) in asked
 
 
 def test_promises_of_two_variants_never_apply_together():
-    g = state(load_published(CS), "ModerateContent", "ensures",
-              "when out is violation: len(reason) <= 5",
-              "when out is escalation: len(reason) >= 9")  # fmt: skip
+    g = state(published(CS), "ModerateContent", "ensures",
+              "when out is violation: len(out.reason) <= 5",
+              "when out is escalation: len(out.reason) >= 9")  # fmt: skip
     assert errors(g) == []
 
 
@@ -249,27 +252,27 @@ def verdicts(g: dict, name: str, children: dict | None = None) -> set[str]:
 
 
 def test_a_bound_reaches_a_node_through_one_that_hands_the_value_on():
-    g = load_published(CS)
-    state(g, "ParseMessage", "ensures", "len(question) <= 512")
-    state(g, "FetchContext", "requires", "len(query.question) <= 512")
+    g = published(CS)
+    state(g, "ParseMessage", "ensures", "len(out.question) <= 512")
+    state(g, "FetchContext", "requires", "len(in0.query.question) <= 512")
     assert verdicts(g, "FetchContext") == {cc.OPEN}
     state(g, "ModerateContent", "ensures", "when out is ok: out.query == in0")
     assert verdicts(g, "FetchContext") == {cc.IMPLIED}
 
 
 def test_nothing_is_carried_to_another_variant():
-    g = load_published(CS)
-    state(g, "ParseMessage", "ensures", "len(question) <= 512")
+    g = published(CS)
+    state(g, "ParseMessage", "ensures", "len(out.question) <= 512")
     state(g, "ModerateContent", "ensures", "when out is ok: out.query == in0")
-    state(g, "EscalateToHuman", "requires", "len(query.question) <= 512")
+    state(g, "EscalateToHuman", "requires", "len(in0.query.question) <= 512")
     assert verdicts(g, "EscalateToHuman") == {cc.OPEN}
 
 
 def test_a_clean_value_on_an_untrusted_input_is_undecided():
-    g = load_published(FT)
+    g = published(FT)
     node(g, "FetchFeeds")["output"] = "FeedBatch"
-    state(g, "FetchFeeds", "ensures", "len(documents) <= 5")
-    state(g, "ParseFeeds", "requires", "len(value.documents) <= 5")
+    state(g, "FetchFeeds", "ensures", "len(out.documents) <= 5")
+    state(g, "ParseFeeds", "requires", "len(in0.value.documents) <= 5")
     assert verdicts(g, "ParseFeeds") == {cc.UNDECIDED}
 
 
@@ -277,22 +280,53 @@ def test_a_childs_entry_is_compared_with_what_its_parent_hands_it():
     child = {
         "name": "Child", "parameters": ["Digest"], "capabilities": [],
         "nodes": [{"name": "In", "inputs": ["Digest"], "output": "Digest",
-                   "requires": ["len(overview) <= 600"]}],
+                   "requires": ["len(in0.overview) <= 600"]}],
         "data_edges": [],
     }  # fmt: skip
     parent = {
         "name": "Parent", "parameters": ["Tick"], "capabilities": [],
         "nodes": [
             {"name": "Make", "inputs": ["Tick"], "output": "Digest",
-             "ensures": ["len(overview) <= 500"]},
+             "ensures": ["len(out.overview) <= 500"]},
             {"name": "Child", "inputs": ["Digest"], "output": "Digest"},
         ],
         "data_edges": [{"from": "Make", "to": "Child"}],
     }  # fmt: skip
     assert verdicts(child, "In") == {cc.OPEN}
     assert verdicts(parent, "Child.In", {"Child": child}) == {cc.IMPLIED}
-    parent["nodes"][0]["ensures"] = ["len(overview) >= 700"]
+    parent["nodes"][0]["ensures"] = ["len(out.overview) >= 700"]
     assert any(CONTRADICTED in e for e in errors(parent, child))
+
+
+def test_a_childs_need_left_open_by_its_parents_edge_is_refused_under_obligation():
+    def pair(promise: str) -> tuple[dict, dict]:
+        child = {
+            "name": "Child", "parameters": ["Digest"], "capabilities": [],
+            "nodes": [{"name": "In", "inputs": ["Digest"], "output": "Digest",
+                       "requires": ["len(in0.overview) <= 600"]}],
+            "data_edges": [], "obligations": {"outside": {"Digest": False}},
+        }  # fmt: skip
+        parent = {
+            "name": "Parent", "parameters": ["Tick"], "capabilities": [],
+            "nodes": [
+                {"name": "Make", "inputs": ["Tick"], "output": "Digest", "ensures": [promise]},
+                {"name": "Child", "inputs": ["Digest"], "output": "Digest"},
+            ],
+            "data_edges": [{"from": "Make", "to": "Child"}],
+            "obligations": {"outside": {"Tick": False}},
+        }  # fmt: skip
+        return parent, child
+
+    assert errors(*pair("len(out.overview) <= 500")) == []
+    (error,) = errors(*pair("len(out.overview) <= 700"))
+    assert go.GUARANTEED in error and "'Child.In'" in error and "'Make'" in error
+
+
+def test_an_undecided_need_is_refused_under_obligation_too():
+    f = go.cc.Finding("B", "out.x == 1", go.cc.UNDECIDED, "A", "for a reason")
+    [error] = go.unmet([f])
+    assert "undecided (for a reason)" in error and "'A'" in error
+    assert go.unmet([go.cc.Finding("B", "x", go.cc.UNDECIDED)]) == []
 
 
 # ── What comes from outside ──────────────────────────────────────────
@@ -382,7 +416,7 @@ def test_a_join_fed_by_neither_position_from_the_port_is_not_after_it():
 
 def nested() -> dict:
     """The platform, whose customer support node runs a child graph once, under obligation."""
-    g = load_published("support-platform")
+    g = published("support-platform")
     data = [p for p in g["parameters"] if p not in g["capabilities"]]
     g["obligations"] = {"outside": {p: False for p in data}, "properties": []}
     return g
@@ -393,11 +427,11 @@ def test_a_property_of_a_node_that_runs_a_child_once():
     child = "CustomerSupport"
     fed = next(e["from"] for e in g["data_edges"] if e["to"] == child)
     g["obligations"]["properties"] = [after(child, fed)]
-    assert go.properties(g, cc.check(g)) == []
+    assert go.properties(g) == []
     other = next(e["from"] for e in g["data_edges"] if e["from"].split(".")[0] == fed.split(".")[0]
                  and e["to"] != child)  # fmt: skip
     g["obligations"]["properties"] = [after(child, other)]
-    (error,) = go.properties(g, cc.check(g))
+    (error,) = go.properties(g)
     assert go.AFTER in error and repr(child) in error
 
 
@@ -423,38 +457,34 @@ def test_a_port_that_is_not_there_is_refused(port):
     assert "no port of the graph" in error
 
 
-# ── Guaranteed ───────────────────────────────────────────────────────
+# ── Every need is implied ─────────────────────────────────────────────
 
 NEED = "len(in0) <= 20"
 
 
 def limited(**change) -> dict:
-    g = graph(FT, {"node": "TriageItem", "guaranteed": NEED})
+    g = graph(FT)
     state(g, "LimitBatch", "ensures", change.get("promise", "len(out) <= 20"))
-    if change.get("need", NEED):
-        state(g, "TriageItem", "requires", change.get("need", NEED))
-    return g
+    return state(g, "TriageItem", "requires", change.get("need", NEED))
 
 
-def test_a_guaranteed_need_that_is_promised_is_accepted():
+def test_a_need_that_is_promised_is_accepted():
     assert errors(limited()) == []
 
 
 @pytest.mark.parametrize(
     "change",
-    [
-        {"need": None},  # the need dropped, which leaves nothing to guarantee
-        {"need": "len(in0) <= 2000"},  # or loosened
-        {"promise": "len(out) <= 2000"},
-        {"promise": "len(out) >= 0"},
-    ],
+    [{"need": "len(in0) <= 2"}, {"promise": "len(out) <= 2000"}, {"promise": "len(out) >= 0"}],
 )
-def test_a_guarantee_cannot_be_emptied_or_left_open(change):
-    (error,) = errors(limited(**change))
+def test_a_need_that_is_left_open_is_refused_only_under_obligation(change):
+    g = limited(**change)
+    (error,) = errors(g)
     assert go.GUARANTEED in error and "'TriageItem'" in error
+    del g["obligations"]
+    assert errors(g) == []
 
 
-def test_a_guarantee_does_not_survive_the_step_that_gave_it():
+def test_a_need_does_not_survive_the_step_that_met_it():
     g = limited()
     g["nodes"] = [n for n in g["nodes"] if n["name"] != "LimitBatch"]
     g["data_edges"] = [e for e in g["data_edges"] if e["from"] != "LimitBatch"]
@@ -466,11 +496,12 @@ def test_a_guarantee_does_not_survive_the_step_that_gave_it():
     assert go.GUARANTEED in error and "'DropSeen'" in error
 
 
-def test_a_guarantee_on_a_node_that_nothing_feeds_is_refused():
-    g = graph(FT, {"node": "StartRun", "guaranteed": "len(reason) <= 9"})
-    state(g, "StartRun", "requires", "len(reason) <= 9")
-    (error,) = errors(g)
-    assert "no edge brings the value" in error
+def test_a_need_that_no_edge_can_settle_is_listed_and_not_refused():
+    """No node of the graph hands this value over, so the run alone holds it."""
+    g = state(graph(FT), "StartRun", "requires", "len(in0.reason) <= 9")
+    assert errors(g) == []
+    (open_,) = [f for f in cc.check(g) if f.node == "StartRun"]
+    assert open_.source is None and open_.verdict == cc.OPEN
 
 
 LIVE = {stem: load_graph_dict(stem) for stem in (CS, FT, TI)}
@@ -481,19 +512,15 @@ STATED = [(stem, p) for stem, g in LIVE.items() for p in g["obligations"].get("p
 def test_each_stated_property_fails_when_its_cause_is_removed(stem, stated):
     g = copy.deepcopy(LIVE[stem])
     g["obligations"]["properties"] = [stated]
-    assert go.properties(g, cc.check(g)) == []
-    if "after" in stated:  # what the port delivered now comes from the entry instead
-        for e in g["data_edges"]:
-            if e["from"] == stated["after"]:
-                e["from"] = g["nodes"][0]["name"]
-    else:  # nobody promises anything
-        for n in g["nodes"]:
-            n.pop("ensures", None)
-    assert go.properties(g, cc.check(g))
+    assert go.properties(g) == []
+    for e in g["data_edges"]:  # what the port delivered now comes from the entry instead
+        if e["from"] == stated["after"]:
+            e["from"] = g["nodes"][0]["name"]
+    assert go.properties(g)
 
 
 def test_the_live_graphs_state_what_the_design_lists():
-    assert len(STATED) == 6
+    assert len(STATED) == 4
 
 
 @pytest.mark.parametrize(
@@ -504,6 +531,8 @@ def test_the_live_graphs_state_what_the_design_lists():
         {"outside": {"Tick": "no"}},
         {"outside": {"Tick": False}, "more": 1},
         {"outside": {"Tick": False}, "properties": [{"node": "TriageItem"}]},
+        # Every need must be implied, so none is singled out any more.
+        {"outside": {"Tick": False}, "properties": [{"node": "TriageItem", "guaranteed": "c"}]},
         {
             "outside": {"Tick": False},
             "properties": [{"node": "A", "after": "B", "guaranteed": "c"}],
@@ -511,6 +540,6 @@ def test_the_live_graphs_state_what_the_design_lists():
     ],
 )
 def test_a_malformed_block_is_refused(block):
-    g = copy.deepcopy(load_published(FT))
+    g = copy.deepcopy(published(FT))
     g["obligations"] = block
     assert any("`obligations`" in e for e in errors(g))

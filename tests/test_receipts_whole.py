@@ -47,13 +47,13 @@ def test_a_proved_node_has_every_section():
     assert r["proof"]["theorem"] == "Proofs.summarise_item_holds"
     assert r["summary"].startswith("total correctness")
     proved = [h for h in r["guaranteed"] if h["how"] == receipts.PROVED]
-    assert {h["subject"] for h in proved} >= {"kept == true", "len(summary) <= 400"}
+    assert {h["subject"] for h in proved} >= {"out.kept == true", "len(out.summary) <= 400"}
     # Each proved clause says where it comes from.
     assert all(re.search(r"\[(from the graph|from the overlay, not the graph|added at the gate)\]",
                          h["detail"]) for h in proved)  # fmt: skip
     # A proved ensures of the graph is still evaluated at run time (D9).
     assert all("still evaluated at run time" in h["detail"]
-               for h in proved if h["subject"] == "len(summary) <= 400")  # fmt: skip
+               for h in proved if h["subject"] == "len(out.summary) <= 400")  # fmt: skip
     trusted = " ".join(r["trusted"])
     for named in ("rustc", "wit-bindgen", "Aeneas", "summarise_item_agrees", "shell",
                   "wasmtime", "poc/contracts.py", "Mathlib"):  # fmt: skip

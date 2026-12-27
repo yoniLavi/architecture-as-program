@@ -10,3 +10,6 @@ differ from them in contracts and obligations only.
 
 `contracts.py` is the contract evaluator that closed work was judged by, byte for byte as `poc/contracts.py` was at `8c91f684`. The live
 language has moved on (`state-what-is-sent`), and refuses some of the old forms. Only the closed tools listed in the same test import it.
+
+`respell.py` puts a published graph's lines in the live spelling (`len(date)` becomes `len(out.date)`), one way, where closed work enters the
+live validator or runtime. The stored bytes do not change. It refuses a line whose meaning would move.

@@ -58,7 +58,10 @@ theorem record_seen_holds : Statements.record_seen_spec := by
   simp only at hlog hd hids
   subst hlog hd hids
   step*
-  refine ⟨Nat.zero_le _, ?_, ?_⟩
+  refine ⟨Nat.zero_le _, ?_, ?_, ?_⟩
+  · intro w hw
+    obtain ⟨id, hid, rfl⟩ := List.mem_map.mp hw
+    exact List.mem_map.mpr ⟨id, hid, rfl⟩
   · intro w hw
     obtain ⟨id, _, rfl⟩ := List.mem_map.mp hw
     rfl

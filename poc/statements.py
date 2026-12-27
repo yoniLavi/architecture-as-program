@@ -17,8 +17,8 @@ clauses hold of what it returned and what it asked of its host. Its parts:
 - **pre**: the node's `requires`, from the graph only (the overlay may not add one).
 - **allows**: the capability clause, as the hosts the statement quantifies over (one
   per granted kind, checked against the binding), and each `Calls` budget.
-- **post**: the node's `ensures`, from the graph and then the overlay, relational atoms
-  included (`out.f == inN.g`, and `sent.f == in0.g` over every payment attempted).
+- **post**: the node's `ensures`, from the graph and then the overlay: of its output, and of
+  `sent`, the calls it made outside (`len(sent) == 1`, `each sent.send: it.text == in0.text`).
 - **supplement**: the clauses the graph cannot state (D20), pinned with the binding
   and labelled "added at the gate".
 
@@ -47,9 +47,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from type_parser import WRITE_OPERATIONS, write_operations
-
-from . import contracts
+import contract_language as cl
+import outward_calls
+from graph_obligations import load_shapes
 
 ROOT = Path(__file__).resolve().parents[1]
 OVERLAY = ROOT / "proofs" / "overlay.json"
@@ -157,41 +157,58 @@ def node_source(name: str, spec: dict, root: Path = ROOT) -> dict:
     raise StatementError(f"{name}: the overlay gives no source")
 
 
-# The one `each` with a tree form: every element of the list a node returns is one that an
-# input held.
-_EACH_FROM_INPUT = re.compile(r"^each\s+out\s*:\s*it\s+in\s+(in(?:0|[1-9]\d*))$")
-
-
-def _atom(text: str, *, side: str, join: bool) -> tuple:
-    """A predicate's tree form, its paths made absolute (`in0.x`, `out.x`)."""
-    parsed = contracts.parse(text)  # the contract language's own check comes first
-    if side == "out" and (m := _EACH_FROM_INPUT.match(text.strip())):
-        return ("each-in", "out", m.group(1))
-    if parsed.guard is not None or parsed.each is not None:
+def _atom(text: str) -> tuple:
+    """A contract line's tree form. Its paths are the graph's (`in0.x`, `out.x`), its lists of
+    calls `sent…`, and a text is `("text", part, …)`, each part `("fixed", words)`, a path, or
+    `("table", name, path)`."""
+    line = cl.parse(text)
+    a, each = line.atom, line.each
+    if line.guard is not None:
         # Not rendered, and never dropped: a statement silently weaker than the contract
         # would let a proof stand for more than it proves (second-coverage-run 2.5).
-        raise StatementError(f"no tree form for a guard or an `each` yet: {text!r}")
+        raise StatementError(f"no tree form for a guard yet: {text!r}")
+    if isinstance(each, cl.Calls):
+        if each.argument is not None:
+            raise StatementError(f"no tree form for an `each` over an argument yet: {text!r}")
+        if isinstance(a, cl.Equal):
+            # One side is `it`, the call; a text is always on the right.
+            mine, other = (a.left, a.right) if a.left.root == "it" else (a.right, a.left)
+            assert isinstance(mine, cl.Path)
+            return ("call-eq", str(each), ".".join(mine.rest), _value(other))
+        if isinstance(a, cl.Compare) and a.op == "==" and isinstance(a.value, str):
+            return ("call-eq", str(each), ".".join(a.path.rest), ("text", ("fixed", a.value)))
+        if isinstance(a, cl.Among):
+            return ("call-in", str(each), ".".join(a.path.rest), str(a.pool))
+        raise StatementError(f"no tree form for this line on a call yet: {text!r}")
+    if each is not None:
+        if isinstance(a, cl.Among) and not a.path.rest and not each.rest:
+            return ("each-in", "out", str(a.pool))
+        raise StatementError(f"no tree form for this `each` yet: {text!r}")
+    if isinstance(a, cl.Length):
+        return ("count" if isinstance(a.of, cl.Calls) else "len", str(a.of), a.op, a.n)
+    if isinstance(a, cl.Member):
+        return ("in", str(a.path), list(a.values))
+    if isinstance(a, cl.Compare):
+        return ("cmp", str(a.path), a.op, a.value)
+    if isinstance(a, cl.Equal):
+        return ("eq", str(a.left), _value(a.right))
+    raise StatementError(f"no tree form for {text!r}")
 
-    def rooted(path: str) -> str:
-        if side == "out":
-            return f"out.{path}"
-        return path if join else f"in0.{path}"
 
-    s = text.strip()
-    if m := contracts._RE_LEN_WHOLE.match(s):
-        return ("len", m.group(1), m.group(2), int(m.group(3)))
-    if m := contracts._RE_REL.match(s):
-        return ("eq", m.group(1), m.group(2))
-    if m := contracts._RE_LEN.match(s):
-        return ("len", rooted(m.group(1)), m.group(2), int(m.group(3)))
-    if m := contracts._RE_IN.match(s):
-        items = [contracts._literal(p) for p in m.group(2).split(",") if p.strip()]
-        return ("in", rooted(m.group(1)), items)
-    if m := contracts._RE_PRESENT.match(s):
-        return ("present", rooted(m.group(1)))
-    if m := contracts._RE_CMP.match(s):
-        return ("cmp", rooted(m.group(1)), m.group(2), contracts._literal(m.group(3)))
-    raise StatementError(f"no tree form for {text!r}")  # unreachable: parse accepted it
+def _value(v: cl.Path | cl.Text) -> str | tuple:
+    if isinstance(v, cl.Path):
+        return str(v)
+    parts = []
+    for p in v.parts:
+        if isinstance(p, cl.Lookup):
+            parts.append(("table", p.table, str(p.path)))
+        else:
+            parts.append(str(p) if isinstance(p, cl.Path) else ("fixed", p))
+    return ("text", *parts)
+
+
+# The forms that speak of the calls a node makes.
+OF_SENT = ("count", "call-eq", "call-in")
 
 
 def _contradiction(atoms: list[tuple]) -> str | None:
@@ -269,8 +286,9 @@ def acts_outside(grant: str) -> bool:
     if kind == "LLMClient" and scope not in (None, "inference"):
         tools = {s.strip().strip("'") for s in scope.strip("[]").split(",")}
         return not tools <= READING_TOOLS
-    writes = write_operations(grant) if scope is not None else kind in WRITE_OPERATIONS
-    return bool(writes) or kind == "HTTPClient"
+    if scope is None:
+        return kind in outward_calls.OUTWARD
+    return bool(outward_calls.granted(grant)[1])
 
 
 def _reads_only(host: str | dict) -> bool:
@@ -325,7 +343,6 @@ def _lean_text(text: str) -> str:
 def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Statement:
     """The statement of one proved node, as a prover-neutral tree."""
     src = node_source(name, spec, root)
-    join = len(src["data"]) > 1
     correctness = binding.get("correctness", "total")
     if correctness not in ("total", "partial"):
         raise StatementError(f"{name}: correctness is total or partial, not {correctness!r}")
@@ -343,7 +360,7 @@ def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Stateme
         raise StatementError(f"{name}: the overlay may not add a `requires`; put it in the graph")
     for origin, lines in ((FROM_GRAPH, src["requires"]),):
         for line in lines:
-            atom = _atom(line, side="in", join=join)
+            atom = _atom(line)
             if atom[0] == "eq":
                 raise StatementError(f"{name}: a relational atom in `requires`: {line!r}")
             pre.append(atom)
@@ -375,16 +392,20 @@ def generate(name: str, spec: dict, binding: dict, root: Path = ROOT) -> Stateme
 
     for origin, lines in ((FROM_GRAPH, src["ensures"]), (AS_OVERLAID, spec.get("ensures", []))):
         for line in lines:
-            st.clauses.append(Clause("post", origin, line, _atom(line, side="out", join=join)))
+            st.clauses.append(Clause("post", origin, line, _atom(line)))
     for s in binding.get("supplement", []):
         st.clauses.append(Clause("supplement", AT_GATE, s["prose"], ("lean", s["lean"])))
-    # A node that acts outside says what it sends. The mark is set by hand, and the check
-    # is that the clause names the log: whether it says enough is for review.
+    # A node that acts outside says what it sends: in the graph's own lines, or in a clause
+    # added at the gate, marked by hand, which must name the log. Whether either says enough
+    # is for review; the obligations report lists what the graph leaves unsaid.
     said = [s for s in binding.get("supplement", []) if s.get("sends")]
     if bad := [s["prose"] for s in said if SENT_LOG not in s["lean"]]:
         raise StatementError(f"{name}: marked as speaking of what is sent, without naming the "
                              f"log: {bad[0]!r}")  # fmt: skip
-    if not said and any(
+    for c in st.clauses:
+        if c.atom[0] in OF_SENT:
+            _one_log(name, binding, c.atom[1], src["grants"], library)
+    if not (said or any(c.atom[0] in OF_SENT for c in st.clauses)) and any(
         acts_outside(g) and not _reads_only(binding["hosts"][_kind(g)[0]]) for g in src["grants"]
     ):
         raise StatementError(f"{name}: it acts outside the graph, and its statement does not "
@@ -406,6 +427,74 @@ def _paren(expr: str) -> str:
     return f"({expr})" if " " in expr else expr
 
 
+def _one_log(
+    name: str, binding: dict, calls: str, grants: list[str], library: bool = False
+) -> None:
+    """Refuse a line whose calls are more than the one operation, of one grant, that the
+    binding logs: the statement would count some of them and be read as of all. A library
+    node is proved for every grant of its kind, and each leaves it one operation, the
+    binding's; so there the scope is not asked."""
+    logged = _log(name, binding, calls)["operation"]
+    kinds = [outward_calls.granted(g)[0] for g in grants]
+    if library and len(kinds) == 1 and logged in outward_calls.OUTWARD.get(kinds[0], {}):
+        return
+    made = outward_calls.named(cl.Calls(*_split(calls)), grants)
+    if isinstance(made, str):
+        raise StatementError(f"{name}: {made}")
+    if [op for _, op, _ in made] != [logged] or kinds.count(made[0][0]) != 1:
+        raise StatementError(
+            f"{name}: `{calls}` is of {', '.join(f'{k}.{op}' for k, op, _ in made)} on "
+            f"{', '.join(grants)}, and the binding logs only `{logged}` of one"
+        )
+
+
+def _split(calls: str) -> tuple[str | None, str | None]:
+    parts = calls.split(".")[1:]
+    return (parts[-2] if len(parts) > 1 else None, parts[-1] if parts else None)
+
+
+def _log(name: str, binding: dict, calls: str) -> dict:
+    """The binding of the calls a line names. A binding logs one operation of one host, so
+    `sent` and that operation's own list are the same log."""
+    sent = binding.get("sent")
+    if sent is None:
+        raise StatementError(f"{name}: a line speaks of `sent`, and the binding logs no calls")
+    if calls != "sent" and calls.split(".")[-1] != sent["operation"]:
+        raise StatementError(f"{name}: the binding logs `{sent['operation']}`, not `{calls}`")
+    return sent
+
+
+def _call_field(name: str, sent: dict, f: str) -> str:
+    if f not in sent["fields"]:
+        raise StatementError(f"{name}: the log of calls has no field {f!r}")
+    return sent["fields"][f]
+
+
+def _constructor(value: str) -> str:
+    """An enum's value as Charon names its constructor: `billing_question`, BillingQuestion."""
+    return "." + "".join(w[:1].upper() + w[1:] for w in value.split("_"))
+
+
+def _lean_value(name: str, binding: dict, value: str | tuple) -> str:
+    """The right side of an equality: a path's term, or a text as its code points joined."""
+    if isinstance(value, str):
+        return _path(name, binding, value)
+    joined = []
+    for part in value[1:]:
+        if isinstance(part, str):
+            joined.append(_paren(_path(name, binding, part)))
+        elif part[0] == "fixed":
+            joined.append(_lean_text(part[1]))
+        else:
+            rows = load_shapes().texts.get(part[1])
+            if rows is None:
+                raise StatementError(f"{name}: there is no table of texts {part[1]!r}")
+            of = _path(name, binding, part[2])
+            cases = " ".join(f"| {_constructor(v)} => {_lean_text(w)}" for v, w in rows.items())
+            joined.append(f"(match {of} with {cases})")
+    return " ++ ".join(joined)
+
+
 def _lean_atom(name: str, binding: dict, atom: tuple) -> str:
     form = atom[0]
     if form == "lean":
@@ -422,30 +511,25 @@ def _lean_atom(name: str, binding: dict, atom: tuple) -> str:
             # comparison of those would be of another number: refused below.
             return f"{path} {_LEAN_OPS[atom[2]]} {value}"
         raise StatementError(f"{name}: no Lean rendering of a comparison with {value!r}")
-    if form == "present":
-        # A typed core's field is always there (MISLEADING's `present`).
-        return "True"
     if form == "in":
         raise StatementError(f"{name}: no Lean rendering of set membership yet")
     if form == "each-in":
         return f"(∀ x ∈ {_path(name, binding, atom[1])}, x ∈ {_path(name, binding, atom[2])})"
     if form == "eq":
-        left, right = atom[1], atom[2]
-        if left.split(".")[0] == "sent" or right.split(".")[0] == "sent":
-            sent = binding.get("sent")
-            if sent is None:
-                raise StatementError(f"{name}: a `sent` atom, and the binding logs no payments")
-
-            def side(p: str) -> str:
-                if p.split(".")[0] != "sent":
-                    return _path(name, binding, p)
-                f = p.split(".", 1)[1]
-                if f not in sent["fields"]:
-                    raise StatementError(f"{name}: the payment log has no field {f!r}")
-                return sent["fields"][f]
-
-            return f"(∀ {sent['var']} ∈ {sent['log']}, {side(left)} = {side(right)})"
-        return f"{_path(name, binding, left)} = {_path(name, binding, right)}"
+        return f"{_path(name, binding, atom[1])} = {_lean_value(name, binding, atom[2])}"
+    if form == "count":
+        log = _log(name, binding, atom[1])["log"]
+        return f"{_paren(log)}.length {_LEAN_OPS[atom[2]]} {atom[3]}"
+    if form == "call-eq":
+        sent = _log(name, binding, atom[1])
+        return (f"(∀ {sent['var']} ∈ {sent['log']}, {_call_field(name, sent, atom[2])} = "
+                f"{_lean_value(name, binding, atom[3])})")  # fmt: skip
+    if form == "call-in":
+        sent = _log(name, binding, atom[1])
+        pool = binding.get("pools", {}).get(atom[3])
+        if pool is None:
+            raise StatementError(f"{name}: the binding does not map the list {atom[3]!r}")
+        return f"(∀ {sent['var']} ∈ {sent['log']}, {_call_field(name, sent, atom[2])} ∈ {pool})"
     if form == "calls":
         count = binding.get("calls", {}).get(atom[1])
         if count is None:
@@ -512,13 +596,28 @@ def _field(path: str) -> str:
         return "its output" if root == "out" else f"input {root[2:]}"
     if root == "out":
         return f"its output's `{rest}`"
-    if root == "sent":
-        return f"the payment's `{rest}`"
     return f"input {root[2:]}'s `{rest}`"
 
 
 # What a `sent` field's equality means, where it differs from the run-time atom's.
 _SENT_NOTES = {"amount": ", compared as its bit pattern"}
+
+
+_OF_NONE = "of none, if it attempts none"
+
+
+def _prose_value(v: str | tuple, path_verb: str, text_verb: str) -> str:
+    if isinstance(v, str):
+        return f"{path_verb} {_field(v)}"
+    parts = []
+    for p in v[1:]:
+        if isinstance(p, str):
+            parts.append(_field(p))
+        elif p[0] == "fixed":
+            parts.append(f"`{p[1]}`")
+        else:
+            parts.append(f"the words `{p[1]}` has for {_field(p[2])}")
+    return f"{text_verb} {', then '.join(parts)}"
 
 
 def _prose_atom(c: Clause, noun: str = "payment") -> str:
@@ -534,19 +633,19 @@ def _prose_atom(c: Clause, noun: str = "payment") -> str:
                 f"in what order, or how often)")  # fmt: skip
     if form == "cmp":
         return f"{_field(a[1])} is {_PROSE_OPS[a[2]]} {json.dumps(a[3])}"
-    if form == "present":
-        return (f"{_field(a[1])} is present (this holds by the core's types, so it says "
-                f"nothing more)")  # fmt: skip
     if form == "in":
         return f"{_field(a[1])} is one of {a[2]}"
     if form == "eq":
-        if "sent" in (a[1].split(".")[0], a[2].split(".")[0]):
-            other = a[2] if a[1].startswith("sent.") else a[1]
-            f = (a[1] if a[1].startswith("sent.") else a[2]).split(".", 1)[1]
-            note = _SENT_NOTES.get(f, "")
-            return (f"every {noun} it attempts has {_field(other)} as its `{f}`{note} (of "
-                    f"none, if it attempts none)")  # fmt: skip
-        return f"{_field(a[1])} equals {_field(a[2])}"
+        return f"{_field(a[1])} {_prose_value(a[2], 'equals', 'is the text')}"
+    if form == "count":
+        return f"it attempts {_PROSE_OPS[a[2]]} {a[3]} {noun}{'' if a[3] == 1 else 's'}"
+    if form == "call-eq":
+        note = _SENT_NOTES.get(a[2], "")
+        said = _prose_value(a[3], "", "the text").strip()
+        return f"every {noun} it attempts has {said} as its `{a[2]}`{note} ({_OF_NONE})"
+    if form == "call-in":
+        return (f"every {noun} it attempts has one of {_field(a[3])}'s items as its `{a[2]}` "
+                f"({_OF_NONE})")  # fmt: skip
     if form == "calls":
         times = "once" if a[2] == 1 else f"{a[2]} times"
         return f"it calls its {a[1]} at most {times}"
@@ -597,14 +696,9 @@ def render_prose(st: Statement) -> list[str]:
 # after Rattle's "contracts that mislead").
 MISLEADING: tuple[tuple[str, str, str], ...] = (
     (
-        "present",
-        "`present(path)` holds of every value of a typed core",
-        "rendered `True`, and its prose says it adds nothing",
-    ),
-    (
         "sent-vacuous",
-        "a `sent` atom holds of a body that attempts no payment",
-        "its prose says so; 'exactly one' must be stated apart (SendMoney's supplement)",
+        "a line on each call holds of a body that makes none",
+        "its prose says so, and the obligations report says when the number is not bounded",
     ),
     (
         "vacuous-requires",
@@ -653,7 +747,8 @@ MISLEADING: tuple[tuple[str, str, str], ...] = (
     (
         "sent-silent",
         "a statement about a node that acts outside could say nothing of what it sends",
-        "refused, unless a clause added at the gate is marked and names the log",
+        "refused, unless a contract line speaks of `sent`, or a clause added at the gate is "
+        "marked and names the log",
     ),
     (
         "len-code-points",

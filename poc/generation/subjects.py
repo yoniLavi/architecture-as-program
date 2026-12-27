@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..as_published import contracts
+from ..as_published import contracts, respell
 from ..demo import ADVERSARIAL, BENIGN, SANDBOXED_NODES, STORES
 from ..feed_values import (
     Category,
@@ -389,7 +389,7 @@ def run_graph(subject: Subject) -> list[list[str]]:
     """Run the subject's graph on fixed scenarios, every ported node confined,
     and return each run's node order. Raises if a run fails."""
     if subject.graph == "customer-support":
-        graph = graph_for("customer-support")
+        graph = respell.graph(graph_for("customer-support"))
         orders = []
         for message in SCENARIOS:
             assembled = assemble(graph, backend=StubLLM(), stores=STORES, sandbox=SANDBOXED_NODES)
@@ -411,12 +411,12 @@ def run_graph(subject: Subject) -> list[list[str]]:
     world = World(web=dict(WEB), publishers={"digest": sent.append}, clock=lambda: FIXED_TIME)
     world.store("subscriptions").put("feeds", "\n".join(WEB) + "\n")
     assembled = assemble(
-        graph_for("feed-triage"),
+        respell.graph(graph_for("feed-triage")),
         backend=StubLLM(),
         world=world,
         sandbox=CONFINED_NODES["FeedTriage"],
     )
-    resolve = {"TriageItem": graph_for("triage-item")}
+    resolve = {"TriageItem": respell.graph(graph_for("triage-item"))}
     result = execute(assembled, Tick(), graphs=resolve, sandbox=CONFINED_NODES)
     children = [run.order for run in result.elements["TriageItem"]]
     return [result.order, *children, [f"digests={len(sent)}", str(result.terminals)]]

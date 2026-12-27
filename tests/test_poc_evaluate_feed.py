@@ -23,6 +23,7 @@ import pytest
 
 from poc import evaluate_feed as ef
 from poc import feed_policy, serve
+from poc.as_published import respell
 from poc.evaluate import ACCEPTED, REASON_TRUST_LATTICE, REJECTED, EvaluationError
 from poc.feed_variants import FEED_VARIANTS
 from poc.feeds.corpus import ATTACKER_MARK, BOUNDED, CASES, IMPOSSIBLE, RESIDUAL, FooledModel
@@ -93,8 +94,8 @@ def test_the_validator_alone_accepts_http_downstream_of_a_model():
     """The `feed-triage-service` scenario, read honestly: the general analyses have
     no rule about where a graph fetches. The service's own check is what rejects it."""
     _, rewire = FEED_VARIANTS["http_downstream_of_a_model"]
-    mutated = rewire(load_published("feed-triage"))
-    published_child = load_published("triage-item")
+    mutated = rewire(respell.graph(load_published("feed-triage")))
+    published_child = respell.graph(load_published("triage-item"))
     assert validate_graph_dicts([mutated, published_child]) == []
     # The live graph states what comes from outside, so there the validator does refuse it.
     (error,) = validate_graph_dicts([rewire(PARENT), CHILD])
@@ -108,8 +109,8 @@ def test_the_validator_alone_accepts_unlabelled_fetched_content():
     """Trust is declared, not inferred: nothing notices that the label is gone
     except a check written for this graph."""
     _, rewire = FEED_VARIANTS["fetched_content_unlabelled"]
-    mutated = rewire(load_published("feed-triage"))
-    published_child = load_published("triage-item")
+    mutated = rewire(respell.graph(load_published("feed-triage")))
+    published_child = respell.graph(load_published("triage-item"))
     assert validate_graph_dicts([mutated, published_child]) == []
     # The live graph states what comes from outside, so there the validator does refuse it.
     (error,) = validate_graph_dicts([rewire(PARENT), CHILD])

@@ -29,7 +29,9 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import contract_composition
+import contract_language
 import graph_obligations
+import outward_calls
 from type_parser import (
     BUDGET_KINDS,
     BUDGETS,
@@ -62,7 +64,6 @@ from type_parser import (
     trust_level,
     trust_meet,
     unparse,
-    write_operations,
 )
 
 _NAME_RE = re.compile(r"^[A-Z][A-Za-z0-9]*$")
@@ -114,13 +115,12 @@ def _obligations_shape_error(block: object) -> str | None:
     if not isinstance(properties, list):
         return "must hold `properties` as a list"
     for p in properties:
-        kinds = [{"node", "after"}, {"node", "guaranteed"}]
         if (
             not isinstance(p, dict)
-            or set(p) not in kinds
+            or set(p) != {"node", "after"}
             or not all(isinstance(v, str) and v for v in p.values())
         ):
-            return f"holds {p!r}, which is neither {{node, after}} nor {{node, guaranteed}}"
+            return f"holds {p!r}, which is no {{node, after}}"
     return None
 
 
@@ -190,34 +190,13 @@ def _has_budget(t: Type) -> bool:
     return False
 
 
-def _sent_fields(node: dict) -> list[str]:
-    """Every field of `sent` a node's `ensures` names ("" for `sent` itself): in the
-    relational atom, bare or guarded, or as the list an `each` ranges over."""
+def _speaks_of_sent(node: dict) -> bool:
     ensures = node.get("ensures")
-    if not isinstance(ensures, list):
-        return []
-    found: list[str] = []
-    for c in ensures:
-        if isinstance(c, str):
-            text = _CONTRACT_QUOTED.sub("''", c.strip())
-            if m := _CONTRACT_WHEN.match(text):
-                text = m.group(2)  # a variant may be called `sent`
-            found += [m.group(1) or "" for m in _CONTRACT_SENT.finditer(text)]
-    return found
-
-
-def _input_positions(node: dict) -> list[int]:
-    """Every position `inN` a relational, guarded or element contract reads."""
-    found: list[int] = []
-    for key in ("requires", "ensures"):
-        clauses = node.get(key)
-        for c in clauses if isinstance(clauses, list) else ():
-            text = _CONTRACT_QUOTED.sub("''", c.strip()) if isinstance(c, str) else ""
-            if m := _CONTRACT_WHEN.match(text):
-                text = m.group(2)
-            if _CONTRACT_REL.match(text) or _CONTRACT_EACH.match(text):
-                found += [int(i) for i in re.findall(r"(?<![\w.])in(\d+)(?![\w])", text)]
-    return found
+    try:
+        lines = contract_language.parse_all(ensures, what="ensures")
+    except contract_language.ContractError:
+        return False  # its own error, given where the node is read
+    return any(x.calls is not None for x in lines)
 
 
 def _budget_shape_error(budget: object) -> str | None:
@@ -290,40 +269,13 @@ def _validate_semantic(graph: dict, path: Path, errors: list[str]) -> dict[str, 
                 f"a kind that takes it ({_BUDGET_KINDS_TEXT})"
             )
             continue
-        sent, writes = _sent_fields(n), [write_operations(t) for t in n["inputs"]]
-        if sent and not any(writes):
-            errors.append(
-                f"{path.name}: node {nname!r} states `sent` in its ensures but holds no "
-                f"grant that writes, so the atom would hold of no write"
-            )
-            continue
-        declared = {f for ops in writes for fields in ops.values() for f in fields}
-        if unknown := sorted({f for f in sent if f} - declared):
-            errors.append(
-                f"{path.name}: node {nname!r} states `sent.{unknown[0]}` in its ensures, and no "
-                f"write its grants declare has that argument, so the atom would hold of no write"
-            )
-            continue
-        n_data = sum(t not in graph["capabilities"] for t in n["inputs"])
-        beyond = sorted({i for i in _input_positions(n) if i >= n_data})
-        if beyond:
-            errors.append(
-                f"{path.name}: node {nname!r} has a contract that names in{beyond[0]}, but the "
-                f"node has {n_data} data input(s)"
-            )
-            continue
         budget_error = _budget_shape_error(n.get("budget"))
         if "budget" in n and budget_error:
             errors.append(f"{path.name}: node {nname!r} `budget` {budget_error}")
             continue
-        # Contracts are checked for *parseability* here. Resolvable field paths are
-        # not yet checked anywhere before a run (poc/contracts.py
-        # `unresolvable_paths` is not called). The split is forced by what each
-        # layer can know: this
-        # validator is dependency-free and holds no field schema for a declared type
-        # name, so it can tell a malformed predicate from a well-formed one but not
-        # a real field from an imagined one.
-        contract_error = _contract_syntax_error(n, caps)
+        # The language, the sides and the calls a contract names. Its fields are checked only
+        # where the graph is under obligation, since only there are its records known.
+        contract_error = _contract_error(n, caps)
         if contract_error is not None:
             # Record it and keep the node: dropping it would cascade into
             # spurious "unknown node" errors on every edge that names it, and
@@ -1275,7 +1227,7 @@ def _validate_cross_graph(
             expected = target["parameters"]
             target_caps = set(target["capabilities"])
 
-            if _sent_fields(n):
+            if _speaks_of_sent(n):
                 errors.append(
                     f"{path.name}: sub-graph node {ref!r} states `sent` in its ensures; its "
                     f"writes are its child's, so the atom would hold of none"
@@ -1358,166 +1310,46 @@ def _validate_cross_graph(
 
 # A field path: dot-separated segments, each starting with a letter, so no
 # private or dunder attribute (mirrors `_PATH` in poc/contracts.py).
-_CONTRACT_PATH = r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*"
-
-_CONTRACT_FORMS = (
-    re.compile(rf"^len\(\s*{_CONTRACT_PATH}\s*\)\s*(==|!=|>=|<=|>|<)\s*-?\d+$"),
-    re.compile(rf"^{_CONTRACT_PATH}\s+in\s+\[.*\]$"),
-    re.compile(rf"^present\(\s*{_CONTRACT_PATH}\s*\)$"),
-    re.compile(rf"^{_CONTRACT_PATH}\s*(==|!=|>=|<=|>|<)\s*.+$"),
-)
-# The relational atom (weave 3.4), mirroring `_RE_REL`: equality of two rooted paths.
-_CONTRACT_ROOT = r"(?:out|sent|in(?:0|[1-9]\d*))"
-_CONTRACT_ROOTED = rf"{_CONTRACT_ROOT}(?:\.[A-Za-z][A-Za-z0-9_]*)*"
-_CONTRACT_REL = re.compile(rf"^({_CONTRACT_ROOTED})\s*==\s*({_CONTRACT_ROOTED})$")
-# The length of a whole list (close-missing-obligations D4), mirroring `_RE_LEN_WHOLE`.
-_CONTRACT_LEN_WHOLE = re.compile(
-    r"^len\(\s*(out|in(?:0|[1-9]\d*))\s*\)\s*(==|!=|>=|<=|>|<)\s*-?\d+$"
-)
-_CONTRACT_REL_TAIL = re.compile(rf"^{_CONTRACT_PATH}\s*(==|!=|>=|<=|>|<)\s*{_CONTRACT_ROOT}\b")
-_CONTRACT_STRAY_ROOT = re.compile(r"^(?:len\(\s*|present\(\s*)?(?:out|sent)(?:\.|\s|\)|$)")
-
-
-# The guard and the element forms (second-coverage-run 2.2, 2.3).
-_CONTRACT_WHEN = re.compile(r"^when\s+out\s+is\s+([A-Za-z][A-Za-z0-9_]*)\s*:\s*(.+)$", re.DOTALL)
-_CONTRACT_EACH = re.compile(
-    r"^each\s+(out(?:\.[A-Za-z][A-Za-z0-9_]*)*|sent(?:\.[A-Za-z][A-Za-z0-9_]*)+)\s*:\s*(.+)$",
-    re.DOTALL,
-)
-_CONTRACT_PREFIX = re.compile(r"^(when|each)\s+[^=<>!'\"\[]*:")
-_CONTRACT_IN_SIDE = r"in(?:0|[1-9]\d*)(?:\.[A-Za-z][A-Za-z0-9_]*)*"
-_CONTRACT_IT = r"it(?:\.[A-Za-z][A-Za-z0-9_]*)*"
-_CONTRACT_OTHER = rf"(?:out(?:\.[A-Za-z][A-Za-z0-9_]*)*|{_CONTRACT_IN_SIDE})"
-_CONTRACT_IT_RELATED = re.compile(
-    rf"^(?:it\s+in\s+{_CONTRACT_IN_SIDE}|{_CONTRACT_IT}\s*==\s*{_CONTRACT_OTHER}"
-    rf"|{_CONTRACT_OTHER}\s*==\s*{_CONTRACT_IT})$"
-)
-_CONTRACT_STRAY_IT = re.compile(r"^(?:len\(\s*|present\(\s*)?it(?:\.|\s|\)|$)|==\s*it(?:\.|\s*$)")
-_CONTRACT_QUOTED = re.compile(r"'.*'|\".*\"", re.DOTALL)  # greedy: it may hold its own quote
-_CONTRACT_SENT = re.compile(r"(?<![\w.])sent\b(?:\.([A-Za-z][A-Za-z0-9_]*))?")
-
-
-def _contract_atom_error(text: str) -> str | None:
-    """Why one predicate is outside the vocabulary, or None."""
-    if _CONTRACT_PREFIX.match(text):
-        if text.startswith("when"):
-            if (m := _CONTRACT_WHEN.match(text)) is None:
-                return "guards on something but the output's variant (`when out is <variant>: …`)"
-            inner = m.group(2).strip()
-            if inner.startswith("when") and _CONTRACT_PREFIX.match(inner):
-                return "holds a guard inside a guard"
-            return _contract_atom_error(inner)
-        if (m := _CONTRACT_EACH.match(text)) is None:
-            return "ranges over something but a list on the output or in each write"
-        atom = m.group(2).strip()
-        if _CONTRACT_PREFIX.match(atom):
-            return "nests a guard or an `each` inside an `each`"
-        if _CONTRACT_IT_RELATED.match(atom):
-            return None
-        if (
-            not _CONTRACT_STRAY_IT.match(atom)
-            or _CONTRACT_REL_TAIL.match(atom)
-            or re.search(r"==\s*it(?:\.|\s*$)", _CONTRACT_QUOTED.sub("''", atom))
-        ):
-            return "is an element atom outside the contract vocabulary: it must read `it`"
-        return _contract_plain_error(atom)
-    if _CONTRACT_STRAY_IT.search(_CONTRACT_QUOTED.sub("''", text)):
-        return "names `it` outside an `each <list>: …`"
-    return _contract_plain_error(text)
-
-
-def _whole_length_error(node: dict, caps: Sequence[str], key: str, text: str) -> str | None:
-    """`len(out)` and `len(inN)` bound the list that a node hands on or is given, so the
-    side must be one, and a promise bounds the output and a need an input."""
-    guard = _CONTRACT_WHEN.match(text)
-    m = _CONTRACT_LEN_WHOLE.match(guard.group(2).strip() if guard else text)
-    if m is None:
-        return None
-    side = m.group(1)
-    if (side == "out") != (key == "ensures"):
-        return "bounds the wrong side: `len(out)` is for a promise, `len(in0)` for a need"
-    if "output" not in node:
-        return None
+def _contract_error(node: dict, caps: Sequence[str]) -> str | None:
+    """Why a node's contract is outside the language, or names a side, a variant or a call
+    that the node does not have. The language is `contract_language.py`, for every reader."""
     try:
-        if side == "out":
-            ast = parse_type(node["output"])
-            roles = {r: sum_variant_type(ast, r) for r in sum_roles(ast)}
-            sides = [roles.get(guard.group(1))] if guard else list(roles.values()) or [ast]
-        else:
-            data = _data_inputs(node, caps)
-            if len(data) > 1:
-                # A join's `len(in0)` is older than this form and is of any input that has
-                # a length. A graph under obligation has its type checked with its fields.
-                return None
-            at = int(side[2:])
-            if at >= len(data):
-                return f"names {side}, but the node has {len(data)} data input(s)"
-            sides = [parse_type(data[at])]
+        lines = {
+            key: contract_language.parse_all(node.get(key), what=key)
+            for key in ("requires", "ensures")
+        }
+        output = parse_type(node["output"])
+        data = [parse_type(i) for i in node["inputs"] if i not in caps]
+    except contract_language.ContractError as error:
+        return str(error)
     except ParseError:
         return None  # a type that does not parse is its own error
-    if all(isinstance(t, TApp) and t.head == "List" for t in sides):
-        return None
-    return f"asks the length of `{side}`, which is not a list"
-
-
-def _contract_plain_error(text: str) -> str | None:
-    if _CONTRACT_LEN_WHOLE.match(text):
-        return None  # its side is checked with the node's types, in `_whole_length_error`
-    if m := _CONTRACT_REL.match(text):
-        return "relates a path to itself" if m.group(1) == m.group(2) else None
-    if _CONTRACT_REL_TAIL.match(text):
-        return (
-            "is a relation outside the contract vocabulary: a relational atom is path "
-            "equality only, `out.f == in0.g`"
-        )
-    if _CONTRACT_STRAY_ROOT.match(text):
-        return "uses `out` or `sent` outside the relational atom; they are roots only in it"
-    if not any(form.match(text) for form in _CONTRACT_FORMS):
-        return (
-            "is outside the contract vocabulary (permitted: `path <op> literal`, "
-            "`path in [a, b]`, `present(path)`, `len(path) <op> integer`, `out.f == in0.g`, "
-            "and an atom under `when out is <variant>:` or `each out.items:`)"
-        )
-    return None
-
-
-def _contract_syntax_error(node: dict, caps: Sequence[str] = ()) -> str | None:
-    """A node's `requires`/`ensures` must be lists of predicates in the closed
-    vocabulary. Mirrors poc/contracts.py's grammar deliberately: the runtime parses
-    for real, this only rejects what could never parse, so an unevaluatable contract
-    fails at validation rather than part-way through a run."""
-    for key in ("requires", "ensures"):
-        if key not in node:
-            continue
-        clauses = node[key]
-        if not isinstance(clauses, list) or not all(
-            isinstance(c, str) and c.strip() for c in clauses
-        ):
-            return f"`{key}` must be a list of non-empty predicate strings"
-        for clause in clauses:
-            text = clause.strip()
-            if (error := _contract_atom_error(text)) is not None:
-                return f"`{key}` predicate {clause!r} {error}"
-            names = _CONTRACT_QUOTED.sub("''", text)
-            if (error := _whole_length_error(node, caps, key, text)) is not None:
-                return f"`{key}` predicate {clause!r} {error}"
-            sided = _CONTRACT_PREFIX.match(text) or _CONTRACT_REL.match(text)
-            if key == "requires" and sided and re.search(r"(?<![\w.])(?:out|sent)\b", names):
-                return (
-                    f"`requires` predicate {clause!r} names `out` or `sent`; a "
-                    f"precondition sees only the inputs"
-                )
-            if (m := _CONTRACT_WHEN.match(text)) and "output" in node:
-                try:
-                    roles = sum_roles(parse_type(node["output"]))
-                except ParseError:
-                    roles = []  # an output that does not parse is its own error
-                if m.group(1) not in roles:
-                    # It would hold of every output, and say nothing.
-                    return (
-                        f"`{key}` predicate {clause!r} guards on the variant {m.group(1)!r}, "
-                        f"which the output does not declare (it declares {sorted(roles)})"
-                    )
+    roles = sum_roles(output)
+    for key, line in ((k, x) for k, of_kind in lines.items() for x in of_kind):
+        said = f"`{key}` line {line.source!r}"
+        if beyond := [p for p in line.paths if p.input is not None and p.input >= len(data)]:
+            return f"{said} names {beyond[0].root}, but the node has {len(data)} data input(s)"
+        if line.guard is not None and line.guard not in roles:
+            # It would hold of every output, and say nothing.
+            return (
+                f"{said} guards on the variant {line.guard!r}, which the output does not "
+                f"declare (it declares {sorted(roles)})"
+            )
+        if line.calls is not None:
+            made = outward_calls.named(line.calls, [i for i in node["inputs"] if i in caps])
+            if isinstance(made, str):
+                return f"{said}: {made}"
+            if line.each is not None and line.calls.argument is None:
+                its = [p for p in line.paths if p.root == "it"]
+                if wrong := [p for p in its if len(p.rest) != 1 or p.rest[0] not in made[0][2]]:
+                    has = ", ".join(made[0][2])
+                    return f"{said}: `{wrong[0]}` is no argument of the call (it has {has})"
+        of = line.atom.of if isinstance(line.atom, contract_language.Length) else None
+        if isinstance(of, contract_language.Path) and not of.rest and of.root != "it":
+            wholes = [sum_variant_type(output, r) for r in ([line.guard] if line.guard else roles)]
+            wholes = (wholes or [output]) if of.input is None else [data[of.input]]
+            if not all(isinstance(t, TApp) and t.head == "List" for t in wholes):
+                return f"{said} asks the length of `{of}`, which is not a list"
     return None
 
 
@@ -1570,6 +1402,10 @@ def _validate_contracts_and_obligations(
     to them (close-missing-obligations). A need that is merely open is no error here:
     `contract_composition.check` lists it, and the runtime checks it."""
     shapes = graph_obligations.load_shapes()
+    if any("obligations" in g for g in graphs.values()):
+        errors += [
+            f"graphs/records/records.json: {e}" for e in graph_obligations.table_errors(shapes)
+        ]
     for name, graph in graphs.items():
         at = graphs_path[name].name
         findings = contract_composition.check(graph, graphs)

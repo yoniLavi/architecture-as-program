@@ -14,5 +14,6 @@ theorem update_user_info_holds : Statements.update_user_info_spec := by
   intro H inst host order hs
   obtain ⟨⟨res, h'⟩, hres⟩ := hs host order.first_name order.last_name order.street order.city
   simp [update_user_info, Statements.profiling, hres]
+  all_goals (repeat' apply And.intro) <;> intros <;> simp_all
 
 end Proofs

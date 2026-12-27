@@ -14,7 +14,7 @@ In a graph under obligation, validation SHALL refuse a precondition that the con
 - **THEN** the need is reported as enforced in the run, and not as proved
 
 ### Requirement: Closed work is not rechecked while unchanged
-One committed list SHALL name the files and tests of closed work with their hashes. The hooks and the build SHALL run those tests only where a listed file differs from its hash.
+One committed list SHALL name the files and tests of closed notebook entries, those from 02 on, with their hashes. The hooks and the build SHALL run those tests only where a listed file differs from its hash.
 
 #### Scenario: Nothing changed
 - **WHEN** a commit changes the live language and no listed file

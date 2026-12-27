@@ -71,7 +71,7 @@ def test_the_language_reference_holds_every_form_and_its_examples_parse():
                  "each out.items:", "each sent.items:", "it in in0.items", "when out is",
                  "calls(op) <=", "depends on in0.a alone", "missing or null equals nothing"):  # fmt: skip
         assert form in text
-    from poc import contracts
+    from poc.as_published import contracts
 
     lines = brief._block(brief.LANGUAGE, "contract").splitlines()
     assert len(lines) == 6
