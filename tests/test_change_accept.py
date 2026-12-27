@@ -137,7 +137,7 @@ def say(verdict: str, source: str = "", name: str = "never") -> dict:
 @pytest.mark.parametrize(("row", "count", "kept"), [
     (say("mend", entry("never", "return True")["source"]), "mended", ["same", "never"]),
     (say("mend", entry("never", "return 1 == 2")["source"]), "mended and still broken", ["same"]),
-    (say("mend", "import os"), "mended and still broken", ["same"]),
+    (say("mend", "import os"), "mended in a way that cannot be run", ["same"]),
     (say("drop"), "dropped", ["same"]),
     (say("stands"), "stands against the change", ["same"]),
 ])  # fmt: skip
@@ -160,6 +160,7 @@ def test_the_second_reader_sees_what_broke_and_both_runs():
     first = acc.prompt("customer-support", "Do this.", DECISIONS, SUPPORT.records, CASES)
     text = acc.second_prompt(first, acc.to_read_again([NEVER], CASES, BEFORE, BEFORE))
     assert "Do this." in text and NEVER.source.strip() in text and '"a refund"' in text
+    assert "no helper functions" in text and "Return `True`" in text
     assert "At most twelve checks" not in text and "{broken}" not in text
 
 
@@ -187,3 +188,16 @@ def test_the_second_reader_sees_what_the_model_was_given():
     asked = {"a case": [('{"interests": []}', "none")]}
     assert "interests" in acc.second_prompt(first, [(check, case, done, done)], asked)
     assert "gave the stand-in with" not in acc.second_prompt(first, [(check, case, done, done)])
+
+
+def test_a_second_reader_is_told_the_rules_and_a_mend_that_breaks_them_is_counted_apart():
+    first = (
+        "## The system before\n\nA system.\n\n## The rules\n\n- Plain Python only: no helpers.\n"
+    )
+    case, done = acc.Case("a case", "s", ()), acc.Done("a case", (), (), ())
+    check = acc.Check("c", "request", "It says so.", "def c(case, before, after): ...")
+    assert "no helpers." in acc.second_prompt(first, [(check, case, done, done)])
+    helper = "def never(case, before, after):\n    def h():\n        return True\n    return h()"
+    got = settled(say("mend", helper))
+    assert got.counts["mended in a way that cannot be run"] == 1
+    assert got.counts["mended and still broken"] == 0

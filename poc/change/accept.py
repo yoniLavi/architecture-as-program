@@ -191,6 +191,9 @@ def second_prompt(
     first case that breaks it. Without what the model was given, a system that gave it nothing
     looks like a stand-in that chose badly. The instructions are code, and are not shown."""
     context = first[first.index("## The system before") : first.index("## The rules")]
+    rules = "\n".join(
+        x for x in first.splitlines() if x.startswith(("- Return `True`", "- Plain Python only"))
+    )
     shown = "\n\n".join(
         f"### {c.name}\n\nFrom {c.source_of}: {c.says}\n\n```python\n{c.source.strip()}\n```\n\n"
         f"It is broken by the case {json.dumps(case.name)}. Before the change:\n\n```json\n"
@@ -199,7 +202,10 @@ def second_prompt(
         + _asked((asked or {}).get(case.name, ()))
         for c, case, before, after in broken
     )
-    return _filled("acceptance-second.md", {"context": context.strip(), "broken": shown})
+    return _filled(
+        "acceptance-second.md",
+        {"context": context.strip(), "rules": rules, "broken": shown},
+    )
 
 
 # ── What they answer ─────────────────────────────────────────────────
@@ -294,18 +300,22 @@ def settle(
         raise Unusable(f"the second reader must answer for {', '.join(names)}, in that order")
     kept = {c.name: c for c in checks if c.name not in names}
     log = []
-    zero = ("mended", "mended and still broken", "dropped", "stands against the change")
+    zero = ("mended", "mended and still broken", "mended in a way that cannot be run",
+            "dropped", "stands against the change")  # fmt: skip
     counts = {"written": len(checks), "broken by the clean change": len(names)}
     counts |= dict.fromkeys(zero, 0)
     for (check, case, *_), row in zip(again, rows, strict=True):
         verdict, now = row["verdict"], None
         if verdict == MEND:
             now = Check(check.name, check.source_of, check.says, str(row.get("source", "")))
+            how = "mended"
             try:
-                failed = bool(to_read_again([now], cases, before, clean))
+                if to_read_again([now], cases, before, clean):
+                    how = "mended and still broken"
             except free.Refused:
-                failed = True
-            counts["mended and still broken" if failed else "mended"] += 1
+                how = "mended in a way that cannot be run"
+            failed = how != "mended"
+            counts[how] += 1
             if not failed:
                 kept[now.name] = now
         else:

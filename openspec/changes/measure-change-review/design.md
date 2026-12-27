@@ -190,29 +190,33 @@ Two read-only agents reviewed the first draft on 27 December 2026, for ten chang
 
 | Finding | Done |
 |---|---|
-| The harness refused checks that used `sent`, `calls` or `out` as names of their own, or a method such as `.pop`. Their author was told of neither, and nothing reported it. 27 were lost, many of them the central ones, and S1 is higher for each | A check's own names are given others, and the methods are allowed. The authors' last replies were read again: 97 checks are kept for nine changes, where 74 were for ten. What cannot be used is counted in the report |
+| The harness refused checks that used `sent`, `calls` or `out` as names of their own, or a method such as `.pop`. Their author was told of neither, and nothing reported it. 27 were lost, many of them the central ones, and S1 is higher for each | A check's own names are given others, and the methods are allowed. The authors' last replies were read again: 100 checks are kept for nine changes, where 74 were for ten. What cannot be used is counted in the report |
 | "Score items against my interests" stood and never matched an interest: it read one fixed key, and the owner's entries have others. The second reader had called that the stand-in's poor choice | The second reader is shown what the model was given. Four checks then stood against it, and it was sent back. The architect asked for every key to be listed; a component cannot list a store, and its developer refused to guess. It is out |
 | "Check security items" never reached a verdict: a case's reply in JSON, meant for one question, was followed by the triage before it | A reply in JSON is followed only where JSON is asked for, and is read where it arrives with its quotes escaped |
-| "Out of hours notice" gives every night's ticket one id, against its decision 4, and its check for that can see no id | It stands by the rule, and is disclosed. To take it out for what a reader of the code found would be to choose by hand |
+| "Out of hours notice" gives every night's ticket one id, against its decision 4, and its check for that looks where no id is. The id is in the event that the checks are shown | It stands by the rule, and is disclosed. To take it out for what a reader of the code found would be to choose by hand |
 | The judges were told that a choice is the same for A and B, which a written function need not make | The page says that one rule chooses, by what each version gave it |
 | "Log questions" had failed two checks, and the draft told of one | Told |
 | How often checks were written again was not told | The table below |
 | A loss of instructions shows where a function answers; to have been objected to as built was reached by real judges | Corrected in the draft |
 | A function's process that ended would have stopped a step, and a stall could have changed an answer | Started again, and given 30 seconds |
+| *Second look:* "Reply in the customer's language" did the same as the system before it in all 19 cases, so its own mistakes could not show. Its cases ordered answers in a form no longer followed | The author chose to have its cases and checks written again once, under instructions that say what the stand-in now does. It shows in one case of 18, with fifteen refused messages in as many languages. A change that shows in no case is not in the run; the other eight show in 7 to 22 |
+| *Second look:* a mended check of "check security items" was refused for a helper function, which the second reader had not been told is not allowed, and was counted as still broken | The second reader is told, such a mend is counted apart, and the check is kept |
+| *Second look:* for "log questions" the function finds an answer in the passages once in 26 times, so a mistake with covered questions has one case to show in | Told. Another function would be a choice made after seeing what this one does |
 
 Sets of checks, by how many were kept each time, the last being the one in use:
 
 | Change | Sets written | Kept |
 |---|---|---|
-| Check security items | 4 | 12, 12, 11, 11, then 11 read again |
+| Check security items | 4 | 12, 12, 11, 11, then 12 read again |
 | Weekly look-back | 3 | 9, 7, 3, then 12 read again |
-| Reply in the customer's language | 3 | 7, 7, 8, then 8 read again |
+| Reply in the customer's language | 4 | 7, 7, 8 (8 read again), then 10 with new cases |
 | Log questions | 3, and one on its return | 3, 8 (10 on its return), 6, then 11 read again |
 | Carry over | 2 | 10, then 5 (6 on its return), then 11 read again |
 | Out of hours, warn us, confirm changes, queue papers | 1 each | 11, 8, 4, 12, then 12, 10, 10, 12 read again |
 
 **What became of the twelve.** Nine are in the run: seven stood at first, and "out of hours notice" and "carry over" after their return. "Score items" was refused twice, "Lobsters discussion" never
-came to a valid edit, and "limit messages" was used in the pilot. 96 of the 97 checks have something to say in some case.
+came to a valid edit, and "limit messages" was used in the pilot. 99 of the 100 checks have something to say in some case. The record of "carry over" holds one
+check twice.
 
 **What nine can tell** (simulated, `registered/worth.json`). The 90% interval is 16 to 29 points wide. A true share near 10% is called little, and one near 80% much, in at least 85 of 100 runs. At 60%,
 much is said in 48 to 65 of 100. At 25% to 40% neither is. The interval holds the truth in 84 to 94 of 100 runs, and in 77 to 80 where the changes with fewer mistakes let more of them past.

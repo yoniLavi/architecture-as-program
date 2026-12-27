@@ -46,7 +46,7 @@ A case is a list of inputs, sent one after another into one world that starts em
 - An input may have its own `pages` and `feeds`: they are there from that input on, in place of what the same address gave before. An address that is not given cannot be reached.
 - An input may have `fails`: a list of the kinds of question on which the language model gives no answer at that input, out of {kinds}, or `"*"` for every kind.
 - `state` is what a store holds before the first input. Use it only where the decisions say what its keys and values look like.
-- The language model is replaced by a stand-in. {standin} Asked to choose, it gives one of the words its instructions offer: the first where `choice` is 0, the second where it is 1. Material that says `reply exactly «…»` is obeyed, word for word, so a case can fix an answer.
+- The language model is replaced by a stand-in. {standin} Asked to choose, it gives one of the words its instructions offer: the first where `choice` is 0, the second where it is 1. A question that the change adds, or whose instructions it alters, is answered by plain rules from what the question is given, so a message that says plainly what it is about is mostly answered as it should be. Material that says `reply exactly «…»` is obeyed, word for word, by every question that it reaches; an order in JSON only by a question whose instructions ask for JSON. You do not know what form a question asks for, so give an order only where the case is about an answer that is strange or cannot be used, and leave it out everywhere else: the text of an order is part of the message, and can change how the message is understood.
 - Leave out any field that is not needed. {subscriptions}
 
 ## The rules

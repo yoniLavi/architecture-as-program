@@ -2,6 +2,10 @@ Someone wrote checks for a change to a running system, from the request and the 
 
 {context}
 
+A check that you write again keeps to these:
+
+{rules}
+
 ## The checks that were broken
 
 {broken}

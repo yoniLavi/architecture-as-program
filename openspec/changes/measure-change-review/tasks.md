@@ -182,7 +182,7 @@
   | A trial request under another title would pass | Its text is compared too |
   | Built components are not in the repository | Left so: a lost one stops the run by its hash, and gives no wrong result. They are kept until the run ends |
   | A check that raises on an altered run is not recorded | Left: neither review found one. It counts as no stop |
-  *Two more reviewed the first draft, after C9 and C10. It was not fit to register. Their findings and what was done are in design C11.*
+  *Two more reviewed the first draft, after C9 and C10. It was not fit to register. Their findings and what was done are in design C11, with those of a second look at the repairs.*
 - [x] 5.4 Falsifiability for each outcome, invariants as property tests, and a stress pass with malformed replies. Verify: recorded here.
   *Done: S1 to S4 at 0 and at 1 and S5 either way (`test_change_judge.py`, `test_change_stress.py`), the beliefs either way (`test_change_registration.py`). Twelve made-up runs
   with judges who answer with rubbish end in a report that a recount by other code agrees with, S1 never above S2 and S3 their difference. The pass found that half a character

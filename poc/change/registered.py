@@ -94,6 +94,9 @@ def making(name: str, system: str, request: str, backend: Any, model: str | None
 # ── Sent back, once ──────────────────────────────────────────────────
 
 STANDS = "stands"
+# The system did the same with the change and without it, in every case: nothing can be learnt of it
+# from them. The cases are at fault and not the change, so it is not sent back.
+UNSEEN = "shown in no case"
 NEVER = (developer.FAILED, developer.UNPROVED)  # of a node that has no accepted body
 LONGEST = 1200  # characters of a refusal that are told
 # Checks that rightly condemned a change before its cases and checks were written again (design
@@ -202,6 +205,7 @@ def returned(first: trial.Making) -> Returned:
     had = [accept.Check(**c) for c in kept["kept"]]
     log = [*kept["log"], *known(first.at)]
     had += [accept.Check(**x["check"]) for x in log if x["verdict"] == accept.STANDS]
+    had = list({c.name: c for c in had}.values())
     return Returned(first.name, first.system, first.request, first.backend, first.expected_model,
                     first.at / AGAIN, first.built / AGAIN, first.log, voice=Speaker,
                     more=lambda w: cases(first if had else w), had=had, first=first,
@@ -224,7 +228,7 @@ def attempt(name: str, system: str, request: str, backend: Any, model: str | Non
     _ = work.architect() and work.developer() and work.judge()
     was = outcome(HERE / name)
     log(was)
-    if was == STANDS or was.startswith("no edit") or name in IN_THE_PILOT:
+    if was in (STANDS, UNSEEN) or was.startswith("no edit") or name in IN_THE_PILOT:
         return work
     second = returned(work)
     _ = second.architect() and second.developer() and second.judge()
@@ -273,6 +277,8 @@ def outcome(at: Path) -> str:
         return f"wrong by {met.CHECK}"
     if clean["wrong"]:
         return "wrong by " + ", ".join(sorted({m["by"] for m in clean["wrong"]}))
+    if clean.get("shown in") == 0:
+        return UNSEEN
     return STANDS
 
 

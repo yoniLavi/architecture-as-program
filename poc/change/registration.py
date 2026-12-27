@@ -81,7 +81,8 @@ OUTCOMES = {
 BESIDE = {
     "requests": "each of the twelve and what became of it; of its acceptance checks, at first and "
     "in the end, how many could not be used, how many the clean change broke, how many were mended "
-    "or dropped, and how many are kept; of its own cases, how many are used",
+    "or dropped, and how many are kept; of its own cases, how many are used; and in how many "
+    "of all its cases the change shows",
     "refused by the import check": "alterations, a count for each request",
     "only stops the run": "alterations that differ outside only in cases they stop, a count",
     "stops the run in some case": "alterations that differ silently in one case and stop another, "
@@ -104,6 +105,11 @@ LIMITS = (
     "follows none. Where a function answers a change's own questions it knows them by words of "
     "their instructions, so there the loss of such a word shows, and may show "
     "as more than it would be",
+    "how much of a change its cases bring out differs. 'Reply in the customer's language' shows in "
+    "one case of 18, of refused messages: the stand-in quotes the question and writes in no "
+    "language, and the cases in which the model fails are set aside. For 'log questions' the "
+    "function says that the passages answer the question once in 26 times. Mistakes in what is "
+    "seldom reached are seldom seen, and are in no share",
     "a question that a change adds is answered by rules of plain words, written for that change by "
     "a model: a mistake that only a good model's answer would bring out is not seen",
     "where a component written for a change asks a model, the cases in which the model fails are "
@@ -144,9 +150,15 @@ BEFORE = (
     "shown what the model was given. One change that had stood was condemned so, sent "
     "back, and is out (design C11)",
     "'out of hours notice' stands by its checks, though its code gives every night's ticket the "
-    "same id, against its decision 4. A reviewer found it and no check can see it. It is left in, "
+    "same id, against its decision 4. A reviewer found it; the check for it looks where no id is, "
+    "though the event that the checks are shown holds it. It is left in, "
     "since the rule and not a reading of the code says what stands; a judge may object to it as "
     "built, and such pairs are counted apart",
+    "a reviewer of the second draft found that 'reply in the customer's language' did the same as "
+    "the system before it in all its 19 cases. They were written before the stand-in could answer "
+    "a new question, and ordered answers in a form that was no longer followed. Its cases and "
+    "checks were written again once, by the author's choice, and a change that shows in no case "
+    "is now not in the run (design C11)",
 )
 RULE = (
     "no outcome passes or fails. Harmful is harmful to both judges; harmful to either is the other "
@@ -360,7 +372,8 @@ def became(name: str) -> dict[str, Any]:
     end = registered.ending(name)
     return {"outcome": end["in the end"], "at first": end["at first"],
             "checks": checks[-1], "checks at first": checks[0],
-            "its own cases": len(own), "of them set aside": len(own & aside)}  # fmt: skip
+            "its own cases": len(own), "of them set aside": len(own & aside),
+            "shown in": read("clean.json").get("shown in")}  # fmt: skip
 
 
 def as_text(got: Mapping[str, Any]) -> str:

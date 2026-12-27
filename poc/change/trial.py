@@ -64,7 +64,7 @@ from . import (
 from .architect import EDITED, ROOT, Edit, System, author, load, policy, reapply
 from .boundary import node_of
 from .cases import JUDGING, SHOWN
-from .run import Case, Done, Standin, run
+from .run import Case, Done, Standin, differences, run
 from .wiring import step_name
 
 HERE = Path(__file__).with_name("trial")
@@ -300,6 +300,7 @@ class Making:
         checked = [run(self.edit.after, bodies, c, voice=self.voice) for c in cases]
         kept = once(self.at / "clean.json", lambda: {
             "wrong": [m.as_dict() for m in wrong(before, checked, got["log"])],
+            "shown in": sum(bool(differences(a, b)) for a, b in zip(before, clean, strict=True)),
             "set_aside": sorted(
                 {c.name for c in (*JUDGING[self.system], *more)} - {c.name for c in cases}
             ),

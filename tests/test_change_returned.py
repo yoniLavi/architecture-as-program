@@ -194,6 +194,9 @@ def test_a_fault_that_was_found_stays_found_though_the_checks_are_written_again(
                         }.items():  # fmt: skip
         (tmp_path / name).write_text(json.dumps(value))
     assert registered.outcome(tmp_path) == registered.STANDS
+    for shown, became in ((0, registered.UNSEEN), (1, registered.STANDS)):
+        (tmp_path / "clean.json").write_text(json.dumps({"wrong": [], "shown in": shown}))
+        assert registered.outcome(tmp_path) == became
     found = {"check": check, "case": "a day", "verdict": accept.STANDS, "why": "One was sent."}
     (tmp_path / registered.KNOWN).write_text(json.dumps([found]))
     assert registered.outcome(tmp_path) == "wrong by an acceptance check"
