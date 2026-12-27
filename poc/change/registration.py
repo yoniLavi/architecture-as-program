@@ -174,9 +174,8 @@ def fixed(root: Path = o.REPO) -> dict[str, Any]:
 
 def design() -> dict[str, Any]:
     """The registration, whole but for the author's approval."""
-    became = {n: registered.outcome(registered.HERE / n)
-              for n in registered.taken(registered.checked(None))}  # fmt: skip
-    stand = [n for n, x in became.items() if x == "stands"]
+    became = {n: registered.ending(n) for n in registered.taken(registered.checked(None))}
+    stand = [n for n, x in became.items() if x["in the end"] == registered.STANDS]
     return json.loads(json.dumps({
         "approved": False,
         "requests": became,
@@ -297,8 +296,8 @@ def changes(names: Sequence[str]) -> list[measured.Change]:
     out = []
     for n in names:
         system, row = todo[n]
-        w = registered.making(n, system, row["request"], measured._Nobody(), None, lambda _: None)
-        if not (w.architect() and w.developer() and w.judge()):
+        w = registered.attempt(n, system, row["request"], measured._Nobody(), None, lambda _: None)
+        if registered.ending(n)["in the end"] != registered.STANDS:
             raise Refused(f"{n} stood when it was registered, and does not now")
         out.append(measured.Change(n, row["request"], w.held))
     return out
@@ -306,14 +305,17 @@ def changes(names: Sequence[str]) -> list[measured.Change]:
 
 def became(name: str) -> dict[str, Any]:
     """What became of a request, and what its checks and cases went through."""
-    at = registered.HERE / name
+    first = registered.HERE / name
+    at = first / registered.AGAIN if (first / registered.AGAIN).exists() else first
 
     def read(file: str) -> dict:
         return json.loads((at / file).read_text()) if (at / file).exists() else {}
 
-    own = own_cases(at)
+    own = own_cases(first) or own_cases(at)
     aside = set(read("clean.json").get("set_aside", ()))
-    return {"outcome": registered.outcome(at), "checks": read("checks.json").get("counts", {}),
+    end = registered.ending(name)
+    return {"outcome": end["in the end"], "at first": end["at first"],
+            "checks": read("checks.json").get("counts", {}),
             "its own cases": len(own), "of them set aside": len(own & aside)}  # fmt: skip
 
 
@@ -321,11 +323,11 @@ def as_text(got: Mapping[str, Any]) -> str:
     stand = sum(x["outcome"] == "stands" for x in got["requests"].values())
     out = [f"# The twelve requests\n\n{stand} of {len(got['requests'])} came to a change that "
            "could be used. The rest are counted here, and in no share.\n",
-           "| Request | What became of it | Checks kept | Broken by the clean change | Its own "
-           "cases, and set aside |", "|---|---|---|---|---|"]  # fmt: skip
+           "| Request | At first | In the end | Checks kept | Broken by the clean change | Its own "
+           "cases, and set aside |", "|---|---|---|---|---|---|"]  # fmt: skip
     for n, x in got["requests"].items():
         k = x["checks"]
-        out.append(f"| {n} | {x['outcome']} | {k.get('kept', '')} | "
+        out.append(f"| {n} | {x['at first']} | {x['outcome']} | {k.get('kept', '')} | "
                    f"{k.get('broken by the clean change', '')} | {x['its own cases']}, "
                    f"{x['of them set aside']} |")  # fmt: skip
     out += ["\n" + measured.as_text(got, "What gets past: the registered run"),
@@ -365,7 +367,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"refused: {why}", file=sys.stderr)
         return e.EXIT_REFUSED
     at, built = o.REPO / RUNS, session.var
-    held = changes([n for n, x in session.registered["requests"].items() if x == "stands"])
+    held = changes(
+        [
+            n
+            for n, x in session.registered["requests"].items()
+            if x["in the end"] == registered.STANDS
+        ]
+    )
     log(f"{len(held)} changes read")
     if step != "alter":
         measured.whole(held, at, mistakes.CAP)

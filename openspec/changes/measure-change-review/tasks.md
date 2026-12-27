@@ -128,9 +128,9 @@
 
 ## 4a. What the changed design needs
 
-- [ ] 4a.1 Every alteration of a change run and sorted, up to the cap, in the drawn order (C1). Verify: the counts for the trial's three changes match the design's table;
+- [x] 4a.1 Every alteration of a change run and sorted, up to the cap, in the drawn order (C1). Verify: the counts for the trial's three changes match the design's table;
   resumable, with progress.
-  *Done 27 December 2026: `poc/change/mistakes.py`. About two seconds an alteration, so a request takes minutes. Run with the trial's stand-in, the counts of two of the three changes match the design's table; the third (324) was still being run when this was written.*
+  *Done 27 December 2026: `poc/change/mistakes.py`. About two seconds an alteration, so a request takes minutes. Run with the trial's stand-in, the counts of all three changes match the design's table.*
 - [x] 4a.2 A stand-in model whose replies read as a system's would, and carry what the prompt held (C2). Verify: the trial's code mistake can be told from its effects by a
   test that reads only the reply.
   *Done: `poc/change/voice.py`, beside the trial's stand-in, which stays the default. The test uses the two prompts that the trial's mistake gave rise to.*
@@ -151,7 +151,9 @@
 - [ ] 5.1 Twelve new requests, six a graph, none from the trial, by a blind agent and checked by another; the changes and their acceptance checks made from them, and no alteration
   run. Verify: what each agent was shown is recorded; the requests that came to nothing are counted, and not replaced.
   *Under way. Two faults of ours stopped a change and were mended before going on: a node that takes exactly seven days was never given any, and a case with no time was thrown
-  away though its author had been told to leave out what is not needed. All eight cases of one reply were lost so. No finished change was touched.*
+  away though its author had been told to leave out what is not needed. All eight cases of one reply were lost so.*
+  *Then the first changes failed their own checks, and the author chose that such a change is sent back once (design C9). The cases and checks written before that are in
+  `poc/change/registered/voided/first-cases/`, and were written again under mended instructions.*
 - [ ] 5.2 Draft it: hashes, models by full ID, S1 to S5 with labels and units, priors with reasons, the cap, what holds by construction, and a simulation of what this many
   requests can tell. **If that is too little, the author is asked before anything else.**
 - [x] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name whether a judge can tell which version was

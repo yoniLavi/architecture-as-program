@@ -121,11 +121,16 @@ def judging(
 def _checks(
     system: str, edit: Edit, request: str, call: Caller, cases: Sequence[Case],
     before: Sequence[Done], clean: Sequence[Done], standin: str = accept.REPEATS,
+    had: Sequence[accept.Check] = (),
 ) -> dict[str, Any]:  # fmt: skip
-    """The acceptance checks a change is held to, and what became of the others."""
+    """The acceptance checks a change is held to, and what became of the others. Those it `had`
+    before it was sent back are kept, and no new ones are written."""
     first = accept.prompt(system, request, edit.decisions, edit.after.records, cases, standin)
-    reply, found = _json_call(call, "checks", first)
-    good, bad = accept.read(found if isinstance(found, dict) else {}, edit.decisions)
+    if had:
+        reply, good, bad = None, list(had), []
+    else:
+        reply, found = _json_call(call, "checks", first)
+        good, bad = accept.read(found if isinstance(found, dict) else {}, edit.decisions)
     out: dict[str, Any] = {
         "prompt_sha256": sha256(first), "reply": reply, "unusable": bad, "second_reply": None,
         "counts": {"written": len(good), "kept": len(good)}, "log": [],
@@ -185,6 +190,7 @@ class Making:
     voice: Any = Standin  # who answers in the model's place in every run
     # Cases written for this change, once its edit is known.
     more: Callable[[Making], Sequence[Case]] = lambda _: ()
+    had: Sequence[accept.Check] = ()  # checks written for it before it was sent back
 
     base: System = dataclasses.field(init=False)
     edit: Edit = dataclasses.field(init=False)
@@ -233,7 +239,7 @@ class Making:
         call = Caller(self.backend, self.expected_model, role="change-accept")
         got = once(self.at / "checks.json", lambda: _checks(
             self.system, self.edit, self.request, call, cases, before, clean,
-            accept.REPEATS if self.voice is Standin else voice.TOLD))  # fmt: skip
+            accept.REPEATS if self.voice is Standin else voice.TOLD, self.had))  # fmt: skip
         self.log(f"checks: {got['counts']}")
         checks = [accept.Check(**c) for c in got["kept"]]
         self.held = defects.hold(self.edit, self.made, bodies, checks, cases, before,

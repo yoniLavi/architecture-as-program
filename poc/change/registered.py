@@ -8,12 +8,17 @@ shown the trial's eight and told to repeat none. The first six of a system that 
 are taken, in the order they were written. **One that then comes to no sound change is counted
 and not replaced**: a change that cannot be made is a result of the way round.
 
+**One that its own checks or the build refuse is sent back once** (the author, 27 December
+2026), as a team would: `Returned`. Both what became of it at first and in the end are counted.
+
 `make` runs no alteration. What it makes is what a registration fixes by hash."""
 
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
+import shutil
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -24,7 +29,7 @@ from ..architect.abstract import parse_json_object
 from ..architect.architect import Caller, sha256
 from ..llm import ClaudeCLIBackend, LLMBackend, UsageLimitReached
 from ..polite import lower_priority
-from . import architect, blind, scenarios, trial
+from . import accept, architect, blind, developer, met, scenarios, trial
 from .architect import ROOT
 from .cases import JUDGING
 from .run import Case
@@ -86,6 +91,140 @@ def making(name: str, system: str, request: str, backend: Any, model: str | None
                         voice=Speaker, more=cases)  # fmt: skip
 
 
+# ── Sent back, once ──────────────────────────────────────────────────
+
+STANDS = "stands"
+NEVER = (developer.FAILED, developer.UNPROVED)  # of a node that has no accepted body
+LONGEST = 1200  # characters of a refusal that are told
+AGAIN = "again"  # where the second attempt at a change is kept, beside the first
+# Alterations of it were run in the pilot, so it cannot be in the run, and is not sent back.
+IN_THE_PILOT = {"limit-messages-per-session"}
+
+
+@dataclasses.dataclass
+class Returned(trial.Making):
+    """A change that its own checks or the build refused, given back once with what was found:
+    to its architect, who answers again, and to the developers of the nodes that are named or whose
+    brief changed. Its cases and its checks stay those it had."""
+
+    first: Any = None  # the attempt that came back
+    named: Sequence[tuple[str, str]] = ()  # what its architect says to write again
+
+    def found(self) -> list[str]:
+        return complaints(self.first.at)
+
+    def architect(self) -> bool:
+        before = json.loads((self.first.at / "edit.json").read_text())
+        shown = accept._filled("returned.md", {
+            "answer": json.dumps({k: before[k] for k in ("changes", "decisions")}, indent=1,
+                                 ensure_ascii=False),
+            "found": "\n".join(f"- {x}" for x in self.found()),
+        })  # fmt: skip
+        got = trial.once(self.at / "edit.json", lambda: architect.author(
+            self.base, self.request, self.backend, expected_model=self.expected_model,
+            build=developer.hopeless, back=shown))  # fmt: skip
+        self.log(f"architect, again: {got['outcome']} in {len(got['attempts'])} attempts")
+        if got["outcome"] != architect.EDITED:
+            return False
+        self.edit = architect.reapply(self.base, got)
+        reply, _ = parse_json_object(got["attempts"][-1]["reply"])
+        self.named = named(reply or {}, self.edit)
+        return True
+
+    def _bodies(self, edit: architect.Edit, out: Any, clean: tuple | None = None) -> list[dict]:
+        had = {(r["graph"], r["node"]): r for r in self.first.made}
+        told = "\n".join(f"- {x}" for x in self.found())
+        mine = set(developer.to_write(self.base, edit.after))
+        places = mine & {*self.named, *developer.to_write(self.first.edit.after, edit.after)}
+        # A body that was never accepted is written again as well.
+        places |= {p for p, r in had.items() if p in mine and r["outcome"] in NEVER}
+        back = {}
+        for p in places:
+            files = (had.get(p) or {}).get("files") or {}
+            code = "\n\n".join(f"`{n}`:\n\n```\n{t.strip()}\n```" for n, t in files.items())
+            back[p] = accept._filled("returned-body.md", {
+                "found": told, "code": code or "There was none for this node."})  # fmt: skip
+        made = developer.bodies(
+            self.base, edit, self.backend, out, clean=(self.first.edit, self.first.made),
+            expected_model=self.expected_model, log=self.log, at_once=trial.AT_ONCE, back=back,
+        )  # fmt: skip
+        for r in made:
+            where = f"{r['graph']}-{r['node']}"
+            if r["from"] == "clean" and r["outcome"] == developer.BODY:
+                (out / where).mkdir(parents=True, exist_ok=True)
+                shutil.copy2(self.first.built / "clean" / where / "node.wasm",
+                             out / where / "node.wasm")  # fmt: skip
+        return made
+
+
+def named(reply: Mapping[str, Any], edit: architect.Edit) -> list[tuple[str, str]]:
+    """The nodes whose code the architect says must be written again. A name of nothing is none."""
+    out = []
+    for text in reply.get("rewrite") or []:
+        graph, _, node = str(text).partition(".")
+        if any(n["name"] == node for n in edit.after.graphs.get(graph, {"nodes": []})["nodes"]):
+            out.append((graph, node))
+    return out
+
+
+def complaints(at: Path) -> list[str]:
+    """What was found of an attempt, for those who are to mend it: what a check says and why it
+    stands, and never the check itself."""
+    build = json.loads((at / "met-clean.json").read_text())
+    if build["refused"]:
+        out = [f"The build refused it: {r['by']}: {'; '.join(r['why'])}" for r in build["refused"]]
+        for r in json.loads((at / "made.json").read_text()):
+            if r["outcome"] in NEVER:
+                why = r["attempts"][-1]["verdict"]["detail"] if r["attempts"] else r["reason"]
+                out.append(f"No code for {r['graph']}.{r['node']} was accepted. The last was "
+                           f"refused so: {why[:LONGEST]}")  # fmt: skip
+        return out
+    kept = json.loads((at / "checks.json").read_text())
+    out = [f"{x['check']['says']} It does not, in the case {json.dumps(x['case'])}: {x['why']}"
+           for x in kept["log"] if x["verdict"] == accept.STANDS]  # fmt: skip
+    wrong = json.loads((at / "clean.json").read_text())["wrong"]
+    return out + [f"It stopped, in a case that the system got through before. {'; '.join(m['why'])}"
+                  for m in wrong if m["by"] == met.RUN]  # fmt: skip
+
+
+def returned(first: trial.Making) -> Returned:
+    """The second attempt at a change, from the files and bodies of the first."""
+    path = first.at / "checks.json"
+    kept = json.loads(path.read_text()) if path.exists() else {"kept": [], "log": []}
+    had = [accept.Check(**c) for c in kept["kept"]]
+    had += [accept.Check(**x["check"]) for x in kept["log"] if x["verdict"] == accept.STANDS]
+    return Returned(first.name, first.system, first.request, first.backend, first.expected_model,
+                    first.at / AGAIN, first.built / AGAIN, first.log, voice=Speaker,
+                    more=lambda w: cases(first if had else w), had=had, first=first)  # fmt: skip
+
+
+def ending(name: str) -> dict[str, str]:
+    """What became of a request at first, and in the end."""
+    first = outcome(HERE / name)
+    if name in IN_THE_PILOT:
+        return {"at first": first, "in the end": "used in the pilot"}
+    back = HERE / name / AGAIN
+    return {"at first": first, "in the end": outcome(back) if back.exists() else first}
+
+
+def attempt(name: str, system: str, request: str, backend: Any, model: str | None,
+            log: trial.Log) -> trial.Making:  # fmt: skip
+    """A change made as far as it goes: once, and once more where it came back."""
+    work = making(name, system, request, backend, model, log)
+    _ = work.architect() and work.developer() and work.judge()
+    was = outcome(HERE / name)
+    log(was)
+    if was == STANDS or was.startswith("no edit") or name in IN_THE_PILOT:
+        return work
+    second = returned(work)
+    _ = second.architect() and second.developer() and second.judge()
+    log(f"sent back once: {outcome(HERE / name / AGAIN)}")
+    return second
+
+
+# ── Its cases, and what became of it ─────────────────────────────────
+
+
 def cases(work: trial.Making) -> list[Case]:
     """The cases written for this change, once its edit is known: one call, kept whole."""
     had = JUDGING[work.system]
@@ -122,7 +261,7 @@ def outcome(at: Path) -> str:
         return "not made"
     if clean["wrong"]:
         return "wrong by " + ", ".join(sorted({m["by"] for m in clean["wrong"]}))
-    return "stands"
+    return STANDS
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -150,13 +289,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         backend = trial.Told(
             ClaudeCLIBackend(model=trial.MAKER, windows=windows, timeout=1800), log
         )
-        work = making(name, system, row["request"], backend, trial.MAKER, log)
         try:
-            _ = work.architect() and work.developer() and work.judge()
+            attempt(name, system, row["request"], backend, trial.MAKER, log)
         except UsageLimitReached as e:
             log(f"stopped at the usage ceiling ({e}); run again to go on")
             return 3
-        log(outcome(HERE / name))
     return 0
 
 

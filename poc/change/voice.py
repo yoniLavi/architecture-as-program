@@ -35,7 +35,9 @@ TOLD = (
     "the earlier messages it was shown, quoted; what is known, word for word; and, of a feed, the "
     "titles and texts of the items. What it was not given is not in its answer. Its wording may "
     "change, so ask what an answer holds and never how it begins. Where a case gives no times, its "
-    "inputs come at noon, UTC, a day apart, from Friday 9 October 2026."
+    "inputs come at noon, UTC, a day apart, from Friday 9 October 2026. It understands nothing: it "
+    "sorts a message by a few fixed words, cannot tell one language from another, and translates "
+    "nothing."
 )
 WORDS: tuple[dict[str, str], ...] = (
     {"none": "No question was given.", "asked": "On the question {}:",

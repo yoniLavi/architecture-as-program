@@ -560,9 +560,11 @@ def evaluate(
 # ── The step ─────────────────────────────────────────────────────────
 
 
-def develop(edit: Edit, graph: str, name: str, call: Caller, crate: Path) -> dict:
+def develop(
+    edit: Edit, graph: str, name: str, call: Caller, crate: Path, back: str = ""
+) -> dict:  # fmt: skip
     """One node's body, in at most `MAX_ATTEMPTS` attempts, recorded whole."""
-    shown = brief(edit, graph, name)
+    shown = brief(edit, graph, name) + back
     record: dict[str, Any] = {
         "graph": graph, "node": name, "given_sha256": given(edit), "brief_sha256": sha256(shown),
         "from": "written", "attempts": [], "outcome": FAILED, "files": None,
@@ -588,7 +590,9 @@ def develop(edit: Edit, graph: str, name: str, call: Caller, crate: Path) -> dic
     return record
 
 
-def prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
+def prove(
+    edit: Edit, graph: str, name: str, call: Caller, out: Path, back: str = ""
+) -> dict:  # fmt: skip
     """A core and a proof for a node that acts outside, in at most `dev.MAX_ATTEMPTS` attempts.
     With none accepted the change is one the build refuses, and the record says why."""
     node = boundary.node_of(edit.after.graphs[graph], name)
@@ -608,7 +612,7 @@ def prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
             made = proved.project(edit.after, graph, name, out / "project")
     except proved.NoStatement as e:
         return {**record, "reason": f"no statement can be made of its contract: {e}"}
-    shown = proof_prompt(edit, made)
+    shown = proof_prompt(edit, made) + back
     record |= {"brief_sha256": sha256(f"{developer_agent.SYSTEM}\0{shown}"),
                "statement": list(made.prose)}  # fmt: skip
     prompt, component = shown, out / "node.wasm"
@@ -703,14 +707,17 @@ def bodies(
     expected_model: str | None = None,
     log: Callable[[str], None] = lambda _: None,
     at_once: int = 1,
+    back: Mapping[tuple[str, str], str] | None = None,
 ) -> list[dict]:
     """A record for each node of a change that needs a body. With `clean`, the clean change and
     its bodies, `edit` is that change with a fault in its graph: a node is asked for again only
     if its brief is another, and every other record is the clean one. `at_once` nodes are written
-    side by side: no brief depends on another's answer, and builds still go one at a time."""
+    side by side: no brief depends on another's answer, and builds still go one at a time.
+    `back` is, by node, what its developer is told of a body that came back; it is written again."""
     call = Caller(backend, expected_model, role="change-developer")
     have = {(r["graph"], r["node"]): r for r in clean[1]} if clean else {}
     again = set(to_write(clean[0].after, edit.after)) if clean else set()
+    again |= set(back or {})
     todo = to_write(base, edit.after)
 
     def one(place: tuple[str, str]) -> dict:
@@ -720,7 +727,8 @@ def bodies(
             made = {**kept, "from": "clean"}
         else:
             write = prove if proved.needs_proof(edit.after, graph, name) else develop
-            made = write(edit, graph, name, call, out / f"{graph}-{name}")
+            told = (back or {}).get(place, "")
+            made = write(edit, graph, name, call, out / f"{graph}-{name}", told)
             impossible = made["outcome"] == UNWRITABLE or (
                 made["outcome"] == UNPROVED and not made["attempts"]
             )

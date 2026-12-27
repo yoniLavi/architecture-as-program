@@ -9,7 +9,7 @@ Someone wrote checks for a change to a running system, from the request and the 
 ## What to say of each
 
 - `mend`: the check means something that was settled, but tests it wrongly or too strictly. Give the whole function again, testing only what was settled. Do not weaken it merely so that it passes.
-- `drop`: it asks for something that neither the request nor a decision settles.
+- `drop`: it asks for something that neither the request nor a decision settles, or the case could not have shown it. That is so where the system did the right thing with what the stand-in answered, and a real model would have answered otherwise; and where the case puts something into a store that the system itself would never have put there.
 - `stands`: the check is right, and the changed system does not do what was asked.
 
 ## Your answer

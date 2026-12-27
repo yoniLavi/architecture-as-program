@@ -21,7 +21,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -269,14 +269,15 @@ Build = Callable[[System, System], list[str]]
 
 
 def verdict(
-    base: System, text: str, build: Build | None = None
+    base: System, text: str, build: Build | None = None, beside: Sequence[str] = ()
 ) -> tuple[Edit | None, list[Reason]]:
     """A reply read, applied and validated: the check in the architect's loop. `build` says what
-    the build would refuse of the edit whatever its bodies were (`developer.hopeless`)."""
+    the build would refuse of the edit whatever its bodies were (`developer.hopeless`). `beside`
+    names what else the answer may hold, which is no part of the edit."""
     reply, reasons = parse_json_object(text)
     if reasons:
         return None, reasons
-    edit, reasons = apply(base, reply)
+    edit, reasons = apply(base, {k: v for k, v in reply.items() if k not in beside})
     if edit is None:
         return None, reasons
     try:
@@ -361,14 +362,20 @@ def _plain(error: str) -> str:
 
 def author(
     base: System, request: str, backend: LLMBackend, *, expected_model: str | None = None,
-    build: Build | None = None,
+    build: Build | None = None, back: str = "",
 ) -> dict:  # fmt: skip
     """One architect attempt, recorded whole. Raises `UsageLimitReached` if the backend stops,
-    in which case nothing is recorded."""
+    in which case nothing is recorded. `back` is what an earlier answer came back with."""
     call = Caller(backend, expected_model, role="change-architect")
     started = datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    shown, text = system(), prompt(base, request)
-    edit, attempts = run_stage(call, "edit", shown, text, lambda reply: verdict(base, reply, build))
+    shown, text = system(), prompt(base, request) + back
+    edit, attempts = run_stage(
+        call,
+        "edit",
+        shown,
+        text,
+        lambda reply: verdict(base, reply, build, ("rewrite",) if back else ()),
+    )
     return {
         "started": started,
         "request": request,

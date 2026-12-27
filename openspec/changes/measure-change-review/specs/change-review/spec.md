@@ -142,6 +142,17 @@ For each harmful mistake the record SHALL say whether the graph's contracts stop
 - **WHEN** a sound change yields no mistake that is judged harmful
 - **THEN** the request is counted and named, and gives no share
 
+### Requirement: A change that fails its own checks is sent back once
+A change that the build, a run or its own acceptance checks refuse SHALL be given back once to its architect and developers, with what was found and never the check itself. It SHALL then be held to the same cases and checks. What became of each request at first and in the end SHALL both be reported.
+
+#### Scenario: It fails again
+- **WHEN** a change that was sent back is refused a second time
+- **THEN** the request is counted by its reason, is not replaced, and gives no share
+
+#### Scenario: A change that the pilot used
+- **WHEN** alterations of a change have been run before the registration
+- **THEN** it is counted, is not sent back, and is not in the run
+
 ### Requirement: Results are given by request and by reviewer model
 Outcomes SHALL be averaged within a request before requests are averaged, and SHALL be given for each reviewer model alone. A result SHALL say that the reviewers are models, and whether one is the model that wrote the change.
 

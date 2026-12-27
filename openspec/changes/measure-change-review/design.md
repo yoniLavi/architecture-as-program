@@ -30,6 +30,7 @@ acceptance checks → alterations of the code are drawn → each is run → two 
 - **Alterations** come from `cargo-mutants`, in a drawn order. For each request they are drawn until 40 differ outside or none are left, so one change cannot
   outweigh the rest.
 - **Twelve new requests**, six a graph, none from the trial. A request that comes to no sound change is counted, and not replaced.
+- **A change that its own checks or the build refuse is sent back once** (C9).
 
 ### C2. Harm is judged apart from what catches it
 
@@ -136,6 +137,24 @@ to the large, so the plain mean is always given beside it.
 **What a run of this size can tell** (`poc/change/registered/worth.json`, simulated): with nine requests that have harmful mistakes the 90% interval is about 25 points wide. A
 true mean of 80% is almost always told to be over a half, and one of 10% to be under a quarter in five runs of six or more. One of 40% or 60% often stays undecided. Six
 requests tell nearly as much at the ends, and less between.
+
+### C9. A change that fails its own checks is sent back once
+
+The author's choice, 27 December 2026, over keeping the design and over drawing requests until twelve pass. Of the first five new changes made, one stood; two were condemned by their
+own checks, one by the build, and one by a check that asked too much of our stand-in. At that rate too few would have been left to tell anything. No alteration of these had been run.
+
+- **What happens.** The architect is given its answer and what was found, in words, never the check itself. It answers again, and names the nodes whose code is at fault. Their
+  developers, and those whose brief changed, are given what was found and their code before. The cases and the checks stay, as a team keeps its tests, and a second reader reads
+  any that breaks again. There is no third time.
+- **What it changes.** The run is of changes as a team would release them. What became of each at first is reported beside what became of it in the end.
+- **What it costs in meaning.** The checks have by then caught something, and what they caught is mended. A decision added on the way back gets no check of its own.
+- **One stays out.** "Limit messages per session" failed first, and the pilot of a change's own cases used it, alterations and all. So at most eleven are in the run.
+
+Two instructions were mended at the same time, and the cases and checks of every other change made again under them. The authors are now told that the stand-in understands
+no language and translates nothing, and that no case can know an item's id. The second reader may drop a check that a case could not have shown.
+
+**The first thing learned**: in two of the first five changes the architect wrote a decision that needs the time, and granted no clock. The graph passed every check on it. The developer said so
+in a comment or a refusal, and had no way to send it back.
 
 ## Revised after the obligations
 

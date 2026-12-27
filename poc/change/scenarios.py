@@ -37,7 +37,9 @@ INPUT = {
 SUBSCRIPTIONS = {
     "customer-support": "",
     "feed-triage": "The list of feeds is made of the addresses under `feeds`, unless `state` gives "
-    "one: store `subscriptions`, key `feeds`, one address a line.",
+    "one: store `subscriptions`, key `feeds`, one address a line. An item's `id` is a digest that "
+    "the system works out, so no case can know it: bring an item into a store by an earlier input, "
+    "and not by writing it into `state`.",
 }
 
 

@@ -87,13 +87,13 @@ def test_a_run_of_anything_ends_in_a_report_that_a_recount_agrees_with(monkeypat
                 assert 0 <= f[h]["S1"] <= f[h]["S2"] <= 1
                 assert f[h]["S3"] == pytest.approx(f[h]["S2"] - f[h]["S1"])
     got["beliefs"] = reg.beliefs(got["by request"])
-    got["requests"] = {c.name: {"outcome": "stands", "checks": {"kept": 2}, "its own cases": 8,
+    got["requests"] = {c.name: {"outcome": "stands", "at first": "stands", "checks": {"kept": 2}, "its own cases": 8,
                                 "of them set aside": 1} for c in changes}  # fmt: skip
-    got["requests"]["fell"] = {"outcome": "refused by the validator", "checks": {},
+    got["requests"]["fell"] = {"outcome": "refused by the validator", "at first": "wrong by a run", "checks": {},
                                "its own cases": 0, "of them set aside": 0}  # fmt: skip
     text = reg.as_text(got)
     assert f"{len(changes)} of {len(changes) + 1} came to a change" in text
-    assert "| fell | refused by the validator |" in text
+    assert "| fell | wrong by a run | refused by the validator |" in text
     assert all(x in text for x in (*reg.LIMITS, "Each request counted once", "Stops it in some"))
     for k in ("no harmful mistake", "nothing that could be counted"):
         for name in got["over requests"]["both"][k]:
