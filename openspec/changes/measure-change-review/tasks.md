@@ -9,14 +9,18 @@
 - [x] 0.2 The author approves the change as revised (the three questions of "Revised after the obligations" were answered on 27 December 2026). *Approved 27 December 2026.*
 ## 1. One change by hand, and what it shows
 
-- [ ] 1.1 Take one invented request on a pilot graph through every step of D1 by hand: a new node, a new record field, a body
+- [x] 1.1 Take one invented request on a pilot graph through every step of D1 by hand: a new node, a new record field, a body
   built and gated, cases to run it on. That `poc/generation/pipeline.py` cannot take a new node is already known from reading it (design,
   "What the code can and cannot do"), so this tries the proposed way round: a JSON boundary and record shapes in a file. Verify: what it
   could not take is written into the design, with the cost of mending it. **If the way round fails, the design goes back to the
   author before anything else is built.**
-- [ ] 1.2 Show the same change in the three views. Verify: the author sees one example of each.
-- [ ] 1.3 Open the sources in the design's "Prior work", and search once more for a controlled comparison. Verify: each is
+  *Done 27 December 2026: it works, a proved new outward node included. What stood in the way is in the design ("What one change by hand showed");
+  sources in `spikes/change-review/by-hand/`.*
+- [x] 1.2 Show the same change in the three views. Verify: the author sees one example of each.
+  *Sent to the author 27 December 2026: `spikes/change-review/by-hand/views/`.*
+- [x] 1.3 Open the sources in the design's "Prior work", and search once more for a controlled comparison. Verify: each is
   confirmed, corrected or struck out, and `docs/PRIOR-ART.md` has an entry.
+  *Done 27 December 2026: §27. Two claims corrected, none struck out; no controlled comparison found.*
 
 ## 2. Making the changes
 

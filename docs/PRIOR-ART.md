@@ -623,6 +623,33 @@ enforced by its own compiler rather than checked against the built component.
   shipped. If it ships with a component target before Rattle has one, it becomes the
   second-language candidate again.
 
+## Survey, December 2026 — reviewing a change (`measure-change-review`, task 1.3)
+
+Two rounds of searches, 26 and 27 December 2026. The question: has anyone compared a reviewer who sees only a
+specification, design or graph of a change with one who sees its code, on the same faults?
+
+### 27. No such comparison found; what is near it
+
+**None was found.** That is what two rounds found, not a proof that there is none. Read in full text unless said.
+
+| Work | Shown to the reviewer | Result | Limits that matter here |
+|---|---|---|---|
+| **CR-Bench** (arXiv:2603.11078v1) | The pull request's text and diff | 174 real bugs from SWE-Bench: recall 27% and precision 4% for its best single pass, 33% and 5% with reflection | A model judges the match; calls itself preliminary. Later sections read as a summary |
+| **Qodo's benchmark** (blog post, 4 February 2026) | The pull request and a rules file | 580 issues in 100 pull requests, most injected by a model; F1 of 60% for Qodo's own tool | The vendor ran it. A hit needs the right description **and** the right place |
+| **Async Control** (arXiv:2512.13526v1) | Code changes, execution trace, chain of thought | 6% missed at 1% false alarms, for an ensemble on a held-out environment | Sabotage by an agent, not mistakes. Later sections read as a summary |
+| **Coding with the Enemy** (arXiv:2606.05647v3) | People: merge requests, CI, the agent's explanations | 83 of 88 sessions without a monitor missed the sabotage; with one, it still succeeded in 12 of 19 | One app, one attack; no false-alarm rate found in what was read |
+| **Trajectory-informed review** (arXiv:2611.31316v1) | The diff, with or without the agent's trajectory | Recall of reference comments 23.0% from the diff, 25.9% with the whole trajectory, 30.4% with a map of it | Synthetic reference comments; precision not reported |
+| **One Session or Many?** (arXiv:2612.37939v1) | A specification **and** the code, no diff | The known issue found in 26 of 87 with separate sessions, 18 with one | Judge and reviewer are the same model; precision not measured |
+| **Specification as Quality Gate** (arXiv:2603.25773v1) | Code alone, against executable scenarios | 15 planted bugs, five to an experiment: the scenarios caught all, reviewers varied from none to all | The scenarios were written for the bugs, as its author says. The tests are not a reviewer |
+| **Specification-first convergence** (arXiv:2608.12440) | The specification against the code, before and after it is written | 31 audits, about 85 corrections to the specification and 116 to the code | One case, no control, reported by the tool's author; the auditor is the same agent in a fresh session |
+
+- *Older work* on inspecting UML designs compares ways of reading a design, not a design with its code. Seen as
+  search summaries only.
+- *Taken:* false alarms beside catches; a catch must name the right place; what a reviewer is shown is the thing
+  varied. *Corrected:* CR-Bench's bugs are real, not injected, and the case study argues for audits by an agent, not for a
+  person to review the specification.
+- *Not to be claimed:* that the comparison is the first. Say that we found none.
+
 ## Open verification debts
 
 - ~~**Wassette's permission mechanism**~~ — **resolved, confirmed and sharpened**

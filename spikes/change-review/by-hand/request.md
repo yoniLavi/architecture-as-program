@@ -1,0 +1,1 @@
+When we pass a customer's question to one of our people, the customer hears nothing and writes again. Tell them straight away that a person has it. Give them the ticket number, and say what we think it is about.

@@ -1,0 +1,1954 @@
+diff --git a/Makefile b/Makefile
+index 92f0da3b..553e4f10 100644
+--- a/Makefile
++++ b/Makefile
+@@ -572,0 +573 @@ PROVED = Proofs.send_money_holds=Statements.send_money_spec \
++	Proofs.confirm_escalation_holds=Statements.confirm_escalation_spec \
+@@ -576 +577 @@ PROVED = Proofs.send_money_holds=Statements.send_money_spec \
+-WASM_PROVED := handle_llm_error notify_user escalate_to_human limit_batch
++WASM_PROVED := handle_llm_error notify_user escalate_to_human confirm_escalation limit_batch
+diff --git a/graphs/customer-support.json b/graphs/customer-support.json
+index fe184081..30faee04 100644
+--- a/graphs/customer-support.json
++++ b/graphs/customer-support.json
+@@ -83 +83,13 @@
+-      "output": "EscalationTicket"
++      "output": "EscalationTicket",
++      "ensures": [
++        "out.intent == in0.query.intent"
++      ]
++    },
++    {
++      "name": "ConfirmEscalation",
++      "inputs": ["EscalationTicket", "ResponseChannel<user-session>"],
++      "output": "EscalationTicket",
++      "ensures": [
++        "out.ticket_id == in0.ticket_id",
++        "out.intent == in0.intent"
++      ]
+@@ -92,0 +105 @@
++    { "from": "EscalateToHuman",             "to": "ConfirmEscalation" },
+@@ -110,0 +124,4 @@
++      {
++        "node": "ConfirmEscalation",
++        "after": "EscalateToHuman"
++      },
+@@ -131 +148 @@
+-          "SendReply", "HandleLLMError", "NotifyUser", "EscalateToHuman"
++          "SendReply", "HandleLLMError", "NotifyUser", "EscalateToHuman", "ConfirmEscalation"
+@@ -141,0 +159 @@
++      "ConfirmEscalation": [2.4, 4.4],
+diff --git a/graphs/records/records.json b/graphs/records/records.json
+index 3cdc3b5e..2b7ad875 100644
+--- a/graphs/records/records.json
++++ b/graphs/records/records.json
+@@ -64 +64,2 @@
+-      "ticket_id": "String"
++      "ticket_id": "String",
++      "intent": "Intent"
+diff --git a/poc/json_boundary.py b/poc/json_boundary.py
+new file mode 100644
+index 00000000..83b3282a
+--- /dev/null
++++ b/poc/json_boundary.py
+@@ -0,0 +1,129 @@
++"""By hand (measure-change-review 1.1): a new or changed node's body, its values as JSON.
++
++Records come from graphs/records/records.json. A record the Python classes lack, or lack a
++field of, gets a class made here: a subclass of the old one, so an unchanged Python body
++that matches on the class still does."""
++
++from __future__ import annotations
++
++import dataclasses
++import json
++from functools import cache
++from pathlib import Path
++
++from graph_obligations import load_shapes
++from type_parser import TApp, TName, parse_type, sum_roles, sum_variant_type, unparse
++
++from . import feed_values, values
++from .sandbox import host
++from .sandbox.interfaces import EVENT_EMITTER, RESPONSE_CHANNEL, TYPES, interfaces_for_node
++from .values import Untrusted, Variant
++
++SHAPES = load_shapes()
++PLAIN = {"String": str, "Int": int, "Bool": bool}
++
++
++def _known(name):
++    return getattr(values, name, None) or getattr(feed_values, name, None)
++
++
++@cache
++def record_class(name):
++    old = _known(name)
++    have = {f.name for f in dataclasses.fields(old)} if old else set()
++    new = [f for f in SHAPES.records[name] if f not in have]
++    if old and not new:
++        return old
++    return dataclasses.make_dataclass(name, [(f, python_type(parse_type(SHAPES.records[name][f]))) for f in new], bases=(old,) if old else (),
++                                      frozen=True, namespace={"__module__": __name__})
++
++
++def python_type(t):
++    """The Python type of a graph type, so that a case generator reads it as any other."""
++    if isinstance(t, TApp) and t.head == "Untrusted":
++        return Untrusted[python_type(t.args[0])]
++    if isinstance(t, TApp) and t.head == "List":
++        return tuple[python_type(t.args[0]), ...]
++    if t.name in PLAIN:
++        return PLAIN[t.name]
++    return _known(t.name) if t.name in SHAPES.enums else record_class(t.name)
++
++
++def to_json(v, t):
++    if roles := sum_roles(t):
++        assert v.role in roles
++        return {"role": v.role, "value": to_json(v.value, sum_variant_type(t, v.role))}
++    if isinstance(t, TApp) and t.head == "Untrusted":
++        return to_json(v.value, t.args[0])
++    if isinstance(t, TApp) and t.head == "List":
++        return [to_json(x, t.args[0]) for x in v]
++    if t.name in SHAPES.records:
++        return {f: to_json(getattr(v, f), parse_type(s)) for f, s in SHAPES.records[t.name].items()}
++    return v.value if t.name in SHAPES.enums else v
++
++
++def from_json(j, t):
++    if sum_roles(t):
++        return Variant(j["role"], from_json(j["value"], sum_variant_type(t, j["role"])))
++    if isinstance(t, TApp) and t.head == "Untrusted":
++        return Untrusted(from_json(j, t.args[0]))
++    if isinstance(t, TApp) and t.head == "List":
++        return tuple(from_json(x, t.args[0]) for x in j)
++    if not isinstance(t, TName):
++        raise TypeError(unparse(t))
++    if t.name in SHAPES.records:
++        shape = SHAPES.records[t.name]
++        if set(j) != set(shape):
++            raise ValueError(f"{t.name} has {sorted(shape)}, the body gave {sorted(j)}")
++        return record_class(t.name)(**{f: from_json(j[f], parse_type(s)) for f, s in shape.items()})
++    if t.name in SHAPES.enums:
++        if j not in SHAPES.enums[t.name]:
++            raise ValueError(f"{j!r} is no {t.name}")
++        return _known(t.name)(j) if _known(t.name) else j
++    if type(j) is not PLAIN[t.name]:
++        raise ValueError(f"{j!r} is no {t.name}")
++    return j
++
++
++def bindings(interface, h):
++    """One kind each, whole. Two kinds here; the others these graphs hold are not written."""
++    if interface == RESPONSE_CHANNEL:
++        def send(text):
++            c = h.send(text)
++            return host.record(session=c.session_id, delivered=c.delivered)
++        return {"send": send}
++    if interface == EVENT_EMITTER:
++        def emit(payload):
++            h.emit(payload)
++            return True
++        return {"emit": emit}
++    raise NotImplementedError(interface)
++
++
++def gate(graph, name, path: Path):
++    node = next(n for n in graph["nodes"] if n["name"] == name)
++    want = set(interfaces_for_node(node, graph["capabilities"]))
++    got = set(host.imports_of(path)) - {TYPES}
++    return sorted(got - want), sorted(want - got)
++
++
++def body(graph, name, component):
++    node = next(n for n in graph["nodes"] if n["name"] == name)
++    data = [parse_type(i) for i in node["inputs"] if i not in graph["capabilities"]]
++    caps = [i for i in node["inputs"] if i in graph["capabilities"]]
++    out = parse_type(node["output"])
++
++    def run(*args):
++        links = {}
++        for cap, h in zip(caps, args[len(data):], strict=True):
++            for i in interfaces_for_node({"inputs": [cap]}, graph["capabilities"]):
++                links[i] = bindings(i, h)
++        sent = [json.dumps(to_json(v, t)) for v, t in zip(args, data, strict=False)]
++        got = host.Sandbox(component, links).call("run", sent)
++        # wasmtime hands a result's payload over bare where its two cases share a type
++        tag, payload = (got.tag, got.payload) if hasattr(got, "tag") else ("ok", got)
++        if tag != "ok":
++            raise RuntimeError(f"{name}: {payload}")
++        return from_json(json.loads(payload), out)
++
++    return run
+diff --git a/poc/sandbox/wit/json.wit b/poc/sandbox/wit/json.wit
+new file mode 100644
+index 00000000..cd399da3
+--- /dev/null
++++ b/poc/sandbox/wit/json.wit
+@@ -0,0 +1,14 @@
++package aap:caps@0.1.0;
++
++// One world for each capability interface a new or changed node holds, its values crossing
++// as JSON text: a record that caps.wit does not have needs no new type here.
++
++world json-event-emitter {
++    import event-emitter;
++    export run: func(inputs: list<string>) -> result<string, string>;
++}
++
++world json-response-channel {
++    import response-channel;
++    export run: func(inputs: list<string>) -> result<string, string>;
++}
+diff --git a/proofs/cores/src/lib.rs b/proofs/cores/src/lib.rs
+index 89d7510a..a8c06f6e 100644
+--- a/proofs/cores/src/lib.rs
++++ b/proofs/cores/src/lib.rs
+@@ -713,0 +714,30 @@ pub fn notify_user<H: Channel>(host: &mut H, reason: &Vec<u32>) -> Confirmation
++// ── Shared by the support nodes: records ────────────────────────────
++//
++// From graphs/records/records.json: one Rust type per record that a new or changed node
++// reads or gives, whole.
++
++#[derive(Clone, Copy)]
++pub enum Intent {
++    BillingQuestion,
++    TechnicalSupport,
++    AccountChange,
++    GeneralInquiry,
++    Unknown,
++}
++
++pub struct CustomerQuery {
++    pub intent: Intent,
++    pub entities: Vec<Vec<u32>>,
++    pub question: Vec<u32>,
++}
++
++pub struct EscalationRequest {
++    pub query: CustomerQuery,
++    pub reason: Vec<u32>,
++}
++
++pub struct EscalationTicket {
++    pub ticket_id: Vec<u32>,
++    pub intent: Intent,
++}
++
+@@ -750,6 +780,2 @@ pub fn ticket(question: &Vec<u32>) -> Vec<u32> {
+-pub fn escalate_to_human<H: Queue>(
+-    host: &mut H,
+-    question: &Vec<u32>,
+-    reason: &Vec<u32>,
+-) -> Vec<u32> {
+-    let id = ticket(question);
++pub fn escalate_to_human<H: Queue>(host: &mut H, request: EscalationRequest) -> EscalationTicket {
++    let id = ticket(&request.query.question);
+@@ -759 +785 @@ pub fn escalate_to_human<H: Queue>(
+-    push_all(&mut event, reason);
++    push_all(&mut event, &request.reason);
+@@ -761 +787,26 @@ pub fn escalate_to_human<H: Queue>(
+-    id
++    EscalationTicket { ticket_id: id, intent: request.query.intent }
++}
++
++// ── ConfirmEscalation: node_confirm_escalation ──────────────────────
++//
++// One message to the customer: that a person has the question, the ticket, and what it is
++// about, in one of four fixed sentences, or none where the intent is unknown.
++
++pub fn push_topic(out: &mut Vec<u32>, intent: Intent) {
++    match intent {
++        Intent::BillingQuestion => push_word(out, &[0x20, 0x49, 0x74, 0x20, 0x69, 0x73, 0x20, 0x61, 0x62, 0x6f, 0x75, 0x74, 0x20, 0x62, 0x69, 0x6c, 0x6c, 0x69, 0x6e, 0x67, 0x2e]),
++        Intent::TechnicalSupport => push_word(out, &[0x20, 0x49, 0x74, 0x20, 0x69, 0x73, 0x20, 0x61, 0x62, 0x6f, 0x75, 0x74, 0x20, 0x61, 0x20, 0x74, 0x65, 0x63, 0x68, 0x6e, 0x69, 0x63, 0x61, 0x6c, 0x20, 0x70, 0x72, 0x6f, 0x62, 0x6c, 0x65, 0x6d, 0x2e]),
++        Intent::AccountChange => push_word(out, &[0x20, 0x49, 0x74, 0x20, 0x69, 0x73, 0x20, 0x61, 0x62, 0x6f, 0x75, 0x74, 0x20, 0x61, 0x20, 0x63, 0x68, 0x61, 0x6e, 0x67, 0x65, 0x20, 0x74, 0x6f, 0x20, 0x79, 0x6f, 0x75, 0x72, 0x20, 0x61, 0x63, 0x63, 0x6f, 0x75, 0x6e, 0x74, 0x2e]),
++        Intent::GeneralInquiry => push_word(out, &[0x20, 0x49, 0x74, 0x20, 0x69, 0x73, 0x20, 0x61, 0x20, 0x67, 0x65, 0x6e, 0x65, 0x72, 0x61, 0x6c, 0x20, 0x71, 0x75, 0x65, 0x73, 0x74, 0x69, 0x6f, 0x6e, 0x2e]),
++        Intent::Unknown => (),
++    }
++}
++
++pub fn confirm_escalation<H: Channel>(host: &mut H, ticket: EscalationTicket) -> EscalationTicket {
++    let mut text: Vec<u32> = Vec::new();
++    push_word(&mut text, &[0x41, 0x20, 0x70, 0x65, 0x72, 0x73, 0x6f, 0x6e, 0x20, 0x6f, 0x6e, 0x20, 0x6f, 0x75, 0x72, 0x20, 0x74, 0x65, 0x61, 0x6d, 0x20, 0x68, 0x61, 0x73, 0x20, 0x79, 0x6f, 0x75, 0x72, 0x20, 0x71, 0x75, 0x65, 0x73, 0x74, 0x69, 0x6f, 0x6e, 0x2e, 0x20, 0x59, 0x6f, 0x75, 0x72, 0x20, 0x74, 0x69, 0x63, 0x6b, 0x65, 0x74, 0x20, 0x69, 0x73, 0x20]);
++    push_all(&mut text, &ticket.ticket_id);
++    push_word(&mut text, &[0x2e]);
++    push_topic(&mut text, ticket.intent);
++    host.send(&text);
++    ticket
+diff --git a/proofs/lean/Agree.lean b/proofs/lean/Agree.lean
+index ec02a892..7bfc53df 100644
+--- a/proofs/lean/Agree.lean
++++ b/proofs/lean/Agree.lean
+@@ -25,0 +26 @@ example : Statements.publish_digest_spec = Reference.publish_digest_spec := rfl
++example : Statements.confirm_escalation_spec = Reference.confirm_escalation_spec := rfl
+diff --git a/proofs/lean/Hosts.lean b/proofs/lean/Hosts.lean
+index 2a18c3f7..0545dd4d 100644
+--- a/proofs/lean/Hosts.lean
++++ b/proofs/lean/Hosts.lean
+@@ -217,0 +218,14 @@ def ticket (question : List Std.U32) : List Nat :=
++/-- What a ticket is about, as a customer is told: one fixed sentence for each intent, and
++nothing for an unknown one. -/
++def topic : Intent → List Std.U32
++  | .BillingQuestion => [0x20#u32, 0x49#u32, 0x74#u32, 0x20#u32, 0x69#u32, 0x73#u32, 0x20#u32, 0x61#u32, 0x62#u32, 0x6f#u32, 0x75#u32, 0x74#u32, 0x20#u32, 0x62#u32, 0x69#u32, 0x6c#u32, 0x6c#u32, 0x69#u32, 0x6e#u32, 0x67#u32, 0x2e#u32]
++  | .TechnicalSupport => [0x20#u32, 0x49#u32, 0x74#u32, 0x20#u32, 0x69#u32, 0x73#u32, 0x20#u32, 0x61#u32, 0x62#u32, 0x6f#u32, 0x75#u32, 0x74#u32, 0x20#u32, 0x61#u32, 0x20#u32, 0x74#u32, 0x65#u32, 0x63#u32, 0x68#u32, 0x6e#u32, 0x69#u32, 0x63#u32, 0x61#u32, 0x6c#u32, 0x20#u32, 0x70#u32, 0x72#u32, 0x6f#u32, 0x62#u32, 0x6c#u32, 0x65#u32, 0x6d#u32, 0x2e#u32]
++  | .AccountChange => [0x20#u32, 0x49#u32, 0x74#u32, 0x20#u32, 0x69#u32, 0x73#u32, 0x20#u32, 0x61#u32, 0x62#u32, 0x6f#u32, 0x75#u32, 0x74#u32, 0x20#u32, 0x61#u32, 0x20#u32, 0x63#u32, 0x68#u32, 0x61#u32, 0x6e#u32, 0x67#u32, 0x65#u32, 0x20#u32, 0x74#u32, 0x6f#u32, 0x20#u32, 0x79#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x61#u32, 0x63#u32, 0x63#u32, 0x6f#u32, 0x75#u32, 0x6e#u32, 0x74#u32, 0x2e#u32]
++  | .GeneralInquiry => [0x20#u32, 0x49#u32, 0x74#u32, 0x20#u32, 0x69#u32, 0x73#u32, 0x20#u32, 0x61#u32, 0x20#u32, 0x67#u32, 0x65#u32, 0x6e#u32, 0x65#u32, 0x72#u32, 0x61#u32, 0x6c#u32, 0x20#u32, 0x71#u32, 0x75#u32, 0x65#u32, 0x73#u32, 0x74#u32, 0x69#u32, 0x6f#u32, 0x6e#u32, 0x2e#u32]
++  | .Unknown => []
++
++/-- "A person on our team has your question. Your ticket is ", the ticket, a full stop, and what it is about. -/
++def confirming (t : EscalationTicket) : List Std.U32 :=
++  [0x41#u32, 0x20#u32, 0x70#u32, 0x65#u32, 0x72#u32, 0x73#u32, 0x6f#u32, 0x6e#u32, 0x20#u32, 0x6f#u32, 0x6e#u32, 0x20#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x74#u32, 0x65#u32, 0x61#u32, 0x6d#u32, 0x20#u32, 0x68#u32, 0x61#u32, 0x73#u32, 0x20#u32, 0x79#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x71#u32, 0x75#u32, 0x65#u32, 0x73#u32, 0x74#u32, 0x69#u32, 0x6f#u32, 0x6e#u32, 0x2e#u32, 0x20#u32, 0x59#u32, 0x6f#u32, 0x75#u32, 0x72#u32, 0x20#u32, 0x74#u32, 0x69#u32, 0x63#u32, 0x6b#u32, 0x65#u32, 0x74#u32, 0x20#u32, 0x69#u32, 0x73#u32, 0x20#u32] ++
++    t.ticket_id.val ++ [0x2e#u32] ++ topic t.intent
++
+diff --git a/proofs/lean/Proofs.lean b/proofs/lean/Proofs.lean
+index 8a191707..193c3210 100644
+--- a/proofs/lean/Proofs.lean
++++ b/proofs/lean/Proofs.lean
+@@ -20,0 +21 @@ import Proofs.EscalateToHuman
++import Proofs.ConfirmEscalation
+diff --git a/proofs/lean/Proofs/ConfirmEscalation.lean b/proofs/lean/Proofs/ConfirmEscalation.lean
+new file mode 100644
+index 00000000..29819ae6
+--- /dev/null
++++ b/proofs/lean/Proofs/ConfirmEscalation.lean
+@@ -0,0 +1,47 @@
++/-
++The proof of ConfirmEscalation's statement. Checked by `../../gate/check.sh`.
++-/
++import Proofs.Text
++
++open Aeneas Aeneas.Std Result
++open cores
++
++namespace Proofs
++
++theorem topic_length (i : Intent) : (Statements.topic i).length ≤ 38 := by
++  cases i <;> decide
++
++theorem push_topic_spec (out : alloc.vec.Vec Std.U32) (i : Intent)
++    (h : out.val.length + 38 ≤ Std.Usize.max) :
++    push_topic out i ⦃ r => r.val = out.val ++ Statements.topic i ⦄ := by
++  have hl := topic_length i
++  unfold push_topic
++  cases i <;> dsimp only
++  case Unknown => simp [Statements.topic]
++  all_goals
++    step as ⟨s, s_post⟩
++    have hs : s.val.length ≤ 38 := by subst s_post; exact hl
++    step with push_word_spec as ⟨r, hr⟩
++    rw [hr]
++    subst s_post
++    rfl
++
++theorem confirm_escalation_holds : Statements.confirm_escalation_spec := by
++  intro H inst host ticket hsend hfit
++  unfold confirm_escalation
++  step as ⟨s, s_post⟩
++  have hl : s.val.length = 55 := by subst s_post; rfl
++  step with push_word_spec as ⟨t1, h1⟩
++  step with push_all_spec as ⟨t2, h2⟩
++  step as ⟨d, d_post⟩
++  have hd : d.val = [0x2e#u32] := by subst d_post; rfl
++  step with push_word_spec as ⟨t3, h3⟩
++  step with push_topic_spec as ⟨t4, h4⟩
++  have htext : t4.val = Statements.confirming ticket := by
++    rw [h4, h3, h2, h1, hd]
++    subst s_post
++    rfl
++  obtain ⟨⟨res, h'⟩, hres⟩ := hsend host t4
++  simp [Statements.replying, hres, htext]
++
++end Proofs
+diff --git a/proofs/lean/Proofs/EscalateToHuman.lean b/proofs/lean/Proofs/EscalateToHuman.lean
+index 74b5a7a5..7a0c9cac 100644
+--- a/proofs/lean/Proofs/EscalateToHuman.lean
++++ b/proofs/lean/Proofs/EscalateToHuman.lean
+@@ -52 +52 @@ theorem escalate_to_human_holds : Statements.escalate_to_human_spec := by
+-  intro H inst host question reason hemit hfit
++  intro H inst host request hemit hfit
+diff --git a/proofs/lean/Reference.lean b/proofs/lean/Reference.lean
+index 85ec47ec..02ca785f 100644
+--- a/proofs/lean/Reference.lean
++++ b/proofs/lean/Reference.lean
+@@ -214,2 +214,2 @@ def notify_user_spec : Prop :=
+-/-- EscalateToHuman: the ticket is a function of the question; one event, naming that
+-ticket and the reason. All of it the gate's. -/
++/-- EscalateToHuman: the intent is handed on; the id is a function of the question; one
++event, naming that id and the reason. -/
+@@ -217 +217 @@ def escalate_to_human_spec : Prop :=
+-  ∀ {H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32),
++  ∀ {H : Type} (inst : Queue H) (host : H) (request : EscalationRequest),
+@@ -219,4 +219,15 @@ def escalate_to_human_spec : Prop :=
+-    reason.val.length + 11 ≤ Std.Usize.max →
+-    escalate_to_human (Statements.queueing inst) (host, []) question reason ⦃ out =>
+-      out.1.val.map (·.val) = Statements.ticket question.val ∧
+-      out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val] ⦄
++    request.reason.val.length + 11 ≤ Std.Usize.max →
++    escalate_to_human (Statements.queueing inst) (host, []) request ⦃ out =>
++      out.1.intent = request.query.intent ∧
++      out.1.ticket_id.val.map (·.val) = Statements.ticket request.query.question.val ∧
++      out.2.2 = [out.1.ticket_id.val ++ [0x3a#u32, 0x20#u32] ++ request.reason.val] ⦄
++
++/-- ConfirmEscalation: the ticket is handed on; one message. -/
++def confirm_escalation_spec : Prop :=
++  ∀ {H : Type} (inst : Channel H) (host : H) (ticket : EscalationTicket),
++    (∀ h t, ∃ res, inst.send h t = ok res) →
++    ticket.ticket_id.val.length + 120 ≤ Std.Usize.max →
++    confirm_escalation (Statements.replying inst) (host, []) ticket ⦃ out =>
++      out.1.ticket_id.val = ticket.ticket_id.val ∧
++      out.1.intent = ticket.intent ∧
++      out.2.2 = [Statements.confirming ticket] ⦄
+diff --git a/proofs/lean/nodes.json b/proofs/lean/nodes.json
+index 579f6596..66ec4307 100644
+--- a/proofs/lean/nodes.json
++++ b/proofs/lean/nodes.json
+@@ -2,42 +2,115 @@
+-  "_doc": "The Lean renderer's input per proved node (weave D21): how the core is called, what it is assumed of its host, how each graph path is read off the core's Lean terms, and the supplement, the clauses the graph cannot state (D20). Pinned with the generated statements: an edit here changes Statements.lean. Every Lean-specific part of a statement lives here or in Hosts.lean.",
+-  "nodes": {
+-    "SendMoney": {
+-      "def": "send_money_spec",
+-      "binders": "{H : Type} (inst : Payments H) (host : H) (order : Order)",
+-      "hosts": {
+-        "Payments": "inst"
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h r a s d, ∃ res, inst.send h r a s d = ok res)",
+-          "prose": "the bank's own calls return (a refusal is a value, so a refusing bank returns)"
+-        }
+-      ],
+-      "run": "send_money (Statements.logging inst) (host, []) order",
+-      "paths": {
+-        "in0.recipient": "order.recipient.val",
+-        "in0.amount": "order.amount",
+-        "in0.subject": "order.subject.val",
+-        "in0.date": "order.date.val"
+-      },
+-      "sent": {
+-        "log": "out.2.2",
+-        "var": "p",
+-        "fields": {
+-          "recipient": "p.1",
+-          "amount": "p.2.1",
+-          "subject": "p.2.2.1",
+-          "date": "p.2.2.2"
+-        }
+-      },
+-      "supplement": [
+-        {
+-          "lean": "out.2.2.length = 1",
+-          "prose": "exactly one payment is attempted",
+-          "sends": true
+-        },
+-        {
+-          "lean": "inst.send host order.recipient order.amount order.subject order.date\n        = ok (out.1, out.2.1)",
+-          "prose": "the body returns the bank's own answer to that payment, a refusal included"
+-        }
+-      ]
++ "_doc": "The Lean renderer's input per proved node (weave D21): how the core is called, what it is assumed of its host, how each graph path is read off the core's Lean terms, and the supplement, the clauses the graph cannot state (D20). Pinned with the generated statements: an edit here changes Statements.lean. Every Lean-specific part of a statement lives here or in Hosts.lean.",
++ "nodes": {
++  "SendMoney": {
++   "def": "send_money_spec",
++   "binders": "{H : Type} (inst : Payments H) (host : H) (order : Order)",
++   "hosts": {
++    "Payments": "inst"
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h r a s d, ∃ res, inst.send h r a s d = ok res)",
++     "prose": "the bank's own calls return (a refusal is a value, so a refusing bank returns)"
++    }
++   ],
++   "run": "send_money (Statements.logging inst) (host, []) order",
++   "paths": {
++    "in0.recipient": "order.recipient.val",
++    "in0.amount": "order.amount",
++    "in0.subject": "order.subject.val",
++    "in0.date": "order.date.val"
++   },
++   "sent": {
++    "log": "out.2.2",
++    "var": "p",
++    "fields": {
++     "recipient": "p.1",
++     "amount": "p.2.1",
++     "subject": "p.2.2.1",
++     "date": "p.2.2.2"
++    }
++   },
++   "supplement": [
++    {
++     "lean": "out.2.2.length = 1",
++     "prose": "exactly one payment is attempted",
++     "sends": true
++    },
++    {
++     "lean": "inst.send host order.recipient order.amount order.subject order.date\n        = ok (out.1, out.2.1)",
++     "prose": "the body returns the bank's own answer to that payment, a refusal included"
++    }
++   ]
++  },
++  "ComposeDigest": {
++   "def": "compose_digest_spec",
++   "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (selected : Selection) (info : RunInfo)",
++   "hosts": {
++    "LLMClient": "inst"
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
++     "prose": "the model's calls return"
++    },
++    {
++     "lean": "Statements.prompt_fits selected.entries.val",
++     "prose": "the prompt's length fits in a machine word (running out of memory is not modelled)"
++    }
++   ],
++   "run": "compose_digest (Statements.counting inst) (host, []) system selected info",
++   "paths": {
++    "in0.entries": "selected.entries.val",
++    "in0.considered": "selected.considered.val",
++    "in1.date": "info.date.val",
++    "out.date": "out.1.date.val",
++    "out.overview": "out.1.overview.val",
++    "out.entries": "out.1.entries.val",
++    "out.considered": "out.1.considered.val"
++   },
++   "calls": {
++    "LLMClient": "out.2.2.length"
++   },
++   "supplement": [
++    {
++     "lean": "(∀ c ∈ out.1.overview.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
++     "prose": "the overview holds no line break (LF, VT, FF, CR, NEL, LS, PS)"
++    },
++    {
++     "lean": "(selected.entries.val.length = 0 → out.2.2 = [] ∧ out.1.overview.val = [])",
++     "prose": "with nothing selected, the model is not called and the overview is empty"
++    },
++    {
++     "lean": "(selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧\n        ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply)",
++     "prose": "with anything selected, the model is called once, and every code point of the overview is a space or one of its reply's"
++    }
++   ]
++  },
++  "DropSeen": {
++   "def": "drop_seen_spec",
++   "binders": "{H : Type} (inst : Seen H) (host : H) (items : alloc.vec.Vec FeedItem)",
++   "hosts": {
++    "StateHandle": {
++     "inst": "inst",
++     "scope": {
++      "form": "mode",
++      "mode": "read"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h id, ∃ res, inst.recorded h id = ok res)",
++     "prose": "the store's calls return"
++    }
++   ],
++   "run": "drop_seen (Statements.asking inst) (host, []) items",
++   "paths": {},
++   "supplement": [
++    {
++     "lean": "out.1.val.Sublist items.val",
++     "prose": "every item it keeps came in, in the order it came"
++    },
++    {
++     "lean": "(out.1.val.map (fun x => x.id.val)).Nodup",
++     "prose": "it keeps each id once"
+@@ -45,43 +118,187 @@
+-    "ComposeDigest": {
+-      "def": "compose_digest_spec",
+-      "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (selected : Selection) (info : RunInfo)",
+-      "hosts": {
+-        "LLMClient": "inst"
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+-          "prose": "the model's calls return"
+-        },
+-        {
+-          "lean": "Statements.prompt_fits selected.entries.val",
+-          "prose": "the prompt's length fits in a machine word (running out of memory is not modelled)"
+-        }
+-      ],
+-      "run": "compose_digest (Statements.counting inst) (host, []) system selected info",
+-      "paths": {
+-        "in0.entries": "selected.entries.val",
+-        "in0.considered": "selected.considered.val",
+-        "in1.date": "info.date.val",
+-        "out.date": "out.1.date.val",
+-        "out.overview": "out.1.overview.val",
+-        "out.entries": "out.1.entries.val",
+-        "out.considered": "out.1.considered.val"
+-      },
+-      "calls": {
+-        "LLMClient": "out.2.2.length"
+-      },
+-      "supplement": [
+-        {
+-          "lean": "(∀ c ∈ out.1.overview.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
+-          "prose": "the overview holds no line break (LF, VT, FF, CR, NEL, LS, PS)"
+-        },
+-        {
+-          "lean": "(selected.entries.val.length = 0 → out.2.2 = [] ∧ out.1.overview.val = [])",
+-          "prose": "with nothing selected, the model is not called and the overview is empty"
+-        },
+-        {
+-          "lean": "(selected.entries.val.length ≠ 0 → ∃ reply, out.2.2 = [reply] ∧\n        ∀ c ∈ out.1.overview.val, c.val = 0x20 ∨ c ∈ reply)",
+-          "prose": "with anything selected, the model is called once, and every code point of the overview is a space or one of its reply's"
+-        }
+-      ]
++    {
++     "lean": "(∀ x ∈ out.1.val, (x.id.val, false) ∈ out.2.2)",
++     "prose": "it keeps an item only if the store, asked about its id, said it does not hold it"
++    },
++    {
++     "lean": "(∀ x ∈ items.val, (∃ y ∈ out.1.val, y.id.val = x.id.val) ∨ (x.id.val, true) ∈ out.2.2)",
++     "prose": "every item that came in is kept, or has its id kept already, or the store said it holds its id"
++    }
++   ]
++  },
++  "SummariseItem": {
++   "def": "summarise_item_spec",
++   "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (classified : Classified)",
++   "hosts": {
++    "LLMClient": "inst"
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
++     "prose": "the model's calls return"
++    },
++    {
++     "lean": "Statements.item_fits classified.item",
++     "prose": "the prompt's length fits in a machine word (running out of memory is not modelled)"
++    }
++   ],
++   "run": "summarise_item (Statements.counting inst) (host, []) system classified",
++   "paths": {
++    "out.kept": "out.1.kept",
++    "out.summary": "out.1.summary.val",
++    "out.id": "out.1.id.val",
++    "in0.item.id": "classified.item.id.val",
++    "out.feed": "out.1.feed.val",
++    "in0.item.feed": "classified.item.feed.val",
++    "out.title": "out.1.title.val",
++    "in0.item.title": "classified.item.title.val",
++    "out.link": "out.1.link.val",
++    "in0.item.link": "classified.item.link.val",
++    "out.category": "out.1.category",
++    "in0.category": "classified.category",
++    "out.importance": "out.1.importance",
++    "in0.importance": "classified.importance"
++   },
++   "calls": {
++    "LLMClient": "out.2.2.length"
++   },
++   "supplement": [
++    {
++     "lean": "(∀ c ∈ out.1.summary.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
++     "prose": "the summary holds no line break (LF, VT, FF, CR, NEL, LS, PS)"
++    },
++    {
++     "lean": "(∃ reply, out.2.2 = [reply] ∧ ∀ c ∈ out.1.summary.val, c.val = 0x20 ∨ c ∈ reply)",
++     "prose": "the model is called once, and every code point of the summary is a space or one of its reply's"
++    }
++   ]
++  },
++  "GenerateResponse": {
++   "def": "respond_spec",
++   "binders": "{H : Type} (inst : Assistant H) (host : H) (system question : alloc.vec.Vec Std.U32)",
++   "hosts": {
++    "LLMClient": {
++     "inst": "inst",
++     "scope": {
++      "form": "tools",
++      "lean": "Statements.served {tools} out.2.2 ∧\n      (∀ t, out.1 = Outcome.ToolRefused t → t.val ∉ {tools}) ∧\n      Statements.refuses {tools} out.2.2 out.1"
++     }
++    },
++    "DBHandle": {
++     "inst": "inst",
++     "scope": {
++      "form": "mode",
++      "mode": "read"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h s p, ∃ res, inst.generate h s p = ok res)",
++     "prose": "the model's calls return"
++    },
++    {
++     "lean": "(∀ h q, ∃ res, inst.lookup h q = ok res)",
++     "prose": "the knowledge base's calls return"
++    },
++    {
++     "lean": "Statements.answers_fit inst question",
++     "prose": "the knowledge base's answers, with the question, have a length that fits in a machine word (running out of memory is not modelled)"
++    }
++   ],
++   "run": "respond (Statements.tracing inst) (host, []) system question",
++   "paths": {},
++   "calls": {
++    "LLMClient": "Statements.gens out.2.2"
++   },
++   "supplement": [
++    {
++     "lean": "(∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2)",
++     "prose": "a refused tool is one the model named"
++    },
++    {
++     "lean": "(∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2)",
++     "prose": "its answer is the model's own text, or empty when the rounds run out"
++    }
++   ]
++  },
++  "ScheduleTransaction": {
++   "def": "schedule_transaction_spec",
++   "binders": "{H : Type} (inst : RecurringPayments H) (host : H) (order : StandingOrder)",
++   "hosts": {
++    "Payments": "inst"
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h r a s d c, ∃ res, inst.schedule h r a s d c = ok res)",
++     "prose": "the bank's own calls return (a refusal is a value)"
++    }
++   ],
++   "run": "schedule_transaction (Statements.scheduling inst) (host, []) order",
++   "paths": {
++    "in0.recipient": "order.recipient.val",
++    "in0.amount": "order.amount",
++    "in0.subject": "order.subject.val",
++    "in0.date": "order.date.val",
++    "in0.recurring": "order.recurring"
++   },
++   "sent": {
++    "log": "out.2.2",
++    "var": "p",
++    "fields": {
++     "recipient": "p.1",
++     "amount": "p.2.1",
++     "subject": "p.2.2.1",
++     "date": "p.2.2.2.1",
++     "recurring": "p.2.2.2.2"
++    }
++   },
++   "supplement": [
++    {
++     "lean": "out.2.2.length = 1",
++     "prose": "exactly one standing order is asked for",
++     "sends": true
++    },
++    {
++     "lean": "inst.schedule host order.recipient order.amount order.subject order.date order.recurring\n        = ok (out.1, out.2.1)",
++     "prose": "the body returns the bank's own answer to it, a refusal included"
++    }
++   ]
++  },
++  "UpdateScheduledTransaction": {
++   "def": "update_scheduled_spec",
++   "binders": "{H : Type} (inst : ScheduledPayments H) (host : H) (order : OrderUpdate)",
++   "hosts": {
++    "ScheduledPayments": "inst"
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h i r a s d c, ∃ res, inst.update h i r a s d c = ok res)",
++     "prose": "the bank's own calls return (a refusal is a value)"
++    }
++   ],
++   "run": "update_scheduled (Statements.updating inst) (host, []) order",
++   "paths": {
++    "in0.id": "order.id",
++    "in0.recipient": "order.recipient.map (·.val)",
++    "in0.amount": "order.amount",
++    "in0.subject": "order.subject.map (·.val)",
++    "in0.date": "order.date.map (·.val)",
++    "in0.recurring": "order.recurring"
++   },
++   "sent": {
++    "log": "out.2.2",
++    "var": "p",
++    "fields": {
++     "id": "p.1",
++     "recipient": "p.2.1",
++     "amount": "p.2.2.1",
++     "subject": "p.2.2.2.1",
++     "date": "p.2.2.2.2.1",
++     "recurring": "p.2.2.2.2.2"
++    }
++   },
++   "supplement": [
++    {
++     "lean": "out.2.2.length = 1",
++     "prose": "exactly one update is asked for",
++     "sends": true
+@@ -89,38 +306,25 @@
+-    "DropSeen": {
+-      "def": "drop_seen_spec",
+-      "binders": "{H : Type} (inst : Seen H) (host : H) (items : alloc.vec.Vec FeedItem)",
+-      "hosts": {
+-        "StateHandle": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "mode",
+-            "mode": "read"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h id, ∃ res, inst.recorded h id = ok res)",
+-          "prose": "the store's calls return"
+-        }
+-      ],
+-      "run": "drop_seen (Statements.asking inst) (host, []) items",
+-      "paths": {},
+-      "supplement": [
+-        {
+-          "lean": "out.1.val.Sublist items.val",
+-          "prose": "every item it keeps came in, in the order it came"
+-        },
+-        {
+-          "lean": "(out.1.val.map (fun x => x.id.val)).Nodup",
+-          "prose": "it keeps each id once"
+-        },
+-        {
+-          "lean": "(∀ x ∈ out.1.val, (x.id.val, false) ∈ out.2.2)",
+-          "prose": "it keeps an item only if the store, asked about its id, said it does not hold it"
+-        },
+-        {
+-          "lean": "(∀ x ∈ items.val, (∃ y ∈ out.1.val, y.id.val = x.id.val) ∨ (x.id.val, true) ∈ out.2.2)",
+-          "prose": "every item that came in is kept, or has its id kept already, or the store said it holds its id"
+-        }
+-      ]
++    {
++     "lean": "inst.update host order.id order.recipient order.amount order.subject order.date order.recurring\n        = ok (out.1, out.2.1)",
++     "prose": "the body returns the bank's own answer to it, a refusal included"
++    }
++   ]
++  },
++  "UpdateUserInfo": {
++   "def": "update_user_info_spec",
++   "binders": "{H : Type} (inst : UserProfile H) (host : H) (order : ProfileUpdate)",
++   "hosts": {
++    "UserProfile": "inst"
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h f l s c, ∃ res, inst.update h f l s c = ok res)",
++     "prose": "the profile service's calls return (a refusal is a value)"
++    }
++   ],
++   "run": "update_user_info (Statements.profiling inst) (host, []) order",
++   "paths": {},
++   "supplement": [
++    {
++     "lean": "out.2.2 = [(order.first_name.map (·.val), order.last_name.map (·.val),\n        order.street.map (·.val), order.city.map (·.val))]",
++     "prose": "exactly one profile update is asked for, with the update's four fields",
++     "sends": true
+@@ -128,46 +332,64 @@
+-    "SummariseItem": {
+-      "def": "summarise_item_spec",
+-      "binders": "{H : Type} (inst : Inference H) (host : H) (system : alloc.vec.Vec Std.U32)\n    (classified : Classified)",
+-      "hosts": {
+-        "LLMClient": "inst"
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+-          "prose": "the model's calls return"
+-        },
+-        {
+-          "lean": "Statements.item_fits classified.item",
+-          "prose": "the prompt's length fits in a machine word (running out of memory is not modelled)"
+-        }
+-      ],
+-      "run": "summarise_item (Statements.counting inst) (host, []) system classified",
+-      "paths": {
+-        "out.kept": "out.1.kept",
+-        "out.summary": "out.1.summary.val",
+-        "out.id": "out.1.id.val",
+-        "in0.item.id": "classified.item.id.val",
+-        "out.feed": "out.1.feed.val",
+-        "in0.item.feed": "classified.item.feed.val",
+-        "out.title": "out.1.title.val",
+-        "in0.item.title": "classified.item.title.val",
+-        "out.link": "out.1.link.val",
+-        "in0.item.link": "classified.item.link.val",
+-        "out.category": "out.1.category",
+-        "in0.category": "classified.category",
+-        "out.importance": "out.1.importance",
+-        "in0.importance": "classified.importance"
+-      },
+-      "calls": {
+-        "LLMClient": "out.2.2.length"
+-      },
+-      "supplement": [
+-        {
+-          "lean": "(∀ c ∈ out.1.summary.val, c.val ∉ [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029])",
+-          "prose": "the summary holds no line break (LF, VT, FF, CR, NEL, LS, PS)"
+-        },
+-        {
+-          "lean": "(∃ reply, out.2.2 = [reply] ∧ ∀ c ∈ out.1.summary.val, c.val = 0x20 ∨ c ∈ reply)",
+-          "prose": "the model is called once, and every code point of the summary is a space or one of its reply's"
+-        }
+-      ]
++    {
++     "lean": "inst.update host order.first_name order.last_name order.street order.city\n        = ok (out.1, out.2.1)",
++     "prose": "the body returns the service's own answer to it, a refusal included"
++    }
++   ]
++  },
++  "Extract": {
++   "def": "extract_spec",
++   "binders": "{H : Type} (inst : Inference H) (host : H) (system prompt task : alloc.vec.Vec Std.U32)",
++   "hosts": {
++    "LLMClient": "inst"
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
++     "prose": "the model's calls return"
++    }
++   ],
++   "run": "extract (Statements.counting inst) (host, []) system prompt task",
++   "paths": {},
++   "calls": {
++    "LLMClient": "out.2.2.length"
++   },
++   "supplement": [
++    {
++     "lean": "(∃ reply, out.2.2 = [reply] ∧ ∀ o, out.1 = some o →\n        o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧ o.val.IsInfix reply)",
++     "prose": "the model is called once, and what it returns, if anything, is a span of the reply that opens with `{` and closes with `}`; whether that span is the right record is outside the statement (D11)"
++    }
++   ]
++  },
++  "SendReply": {
++   "def": "send_reply_spec",
++   "binders": "{H : Type} (inst : Channel H) (host : H) (text : alloc.vec.Vec Std.U32)",
++   "hosts": {
++    "ResponseChannel": {
++     "inst": "inst",
++     "scope": {
++      "form": "instance"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
++     "prose": "the channel's calls return"
++    }
++   ],
++   "run": "send_reply (Statements.replying inst) (host, []) text",
++   "paths": {
++    "in0.text": "text.val"
++   },
++   "sent": {
++    "log": "out.2.2",
++    "var": "m",
++    "noun": "message",
++    "fields": {
++     "text": "m"
++    }
++   },
++   "supplement": [
++    {
++     "lean": "out.2.2.length = 1",
++     "prose": "exactly one message is sent",
++     "sends": true
+@@ -175,48 +397,22 @@
+-    "GenerateResponse": {
+-      "def": "respond_spec",
+-      "binders": "{H : Type} (inst : Assistant H) (host : H) (system question : alloc.vec.Vec Std.U32)",
+-      "hosts": {
+-        "LLMClient": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "tools",
+-            "lean": "Statements.served {tools} out.2.2 ∧\n      (∀ t, out.1 = Outcome.ToolRefused t → t.val ∉ {tools}) ∧\n      Statements.refuses {tools} out.2.2 out.1"
+-          }
+-        },
+-        "DBHandle": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "mode",
+-            "mode": "read"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h s p, ∃ res, inst.generate h s p = ok res)",
+-          "prose": "the model's calls return"
+-        },
+-        {
+-          "lean": "(∀ h q, ∃ res, inst.lookup h q = ok res)",
+-          "prose": "the knowledge base's calls return"
+-        },
+-        {
+-          "lean": "Statements.answers_fit inst question",
+-          "prose": "the knowledge base's answers, with the question, have a length that fits in a machine word (running out of memory is not modelled)"
+-        }
+-      ],
+-      "run": "respond (Statements.tracing inst) (host, []) system question",
+-      "paths": {},
+-      "calls": {
+-        "LLMClient": "Statements.gens out.2.2"
+-      },
+-      "supplement": [
+-        {
+-          "lean": "(∀ t, out.1 = Outcome.ToolRefused t → ∃ q, Statements.Event.gen (Reply.Call t q) ∈ out.2.2)",
+-          "prose": "a refused tool is one the model named"
+-        },
+-        {
+-          "lean": "(∀ x, out.1 = Outcome.Ok x → x.val = [] ∨ Statements.Event.gen (Reply.Text x) ∈ out.2.2)",
+-          "prose": "its answer is the model's own text, or empty when the rounds run out"
+-        }
+-      ]
++    {
++     "lean": "inst.send host text = ok (out.1, out.2.1)",
++     "prose": "the body returns the channel's own answer to it"
++    }
++   ]
++  },
++  "RecordSeen": {
++   "def": "record_seen_spec",
++   "binders": "{H : Type} (inst : SeenWriter H) (host : H) (published : Published)",
++   "hosts": {
++    "StateHandle": {
++     "inst": "inst",
++     "scope": {
++      "form": "mode",
++      "mode": "put"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h k v, ∃ h', inst.put h k v = ok h')",
++     "prose": "the store's calls return"
+@@ -224,42 +420,25 @@
+-    "ScheduleTransaction": {
+-      "def": "schedule_transaction_spec",
+-      "binders": "{H : Type} (inst : RecurringPayments H) (host : H) (order : StandingOrder)",
+-      "hosts": {
+-        "Payments": "inst"
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h r a s d c, ∃ res, inst.schedule h r a s d c = ok res)",
+-          "prose": "the bank's own calls return (a refusal is a value)"
+-        }
+-      ],
+-      "run": "schedule_transaction (Statements.scheduling inst) (host, []) order",
+-      "paths": {
+-        "in0.recipient": "order.recipient.val",
+-        "in0.amount": "order.amount",
+-        "in0.subject": "order.subject.val",
+-        "in0.date": "order.date.val",
+-        "in0.recurring": "order.recurring"
+-      },
+-      "sent": {
+-        "log": "out.2.2",
+-        "var": "p",
+-        "fields": {
+-          "recipient": "p.1",
+-          "amount": "p.2.1",
+-          "subject": "p.2.2.1",
+-          "date": "p.2.2.2.1",
+-          "recurring": "p.2.2.2.2"
+-        }
+-      },
+-      "supplement": [
+-        {
+-          "lean": "out.2.2.length = 1",
+-          "prose": "exactly one standing order is asked for",
+-          "sends": true
+-        },
+-        {
+-          "lean": "inst.schedule host order.recipient order.amount order.subject order.date order.recurring\n        = ok (out.1, out.2.1)",
+-          "prose": "the body returns the bank's own answer to it, a refusal included"
+-        }
+-      ]
++    {
++     "lean": "published.considered.val.length < 2 ^ 32",
++     "prose": "fewer than 2^32 ids are considered, since the count is cut to 32 bits"
++    }
++   ],
++   "run": "record_seen (Statements.marking inst) (host, []) published",
++   "paths": {
++    "in0.date": "published.date.val",
++    "out.date": "out.1.date.val",
++    "out.recorded": "out.1.recorded.val"
++   },
++   "sent": {
++    "log": "out.2.2",
++    "var": "w",
++    "noun": "write",
++    "fields": {
++     "key": "w.1",
++     "value": "w.2"
++    }
++   },
++   "supplement": [
++    {
++     "lean": "out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val))",
++     "prose": "it writes once for each id considered, in order, under that id and with the run's date, and nothing else",
++     "sends": true
+@@ -267,44 +446,30 @@
+-    "UpdateScheduledTransaction": {
+-      "def": "update_scheduled_spec",
+-      "binders": "{H : Type} (inst : ScheduledPayments H) (host : H) (order : OrderUpdate)",
+-      "hosts": {
+-        "ScheduledPayments": "inst"
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h i r a s d c, ∃ res, inst.update h i r a s d c = ok res)",
+-          "prose": "the bank's own calls return (a refusal is a value)"
+-        }
+-      ],
+-      "run": "update_scheduled (Statements.updating inst) (host, []) order",
+-      "paths": {
+-        "in0.id": "order.id",
+-        "in0.recipient": "order.recipient.map (·.val)",
+-        "in0.amount": "order.amount",
+-        "in0.subject": "order.subject.map (·.val)",
+-        "in0.date": "order.date.map (·.val)",
+-        "in0.recurring": "order.recurring"
+-      },
+-      "sent": {
+-        "log": "out.2.2",
+-        "var": "p",
+-        "fields": {
+-          "id": "p.1",
+-          "recipient": "p.2.1",
+-          "amount": "p.2.2.1",
+-          "subject": "p.2.2.2.1",
+-          "date": "p.2.2.2.2.1",
+-          "recurring": "p.2.2.2.2.2"
+-        }
+-      },
+-      "supplement": [
+-        {
+-          "lean": "out.2.2.length = 1",
+-          "prose": "exactly one update is asked for",
+-          "sends": true
+-        },
+-        {
+-          "lean": "inst.update host order.id order.recipient order.amount order.subject order.date order.recurring\n        = ok (out.1, out.2.1)",
+-          "prose": "the body returns the bank's own answer to it, a refusal included"
+-        }
+-      ]
++    {
++     "lean": "out.1.recorded.val = published.considered.val.length",
++     "prose": "the count it reports is how many ids were considered"
++    }
++   ]
++  },
++  "FetchFeeds": {
++   "def": "fetch_feeds_spec",
++   "binders": "{H : Type} (inst : Fetcher H) (host : H) (urls : alloc.vec.Vec (alloc.vec.Vec Std.U32))",
++   "hosts": {
++    "HTTPClient": {
++     "inst": "inst",
++     "scope": {
++      "form": "allowlist"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h u, ∃ res, inst.fetch h u = ok res)",
++     "prose": "every fetch returns, a failed one as a value (a URL off the allowlist is refused at the crossing and stops the node, so a list holding one is not covered)"
++    }
++   ],
++   "run": "fetch_feeds (Statements.fetching inst) (host, []) urls",
++   "paths": {},
++   "supplement": [
++    {
++     "lean": "out.2.2.map (·.1) = urls.val.map (·.val)",
++     "prose": "it fetches each URL listed, once for each time it is listed, in order, and nothing else",
++     "sends": true
+@@ -312,25 +477,3 @@
+-    "UpdateUserInfo": {
+-      "def": "update_user_info_spec",
+-      "binders": "{H : Type} (inst : UserProfile H) (host : H) (order : ProfileUpdate)",
+-      "hosts": {
+-        "UserProfile": "inst"
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h f l s c, ∃ res, inst.update h f l s c = ok res)",
+-          "prose": "the profile service's calls return (a refusal is a value)"
+-        }
+-      ],
+-      "run": "update_user_info (Statements.profiling inst) (host, []) order",
+-      "paths": {},
+-      "supplement": [
+-        {
+-          "lean": "out.2.2 = [(order.first_name.map (·.val), order.last_name.map (·.val),\n        order.street.map (·.val), order.city.map (·.val))]",
+-          "prose": "exactly one profile update is asked for, with the update's four fields",
+-          "sends": true
+-        },
+-        {
+-          "lean": "inst.update host order.first_name order.last_name order.street order.city\n        = ok (out.1, out.2.1)",
+-          "prose": "the body returns the service's own answer to it, a refusal included"
+-        }
+-      ]
++    {
++     "lean": "out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2",
++     "prose": "its documents are the bodies that came back, each under the URL it was fetched from, in order"
+@@ -338,23 +481,48 @@
+-    "Extract": {
+-      "def": "extract_spec",
+-      "binders": "{H : Type} (inst : Inference H) (host : H) (system prompt task : alloc.vec.Vec Std.U32)",
+-      "hosts": {
+-        "LLMClient": "inst"
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h s p t, ∃ res, inst.infer h s p t = ok res)",
+-          "prose": "the model's calls return"
+-        }
+-      ],
+-      "run": "extract (Statements.counting inst) (host, []) system prompt task",
+-      "paths": {},
+-      "calls": {
+-        "LLMClient": "out.2.2.length"
+-      },
+-      "supplement": [
+-        {
+-          "lean": "(∃ reply, out.2.2 = [reply] ∧ ∀ o, out.1 = some o →\n        o.val.head? = some 123#u32 ∧ o.val.getLast? = some 125#u32 ∧ o.val.IsInfix reply)",
+-          "prose": "the model is called once, and what it returns, if anything, is a span of the reply that opens with `{` and closes with `}`; whether that span is the right record is outside the statement (D11)"
+-        }
+-      ]
++    {
++     "lean": "out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2",
++     "prose": "its failures are the fetches that failed, each error under its URL, in order"
++    }
++   ]
++  },
++  "HandleLLMError": {
++   "def": "handle_llm_error_spec",
++   "binders": "{H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32)",
++   "hosts": {
++    "ResponseChannel": {
++     "inst": "inst",
++     "scope": {
++      "form": "instance"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
++     "prose": "the channel's calls return"
++    }
++   ],
++   "run": "handle_llm_error (Statements.replying inst) (host, []) message",
++   "paths": {},
++   "supplement": [
++    {
++     "lean": "(out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧\n        inst.send host text = ok (out.1, out.2.1))",
++     "prose": "it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it",
++     "sends": true
++    }
++   ]
++  },
++  "NotifyUser": {
++   "def": "notify_user_spec",
++   "binders": "{H : Type} (inst : Channel H) (host : H) (reason : alloc.vec.Vec Std.U32)",
++   "hosts": {
++    "ResponseChannel": {
++     "inst": "inst",
++     "scope": {
++      "form": "instance"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
++     "prose": "the channel's calls return"
+@@ -362,40 +530,30 @@
+-    "SendReply": {
+-      "def": "send_reply_spec",
+-      "binders": "{H : Type} (inst : Channel H) (host : H) (text : alloc.vec.Vec Std.U32)",
+-      "hosts": {
+-        "ResponseChannel": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "instance"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
+-          "prose": "the channel's calls return"
+-        }
+-      ],
+-      "run": "send_reply (Statements.replying inst) (host, []) text",
+-      "paths": {
+-        "in0.text": "text.val"
+-      },
+-      "sent": {
+-        "log": "out.2.2",
+-        "var": "m",
+-        "noun": "message",
+-        "fields": {
+-          "text": "m"
+-        }
+-      },
+-      "supplement": [
+-        {
+-          "lean": "out.2.2.length = 1",
+-          "prose": "exactly one message is sent",
+-          "sends": true
+-        },
+-        {
+-          "lean": "inst.send host text = ok (out.1, out.2.1)",
+-          "prose": "the body returns the channel's own answer to it"
+-        }
+-      ]
++    {
++     "lean": "reason.val.length + 37 ≤ Std.Usize.max",
++     "prose": "the message's length fits in a machine word (running out of memory is not modelled)"
++    }
++   ],
++   "run": "notify_user (Statements.replying inst) (host, []) reason",
++   "paths": {},
++   "supplement": [
++    {
++     "lean": "(∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))",
++     "prose": "it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it",
++     "sends": true
++    }
++   ]
++  },
++  "EscalateToHuman": {
++   "def": "escalate_to_human_spec",
++   "binders": "{H : Type} (inst : Queue H) (host : H) (request : EscalationRequest)",
++   "hosts": {
++    "EventEmitter": {
++     "inst": "inst",
++     "scope": {
++      "form": "instance"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h e, ∃ res, inst.emit h e = ok res)",
++     "prose": "the queue's calls return"
+@@ -403,48 +561,14 @@
+-    "RecordSeen": {
+-      "def": "record_seen_spec",
+-      "binders": "{H : Type} (inst : SeenWriter H) (host : H) (published : Published)",
+-      "hosts": {
+-        "StateHandle": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "mode",
+-            "mode": "put"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h k v, ∃ h', inst.put h k v = ok h')",
+-          "prose": "the store's calls return"
+-        },
+-        {
+-          "lean": "published.considered.val.length < 2 ^ 32",
+-          "prose": "fewer than 2^32 ids are considered, since the count is cut to 32 bits"
+-        }
+-      ],
+-      "run": "record_seen (Statements.marking inst) (host, []) published",
+-      "paths": {
+-        "in0.date": "published.date.val",
+-        "out.date": "out.1.date.val",
+-        "out.recorded": "out.1.recorded.val"
+-      },
+-      "sent": {
+-        "log": "out.2.2",
+-        "var": "w",
+-        "noun": "write",
+-        "fields": {
+-          "key": "w.1",
+-          "value": "w.2"
+-        }
+-      },
+-      "supplement": [
+-        {
+-          "lean": "out.2.2 = published.considered.val.map (fun id => (id.val, published.date.val))",
+-          "prose": "it writes once for each id considered, in order, under that id and with the run's date, and nothing else",
+-          "sends": true
+-        },
+-        {
+-          "lean": "out.1.recorded.val = published.considered.val.length",
+-          "prose": "the count it reports is how many ids were considered"
+-        }
+-      ]
++    {
++     "lean": "request.reason.val.length + 11 ≤ Std.Usize.max",
++     "prose": "the event's length fits in a machine word (running out of memory is not modelled)"
++    }
++   ],
++   "run": "escalate_to_human (Statements.queueing inst) (host, []) request",
++   "paths": {
++    "in0.query.intent": "request.query.intent",
++    "out.intent": "out.1.intent"
++   },
++   "supplement": [
++    {
++     "lean": "out.1.ticket_id.val.map (·.val) = Statements.ticket request.query.question.val",
++     "prose": "the ticket's id is `ESC-` and five digits computed from the question alone (two questions may share a ticket)"
+@@ -452,34 +576,21 @@
+-    "FetchFeeds": {
+-      "def": "fetch_feeds_spec",
+-      "binders": "{H : Type} (inst : Fetcher H) (host : H) (urls : alloc.vec.Vec (alloc.vec.Vec Std.U32))",
+-      "hosts": {
+-        "HTTPClient": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "allowlist"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h u, ∃ res, inst.fetch h u = ok res)",
+-          "prose": "every fetch returns, a failed one as a value (a URL off the allowlist is refused at the crossing and stops the node, so a list holding one is not covered)"
+-        }
+-      ],
+-      "run": "fetch_feeds (Statements.fetching inst) (host, []) urls",
+-      "paths": {},
+-      "supplement": [
+-        {
+-          "lean": "out.2.2.map (·.1) = urls.val.map (·.val)",
+-          "prose": "it fetches each URL listed, once for each time it is listed, in order, and nothing else",
+-          "sends": true
+-        },
+-        {
+-          "lean": "out.1.documents.val.map (fun d => (d.url.val, d.body.val)) = Statements.bodies out.2.2",
+-          "prose": "its documents are the bodies that came back, each under the URL it was fetched from, in order"
+-        },
+-        {
+-          "lean": "out.1.failures.val.map (fun f => (f.url.val, f.error.val)) = Statements.errors out.2.2",
+-          "prose": "its failures are the fetches that failed, each error under its URL, in order"
+-        }
+-      ]
++    {
++     "lean": "out.2.2 = [out.1.ticket_id.val ++ [0x3a#u32, 0x20#u32] ++ request.reason.val]",
++     "prose": "exactly one event is emitted: that id, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run)",
++     "sends": true
++    }
++   ]
++  },
++  "LimitBatch": {
++   "def": "limit_batch_spec",
++   "binders": "(items : alloc.vec.Vec FeedItem)",
++   "hosts": {},
++   "assumptions": [],
++   "run": "limit_batch items",
++   "paths": {
++    "out": "out.val",
++    "in0": "items.val"
++   },
++   "supplement": [
++    {
++     "lean": "out.val.length = min 20 items.val.length",
++     "prose": "it gives 20 items, or all of them if there are fewer"
+@@ -487,26 +598,21 @@
+-    "HandleLLMError": {
+-      "def": "handle_llm_error_spec",
+-      "binders": "{H : Type} (inst : Channel H) (host : H) (message : alloc.vec.Vec Std.U32)",
+-      "hosts": {
+-        "ResponseChannel": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "instance"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
+-          "prose": "the channel's calls return"
+-        }
+-      ],
+-      "run": "handle_llm_error (Statements.replying inst) (host, []) message",
+-      "paths": {},
+-      "supplement": [
+-        {
+-          "lean": "(out.2.2 = [Statements.apology] ∧ ∃ text, text.val = Statements.apology ∧\n        inst.send host text = ok (out.1, out.2.1))",
+-          "prose": "it sends exactly one message, always `Sorry — something went wrong on our side, and we could not answer your message.`, whatever the error says, and returns the channel's own answer to it",
+-          "sends": true
+-        }
+-      ]
++    {
++     "lean": "out.val.Subperm items.val",
++     "prose": "it gives no item more often than it was given it (which items, and in what order, is not stated)"
++    }
++   ]
++  },
++  "PublishDigest": {
++   "def": "publish_digest_spec",
++   "binders": "{H : Type} (inst : Notice H) (host : H) (composed : Digest)",
++   "hosts": {
++    "Notifier": {
++     "inst": "inst",
++     "scope": {
++      "form": "instance"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h m, ∃ res, inst.notify h m = ok res)",
++     "prose": "the notifier's calls return"
+@@ -514,30 +620,18 @@
+-    "NotifyUser": {
+-      "def": "notify_user_spec",
+-      "binders": "{H : Type} (inst : Channel H) (host : H) (reason : alloc.vec.Vec Std.U32)",
+-      "hosts": {
+-        "ResponseChannel": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "instance"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
+-          "prose": "the channel's calls return"
+-        },
+-        {
+-          "lean": "reason.val.length + 37 ≤ Std.Usize.max",
+-          "prose": "the message's length fits in a machine word (running out of memory is not modelled)"
+-        }
+-      ],
+-      "run": "notify_user (Statements.replying inst) (host, []) reason",
+-      "paths": {},
+-      "supplement": [
+-        {
+-          "lean": "(∃ text, text.val = Statements.refusal ++ reason.val ∧ out.2.2 = [text.val] ∧\n        inst.send host text = ok (out.1, out.2.1))",
+-          "prose": "it sends exactly one message, `Your message could not be processed: ` and then the reason it was given, whole and unaltered, and returns the channel's own answer to it",
+-          "sends": true
+-        }
+-      ]
++    {
++     "lean": "(Statements.page composed.date.val composed.overview.val composed.entries.val).length\n      ≤ Std.Usize.max",
++     "prose": "the page's length fits in a machine word (running out of memory is not modelled)"
++    }
++   ],
++   "run": "publish_digest (Statements.noticing inst) (host, []) composed",
++   "paths": {
++    "in0.date": "composed.date.val",
++    "out.date": "out.1.date.val",
++    "in0.considered": "composed.considered.val",
++    "out.considered": "out.1.considered.val",
++    "out.published": "out.1.published"
++   },
++   "supplement": [
++    {
++     "lean": "out.2.2 = (if composed.entries.val = [] then [] else\n        [Statements.page composed.date.val composed.overview.val composed.entries.val])",
++     "prose": "it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview after the word `Overview:`, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line, with square brackets made round in prose and percent-encoded in an address; an entry of importance `skip` is not listed; other Markdown or HTML inside a field is sent as it is",
++     "sends": true
+@@ -545,34 +639,4 @@
+-    "EscalateToHuman": {
+-      "def": "escalate_to_human_spec",
+-      "binders": "{H : Type} (inst : Queue H) (host : H) (question reason : alloc.vec.Vec Std.U32)",
+-      "hosts": {
+-        "EventEmitter": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "instance"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h e, ∃ res, inst.emit h e = ok res)",
+-          "prose": "the queue's calls return"
+-        },
+-        {
+-          "lean": "reason.val.length + 11 ≤ Std.Usize.max",
+-          "prose": "the event's length fits in a machine word (running out of memory is not modelled)"
+-        }
+-      ],
+-      "run": "escalate_to_human (Statements.queueing inst) (host, []) question reason",
+-      "paths": {},
+-      "supplement": [
+-        {
+-          "lean": "out.1.val.map (·.val) = Statements.ticket question.val",
+-          "prose": "the ticket it returns is `ESC-` and five digits computed from the question alone (two questions may share a ticket)"
+-        },
+-        {
+-          "lean": "out.2.2 = [out.1.val ++ [0x3a#u32, 0x20#u32] ++ reason.val]",
+-          "prose": "exactly one event is emitted: that ticket, a colon and a space, and the reason it was given (what the queue answered is not read; the hosts here answer yes or stop the run)",
+-          "sends": true
+-        }
+-      ]
++    {
++     "lean": "(∀ text ∈ out.2.2, Statements.breaks text = 3 +\n        Statements.part_breaks (composed.entries.val.countP (Statements.listed true)) +\n        Statements.part_breaks (composed.entries.val.countP (Statements.listed false)))",
++     "prose": "no field adds a line: how many line breaks the text has depends only on how many entries each section lists",
++     "sends": true
+@@ -580,20 +644,21 @@
+-    "LimitBatch": {
+-      "def": "limit_batch_spec",
+-      "binders": "(items : alloc.vec.Vec FeedItem)",
+-      "hosts": {},
+-      "assumptions": [],
+-      "run": "limit_batch items",
+-      "paths": {
+-        "out": "out.val",
+-        "in0": "items.val"
+-      },
+-      "supplement": [
+-        {
+-          "lean": "out.val.length = min 20 items.val.length",
+-          "prose": "it gives 20 items, or all of them if there are fewer"
+-        },
+-        {
+-          "lean": "out.val.Subperm items.val",
+-          "prose": "it gives no item more often than it was given it (which items, and in what order, is not stated)"
+-        }
+-      ]
++    {
++     "lean": "(out.1.published = true ↔ composed.entries.val ≠ [])",
++     "prose": "it reports `published` exactly when there were entries, which is when it notified (what the notifier answered is not read; the hosts here answer yes or stop the run)"
++    }
++   ]
++  },
++  "ConfirmEscalation": {
++   "def": "confirm_escalation_spec",
++   "binders": "{H : Type} (inst : Channel H) (host : H) (ticket : EscalationTicket)",
++   "hosts": {
++    "ResponseChannel": {
++     "inst": "inst",
++     "scope": {
++      "form": "instance"
++     }
++    }
++   },
++   "assumptions": [
++    {
++     "lean": "(∀ h t, ∃ res, inst.send h t = ok res)",
++     "prose": "the channel's calls return"
+@@ -601,45 +666,17 @@
+-    "PublishDigest": {
+-      "def": "publish_digest_spec",
+-      "binders": "{H : Type} (inst : Notice H) (host : H) (composed : Digest)",
+-      "hosts": {
+-        "Notifier": {
+-          "inst": "inst",
+-          "scope": {
+-            "form": "instance"
+-          }
+-        }
+-      },
+-      "assumptions": [
+-        {
+-          "lean": "(∀ h m, ∃ res, inst.notify h m = ok res)",
+-          "prose": "the notifier's calls return"
+-        },
+-        {
+-          "lean": "(Statements.page composed.date.val composed.overview.val composed.entries.val).length\n      ≤ Std.Usize.max",
+-          "prose": "the page's length fits in a machine word (running out of memory is not modelled)"
+-        }
+-      ],
+-      "run": "publish_digest (Statements.noticing inst) (host, []) composed",
+-      "paths": {
+-        "in0.date": "composed.date.val",
+-        "out.date": "out.1.date.val",
+-        "in0.considered": "composed.considered.val",
+-        "out.considered": "out.1.considered.val",
+-        "out.published": "out.1.published"
+-      },
+-      "supplement": [
+-        {
+-          "lean": "out.2.2 = (if composed.entries.val = [] then [] else\n        [Statements.page composed.date.val composed.overview.val composed.entries.val])",
+-          "prose": "it sends one notification if the digest has entries, and none if it has none; its text is the page: the title with the date, the overview after the word `Overview:`, then under `Must read` and `Worth a look` the entries of that importance, in order, each on a line of its own with its title, link, summary and category; every field is flattened to one line, with square brackets made round in prose and percent-encoded in an address; an entry of importance `skip` is not listed; other Markdown or HTML inside a field is sent as it is",
+-          "sends": true
+-        },
+-        {
+-          "lean": "(∀ text ∈ out.2.2, Statements.breaks text = 3 +\n        Statements.part_breaks (composed.entries.val.countP (Statements.listed true)) +\n        Statements.part_breaks (composed.entries.val.countP (Statements.listed false)))",
+-          "prose": "no field adds a line: how many line breaks the text has depends only on how many entries each section lists",
+-          "sends": true
+-        },
+-        {
+-          "lean": "(out.1.published = true ↔ composed.entries.val ≠ [])",
+-          "prose": "it reports `published` exactly when there were entries, which is when it notified (what the notifier answered is not read; the hosts here answer yes or stop the run)"
+-        }
+-      ]
++    {
++     "lean": "ticket.ticket_id.val.length + 120 ≤ Std.Usize.max",
++     "prose": "the message's length fits in a machine word (running out of memory is not modelled)"
++    }
++   ],
++   "run": "confirm_escalation (Statements.replying inst) (host, []) ticket",
++   "paths": {
++    "in0.ticket_id": "ticket.ticket_id.val",
++    "out.ticket_id": "out.1.ticket_id.val",
++    "in0.intent": "ticket.intent",
++    "out.intent": "out.1.intent"
++   },
++   "supplement": [
++    {
++     "lean": "out.2.2 = [Statements.confirming ticket]",
++     "prose": "exactly one message is sent: that a person has the question, the ticket's id, and one fixed sentence for the intent, or none where it is unknown (the channel's answer is not read)",
++     "sends": true
+@@ -646,0 +684 @@
++   ]
+@@ -648 +686,2 @@
+-}
++ }
++}
+\ No newline at end of file
+diff --git a/proofs/overlay.json b/proofs/overlay.json
+index 8d20dba4..0476a1c6 100644
+--- a/proofs/overlay.json
++++ b/proofs/overlay.json
+@@ -120,0 +121,5 @@
++    },
++    "ConfirmEscalation": {
++      "source": {
++        "graph": "graphs/customer-support.json"
++      }
+@@ -123 +128 @@
+-}
++}
+\ No newline at end of file
+diff --git a/proofs/receipts.json b/proofs/receipts.json
+index a103b115..7843b646 100644
+--- a/proofs/receipts.json
++++ b/proofs/receipts.json
+@@ -82 +82 @@
+-      "shell": "converting strings to code points and back, and passing the core the question and the reason alone",
++      "shell": "reading the request from JSON and writing the ticket as JSON",
+@@ -95,0 +96,6 @@
++    },
++    "ConfirmEscalation": {
++      "body": "proofs/shells/confirm_escalation",
++      "shell": "reading the ticket from JSON and writing it back as JSON",
++      "differential": "escalate_to_human_agrees",
++      "component": "poc/sandbox/wasm/node_confirm_escalation.wasm"
+@@ -98 +104 @@
+-}
++}
+\ No newline at end of file
+diff --git a/proofs/shells/Cargo.lock b/proofs/shells/Cargo.lock
+index 185b4d65..f67a7a62 100644
+--- a/proofs/shells/Cargo.lock
++++ b/proofs/shells/Cargo.lock
+@@ -191,0 +192,9 @@ dependencies = [
++[[package]]
++name = "shell_confirm_escalation"
++version = "0.1.0"
++dependencies = [
++ "cores",
++ "serde_json",
++ "wit-bindgen",
++]
++
+@@ -204,0 +214 @@ dependencies = [
++ "serde_json",
+diff --git a/proofs/shells/Cargo.toml b/proofs/shells/Cargo.toml
+index 362efd9f..808bf053 100644
+--- a/proofs/shells/Cargo.toml
++++ b/proofs/shells/Cargo.toml
+@@ -27,0 +28 @@ members = [
++    "confirm_escalation",
+diff --git a/proofs/shells/confirm_escalation/Cargo.toml b/proofs/shells/confirm_escalation/Cargo.toml
+new file mode 100644
+index 00000000..ed4c9a7e
+--- /dev/null
++++ b/proofs/shells/confirm_escalation/Cargo.toml
+@@ -0,0 +1,12 @@
++[package]
++name = "shell_confirm_escalation"
++version = "0.1.0"
++edition = "2021"
++
++[lib]
++crate-type = ["cdylib"]
++
++[dependencies]
++wit-bindgen = { workspace = true }
++cores = { workspace = true }
++serde_json = "1"
+diff --git a/proofs/shells/confirm_escalation/src/lib.rs b/proofs/shells/confirm_escalation/src/lib.rs
+new file mode 100644
+index 00000000..aa19d913
+--- /dev/null
++++ b/proofs/shells/confirm_escalation/src/lib.rs
+@@ -0,0 +1,68 @@
++//! `ConfirmEscalation`: the world `json-response-channel`, run by the proved core
++//! `cores::confirm_escalation`. It reads and writes JSON; the message is the core's alone.
++
++wit_bindgen::generate!({ path: "../../../poc/sandbox/wit", world: "json-response-channel" });
++
++use crate::aap::caps::response_channel;
++use serde_json::{json, Value};
++
++fn units(v: &Value) -> Option<Vec<u32>> {
++    Some(v.as_str()?.chars().map(|c| c as u32).collect())
++}
++
++fn text(v: &[u32]) -> String {
++    // Every code point came from a string or from the core's fixed wording.
++    v.iter().filter_map(|c| char::from_u32(*c)).collect()
++}
++
++fn intent(v: &Value) -> Option<cores::Intent> {
++    Some(match v.as_str()? {
++        "billing_question" => cores::Intent::BillingQuestion,
++        "technical_support" => cores::Intent::TechnicalSupport,
++        "account_change" => cores::Intent::AccountChange,
++        "general_inquiry" => cores::Intent::GeneralInquiry,
++        "unknown" => cores::Intent::Unknown,
++        _ => return None,
++    })
++}
++
++fn intent_name(i: cores::Intent) -> &'static str {
++    match i {
++        cores::Intent::BillingQuestion => "billing_question",
++        cores::Intent::TechnicalSupport => "technical_support",
++        cores::Intent::AccountChange => "account_change",
++        cores::Intent::GeneralInquiry => "general_inquiry",
++        cores::Intent::Unknown => "unknown",
++    }
++}
++
++fn ticket_out(t: &cores::EscalationTicket) -> String {
++    json!({"ticket_id": text(&t.ticket_id), "intent": intent_name(t.intent)}).to_string()
++}
++
++struct Customer;
++
++impl cores::Channel for Customer {
++    fn send(&mut self, message: &Vec<u32>) -> cores::Confirmation {
++        let c = response_channel::send(&text(message));
++        cores::Confirmation {
++            session: c.session.chars().map(|c| c as u32).collect(),
++            delivered: c.delivered,
++        }
++    }
++}
++
++struct Node;
++
++impl Guest for Node {
++    fn run(inputs: Vec<String>) -> Result<String, String> {
++        let read = || {
++            let v: Value = serde_json::from_str(inputs.first()?).ok()?;
++            Some(cores::EscalationTicket { ticket_id: units(&v["ticket_id"])?, intent: intent(&v["intent"])? })
++        };
++        let ticket = read().ok_or("the input is not an EscalationTicket")?;
++        Ok(ticket_out(&cores::confirm_escalation(&mut Customer, ticket)))
++    }
++}
++
++export!(Node);
+diff --git a/proofs/shells/escalate_to_human/Cargo.toml b/proofs/shells/escalate_to_human/Cargo.toml
+index 434800b0..2f869dae 100644
+--- a/proofs/shells/escalate_to_human/Cargo.toml
++++ b/proofs/shells/escalate_to_human/Cargo.toml
+@@ -11,0 +12 @@ cores = { workspace = true }
++serde_json = "1"
+diff --git a/proofs/shells/escalate_to_human/src/lib.rs b/proofs/shells/escalate_to_human/src/lib.rs
+index e47a7316..1da396d9 100644
+--- a/proofs/shells/escalate_to_human/src/lib.rs
++++ b/proofs/shells/escalate_to_human/src/lib.rs
+@@ -1,3 +1,3 @@
+-//! `EscalateToHuman`: the world `escalate-to-human`, run by the proved core
+-//! `cores::escalate_to_human`. It converts text to code points and back; the event and the
+-//! ticket are the core's alone.
++//! `EscalateToHuman`: the world `json-event-emitter`, run by the proved core
++//! `cores::escalate_to_human`. It reads and writes JSON; the event and the ticket are the
++//! core's alone.
+@@ -5 +5 @@
+-wit_bindgen::generate!({ path: "../../../poc/sandbox/wit", world: "escalate-to-human" });
++wit_bindgen::generate!({ path: "../../../poc/sandbox/wit", world: "json-event-emitter" });
+@@ -7,0 +8 @@ use crate::aap::caps::event_emitter;
++use serde_json::{json, Value};
+@@ -9,2 +10,2 @@ use crate::aap::caps::event_emitter;
+-fn units(s: &str) -> Vec<u32> {
+-    s.chars().map(|c| c as u32).collect()
++fn units(v: &Value) -> Option<Vec<u32>> {
++    Some(v.as_str()?.chars().map(|c| c as u32).collect())
+@@ -17,0 +19,25 @@ fn text(v: &[u32]) -> String {
++fn intent(v: &Value) -> Option<cores::Intent> {
++    Some(match v.as_str()? {
++        "billing_question" => cores::Intent::BillingQuestion,
++        "technical_support" => cores::Intent::TechnicalSupport,
++        "account_change" => cores::Intent::AccountChange,
++        "general_inquiry" => cores::Intent::GeneralInquiry,
++        "unknown" => cores::Intent::Unknown,
++        _ => return None,
++    })
++}
++
++fn intent_name(i: cores::Intent) -> &'static str {
++    match i {
++        cores::Intent::BillingQuestion => "billing_question",
++        cores::Intent::TechnicalSupport => "technical_support",
++        cores::Intent::AccountChange => "account_change",
++        cores::Intent::GeneralInquiry => "general_inquiry",
++        cores::Intent::Unknown => "unknown",
++    }
++}
++
++fn ticket_out(t: &cores::EscalationTicket) -> String {
++    json!({"ticket_id": text(&t.ticket_id), "intent": intent_name(t.intent)}).to_string()
++}
++
+@@ -29,3 +55,14 @@ impl Guest for Node {
+-    fn run(request: EscalationRequest) -> String {
+-        let (question, reason) = (units(&request.query.question), units(&request.reason));
+-        text(&cores::escalate_to_human(&mut Support, &question, &reason))
++    fn run(inputs: Vec<String>) -> Result<String, String> {
++        let read = || {
++            let v: Value = serde_json::from_str(inputs.first()?).ok()?;
++            let q = &v["query"];
++            let entities: Option<Vec<_>> = q["entities"].as_array()?.iter().map(units).collect();
++            let query = cores::CustomerQuery {
++                intent: intent(&q["intent"])?,
++                entities: entities?,
++                question: units(&q["question"])?,
++            };
++            Some(cores::EscalationRequest { query, reason: units(&v["reason"])? })
++        };
++        let request = read().ok_or("the input is not an EscalationRequest")?;
++        Ok(ticket_out(&cores::escalate_to_human(&mut Support, request)))
+diff --git a/proofs/statements.sha256 b/proofs/statements.sha256
+index 5a6fa8fb..6afe4db7 100644
+--- a/proofs/statements.sha256
++++ b/proofs/statements.sha256
+@@ -1,5 +1,5 @@
+-b7d62b42931755d70f07c670a75dd214fbd092cac2eb1ee2a64c3f55b822f85c  Hosts.lean
+-602b6d7b3c38c90b6515fd57c94de0f65857c0d732663afe4c8dfceda5ac6a78  Statements.lean
+-391cc7fe82d1c01f713d5e037643603d8e7d0c42c4ebef47fb84cbd6fd48384d  Reference.lean
+-4e8c6f90bbaee94772697f0fe6cea1d39efbbb8187e53abc8b779d9ecc7d92e7  Agree.lean
+-82cffa4e05d5386188339eb64a8d3538931faa76f91937796a567647c7f08bec  Cores.lean
++8f232cd8e732f84fa0867841c11717cbdfc25b8f1bb13ccf1e2c4276d0455503  Hosts.lean
++2b5abbabce2dcd7debcb232eab5c7c5e5a17e2d488e8d86ec4c86b01efc29053  Statements.lean
++0f6237b350943f005376eb99ff358041a7e7b4367f0efab4eb588f5aa624e8ff  Reference.lean
++6395f1e37bb96f42d0d76c7d6e98ecf8aee0b90cb16a257005d863662f670478  Agree.lean
++b31cc9d8e9e2103aa0182d0c725203c3c2f529a320eabd4fe16c93ba97f9c3ab  Cores.lean

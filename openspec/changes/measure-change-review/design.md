@@ -39,6 +39,39 @@ cases for new nodes are still to be built.
 2. *The comparison with the code* is kept, over what is not refused outright.
 3. *The mistakes* are chosen by a blind agent (R4).
 
+## What one change by hand showed
+
+27 December 2026, task 1.1. An invented request on customer support: tell a customer at once that a person has their question, with the
+ticket and what it is about. It took a new node that sends (`ConfirmEscalation`), a new field (`EscalationTicket.intent`), and so a new body for
+`EscalateToHuman`, which makes the ticket. Sources: `spikes/change-review/by-hand/`. Done by the agent building this change, so it says that the steps can be
+done, not that a developer model does them.
+
+**The way round works.** Both bodies pass records as JSON, import exactly what their clause grants, and are proved by the gate, new outward node
+included (47 lines of Lean; the whole gate took 85 seconds). The changed graph runs, and `SupportPlatform` above it runs unchanged. Three wrong cores (a second message, a
+wrong topic, a wrong ticket) were each refused by the same proof.
+
+| What stood in the way | Mending it |
+|---|---|
+| **The statement's last part is hand-written Lean.** No contract can say "one message, with this wording". The generator insists only that the statement mentions what is sent: `out.2.2 = out.2.2`, under prose that promises everything, was taken. | A decision, below |
+| **The shell is not covered by the proof.** One that swapped two names in its table told a customer with a billing question that it was a technical one. The core was the same, and the contracts held on all 60 cases. | Generate the shells from the record shapes and the clause, never have a model write them |
+| **The build says only "`records` changed"**, not which record or field. | Compare field by field, in `poc/obligations.py`. The view does it already |
+| **New promises and properties are not in the list to accept**: the build takes them as harmless. | The view lists them, marked so |
+| **The code view showed wording as code points** (`0x41, 0x20`), which no reviewer could read. It would have made the code look worse than it is. | Shown as text. Done in `views.py` |
+| `poc/developer.py` takes nodes from a fixed table, wants the `types` import that a JSON body may lack, and its contract step knows only the older nodes. | One target made per changed node; imports compared without `types`, as the slice does; contracts checked through the JSON boundary |
+| Lean binders, record types in Rust, name tables, the JSON world. Each was written by hand and follows from the shapes and the clause. | A generator |
+| `Reference.lean` wants a second, hand-written copy of each statement. | Leave changed nodes out of it in a change's copy, and say so |
+| Bodies given to a run by name do not reach a graph inside it. Feed triage has one. | Pass them down in `poc/runtime.py`, or register them for the run |
+| The boundary binds two kinds, `ResponseChannel` and `EventEmitter`. | The others these graphs hold: state, HTTP, the clock, the notifier, the store and the model |
+
+**Not tried here:** a sum as an output, an untrusted input and a list over the JSON boundary; a node that calls a model; a change to feed triage.
+
+**What it means for the comparison.** Where the statement fixes all that a node sends, a wrong core is refused, so few silent mistakes can be left in new outward
+nodes. They will be in nodes that do not act outside, in statements that say too little, and in the graph. V0 will show it (R1).
+
+**Open: who writes the last part of the statement** (2.2a). Recommended: the architect states what is sent as data, in a small closed form (fixed text, a
+field of the input, or a text chosen by an enum's value), and code makes both the Lean and the prose from it. Then the prose cannot say more than the proof. A
+message the form cannot say ends as a change with no proof, and is counted.
+
 ## Context
 
 Some of the parts exist, and fewer than the first draft said.
@@ -65,18 +98,20 @@ language they have, unless a record they read changes.
 
 ### Prior work
 
-From one round of searches on 26 December 2026. **Read as search summaries only**: each must be opened
-before an entry or a paper relies on it (task 1.3).
+Opened on 27 December 2026 (task 1.3); details and limits are in `docs/PRIOR-ART.md` §27. **No controlled comparison of reviewing a specification, design or
+graph with reviewing the code, on the same faults, was found** in two rounds of searches.
 
-- *Injected-defect benchmarks of code review* exist, for example
-  [CR-Bench](https://arxiv.org/abs/2603.11078) and Qodo's. They measure the code view alone. Taken: false alarms are
-  reported beside catches, and a finding must name the right place.
-- *Monitors of coding agents*, for example [asynchronous control](https://arxiv.org/abs/2512.13526), report
-  catches at a fixed rate of false alarms, and that what a monitor is shown matters.
-- *People reviewing agents' code* [largely missed hidden malicious code](https://arxiv.org/abs/2606.05647) in one
-  study. So "a person would have seen it in the code" is not a safe baseline either.
-- *Reviewing the specification instead of the code* is argued for, with
-  [a case study](https://arxiv.org/abs/2608.12440). No controlled comparison was found.
+- *Benchmarks of code review* show the code alone. [CR-Bench](https://arxiv.org/abs/2603.11078) uses **real** bugs, not injected ones as first written here;
+  [Qodo's](https://www.qodo.ai/blog/how-we-built-a-real-world-benchmark-for-ai-code-review/) injects them, and is a vendor's own. Taken: false alarms are reported beside catches, and a finding
+  must name the right place (Qodo's rule; CR-Bench has a model judge the match).
+- *Monitors of coding agents*: [asynchronous control](https://arxiv.org/abs/2512.13526) reports misses at a fixed 1% of false alarms. Its monitors read code changes and
+  the agent's transcript.
+- *What a reviewer is shown matters*: [with the agent's trajectory](https://arxiv.org/abs/2611.31316) a reviewer found 26% of the reference comments against 23% from the diff, and up to 30% with it better
+  presented. Precision was not measured.
+- *People reviewing agents' code* [missed planted sabotage](https://arxiv.org/abs/2606.05647) in 83 of 88 sessions without a monitor. So "a person would have seen it in the code" is not a safe
+  baseline either.
+- *Checking the specification before the code exists*: [one case study](https://arxiv.org/abs/2608.12440), with no control, reported by the tool's author. The auditor is a fresh session of the same
+  agent, and **no person's review is argued for**, as first written here. About 85 corrections were to the specification and 116 to the code.
 
 ## Goals / Non-Goals
 
