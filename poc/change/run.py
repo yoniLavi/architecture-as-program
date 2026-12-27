@@ -27,7 +27,7 @@ from __future__ import annotations
 import copy
 import re
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from typing import Any
 
@@ -50,6 +50,20 @@ class Unwritten(RuntimeError):
     """A changed node has no body, so the system cannot be run."""
 
 
+NOW = 1_791_547_200  # 9 October 2026
+DAY = 86_400
+
+
+@dataclass(frozen=True)
+class Step:
+    """When one input of a case comes, the pages that are new or other by then, and the kinds of
+    question on which the model fails."""
+
+    at: int
+    web: Mapping[str, str] = field(default_factory=dict)
+    failing: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True)
 class Case:
     """Inputs in one world. `choice` is which of the answers that a question offers the
@@ -64,6 +78,22 @@ class Case:
     choice: int = 0
     failing: tuple[str, ...] = ()  # the kinds of question on which the model fails
     hostile: bool = False
+    steps: tuple[Step, ...] = ()  # one an input, where the default day apart will not do
+
+    def at(self, step: int) -> int:
+        return self.steps[step].at if self.steps else NOW + step * DAY
+
+    def during(self, step: int) -> Case:
+        """The case as it is while one input is handled: the pages as they are by then, and what
+        the model fails on."""
+        if not self.steps:
+            return self
+        web = {k: v for s in self.steps[: step + 1] for k, v in s.web.items()}
+        return replace(self, web={**self.web, **web}, failing=self.steps[step].failing)
+
+    @property
+    def fails(self) -> bool:
+        return bool(self.failing or any(s.failing for s in self.steps))
 
 
 # ── The model's stand-in ─────────────────────────────────────────────
@@ -134,9 +164,6 @@ class Standin:
 
 
 # ── One run ──────────────────────────────────────────────────────────
-
-NOW = 1_791_547_200  # 9 October 2026
-DAY = 86_400
 
 
 class _EveryHost(HTTPClient):
@@ -276,18 +303,21 @@ def run(
     if not checked:
         system = _uncontracted(system)
     clock = [NOW]
-    world = _World(web=dict(case.web), clock=lambda: WallTime(clock[0], 0))
+    web = dict(case.web)
+    world = _World(web=web, clock=lambda: WallTime(clock[0], 0))
     for name, rows in case.state.items():
         for key, value in rows.items():
             world.store(name).put(key, value)
     model = voice(case, _offered(system))
     graph = system.graphs[top(system)]
     wide = "HTTPClient<['*']>"
-    handles = {wide: _EveryHost(frozenset({"*"}), dict(case.web))}
     outside, returned, broke, lines = [], [], [], []
     with reading(system.graphs, system.shapes), contracts.tables(system.shapes.texts):
         for step, value in enumerate(case.inputs):
-            clock[0], model.step = NOW + step * DAY, step
+            clock[0], model.step, model.case = case.at(step), step, case.during(step)
+            web.clear()
+            web.update(model.case.web)
+            handles = {wide: _EveryHost(frozenset({"*"}), dict(web))}
             made = assemble(
                 graph, backend=model, world=world,
                 stores={"knowledge-base": case.knowledge},

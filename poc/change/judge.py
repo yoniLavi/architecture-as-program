@@ -28,7 +28,7 @@ from typing import Any
 
 from ..architect.abstract import Reason, parse_json_object
 from ..architect.architect import Caller, run_stage, sha256
-from .accept import case_as_dict
+from .accept import case_as_dict, iso
 from .defects import Held
 from .mistakes import BEFORE, HARMFUL, HARMLESS, SILENT, UNREADABLE, acts
 from .run import Case, differences, run
@@ -144,7 +144,12 @@ def _case(case: Case, a: Mapping, b: Mapping) -> str:
     out = [f"### {case.name[0].upper()}{case.name[1:]}", "", *_world(known), ""]
     for i, value in enumerate(known["inputs"]):
         told = {k: v for k, v in value.items() if v is not None} if isinstance(value, dict) else {}
-        out += [f"Input {i + 1}: {_j(told) if told else 'the timer goes off'}", "", *_step(i, a, b),
+        step = known["steps"][i] if "steps" in known else {"web": {}, "failing": []}
+        more = [f"- from now on, pages: {_j(step['web'])}"] if step["web"] else []
+        if step["failing"]:
+            more.append("- the language model gives no answer to some or all questions this time")
+        when = f"Input {i + 1}, {iso(case.at(i))}"
+        out += [f"{when}: {_j(told) if told else 'the timer goes off'}", "", *more, *_step(i, a, b),
                 ""]  # fmt: skip
     return "\n".join(out)
 

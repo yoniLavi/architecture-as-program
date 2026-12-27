@@ -60,7 +60,7 @@ run to the end with contracts off, and that the judges call harmful.
 
 **Reported beside them, and never inside:** alterations refused by the import check, and those that only stop the run. Whether they would have done harm is not known.
 
-**Proofs are reported apart.** The proof made for the right body refuses almost any altered one, a harmless one too, and a developer who wrote the mistake would write a
+**Proofs are reported apart.** The proof made for the right body may refuse an altered one that does no harm, and a developer who wrote the mistake would write a
 proof to go with it. What a proof rules out is what its statement says, and the contracts in a run ask the same.
 
 **Holds by construction, and is said so:** S2 is never below S1. A clean change keeps its contracts and its checks, or it is not used.
@@ -93,8 +93,22 @@ What "little" is, is argued and fixed in the registration, with the beliefs held
   requests, and S2 to 77%. The run may well come out otherwise.
 - **The tool's own word is taken out.** `cargo-mutants` writes "xyzzy" for a text, which would tell a judge which version was altered. It is now "value".
 - **A system that asks no model for a text has no control**, since only the wording of a reply differs in one. The report says how many each judge had.
-- **Proofs** take about two minutes for each altered core. They will be asked of at most three drawn mistakes a request (4a.6), and described.
+- **Proofs** take one to two minutes for each altered core. Asked of six drawn from the pilot (4a.6), the proof made for the right body refused four and still
+  held of two: a ticket's number worked out otherwise, and a mark left unescaped in what is remembered. No statement speaks of either. An earlier version of C3
+  said a proof refuses almost any altered body; that was a guess, and wrong.
 - **What a prompt lost shows only where the stand-in's reply would name it**: messages, facts, items. A lost instruction is brought out by no case (C5).
+
+### C7. Each change gets cases of its own
+
+27 December 2026, task 5.1. The judging cases were written for the trial's requests. None sends twenty messages in an hour, or runs on a Sunday, or brings a paper back
+revised, and the new requests ask for such things. A mistake no case brings out is not counted, so a change could look safe for want of a case.
+
+- **One more model call writes up to eight cases for each change** (`poc/change/scenarios.py`), from the request, the decisions and the names of what the system can
+  reach. It sees no code and no graph, and it writes before any alteration exists. The cases of before are kept beside them.
+- **A case may now fix when each input comes**, change what a page says between inputs, and have the model fail at one input only.
+- **A case that cannot be used is dropped**, and kept with the reason.
+- **What it costs:** one call a change, and longer pages for the judges. The pilot had no such cases, so its shares are no guide to the run's.
+- **A change can now fall to a case of its own** that shows it wrong. It is counted, as any other that comes to nothing.
 
 ## Revised after the obligations
 

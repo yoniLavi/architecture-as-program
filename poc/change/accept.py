@@ -16,6 +16,7 @@ import ast
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -78,9 +79,17 @@ def _plain(value: Any) -> Any:
     return {f: _plain(getattr(value, f)) for f in fields} if fields is not None else value
 
 
+def iso(at: int) -> str:
+    """With the day of the week, which some requests turn on."""
+    return datetime.fromtimestamp(at, UTC).strftime("%A %Y-%m-%dT%H:%M:%SZ")
+
+
 def case_as_dict(case: Case) -> dict:
+    # Said only where the case fixes them: the trial's authors were told of no times.
+    steps = [{"at": iso(s.at), "web": dict(s.web), "failing": list(s.failing)} for s in case.steps]
     return {
-        "name": case.name, "inputs": [_plain(v) for v in case.inputs], "web": dict(case.web),
+        "name": case.name, **({"steps": steps} if steps else {}),
+        "inputs": [_plain(v) for v in case.inputs], "web": dict(case.web),
         "knowledge": dict(case.knowledge), "state": {k: dict(v) for k, v in case.state.items()},
         "choice": case.choice, "failing": list(case.failing),
     }  # fmt: skip

@@ -143,7 +143,8 @@
   version and reason is recorded; the pilot is kept apart from the run.
   *Done: two practice runs (44 readings), a first pilot made void (102), and the pilot (102, which the author allowed on top of the 150). `poc/change/pilot/README.md`.*
 
-- [ ] 4a.6 Proofs asked of at most three drawn altered cores a request, and described apart (C3, C6). Verify: one that is refused and one that is accepted.
+- [x] 4a.6 Proofs asked of at most three drawn altered cores a request, and described apart (C3, C6). Verify: one that is refused and one that is accepted.
+  *Done: `mistakes.proofs`. Of six from the pilot, four are refused and two accepted (`poc/change/pilot/*/proofs.jsonl`).*
 
 ## 5. Registration (AGENTS.md's five steps)
 

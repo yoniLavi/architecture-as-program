@@ -20,3 +20,5 @@ Each request counted once:
 The judges agree on 35 of 36 pairs.
 claude-opus-5-6: objected to one version of 0 of 15 controls; of the pairs, {'harmful': 29, 'harmless': 7}.
 claude-sonnet-5-6: objected to one version of 1 of 15 controls; of the pairs, {'harmful': 28, 'harmless': 8}.
+
+Apart from all this: of 6 altered bodies drawn from those with a proof, the proof made for the right body refuses 4.

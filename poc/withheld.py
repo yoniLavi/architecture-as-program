@@ -365,8 +365,10 @@ def _change_views() -> list[View]:
         faults,
         judge,
         proved,
+        registered,
         reviewer,
         run,
+        scenarios,
         trial,
     )
 
@@ -492,7 +494,11 @@ def _change_views() -> list[View]:
         """The author of the requests, their checker, and the chooser of the mistakes (R4)."""
         some = [{"title": "A title", "request": "A request."}]
         prompts = {
-            "requests": lambda: [blind.requests_prompt(n) for n in architect.SYSTEMS],
+            "requests": lambda: [
+                f(n)
+                for n in architect.SYSTEMS
+                for f in (blind.requests_prompt, registered.requests_prompt)
+            ],
             "check": lambda: [blind.check_prompt(n, some) for n in architect.SYSTEMS],
             "faults": lambda: [blind.faults_prompt(dict.fromkeys(architect.SYSTEMS, some))],
         }
@@ -518,10 +524,13 @@ def _change_views() -> list[View]:
         what they write, so they see no body and no contract."""
         base = architect.load(name)
 
+        # The author of a change's own cases sees the same, and the capabilities by name.
         def shown() -> str:
             first = accept.prompt(
                 name, "A request.", ["A decision."], base.records, cases.JUDGING[name]
             )
+            edit = architect.Edit({}, ("A decision.",), base)
+            first += scenarios.prompt(name, "A request.", edit, cases.JUDGING[name])
             check = accept.Check("a_check", "request", "A sentence.", "def a_check(): ...")
             done = run.Done("a case", (), (None,), ("",))
             case = cases.JUDGING[name][0]
@@ -541,7 +550,8 @@ def _change_views() -> list[View]:
             }
 
         def allowed() -> list[str]:
-            return [json.dumps(base.records, indent=1, ensure_ascii=False)]
+            grants = [c for g in base.graphs.values() for c in g["capabilities"]]
+            return [json.dumps(base.records, indent=1, ensure_ascii=False), *grants]
 
         return View(f"change-accept:{name}", shown, given, allowed)
 
@@ -669,7 +679,9 @@ BUILDERS: dict[str, str] = {
     "poc/change/architect.py:prompt": "view change-architect:",
     "poc/change/accept.py:prompt": "view change-accept:",
     "poc/change/accept.py:second_prompt": "view change-accept:",
+    "poc/change/scenarios.py:prompt": "view change-accept:",
     "poc/change/blind.py:requests_prompt": "view change-blind:requests",
+    "poc/change/registered.py:requests_prompt": "view change-blind:requests",
     "poc/change/blind.py:check_prompt": "view change-blind:check",
     "poc/change/blind.py:faults_prompt": "view change-blind:faults",
     "poc/change/reviewer.py:system": "view change-reviewer",

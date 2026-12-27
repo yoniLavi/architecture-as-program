@@ -104,7 +104,9 @@ def _json_call(call: Caller, stage: str, prompt: str) -> tuple[str, Any]:
     return reply, found
 
 
-def judging(system: str, after: System, made: Sequence[Mapping]) -> tuple[Case, ...]:
+def judging(
+    system: str, after: System, made: Sequence[Mapping], more: Sequence[Case] = ()
+) -> tuple[Case, ...]:
     """The cases that judge a change. One in which the model fails is set aside where a component
     written for the change asks the model: the interface has no word for a failure, so the host
     stops the run, and no body could have done what the Python one did."""
@@ -113,7 +115,7 @@ def judging(system: str, after: System, made: Sequence[Mapping]) -> tuple[Case, 
         for r in made
         for i in node_of(after.graphs[r["graph"]], r["node"])["inputs"]
     )
-    return tuple(c for c in JUDGING[system] if not (asks and c.failing))
+    return tuple(c for c in (*JUDGING[system], *more) if not (asks and c.fails))
 
 
 def _checks(
@@ -181,6 +183,8 @@ class Making:
     built: Path
     log: Log
     voice: Any = Standin  # who answers in the model's place in every run
+    # Cases written for this change, once its edit is known.
+    more: Callable[[Making], Sequence[Case]] = lambda _: ()
 
     base: System = dataclasses.field(init=False)
     edit: Edit = dataclasses.field(init=False)
@@ -221,7 +225,8 @@ class Making:
         """The checks, and whether the change can stand as a clean one. One that stops where the
         system did not, or that a check condemns on a second reading, is wrong itself: a reviewer
         who rejects it is right. It is counted as the architect's and developer's, and not used."""
-        cases = judging(self.system, self.edit.after, self.made)
+        more = self.more(self)
+        cases = judging(self.system, self.edit.after, self.made, more)
         bodies = defects.callables(self.edit, self.made, self.built / "clean")
         before = [run(self.base, {}, c, checked=False, voice=self.voice) for c in cases]
         clean = [run(self.edit.after, bodies, c, checked=False, voice=self.voice) for c in cases]
@@ -236,7 +241,9 @@ class Making:
         checked = [run(self.edit.after, bodies, c, voice=self.voice) for c in cases]
         kept = once(self.at / "clean.json", lambda: {
             "wrong": [m.as_dict() for m in wrong(before, checked, got["log"])],
-            "set_aside": sorted({c.name for c in JUDGING[self.system]} - {c.name for c in cases}),
+            "set_aside": sorted(
+                {c.name for c in (*JUDGING[self.system], *more)} - {c.name for c in cases}
+            ),
         })  # fmt: skip
         for m in kept["wrong"]:
             self.log(f"the clean change is wrong, by {m['by']}: {m['why'][0]}")

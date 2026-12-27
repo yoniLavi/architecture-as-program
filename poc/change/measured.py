@@ -3,6 +3,7 @@
 
     uv run --group poc python -m poc.change.measured pilot alter    # each alteration run
     uv run --group poc python -m poc.change.measured pilot judge    # at most 252 readings
+    uv run --group poc python -m poc.change.measured pilot prove    # at most three a request
     uv run --group poc python -m poc.change.measured pilot report
 
     … measured practice judge --run 1       # to settle the judges' prompt, on the practice system
@@ -94,7 +95,10 @@ def of_the_practice() -> list[Change]:
 # ── Alterations ──────────────────────────────────────────────────────
 
 
-def alter(changes: Sequence[Change], at: Path, built: Path, cap: int, log: Log) -> None:
+def alter(
+    changes: Sequence[Change], at: Path, built: Path, cap: int, log: Log,
+    stamp: mistakes.Stamp = dict,
+) -> None:  # fmt: skip
     for c in changes:
         rows = mistakes.run_to_cap(
             c.held,
@@ -103,6 +107,7 @@ def alter(changes: Sequence[Change], at: Path, built: Path, cap: int, log: Log) 
             built / c.name,
             cap,
             lambda s, n=c.name: log(f"{n}: {s}"),
+            stamp,
         )
         log(f"{c.name}: {len(rows)} run, {dict(Counter(r['why'] for r in rows))}")
 
@@ -142,6 +147,7 @@ def pairs(c: Change, at: Path, cap: int) -> list[tuple[judge.Pair, str]]:
 def ask(
     todo: Sequence[tuple[judge.Pair, str]], out: Path, most: int,
     backend: Callable[[str], LLMBackend], *, check_model: bool = True, log: Log = print,
+    stamp: mistakes.Stamp = dict,
 ) -> int:  # fmt: skip
     """Each pair put to each judge that has not answered on it, in a drawn order. Returns how many
     are left: a call that fails is not kept, and is made at the next start."""
@@ -185,7 +191,7 @@ def ask(
                 said = judge.fate(got, p)
                 row = {"request": p.request, "key": p.key, "model": m, "control": p.control,
                        "stands_for": p.stands_for, "side": p.side, "fate": said, **got}  # fmt: skip
-                kept_in.write(json.dumps(row, ensure_ascii=False) + "\n")
+                kept_in.write(json.dumps(stamp(row), ensure_ascii=False) + "\n")
                 kept_in.flush()
             took = time.monotonic() - t0
             log(
@@ -229,7 +235,8 @@ def results(changes: Sequence[Change], at: Path, said_in: Path, cap: int) -> dic
             raise ValueError(f"{c.name}: not every judge has answered for alterations {short}")
         rows = kept_rows(c, at, cap)
         found[c.name] = mistakes.shares(rows, said, c.held.checks)
-    return {"by request": found, "over requests": mistakes.over_requests(found),
+    proved = {c.name: p for c in changes if (p := _lines(at / c.name / "proofs.jsonl"))}
+    return {"proofs": proved, "by request": found, "over requests": mistakes.over_requests(found),
             "judges": agreement(readings)}  # fmt: skip
 
 
@@ -268,6 +275,10 @@ def as_text(got: Mapping[str, Any], title: str) -> str:
         x = j[m]
         out.append(f"{m}: objected to one version of {x['objected to one']} of "
                    f"{x['controls']} controls; of the pairs, {x['of the pairs']}.")  # fmt: skip
+    if rows := [r for rs in got["proofs"].values() for r in rs]:
+        out.append(f"\nApart from all this: of {len(rows)} altered bodies drawn from those with a "
+                   f"proof, the proof made for the right body refuses "
+                   f"{sum(r['refused'] for r in rows)}.")  # fmt: skip
     return "\n".join(out) + "\n"
 
 
@@ -277,7 +288,7 @@ def as_text(got: Mapping[str, Any], title: str) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("which", choices=("pilot", "practice"))
-    parser.add_argument("step", choices=("alter", "judge", "report"))
+    parser.add_argument("step", choices=("alter", "judge", "prove", "report"))
     parser.add_argument("--cap", type=int, default=mistakes.CAP)
     parser.add_argument("--run", default="1", help="which practice run of the prompt")
     parser.add_argument("--dry", action="store_true", help="make the pages and ask nobody")
@@ -299,6 +310,12 @@ def _steps(args: Any, changes: Sequence[Change], at: Path, said: Path, log: Log)
     log(f"{len(changes)} changes read")
     if args.step == "alter":
         alter(changes, at, BUILT, args.cap, log)
+        return 0
+    if args.step == "prove":
+        for c in changes:
+            mistakes.proofs(c.held, c.name, kept_rows(c, at, args.cap),
+                            at / c.name / "proofs.jsonl", BUILT / c.name / "proof",
+                            lambda s, n=c.name: log(f"{n}: {s}"))  # fmt: skip
         return 0
     if args.step == "report":
         got = results(changes, at, said / "readings.jsonl", args.cap)

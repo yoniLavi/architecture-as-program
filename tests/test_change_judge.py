@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import random
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -217,3 +218,26 @@ def test_no_share_is_ever_more_than_the_one_it_is_part_of():
             if x["harmful"]:
                 assert x["S1"] <= x["S2"] and abs(x["S1"] + x["S3"] - x["S2"]) < 1e-9
         assert got["both"]["harmful"] <= got["either"]["harmful"]
+
+
+def test_at_most_three_proofs_are_asked_and_none_twice(monkeypatch, tmp_path):
+    """And what is refused and what still holds are both told, and are in no share."""
+    core = [{**row(i), "file": "core.rs"} for i in range(5)]
+    rows = [*core, {**row(5), "file": "lib.rs"}, {**row(6, why=defects.LOUD), "file": "core.rs"}]
+    todo = [defects.Defect("G", "N", str(i), f"change {i}", "core.rs", f"t{i}") for i in range(7)]
+    held = SimpleNamespace(made=[{"graph": "G", "node": "N"}], edit=SimpleNamespace(after=None))
+    asked = []
+
+    def refuses(system, record, got, at):
+        asked.append(got["text"])
+        return "proof: no" if len(asked) % 2 else ""
+
+    monkeypatch.setattr(defects, "ordered", lambda made, seed: todo)
+    monkeypatch.setattr(defects, "proof_refuses", refuses)
+    out = tmp_path / "p.jsonl"
+    got = mistakes.proofs(held, "s", rows, out, tmp_path, print)  # type: ignore[arg-type]
+    assert [r["refused"] for r in got] == [True, False, True] and len(set(asked)) == 3
+    assert {r["index"] for r in got} <= set(range(5))
+    out.write_text(out.read_text().splitlines(keepends=True)[0])
+    again = mistakes.proofs(held, "s", rows, out, tmp_path, print)  # type: ignore[arg-type]
+    assert [r["index"] for r in again] == [r["index"] for r in got] and len(asked) == 5

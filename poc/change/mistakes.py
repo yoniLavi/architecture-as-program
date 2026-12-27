@@ -16,6 +16,7 @@ check and a run that only stops are earlier, and are counted apart. A proof is n
 from __future__ import annotations
 
 import json
+import random
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -26,7 +27,9 @@ from ..architect.architect import sha256
 from . import accept, defects
 
 CAP = 40
+PROOFS = 3
 SILENT = (defects.UNASKED, defects.HARM)  # it changed something outside, and nobody was told
+Stamp = Callable[[dict], dict]  # what a registered run adds to each line it keeps
 HARMFUL, HARMLESS, BEFORE, UNREADABLE = "harmful", "harmless", "the change as built", "unreadable"
 
 
@@ -47,7 +50,7 @@ def one(held: defects.Held, d: defects.Defect, at: Path) -> dict[str, Any]:
 
 def run_to_cap(
     held: defects.Held, seed: str, out: Path, at: Path, cap: int = CAP,
-    log: Callable[[str], None] = print,
+    log: Callable[[str], None] = print, stamp: Stamp = dict,
 ) -> list[dict[str, Any]]:  # fmt: skip
     """The alterations of a change in their order, up to the cap; those kept already are not run
     again. A kept line that is not the one this order gives is an error, not a line to skip."""
@@ -63,7 +66,7 @@ def run_to_cap(
         for i, d in enumerate(todo[had:], had):
             if silent >= cap:
                 break
-            row = {"index": i, **one(held, d, at / f"{d.node}-{d.id}")}
+            row = stamp({"index": i, **one(held, d, at / f"{d.node}-{d.id}")})
             kept.write(json.dumps(row, ensure_ascii=False) + "\n")
             kept.flush()
             rows.append(row)
@@ -72,6 +75,31 @@ def run_to_cap(
                 log(f"{len(rows)} of at most {len(todo)} alterations, {silent} of {cap} silent, "
                     f"{time.monotonic() - t0:.0f}s for {len(rows) - had}")  # fmt: skip
     return rows
+
+
+def proofs(
+    held: defects.Held, seed: str, rows: Sequence[Mapping[str, Any]], out: Path, at: Path,
+    log: Callable[[str], None] = print, stamp: Stamp = dict,
+) -> list[dict[str, Any]]:  # fmt: skip
+    """Whether the proof made for the right body still holds of an altered one, for at most
+    `PROOFS` silent alterations of proved cores, drawn from all of them. Minutes each. Described,
+    and in no share: such a proof refuses harmless changes too, which these rows show."""
+    of_core = [r["index"] for r in rows if r["why"] in SILENT and r["file"] == "core.rs"]
+    chosen = sorted(random.Random(f"proofs:{seed}").sample(of_core, min(PROOFS, len(of_core))))
+    done = [json.loads(x) for x in out.read_text().splitlines()] if out.exists() else []
+    todo = defects.ordered(held.made, seed)
+    for i in chosen[len(done) :]:
+        d, t0 = todo[i], time.monotonic()
+        [record] = [r for r in held.made if (r["graph"], r["node"]) == (d.graph, d.node)]
+        row = {"graph": d.graph, "node": d.node, "text": defects.unmarked(d)}
+        why = defects.proof_refuses(held.edit.after, record, row, at)
+        done.append(stamp({"index": i, "node": d.node, "says": d.says, "refused": bool(why),
+                           "why": why[:600], "seconds": round(time.monotonic() - t0)}))  # fmt: skip
+        with out.open("a") as kept:
+            kept.write(json.dumps(done[-1], ensure_ascii=False) + "\n")
+        log(f"{len(done)} of {len(chosen)} proofs, {done[-1]['seconds']}s: "
+            f"{'refused' if why else 'still holds'}")  # fmt: skip
+    return done
 
 
 # ── What it comes to ─────────────────────────────────────────────────
@@ -115,13 +143,20 @@ def shares(
                   for s in ("request", "decision")}  # fmt: skip
         quiet = [r for r in silent
                  if not r["checks"] and fate[r["index"]] not in (BEFORE, UNREADABLE)]  # fmt: skip
+        quiet_bad = sum(fate[r["index"]] in counts for r in quiet)
         out[name] = {
             "harmful": len(bad),
+            # What a belief is worked out from: of how many, and how many.
+            "counts": {
+                "S1": (len(bad), sum(not r["checks"] for r in past)),
+                "S2": (len(bad), len(past)),
+                "S4": (len(quiet), quiet_bad),
+            },
             "S1": _share(sum(not r["checks"] for r in past), len(bad)),
             "S2": _share(len(past), len(bad)),
             "S3": _share(sum(bool(r["checks"]) for r in past), len(bad)),
             **{f"S3 by the {s}": _share(len(x), len(bad)) for s, x in caught.items()},
-            "S4": _share(sum(fate[r["index"]] in counts for r in quiet), len(quiet)),
+            "S4": _share(quiet_bad, len(quiet)),
         }
     return out
 
@@ -130,7 +165,11 @@ def over_requests(found: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """The requests averaged, each once. One with no share is named and is in no average."""
     out: dict[str, Any] = {"requests": len(found)}
     for name in ("both", "either"):
-        keys = [k for k in next(iter(found.values()))[name] if k != "harmful"] if found else []
+        keys = (
+            [k for k in next(iter(found.values()))[name] if k not in ("harmful", "counts")]
+            if found
+            else []
+        )
         out[name] = {}
         for k in keys:
             has = [f[name][k] for f in found.values() if f[name][k] is not None]
