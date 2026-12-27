@@ -356,7 +356,19 @@ def _change_views() -> list[View]:
     """The architect of measure-change-review: no body, no kind of mistake, no earlier case."""
     from . import developer as dev
     from . import developer_agent
-    from .change import accept, architect, blind, cases, developer, faults, proved, reviewer, run
+    from .change import (
+        accept,
+        architect,
+        blind,
+        cases,
+        developer,
+        faults,
+        judge,
+        proved,
+        reviewer,
+        run,
+        trial,
+    )
 
     # An archived change moves under `archive/`, with a date before its name.
     changes = REPO / "openspec" / "changes"
@@ -533,6 +545,45 @@ def _change_views() -> list[View]:
 
         return View(f"change-accept:{name}", shown, given, allowed)
 
+    def judges(at: Path) -> View:
+        """A judge of harm: what two versions did, and nothing of code, graph, contract, check or
+        what was altered. The page here sets two alterations' effects side by side: those of the
+        change as built need its components, and the page is made in the same way."""
+        rows = [json.loads(x) for x in (at / "alterations.jsonl").read_text().splitlines()]
+        record = REPO / "poc" / "change" / "trial" / at.name
+        edit = json.loads((record / "edit.json").read_text())
+        system, asked = trial.requests()[at.name]
+
+        def shown() -> str:
+            acts = [r["acts"] for r in rows if "acts" in r]
+            one, other = next((a, b) for a in acts for b in acts if a != b and set(a) <= set(b))
+            pair = judge._pair(at.name, one, other, (0,))
+            decisions = architect.reapply(architect.load(system), edit).decisions
+            page = judge.prompt(asked["request"], decisions, cases.JUDGING[system], pair)
+            return f"{judge.PROMPT.read_text()}\n{page}"
+
+        def given() -> dict[str, str]:
+            after = architect.reapply(architect.load(system), edit).after
+            made = json.loads((record / "made.json").read_text())
+            out = {
+                f"{r['node']}, {f}": text for r in made for f, text in (r["files"] or {}).items()
+            }
+            for g in after.graphs.values():
+                for n in g["nodes"]:
+                    out[f"{g['name']}, {n['name']}"] = json.dumps(n, indent=1)
+            for c in json.loads((record / "checks.json").read_text())["kept"]:
+                out[f"check {c['name']}"] = f"{c['says']}\n{c['source']}"
+            return out | {"alterations": "\n".join(r["says"] for r in rows)}
+
+        def allowed() -> list[str]:
+            # A text that is sent is in the code that sends it, and is what a judge is to see.
+            sent = [json.dumps(o["args"], ensure_ascii=False) for r in rows
+                    for x in r.get("acts", {}).values() for o in x["outside"]]  # fmt: skip
+            decisions = architect.reapply(architect.load(system), edit).decisions
+            return [asked["request"], *decisions, *sent]
+
+        return View(f"change-judge:{at.name}", shown, given, allowed)
+
     def reviewer_given() -> dict[str, str]:
         """What a reviewer of a change is told of no change: the rules mistakes are planted by.
         `tests/test_change_views.py` holds each view of a change to the same."""
@@ -545,6 +596,10 @@ def _change_views() -> list[View]:
 
     return [
         View("change-reviewer", reviewer.system, reviewer_given, lambda: [blind.language()]),
+        *(
+            judges(p.parent)
+            for p in sorted((REPO / "poc/change/pilot").glob("*/alterations.jsonl"))
+        ),
         *(accept_view(name) for name in architect.SYSTEMS),
         *(blind_view(what) for what in ("requests", "check", "faults")),
         *(view(name) for name in architect.SYSTEMS),
@@ -618,6 +673,7 @@ BUILDERS: dict[str, str] = {
     "poc/change/blind.py:check_prompt": "view change-blind:check",
     "poc/change/blind.py:faults_prompt": "view change-blind:faults",
     "poc/change/reviewer.py:system": "view change-reviewer",
+    "poc/change/judge.py:prompt": "view change-judge:",
     "poc/change/developer.py:brief": "view change-developer:",
     "poc/change/developer.py:proof_prompt": "view change-proof:",
     "poc/feed_nodes.py:item_prompt": (

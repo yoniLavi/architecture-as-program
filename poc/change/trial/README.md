@@ -48,6 +48,8 @@ the other three requests were made without them.
   case twice gets the same number. The body's own comment says so. The architect also wrote "in the same way as EscalateToHuman", which does just that,
   so its decision contradicts itself. The report counts these six as false alarms, because it knows only what was planted. **V2 is not to be quoted
   without this.**
+- **The effects misled about order.** What was new in a run was listed after what had stayed, whenever it was done. Found later the same day, by the
+  pilot's controls (`../pilot/README.md`). None of the six objections above rests on it.
 
 A change took 13 to 24 minutes to make, nearly all of it proofs. The 108 readings took under five minutes, 10 seconds each, four at a time. They
 used 102,000 output tokens, on the subscription; at list prices that would be about 4.60 US dollars. With practice, 138 of the 288 approved

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import shutil
+from dataclasses import replace
 
 import pytest
 
@@ -19,7 +20,7 @@ from poc.sandbox.host import available
 if not (available() and shutil.which("cargo") and shutil.which("wasm-tools")):
     pytest.skip("needs wasmtime, cargo and wasm-tools", allow_module_level=True)
 
-from poc.change import boundary
+from poc.change import boundary, mistakes
 from poc.change import defects as f
 from poc.change import developer as d
 from tests.test_change_developer import CHANGED, EDIT, NEW, RUST, SEND, WORLD, G
@@ -107,8 +108,6 @@ def test_harm_is_seen_with_the_contracts_off_and_a_wrapped_stop_is_still_a_contr
     k = next(k for k in c.FEEDS_JUDGING if k.name == "a security item that must be read")
 
     def long(classified, llm):
-        from dataclasses import replace
-
         return replace(REGISTRY["SummariseItem"](classified, llm), summary="x" * 5000)
 
     bodies = {"TriageItem": {"SummariseItem": long}}
@@ -141,3 +140,36 @@ def test_a_body_that_is_not_the_recorded_one_or_is_missing_is_not_run(held, tmp_
         f.callables(EDIT, [record], tmp_path)
     with pytest.raises(ValueError, match="has no body: unproved"):
         f.callables(EDIT, [{**record, "outcome": d.UNPROVED}], tmp_path)
+
+
+def test_a_capped_run_goes_on_where_it_stopped_and_is_the_same(held, tmp_path, monkeypatch):
+    changes = [
+        ("It is about billing", "It is about money"), ("A person has", "Someone has"),
+        ("/*AFTER*/", "loop { std::hint::black_box(&t); }"), ('t["ticket_id"]', 't["nothing"]'),
+        ("Ok(t.to_string())", "Ok(nothing)"),
+    ]  # fmt: skip
+    todo = [replace(altered(*x), id=str(i)) for i, x in enumerate(changes)]
+    monkeypatch.setattr(f, "ordered", lambda made, seed: todo)
+    out, at = tmp_path / "a", tmp_path / "at"
+    whole = mistakes.run_to_cap(held, "x", out, at, 2, print)
+    # The fifth is past the cap and is not run.
+    assert [x["why"] for x in whole] == [f.LATENT, f.UNASKED, f.LOUD, f.HARM]
+    person = ["a question that a person must take"]
+    for x in whole:
+        assert ("acts" in x) == (x["why"] in mistakes.SILENT)
+    assert list(whole[1]["acts"]) == person and "Someone has" in str(whole[1]["acts"])
+    assert whole[1]["contracts"] == whole[3]["contracts"] == person
+    lines = out.read_text().splitlines(keepends=True)
+    (tmp_path / "b").write_text("".join(lines[:2]))
+    assert mistakes.run_to_cap(held, "x", tmp_path / "b", at, 2, print) == whole
+    assert (tmp_path / "b").read_text() == out.read_text()
+    (tmp_path / "c").write_text(lines[1])
+    with pytest.raises(ValueError, match="is not alteration"):
+        mistakes.run_to_cap(held, "x", tmp_path / "c", at, 2, print)
+
+
+def test_the_tools_own_word_is_in_no_alteration(held):
+    source = 'pub fn f() -> String { "a".to_string() }'
+    d = f.Defect(G, NEW, "x", "", "lib.rs", 'pub fn f() -> String { "xyzzy".into() }', source)
+    assert "xyzzy" not in f.unmarked(d) and f.PLAIN in f.unmarked(d)
+    assert "xyzzy" in f.unmarked(f.Defect(G, NEW, "x", "", "lib.rs", d.text, d.text))

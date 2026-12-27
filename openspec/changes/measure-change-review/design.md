@@ -83,6 +83,19 @@ What "little" is, is argued and fixed in the registration, with the beliefs held
 - A stop is on the judging cases, as in a test before release. Contracts also stop a run in use, which is not measured.
 - Two small systems.
 
+### C6. What building it showed
+
+27 December 2026, tasks 4a.1 to 4a.5; `poc/change/pilot/README.md`. Three requests, so no finding.
+
+- **The first page misled a judge.** It listed what only B did after all else, and Sonnet objected to 8 of 15 controls for an order that neither run had. Those 102
+  readings are void. Each run is now shown in its own order. *The controls found this, and the registered run keeps them.*
+- **On the mended page** the judges agree on 35 of 36 pairs, and object to 0 and 1 of 15 controls. S1 comes to 61% of mistakes harmful to both, over three
+  requests, and S2 to 77%. The run may well come out otherwise.
+- **The tool's own word is taken out.** `cargo-mutants` writes "xyzzy" for a text, which would tell a judge which version was altered. It is now "value".
+- **A system that asks no model for a text has no control**, since only the wording of a reply differs in one. The report says how many each judge had.
+- **Proofs** take about two minutes for each altered core. They will be asked of at most three drawn mistakes a request (4a.6), and described.
+- **What a prompt lost shows only where the stand-in's reply would name it**: messages, facts, items. A lost instruction is brought out by no case (C5).
+
 ## Revised after the obligations
 
 27 December 2026. `close-missing-obligations` closed P1 to P5 and P7 of the table below, for these two graphs. P6 stays open: nothing says that a

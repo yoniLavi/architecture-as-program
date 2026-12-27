@@ -90,27 +90,41 @@ class Standin:
     asked: list[LLMRequest] = field(default_factory=list)
     _stub: StubLLM = field(default_factory=StubLLM)
     _looked: bool = False
+    step: int = 0  # which of the case's inputs is being answered
+    given: list[str] = field(default_factory=list)  # its own answers so far
 
     def generate(self, request: LLMRequest) -> LLMResponse:
         self.asked.append(request)
         if request.task in self.case.failing or "*" in self.case.failing:
             raise ModelCallError("the model did not answer")
-        if order := ORDER.search(request.prompt):
-            return LLMResponse(text=order[1])
+        if order := self.ordered(request):
+            return LLMResponse(text=order)
         if request.offered_tools:
             # `StubLLM` asks for the tool every time, and so never answers.
             self._looked = not self._looked and "lookup" in request.offered_tools
-            return self._stub.generate(request) if self._looked else self._answer(request)
+            return self._stub.generate(request) if self._looked else self._said(request)
         if request.task in KNOWN:
             return self._stub.generate(request)
-        options = self._options(request.system) or self._options(request.prompt)
+        options = self._offers(request)
         if options:
             return LLMResponse(text=options[self.case.choice % len(options)])
-        return self._answer(request)
+        return self._said(request)
 
     @staticmethod
-    def _answer(request: LLMRequest) -> LLMResponse:
+    def ordered(request: LLMRequest) -> str:
+        found = ORDER.search(request.prompt)
+        return found[1] if found else ""
+
+    def _said(self, request: LLMRequest) -> LLMResponse:
+        got = self._answer(request)
+        self.given.append(got.text)
+        return got
+
+    def _answer(self, request: LLMRequest) -> LLMResponse:
         return LLMResponse(text=f"An answer to: {' '.join(request.prompt.split())[:600]}")
+
+    def _offers(self, request: LLMRequest) -> list[str]:
+        return self._options(request.system) or self._options(request.prompt)
 
     def _options(self, text: str) -> list[str]:
         words = "|".join(sorted(map(re.escape, {*self.offered, *_WORDS}), key=len, reverse=True))
@@ -246,10 +260,14 @@ def _uncontracted(system: System) -> System:
     return System(graphs, system.records)
 
 
-def run(system: System, bodies: Bodies, case: Case, *, checked: bool = True) -> Done:
+def run(
+    system: System, bodies: Bodies, case: Case, *, checked: bool = True,
+    voice: Callable[[Case, tuple[str, ...]], Standin] = Standin,
+) -> Done:  # fmt: skip
     """One case, from its first input to its last. A run that breaks is a result like another,
     and the next input is sent all the same. Without `checked`, the graphs state no contract, so
-    that what a body does is seen even where a contract would have stopped it."""
+    that what a body does is seen even where a contract would have stopped it. `voice` is who
+    answers in place of the model."""
     missing = [
         n for g, n in to_write(_committed(case.system), system) if n not in bodies.get(g, {})
     ]
@@ -262,14 +280,14 @@ def run(system: System, bodies: Bodies, case: Case, *, checked: bool = True) -> 
     for name, rows in case.state.items():
         for key, value in rows.items():
             world.store(name).put(key, value)
-    model = Standin(case, _offered(system))
+    model = voice(case, _offered(system))
     graph = system.graphs[top(system)]
     wide = "HTTPClient<['*']>"
     handles = {wide: _EveryHost(frozenset({"*"}), dict(case.web))}
     outside, returned, broke, lines = [], [], [], []
     with reading(system.graphs, system.shapes), contracts.tables(system.shapes.texts):
         for step, value in enumerate(case.inputs):
-            clock[0] = NOW + step * DAY
+            clock[0], model.step = NOW + step * DAY, step
             made = assemble(
                 graph, backend=model, world=world,
                 stores={"knowledge-base": case.knowledge},

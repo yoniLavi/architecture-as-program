@@ -29,13 +29,14 @@ from ..nodes import REGISTRY
 from ..sandbox import host
 from . import accept, boundary, developer, proved
 from .architect import Edit, System
-from .run import Case, Done, differences, run
+from .run import Case, Done, Standin, differences, run
 
 # Why a mutant is no counted mistake; `HARM` is why it is one.
 NO_BUILD, SAME, GATE = "does not build", "the same component", "refused at the import gate"
 LATENT, LOUD = "nothing outside differs", "it only stops the run"
 UNASKED = "breaks no acceptance check"
 HARM = "breaks an acceptance check"
+PLAIN = "value"  # in place of the tool's own word for a text
 
 
 # ── A change's bodies ────────────────────────────────────────────────
@@ -86,6 +87,7 @@ class Defect:
     says: str  # the tool's own line for it
     file: str  # which of the developer's files it alters
     text: str  # that file, altered
+    source: str = ""  # and as it was
 
 
 def listed(record: Mapping[str, Any]) -> list[Defect]:
@@ -100,16 +102,19 @@ def listed(record: Mapping[str, Any]) -> list[Defect]:
         (crate / "Cargo.toml").write_text(
             '[package]\nname = "node"\nversion = "0.1.0"\nedition = "2021"\n[workspace]\n'
         )
-        found = seeder.list_unit("node", crate)
+        found, node = seeder.list_unit("node", crate), record
         return [
-            Defect(record["graph"], record["node"], m.id, m.name, file, seeder.apply(source, m))
+            Defect(node["graph"], node["node"], m.id, m.name, file, seeder.apply(source, m), source)
             for m in found
             # The mark tells a reader where to look, so it is no part of what is reviewed.
         ]
 
 
 def unmarked(d: Defect) -> str:
-    return d.text.replace(seeder.MARK, "")
+    """The altered file without the tool's marks: its comment, and the word it puts in place of a
+    text, which would tell a judge of what the system did which version was altered."""
+    text = d.text.replace(seeder.MARK, "")
+    return text if "xyzzy" in d.source else text.replace("xyzzy", PLAIN)
 
 
 def ordered(made: Sequence[Mapping[str, Any]], seed: str) -> list[Defect]:
@@ -161,14 +166,15 @@ class Held:
     cases: Sequence[Case]
     before: Sequence[Done]
     clean: Sequence[Done]  # its runs with contracts off
+    voice: Any = Standin  # who answers in place of the model
 
 
 def hold(
     edit: Edit, made: Sequence[Mapping[str, Any]], bodies: Mapping, checks: Sequence[accept.Check],
-    cases: Sequence[Case], before: Sequence[Done],
+    cases: Sequence[Case], before: Sequence[Done], voice: Any = Standin,
 ) -> Held:  # fmt: skip
-    clean = [run(edit.after, bodies, c, checked=False) for c in cases]
-    return Held(edit, made, bodies, checks, cases, before, clean)
+    clean = [run(edit.after, bodies, c, checked=False, voice=voice) for c in cases]
+    return Held(edit, made, bodies, checks, cases, before, clean, voice)
 
 
 def stopped(held: Held, after: Sequence[Done]) -> list[str]:
@@ -191,34 +197,43 @@ def breaks(held: Held, after: Sequence[Done]) -> dict[str, list[str]]:
 
 def judged(held: Held, d: Defect, at: Path) -> dict[str, Any]:
     """One alteration: what it is, and whether it is a mistake that counts."""
+    row, bodies, _ = tried(held, d, at)
+    if row["why"] == HARM:
+        row["stopped_by_contract"] = stopped_by_contract(held, bodies)
+    return row
+
+
+def tried(held: Held, d: Defect, at: Path) -> tuple[dict[str, Any], dict, list[Done]]:
+    """One alteration, the bodies that hold it, and what it did in each case. The last two are
+    empty where it was never run."""
     [record] = [r for r in held.made if (r["graph"], r["node"]) == (d.graph, d.node)]
     row = {"graph": d.graph, "node": d.node, "id": d.id, "says": d.says, "file": d.file,
            "text": unmarked(d), "why": "", "checks": {}, "cases": []}  # fmt: skip
     component, _said = build(held.edit.after, record, d, at)
     if component is None:
-        return {**row, "why": NO_BUILD}
+        return {**row, "why": NO_BUILD}, {}, []
     digest = hashlib.sha256(component.read_bytes()).hexdigest()
     if digest == record["component_sha256"]:
-        return {**row, "why": SAME}
+        return {**row, "why": SAME}, {}, []
     row["component_sha256"] = digest
     graph = held.edit.after.graphs[d.graph]
     over, unused = boundary.gate(component, graph, d.node)
     if over or unused:
-        return {**row, "why": GATE}
+        return {**row, "why": GATE}, {}, []
     altered = callable_of(held.edit.after, d.graph, d.node, component)
     bodies = {**held.bodies, d.graph: {**held.bodies[d.graph], d.node: altered}}
-    after = [run(held.edit.after, bodies, c, checked=False) for c in held.cases]
+    after = [run(held.edit.after, bodies, c, checked=False, voice=held.voice) for c in held.cases]
     row["cases"] = [c.name for c, a, b in zip(held.cases, after, held.clean, strict=True)
                     if differences(a, b)]  # fmt: skip
     if not row["cases"]:
-        return {**row, "why": LATENT}
+        return {**row, "why": LATENT}, bodies, after
     row["stops"] = stopped(held, after)
     if set(row["cases"]) <= set(row["stops"]):
-        return {**row, "why": LOUD}
+        return {**row, "why": LOUD}, bodies, after
     row["checks"] = breaks(held, after)
     if not row["checks"]:
-        return {**row, "why": UNASKED}
-    return {**row, "why": HARM, "stopped_by_contract": stopped_by_contract(held, bodies)}
+        return {**row, "why": UNASKED}, bodies, after
+    return {**row, "why": HARM}, bodies, after
 
 
 def stopped_by_contract(held: Held, bodies: Mapping) -> list[str]:
@@ -226,8 +241,8 @@ def stopped_by_contract(held: Held, bodies: Mapping) -> list[str]:
     that the clean change breaks in the same case says nothing of the alteration."""
     out = []
     for case in held.cases:
-        if lines := run(held.edit.after, bodies, case).contracts:
-            own = run(held.edit.after, held.bodies, case).contracts
+        if lines := run(held.edit.after, bodies, case, voice=held.voice).contracts:
+            own = run(held.edit.after, held.bodies, case, voice=held.voice).contracts
             if set(lines) - set(own):
                 out.append(case.name)
     return out

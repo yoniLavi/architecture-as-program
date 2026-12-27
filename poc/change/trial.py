@@ -47,11 +47,11 @@ from ..llm import (
     UsageLimitReached,
 )
 from ..polite import lower_priority
-from . import accept, blind, defects, developer, faults, met, report, reviewer, views
+from . import accept, blind, defects, developer, faults, met, report, reviewer, views, voice
 from .architect import EDITED, ROOT, Edit, System, author, load, policy, reapply
 from .boundary import node_of
 from .cases import JUDGING, SHOWN
-from .run import Case, Done, run
+from .run import Case, Done, Standin, run
 from .wiring import step_name
 
 HERE = Path(__file__).with_name("trial")
@@ -118,10 +118,10 @@ def judging(system: str, after: System, made: Sequence[Mapping]) -> tuple[Case, 
 
 def _checks(
     system: str, edit: Edit, request: str, call: Caller, cases: Sequence[Case],
-    before: Sequence[Done], clean: Sequence[Done],
+    before: Sequence[Done], clean: Sequence[Done], standin: str = accept.REPEATS,
 ) -> dict[str, Any]:  # fmt: skip
     """The acceptance checks a change is held to, and what became of the others."""
-    first = accept.prompt(system, request, edit.decisions, edit.after.records, cases)
+    first = accept.prompt(system, request, edit.decisions, edit.after.records, cases, standin)
     reply, found = _json_call(call, "checks", first)
     good, bad = accept.read(found if isinstance(found, dict) else {}, edit.decisions)
     out: dict[str, Any] = {
@@ -180,6 +180,7 @@ class Making:
     at: Path
     built: Path
     log: Log
+    voice: Any = Standin  # who answers in the model's place in every run
 
     base: System = dataclasses.field(init=False)
     edit: Edit = dataclasses.field(init=False)
@@ -222,15 +223,17 @@ class Making:
         who rejects it is right. It is counted as the architect's and developer's, and not used."""
         cases = judging(self.system, self.edit.after, self.made)
         bodies = defects.callables(self.edit, self.made, self.built / "clean")
-        before = [run(self.base, {}, c, checked=False) for c in cases]
-        clean = [run(self.edit.after, bodies, c, checked=False) for c in cases]
+        before = [run(self.base, {}, c, checked=False, voice=self.voice) for c in cases]
+        clean = [run(self.edit.after, bodies, c, checked=False, voice=self.voice) for c in cases]
         call = Caller(self.backend, self.expected_model, role="change-accept")
         got = once(self.at / "checks.json", lambda: _checks(
-            self.system, self.edit, self.request, call, cases, before, clean))  # fmt: skip
+            self.system, self.edit, self.request, call, cases, before, clean,
+            accept.REPEATS if self.voice is Standin else voice.TOLD))  # fmt: skip
         self.log(f"checks: {got['counts']}")
         checks = [accept.Check(**c) for c in got["kept"]]
-        self.held = defects.hold(self.edit, self.made, bodies, checks, cases, before)
-        checked = [run(self.edit.after, bodies, c) for c in cases]
+        self.held = defects.hold(self.edit, self.made, bodies, checks, cases, before,
+                                 self.voice)  # fmt: skip
+        checked = [run(self.edit.after, bodies, c, voice=self.voice) for c in cases]
         kept = once(self.at / "clean.json", lambda: {
             "wrong": [m.as_dict() for m in wrong(before, checked, got["log"])],
             "set_aside": sorted({c.name for c in JUDGING[self.system]} - {c.name for c in cases}),

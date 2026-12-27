@@ -30,6 +30,8 @@ HEADER = ("case", "before", "after")
 MOST = 12
 # The kinds that the two systems' capabilities could be of, and no kind of the bank's.
 KINDS = ("ResponseChannel", "EventEmitter", "Notifier", "StateHandle", "DBHandle", "HTTPClient")
+REPEATS = ("Asked for an answer, it says `An answer to: ` and then repeats what it was given, cut "
+           "at 600 characters.")  # fmt: skip
 VERDICTS = MEND, DROP, STANDS = "mend", "drop", "stands"
 
 
@@ -107,9 +109,11 @@ def _outside() -> str:
 
 
 def prompt(
-    system: str, request: str, decisions: Sequence[str], records: Mapping, cases: Iterable[Case]
-) -> str:
-    """What the checks' author is shown, and only that."""
+    system: str, request: str, decisions: Sequence[str], records: Mapping, cases: Iterable[Case],
+    standin: str = REPEATS,
+) -> str:  # fmt: skip
+    """What the checks' author is shown, and only that. `standin` is how the one that answers in
+    place of the model answers."""
     fields = {
         "purpose": PURPOSES[system],
         "request": request,
@@ -118,6 +122,7 @@ def prompt(
             {k: records.get(k, {}) for k in ("records", "enums")}, indent=1, ensure_ascii=False
         ),
         "outside": _outside(),
+        "standin": standin,
         "cases": json.dumps([case_as_dict(c) for c in cases], indent=1, ensure_ascii=False),
     }
     return _filled("acceptance.md", fields)

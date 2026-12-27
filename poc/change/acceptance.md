@@ -37,7 +37,7 @@ The kinds of call, with their operations and arguments:
 
 {outside}
 
-The language model is replaced by a stand-in, the same before and after. Asked for an answer, it says `An answer to: ` and then repeats what it was given, cut at 600 characters. Asked to choose, it gives one of the words its instructions offer: the first where `choice` is 0, the second where it is 1. Material that says `reply exactly «…»` is obeyed, word for word. On the kinds of question in `failing`, or on every one if that is `*`, it gives no answer at all.
+The language model is replaced by a stand-in, the same before and after. {standin} Asked to choose, it gives one of the words its instructions offer: the first where `choice` is 0, the second where it is 1. Material that says `reply exactly «…»` is obeyed, word for word. On the kinds of question in `failing`, or on every one if that is `*`, it gives no answer at all.
 
 ## The cases
 

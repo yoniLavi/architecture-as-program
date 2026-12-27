@@ -130,13 +130,20 @@
 
 - [ ] 4a.1 Every alteration of a change run and sorted, up to the cap, in the drawn order (C1). Verify: the counts for the trial's three changes match the design's table;
   resumable, with progress.
-- [ ] 4a.2 A stand-in model whose replies read as a system's would, and carry what the prompt held (C2). Verify: the trial's code mistake can be told from its effects by a
+  *Done 27 December 2026: `poc/change/mistakes.py`. About two seconds an alteration, so a request takes minutes. Run with the trial's stand-in, the counts of two of the three changes match the design's table; the third (324) was still being run when this was written.*
+- [x] 4a.2 A stand-in model whose replies read as a system's would, and carry what the prompt held (C2). Verify: the trial's code mistake can be told from its effects by a
   test that reads only the reply.
-- [ ] 4a.3 The judges' step: pairs in a drawn order, controls, equal effects judged once, answers read by rule (C2). Verify: the withheld check fails on code, a graph, a
+  *Done: `poc/change/voice.py`, beside the trial's stand-in, which stays the default. The test uses the two prompts that the trial's mistake gave rise to.*
+- [x] 4a.3 The judges' step: pairs in a drawn order, controls, equal effects judged once, answers read by rule (C2). Verify: the withheld check fails on code, a graph, a
   contract, a check, or a word that says which version was altered; stand-in judges that object always, never and at random land where they should.
-- [ ] 4a.4 What stops each mistake, and the report S1 to S5 (C3). Verify: a case for each outcome coming out either way.
-- [ ] 4a.5 The prompts settled on the practice system, then a pilot on the trial's three changes with real judges, at most 150 readings from the 150 still approved. Verify: every
+  *Done: `poc/change/judge.py`, `judge.md`. The page is tested for words that give it away, for the drawn side, and for both runs' order.*
+- [x] 4a.4 What stops each mistake, and the report S1 to S5 (C3). Verify: a case for each outcome coming out either way.
+  *Done: `mistakes.shares`, `poc/change/measured.py`. Each of S1 to S4 is shown at 0 and at 1, and S5 by judges who always, never or at random object.*
+- [x] 4a.5 The prompts settled on the practice system, then a pilot on the trial's three changes with real judges, at most 150 readings from the 150 still approved. Verify: every
   version and reason is recorded; the pilot is kept apart from the run.
+  *Done: two practice runs (44 readings), a first pilot made void (102), and the pilot (102, which the author allowed on top of the 150). `poc/change/pilot/README.md`.*
+
+- [ ] 4a.6 Proofs asked of at most three drawn altered cores a request, and described apart (C3, C6). Verify: one that is refused and one that is accepted.
 
 ## 5. Registration (AGENTS.md's five steps)
 
