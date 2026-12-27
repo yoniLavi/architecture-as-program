@@ -161,3 +161,29 @@ def test_the_second_reader_sees_what_broke_and_both_runs():
     text = acc.second_prompt(first, acc.to_read_again([NEVER], CASES, BEFORE, BEFORE))
     assert "Do this." in text and NEVER.source.strip() in text and '"a refund"' in text
     assert "At most twelve checks" not in text and "{broken}" not in text
+
+
+@pytest.mark.parametrize("body", [
+    "sent = [c for c in after['outside'] if c['arrived']]\n    return len(sent) == 0",
+    "calls = 0\n    for inputs in after['outside']:\n        calls += 1\n    return calls == 0",
+    "f = lambda out: out == []\n    return sorted(after['outside'], key=lambda sent: 1) == []",
+    "seen = {}\n    seen.setdefault('a', []).append(1)\n    return seen.pop('a') == [1]",
+])  # fmt: skip
+def test_a_check_may_use_a_name_or_a_method_that_its_author_was_not_told_is_ours(body):
+    """27 checks of the registered changes were refused for one, and nothing said so."""
+    source = f"def a_check(case, before, after):\n    {body}"
+    row = {"name": "a_check", "from": "request", "says": "Nothing is sent.", "source": source}
+    good, bad = acc.read({"checks": [row]}, [])
+    assert not bad
+    case = acc.Case("a case", "customer-support", ())
+    done = acc.Done("a case", (), (), ())
+    assert acc.outcomes(good[0], [case], [done], [done]) == {"a case": "true"}
+
+
+def test_the_second_reader_sees_what_the_model_was_given():
+    check = acc.Check("c", "request", "It says so.", "def c(case, before, after): ...")
+    case, done = acc.Case("a case", "s", ()), acc.Done("a case", (), (), ())
+    first = "## The system before\n\nA system.\n\n## The rules\n"
+    asked = {"a case": [('{"interests": []}', "none")]}
+    assert "interests" in acc.second_prompt(first, [(check, case, done, done)], asked)
+    assert "gave the stand-in with" not in acc.second_prompt(first, [(check, case, done, done)])

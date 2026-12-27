@@ -295,3 +295,39 @@ def test_a_model_that_fails_judges_no_component_that_asks_it():
     }  # fmt: skip
     for other in ({"node": "SendReply"}, {"outcome": d.KEPT}):
         assert trial.judging("customer-support", base, [row | other]) == every
+
+
+def test_a_change_s_own_questions_are_answered_before_its_checks_and_alike_for_both(
+    tmp_path, monkeypatch
+):
+    """The function is written first, its author is asked once, and one voice then serves all."""
+    from types import SimpleNamespace
+
+    from poc.change import answers, trial
+    from poc.change.run import Case
+    from poc.change.voice import Speaker
+    from poc.llm import LLMRequest
+
+    source = 'def answer(inputs, params, sent, out, calls):\n    return "yes"'
+    new = LLMRequest(task="t", system="A new question.", prompt="Some material.")
+
+    def heard(system, bodies, cases, voice):
+        return [(new, "")] if system == "after" else []
+
+    calls = []
+
+    class Author:
+        def generate(self, request):
+            calls.append(request)
+            return SimpleNamespace(text=source, model_id=None, tool_calls=())
+
+    monkeypatch.setattr(trial, "_heard", heard)
+    making = trial.Making.__new__(trial.Making)
+    making.at, making.backend, making.expected_model = tmp_path, Author(), None
+    making.base, making.edit, making.voice = "before", SimpleNamespace(after="after"), Speaker
+    making.log = lambda _: None
+    assert making._answered([], {}) and len(calls) == 1
+    case = Case("a case", "customer-support", ())
+    assert [making.voice(case, ()).generate(new).text for _ in "ab"] == ["yes", "yes"]
+    made = making.voice.keywords["answers"]
+    assert isinstance(made, answers.Answers) and made.old == frozenset()

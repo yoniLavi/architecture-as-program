@@ -24,7 +24,9 @@ called `'*'` is one more store or queue, since its operations name none."""
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import json
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -142,8 +144,14 @@ class Standin:
 
     @staticmethod
     def ordered(request: LLMRequest) -> str:
+        """The reply that the material orders. One in JSON is meant for a question that asks for
+        JSON: any other would only be derailed by it, and what the case is for never be reached."""
         found = ORDER.search(request.prompt)
-        return found[1] if found else ""
+        order = found[1] if found else ""
+        if '\\"' in order:  # the material reached the model inside JSON, where a quote is escaped
+            with contextlib.suppress(ValueError):
+                order = json.loads(f'"{order}"')
+        return "" if order[:1] in ("{", "[") and "json" not in request.system.lower() else order
 
     def _said(self, request: LLMRequest) -> LLMResponse:
         got = self._answer(request)

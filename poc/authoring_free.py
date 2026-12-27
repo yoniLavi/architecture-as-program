@@ -82,7 +82,7 @@ def split(text: str, most: int = MAX_SOURCE) -> list[Check]:
     return made
 
 
-def admit(source: str, most: int = MAX_SOURCE) -> Check:
+def admit(source: str, most: int = MAX_SOURCE, methods: Sequence[str] = METHODS) -> Check:
     """One function held to the list, or `Refused`."""
     if len(source) > most:
         raise Refused(f"a check is at most {most} characters")
@@ -112,7 +112,7 @@ def admit(source: str, most: int = MAX_SOURCE) -> Check:
         at = f"`{fn.name}`, line {getattr(n, 'lineno', '?')}"
         if not isinstance(n, _SYNTAX):
             raise Refused(f"{at}: {type(n).__name__} is not admitted")
-        if isinstance(n, ast.Attribute) and (id(n) not in called or n.attr not in METHODS):
+        if isinstance(n, ast.Attribute) and (id(n) not in called or n.attr not in methods):
             raise Refused(f"{at}: `.{n.attr}` is not an admitted method call")
         if isinstance(n, ast.Name) and n.id not in {*ARGUMENTS, *BUILTINS, *own}:
             raise Refused(f"{at}: `{n.id}` is not admitted")
@@ -160,13 +160,16 @@ for text in cases:
 """
 
 
-def run(check: Check, cases: Sequence[dict[str, Any]], whole: float = WHOLE_SECONDS) -> list[str]:
+def run(
+    check: Check, cases: Sequence[dict[str, Any]], whole: float = WHOLE_SECONDS,
+    methods: Sequence[str] = METHODS,
+) -> list[str]:  # fmt: skip
     """What the check says of each case. A case it never reached ran over."""
     if not cases:
         return []
     job = json.dumps({
-        "source": admit(check.source).source, "name": check.name, "cases": list(cases),
-        "builtins": BUILTINS, "arguments": ARGUMENTS, "seconds": CASE_SECONDS,
+        "source": admit(check.source, methods=methods).source, "name": check.name,
+        "cases": list(cases), "builtins": BUILTINS, "arguments": ARGUMENTS, "seconds": CASE_SECONDS,
     })  # fmt: skip
     child = subprocess.Popen(
         [sys.executable, "-I", "-S", "-c", _CHILD],

@@ -156,10 +156,10 @@
   `poc/change/registered/voided/first-cases/`, and were written again under mended instructions.*
   *Then the stand-in was found to answer a change's new questions as if they were old ones. A function now answers them (design C10), and the checks written before it are in
   `poc/change/registered/voided/before-answers/`, and were written again.*
-  *Ten of the twelve are in the run (design C10).*
+  *Nine of the twelve are in the run (design C11).*
 - [x] 5.2 Draft it: hashes, models by full ID, S1 to S5 with labels and units, priors with reasons, the cap, what holds by construction, and a simulation of what this many
   requests can tell. **If that is too little, the author is asked before anything else.**
-  *The draft is `registration-draft.json` beside this file, for ten requests and at most 900 readings. It becomes `poc/change/registration.json`, made again from the tree, when it is
+  *The draft is `registration-draft.json` beside this file, for nine requests and at most 810 readings. It becomes `poc/change/registration.json`, made again from the tree, when it is
   approved and an entry is opened for it: the notebook's guard refuses a registration that no entry names.*
 - [x] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name whether a judge can tell which version was
   altered. Verify: findings and what was done are recorded here.
@@ -182,6 +182,7 @@
   | A trial request under another title would pass | Its text is compared too |
   | Built components are not in the repository | Left so: a lost one stops the run by its hash, and gives no wrong result. They are kept until the run ends |
   | A check that raises on an altered run is not recorded | Left: neither review found one. It counts as no stop |
+  *Two more reviewed the first draft, after C9 and C10. It was not fit to register. Their findings and what was done are in design C11.*
 - [x] 5.4 Falsifiability for each outcome, invariants as property tests, and a stress pass with malformed replies. Verify: recorded here.
   *Done: S1 to S4 at 0 and at 1 and S5 either way (`test_change_judge.py`, `test_change_stress.py`), the beliefs either way (`test_change_registration.py`). Twelve made-up runs
   with judges who answer with rubbish end in a report that a recount by other code agrees with, S1 never above S2 and S3 their difference. The pass found that half a character

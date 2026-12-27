@@ -79,9 +79,9 @@ OUTCOMES = {
     },
 }
 BESIDE = {
-    "requests": "each of the twelve and what became of it; of its acceptance checks, how many the "
-    "clean change broke, how many were mended or dropped, and how many are kept; of its own cases, "
-    "how many are used",
+    "requests": "each of the twelve and what became of it; of its acceptance checks, at first and "
+    "in the end, how many could not be used, how many the clean change broke, how many were mended "
+    "or dropped, and how many are kept; of its own cases, how many are used",
     "refused by the import check": "alterations, a count for each request",
     "only stops the run": "alterations that differ outside only in cases they stop, a count",
     "stops the run in some case": "alterations that differ silently in one case and stop another, "
@@ -100,11 +100,18 @@ LIMITS = (
     "harm and stops are found on the same cases, and the author of the acceptance checks is shown "
     "them while the author of the contracts is not: the checks have the advantage, and in use, "
     "on cases that nobody wrote, more would get past",
-    "an instruction that a prompt lost is brought out by no case, since the stand-in follows none",
+    "an instruction that a prompt lost is mostly brought out by no case, since the stand-in "
+    "follows none. Where a function answers a change's own questions it knows them by words of "
+    "their instructions, so there the loss of such a word shows, and may show "
+    "as more than it would be",
     "a question that a change adds is answered by rules of plain words, written for that change by "
     "a model: a mistake that only a good model's answer would bring out is not seen",
     "where a component written for a change asks a model, the cases in which the model fails are "
     "set aside",
+    "alterations with the same effect are judged once and each counted, so the intervals are "
+    "somewhat too narrow; and a change with no harmful mistake is in no mean, so fewer requests "
+    "than stand may count",
+    "to stand is to pass one's own contracts and checks, and is not to be right",
     "a stop is on the judging cases, as in a test before release",
     "two small systems",
 )
@@ -122,12 +129,24 @@ BY_CONSTRUCTION = (
 BEFORE = (
     "a change that its own checks or the build refused was sent back once, by the author's choice "
     "after the first five were seen (design C9)",
-    "the cases and checks of every change but the pilot's were written again under mended "
-    "instructions, after some had failed for a fault of ours; the old ones are kept in `voided/`",
+    "the cases and checks of the five changes made by then were written again under mended "
+    "instructions, after some had failed for a fault of ours; what was replaced is in `voided/`",
     "one change passed the new checks though an old one had caught a real fault: it is counted as "
-    "wrong at first (`known.json`)",
+    "wrong at first (`known.json`). A second old check that it broke is left out, since its case "
+    "stores what the system never would",
     "the checks written before the stand-in could answer a change's new questions were written "
-    "again; one change had been condemned for the lack of it, and now stands at first (design C10)",
+    "again. 'Log questions' had been condemned by two checks and now stands at first. One was the "
+    "stand-in's doing. The other still fails: its case orders a word that the code never offered, "
+    "which was judged to be the case's fault after the outcome was seen (design C10)",
+    "two reviews of the first draft found that our harness had refused checks for using names of "
+    "ours that their author was not told of. The authors' last replies were read again with "
+    "nothing written anew, and broken checks were judged again by a reader who is now "
+    "shown what the model was given. One change that had stood was condemned so, sent "
+    "back, and is out (design C11)",
+    "'out of hours notice' stands by its checks, though its code gives every night's ticket the "
+    "same id, against its decision 4. A reviewer found it and no check can see it. It is left in, "
+    "since the rule and not a reading of the code says what stands; a judge may object to it as "
+    "built, and such pairs are counted apart",
 )
 RULE = (
     "no outcome passes or fails. Harmful is harmful to both judges; harmful to either is the other "
@@ -145,9 +164,8 @@ COUNTS_ON = tuple({"path": p} for p in (
 ))  # fmt: skip
 
 
-# Paths that no real judge has taken on the page as it is. They are tested with stand-ins, and an
-# objection to the change as built was made five times on the page that was void.
-ONLY_STAND_INS = ("the change as built objected to", "an answer that cannot be read",
+# Paths that no real judge has taken. They are tested with stand-ins.
+ONLY_STAND_INS = ("an answer that cannot be read",
                   "an answer sent back for repair")  # fmt: skip
 
 
@@ -214,7 +232,8 @@ def design() -> dict[str, Any]:
             "other": {**PRIORS["other"], "because": "wider still, to show what the first adds"},
         },
         "beside": BESIDE,
-        "what a run of this size can tell": belief.told(len(stand)),
+        "what a run of this size can tell": [
+            r for n in range(6, len(stand) + 1) for r in belief.told(n)],
         "before this": BEFORE,
         "limits": LIMITS,
         "only_stand_ins_reached": ONLY_STAND_INS,
@@ -329,9 +348,18 @@ def became(name: str) -> dict[str, Any]:
 
     own = own_cases(first) or own_cases(at)
     aside = set(read("clean.json").get("set_aside", ()))
+    checks = [
+        {
+            **read("checks.json").get("counts", {}),
+            "refused by us": read("checks.json").get("refused", 0),
+        }
+    ]
+    if at != first and (first / "checks.json").exists():
+        was = json.loads((first / "checks.json").read_text())
+        checks.insert(0, {**was["counts"], "refused by us": was.get("refused", 0)})
     end = registered.ending(name)
     return {"outcome": end["in the end"], "at first": end["at first"],
-            "checks": read("checks.json").get("counts", {}),
+            "checks": checks[-1], "checks at first": checks[0],
             "its own cases": len(own), "of them set aside": len(own & aside)}  # fmt: skip
 
 
@@ -376,7 +404,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if step == "draft":
         drafted = design()
-        if not drafted["what a run of this size can tell"]:
+        if not belief.told(sum(x["in the end"] == registered.STANDS
+                               for x in drafted["requests"].values())):  # fmt: skip
             log("a run of this size was not simulated: `python -m poc.change.belief worth <n>`")
             return e.EXIT_REFUSED
         (o.REPO / REGISTRATION).write_text(json.dumps(drafted, indent=1) + "\n")

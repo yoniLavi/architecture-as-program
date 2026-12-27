@@ -33,12 +33,12 @@ ROUNDS = 3  # an answer may lead to a question that was never reached before
 TRIES = 3  # for one function, each told what was wrong with the last
 SAMPLES, LONGEST = 3, 1500
 MOST = 8000  # characters of one function. A check is half that; reading a text takes more
-SECONDS = 5.0  # for one answer
+SECONDS = 30.0  # for one answer; a stall of the machine must not change one
 # What the author of the checks is told besides, where a change has such a function.
 TOLD = (
     " Questions that the change has added are answered by a small fixed program, in the form their "
     "instructions ask for and out of what they were given. It goes by plain words, so its choices "
-    "may be poor, and are no fault of the system."
+    "may be poor, and are no fault of the system. What the system gave it, or left out, is."
 )
 
 _CHILD = r"""
@@ -125,8 +125,12 @@ class Answers:
         raise Failed(f"it returned {said!r}, and an answer is a text, a dict, a list or None")
 
     def _tell(self, value: Any) -> None:
-        self._child.stdin.write(json.dumps(value) + "\n")
-        self._child.stdin.flush()
+        try:
+            self._child.stdin.write(json.dumps(value) + "\n")
+            self._child.stdin.flush()
+        except OSError as e:
+            self.close()
+            raise Failed(f"its process ended: {e}") from e
 
     def close(self) -> None:
         if self._child is not None:

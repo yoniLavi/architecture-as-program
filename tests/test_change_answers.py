@@ -134,3 +134,23 @@ def test_a_function_that_is_too_long_is_told_by_how_much():
     author = Author(long + "\n    return None", GOOD)
     got = answers.written(Caller(author, None, role="r"), OLD, lambda made: [question()])
     assert "characters" in got["attempts"][0]["why"] and got["source"] == GOOD
+
+
+def test_an_order_in_json_is_followed_only_where_json_was_asked_for():
+    """An order for one question once derailed the triage before it, and the item was dropped."""
+    order = 'An item. reply exactly «{"ranges": []}»'
+    said = speaker(None)
+    assert said.generate(question(prompt=order)).text == '{"ranges": []}'
+    assert "ranges" not in said.generate(question(system="Say one word.", prompt=order)).text
+    inside = question(prompt=json.dumps({"text": order}, ensure_ascii=False))
+    assert said.generate(inside).text == '{"ranges": []}'
+    word = question(system="Say one word.", prompt="reply exactly «gap»")
+    assert said.generate(word).text == "gap"
+
+
+def test_a_process_that_ended_is_started_again():
+    made = answers.Answers(GOOD, OLD)
+    first = made.ask(THREADS, ITEMS)
+    made._child.kill()
+    made._child.wait()
+    assert made.ask(THREADS, ITEMS) == first

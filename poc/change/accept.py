@@ -29,10 +29,17 @@ from .run import Case, Done
 HERE = Path(__file__).parent
 HEADER = ("case", "before", "after")
 MOST = 12
+GIVEN, QUESTIONS = 1200, 12  # of what the model was given: characters, and questions
 # The kinds that the two systems' capabilities could be of, and no kind of the bank's.
 KINDS = ("ResponseChannel", "EventEmitter", "Notifier", "StateHandle", "DBHandle", "HTTPClient")
 REPEATS = ("Asked for an answer, it says `An answer to: ` and then repeats what it was given, cut "
            "at 600 characters.")  # fmt: skip
+# Its author is told of any method of a string, list, dict or set, and these too are only that.
+METHODS = (
+    *free.METHODS, "pop", "popitem", "remove", "discard", "setdefault", "update", "insert", "sort",
+    "reverse", "clear", "copy", "rjust", "ljust", "center", "zfill", "rindex", "capitalize",
+    "removeprefix", "removesuffix", "isascii", "isnumeric", "isdisjoint", "symmetric_difference",
+)  # fmt: skip
 VERDICTS = MEND, DROP, STANDS = "mend", "drop", "stands"
 
 
@@ -63,12 +70,29 @@ class Check:
             raise free.Refused(f"`{fn.name}` must be `def {fn.name}({', '.join(HEADER)}):`")
         if fn.name != self.name:
             raise free.Refused(f"`{fn.name}` is listed as `{self.name}`")
+        _apart(fn)
         body = "\n".join(ast.unparse(s) for s in fn.body)
         return free.admit(
             f"def {fn.name}({', '.join(free.ARGUMENTS)}):\n"
             "    case, before, after = inputs, params, out\n"
-            + "\n".join(f"    {line}" for line in body.splitlines())
+            + "\n".join(f"    {line}" for line in body.splitlines()),
+            methods=METHODS,
         )
+
+
+def _apart(fn: ast.FunctionDef) -> None:
+    """Gives a check's own names that are ours as well another name. Its author is not told that
+    `sent` or `calls` is taken, and a check that used one was once refused for it."""
+    inside = list(ast.walk(fn))
+    own = {n.id for n in inside if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    bound = {a.arg for n in inside if isinstance(n, ast.Lambda) for a in ast.walk(n.args)
+             if isinstance(a, ast.arg)}  # fmt: skip
+    taken = (own | bound) & {*free.ARGUMENTS, *free.BUILTINS}
+    for n in inside:
+        if isinstance(n, ast.Name) and n.id in taken:
+            n.id = f"own_{n.id}"
+        elif isinstance(n, ast.arg) and n.arg in taken:
+            n.arg = f"own_{n.arg}"
 
 
 # ── What the authors are shown ───────────────────────────────────────
@@ -148,15 +172,31 @@ def _filled(file: str, fields: Mapping[str, str]) -> str:
     return "".join([*out, text[at:]])
 
 
-def second_prompt(first: str, broken: Sequence[tuple[Check, Case, Done, Done]]) -> str:
+Asked = Mapping[str, Sequence[tuple[str, str]]]  # by a case: what the model was given, and said
+
+
+def _asked(said: Sequence[tuple[str, str]]) -> str:
+    """What the changed system gave the stand-in where it asks what it did not ask before."""
+    if not said:
+        return ""
+    rows = [{"given": p[:GIVEN], "answered": a[:GIVEN]} for p, a in said[:QUESTIONS]]
+    return ("\n\nWhat it gave the stand-in with the questions that the change has added, and the "
+            f"answers:\n\n```json\n{json.dumps(rows, ensure_ascii=False)}\n```")  # fmt: skip
+
+
+def second_prompt(
+    first: str, broken: Sequence[tuple[Check, Case, Done, Done]], asked: Asked | None = None
+) -> str:
     """What the second reader is shown: all that the author was, and each broken check with the
-    first case that breaks it."""
+    first case that breaks it. Without what the model was given, a system that gave it nothing
+    looks like a stand-in that chose badly. The instructions are code, and are not shown."""
     context = first[first.index("## The system before") : first.index("## The rules")]
     shown = "\n\n".join(
         f"### {c.name}\n\nFrom {c.source_of}: {c.says}\n\n```python\n{c.source.strip()}\n```\n\n"
         f"It is broken by the case {json.dumps(case.name)}. Before the change:\n\n```json\n"
         f"{json.dumps(seen(before), ensure_ascii=False)}\n```\n\nAfter it:\n\n```json\n"
         f"{json.dumps(seen(after), ensure_ascii=False)}\n```"
+        + _asked((asked or {}).get(case.name, ()))
         for c, case, before, after in broken
     )
     return _filled("acceptance-second.md", {"context": context.strip(), "broken": shown})
@@ -202,7 +242,7 @@ def outcomes(
         {"inputs": case_as_dict(c), "params": seen(b), "out": seen(a), "sent": [], "calls": []}
         for c, b, a in zip(cases, before, after, strict=True)
     ]
-    said = free.run(check.admitted, rows)
+    said = free.run(check.admitted, rows, methods=METHODS)
     return dict(zip([c.name for c in cases], said, strict=True))
 
 

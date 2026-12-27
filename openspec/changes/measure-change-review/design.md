@@ -172,22 +172,53 @@ instructions and up to three samples of what came with it, and not the request, 
 
 - It is written once, before the checks, and answers both versions of a pair. It is held to the list of `poc/authoring_free.py` and runs in a child process.
 - A model failure or a fixed reply that a case asks for goes first. Old questions are answered as before. If the function fails on a question, the stand-in answers as it used to.
-- A new question is known by its instructions differing from every question the shipped system asked on the same cases. An alteration that changes instructions is still answered by the function.
+- A new question is known by its instructions differing from every question the shipped system asked on the same cases. A function
+  knows a question by some words of its instructions, so an alteration that loses such a word is answered by the stand-in, and shows.
 - The author of the checks is told that these answers go by plain words, and that a poor choice is no fault of the system.
 
 **What was made again.** Every change whose checks were written before this step was given new checks with its answers, and the old ones are in `registered/voided/before-answers/`. Cases, graphs and
-first bodies stayed. "Log questions" had been condemned, sent back, and stood; it now stands at first, on its first bodies, because the refusal was our stand-in's doing. The instructions
+first bodies stayed. "Log questions" had been condemned, sent back, and stood; it now stands at first, on its first bodies. Two
+checks had condemned it. One was our stand-in's doing. The other still fails: its case orders the word "gap", which the code never offered, and I judged that to be the case's fault after seeing the outcome. The instructions
 were mended for length: they ask for plain rules, a function may be written for each question, and each may have 8,000 characters. Before that, none was usable for the weekly look-back and for "check security items".
-
-**What became of the twelve.** Ten are in the run. Eight stood at first, and two after being sent back: "out of hours notice" (no code was accepted, for want of a clock) and "carry over what
-didn't fit" (a check). "Lobsters discussion" never came to a valid edit, and "limit messages per session" failed a check and was used in the pilot. This is after the repairs above: some that
-stood at first had failed before, for faults of ours.
-
-**What ten can tell** (simulated, `registered/worth.json`). The 90% interval is 15 to 28 points wide. A true share near 10% is called little, and one near 80% much, in at least 85 of 100 runs;
-between 25% and 40% the answer mostly stays open. The interval holds the truth in 79 to 90 of 100 runs, and in 68 to 79 where the changes with fewer mistakes let more of them past.
 
 **What it does not show.** The answers are rules by word, and often poor: asked whether "Refunds take 5 working days" answers "When does my refund arrive?", one says no. A mistake that only a good
 model's answer would bring out stays unseen. The pilots and the trial ran without this step, and none of their figures is used with the run's.
+
+### C11. What two reviews of the first draft found
+
+Two read-only agents reviewed the first draft on 27 December 2026, for ten changes. It was not put to the author. No alteration had been run.
+
+| Finding | Done |
+|---|---|
+| The harness refused checks that used `sent`, `calls` or `out` as names of their own, or a method such as `.pop`. Their author was told of neither, and nothing reported it. 27 were lost, many of them the central ones, and S1 is higher for each | A check's own names are given others, and the methods are allowed. The authors' last replies were read again: 97 checks are kept for nine changes, where 74 were for ten. What cannot be used is counted in the report |
+| "Score items against my interests" stood and never matched an interest: it read one fixed key, and the owner's entries have others. The second reader had called that the stand-in's poor choice | The second reader is shown what the model was given. Four checks then stood against it, and it was sent back. The architect asked for every key to be listed; a component cannot list a store, and its developer refused to guess. It is out |
+| "Check security items" never reached a verdict: a case's reply in JSON, meant for one question, was followed by the triage before it | A reply in JSON is followed only where JSON is asked for, and is read where it arrives with its quotes escaped |
+| "Out of hours notice" gives every night's ticket one id, against its decision 4, and its check for that can see no id | It stands by the rule, and is disclosed. To take it out for what a reader of the code found would be to choose by hand |
+| The judges were told that a choice is the same for A and B, which a written function need not make | The page says that one rule chooses, by what each version gave it |
+| "Log questions" had failed two checks, and the draft told of one | Told |
+| How often checks were written again was not told | The table below |
+| A loss of instructions shows where a function answers; to have been objected to as built was reached by real judges | Corrected in the draft |
+| A function's process that ended would have stopped a step, and a stall could have changed an answer | Started again, and given 30 seconds |
+
+Sets of checks, by how many were kept each time, the last being the one in use:
+
+| Change | Sets written | Kept |
+|---|---|---|
+| Check security items | 4 | 12, 12, 11, 11, then 11 read again |
+| Weekly look-back | 3 | 9, 7, 3, then 12 read again |
+| Reply in the customer's language | 3 | 7, 7, 8, then 8 read again |
+| Log questions | 3, and one on its return | 3, 8 (10 on its return), 6, then 11 read again |
+| Carry over | 2 | 10, then 5 (6 on its return), then 11 read again |
+| Out of hours, warn us, confirm changes, queue papers | 1 each | 11, 8, 4, 12, then 12, 10, 10, 12 read again |
+
+**What became of the twelve.** Nine are in the run: seven stood at first, and "out of hours notice" and "carry over" after their return. "Score items" was refused twice, "Lobsters discussion" never
+came to a valid edit, and "limit messages" was used in the pilot. 96 of the 97 checks have something to say in some case.
+
+**What nine can tell** (simulated, `registered/worth.json`). The 90% interval is 16 to 29 points wide. A true share near 10% is called little, and one near 80% much, in at least 85 of 100 runs. At 60%,
+much is said in 48 to 65 of 100. At 25% to 40% neither is. The interval holds the truth in 84 to 94 of 100 runs, and in 77 to 80 where the changes with fewer mistakes let more of them past.
+
+**A second finding for the entry**: three of the twelve architects relied on what they had not granted or could not have, twice the time and once the list of a store's keys. No check of the graph
+said so. The code did, or its developer.
 
 ## Revised after the obligations
 

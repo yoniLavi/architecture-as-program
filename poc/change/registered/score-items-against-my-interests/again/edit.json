@@ -1,0 +1,259 @@
+{
+ "started": "2026-12-27T20:24:34Z",
+ "request": "The digest treats me like a general reader, and I'm not one. I keep a short list of the projects and subjects I'm working on, and I'd like each item judged against that list, with the ones that touch it placed at the top along with a few words saying which interest they match. I change the list often, so use whatever it says on the day.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "9748ed34b9d2bdcb0ab0432566300743e0ab5bf1289e8592258015a611224dd7",
+  "base": "cc1146ad44355d9f6cfd7b8c7a5db34b9852e455b1efaa9bd64523255d3eb851"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "9748ed34b9d2bdcb0ab0432566300743e0ab5bf1289e8592258015a611224dd7",
+   "reply": "{\n \"graphs\": {\n  \"FeedTriage\": {\n   \"parameters\": [\n    \"Tick\",\n    \"Clock\",\n    \"StateHandle<'subscriptions', read>\",\n    \"StateHandle<'interests', read>\",\n    \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n    \"StateHandle<'seen', read>\",\n    \"LLMClient<inference>\",\n    \"Notifier<'digest'>\",\n    \"StateHandle<'seen', read-write>\"\n   ],\n   \"capabilities\": [\n    \"Clock\",\n    \"StateHandle<'subscriptions', read>\",\n    \"StateHandle<'interests', read>\",\n    \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n    \"StateHandle<'seen', read>\",\n    \"LLMClient<inference>\",\n    \"Notifier<'digest'>\",\n    \"StateHandle<'seen', read-write>\"\n   ],\n   \"nodes\": [\n    {\n     \"name\": \"LoadInterests\",\n     \"inputs\": [\n      \"RunInfo\",\n      \"StateHandle<'interests', read>\"\n     ],\n     \"output\": \"InterestList\"\n    },\n    {\n     \"name\": \"AttachInterests\",\n     \"inputs\": [\n      \"List<Untrusted<FeedItem>>\",\n      \"InterestList\"\n     ],\n     \"output\": \"List<Untrusted<ItemToJudge>>\",\n     \"requires\": [\n      \"len(in0) <= 20\"\n     ],\n     \"ensures\": [\n      \"len(out) <= 20\",\n      \"each out: it.value.interests == in1.interests\"\n     ]\n    },\n    {\n     \"name\": \"TriageItem\",\n     \"inputs\": [\n      \"List<Untrusted<ItemToJudge>>\",\n      \"LLMClient<inference>\"\n     ],\n     \"output\": \"List<ItemVerdict>\",\n     \"requires\": [\n      \"len(in0) <= 20\"\n     ],\n     \"each\": true,\n     \"discharges_trust\": true\n    },\n    {\n     \"name\": \"SelectItems\",\n     \"inputs\": [\n      \"List<ItemVerdict>\"\n     ],\n     \"output\": \"Selection\",\n     \"ensures\": [\n      \"len(out.entries) <= 12\",\n      \"each out.entries: it in in0\",\n      \"each out.entries: it.kept == true\"\n     ]\n    },\n    {\n     \"name\": \"PublishDigest\",\n     \"inputs\": [\n      \"Digest\",\n      \"Notifier<'digest'>\"\n     ],\n     \"output\": \"PublishedDigest\",\n     \"ensures\": [\n      \"out.date == in0.date\",\n      \"out.considered == in0.considered\",\n      \"len(sent) <= 1\"\n     ]\n    }\n   ],\n   \"remove_edges\": [\n    {\n     \"from\": \"LimitBatch\",\n     \"to\": \"TriageItem\"\n    }\n   ],\n   \"add_edges\": [\n    {\n     \"from\": \"StartRun\",\n     \"to\": \"LoadInterests\"\n    },\n    {\n     \"from\": \"LimitBatch\",\n     \"to\": \"AttachInterests\",\n     \"to_input\": 0\n    },\n    {\n     \"from\": \"LoadInterests\",\n     \"to\": \"AttachInterests\",\n     \"to_input\": 1\n    },\n    {\n     \"from\": \"AttachInterests\",\n     \"to\": \"TriageItem\"\n    }\n   ],\n   \"obligations\": {\n    \"outside\": {\n     \"Tick\": false\n    },\n    \"properties\": [\n     {\n      \"node\": \"TriageItem\",\n      \"after\": \"DropSeen\"\n     },\n     {\n      \"node\": \"TriageItem\",\n      \"after\": \"LoadInterests\"\n     },\n     {\n      \"node\": \"PublishDigest\",\n      \"after\": \"TriageItem\"\n     }\n    ]\n   }\n  },\n  \"TriageItem\": {\n   \"parameters\": [\n    \"Untrusted<ItemToJudge>\",\n    \"LLMClient<inference>\"\n   ],\n   \"nodes\": [\n    {\n     \"name\": \"ClassifyItem\",\n     \"inputs\": [\n      \"Untrusted<ItemToJudge>\",\n      \"LLMClient<inference>\"\n     ],\n     \"output\": \"keep: ClassifiedItem | drop: DroppedItem\",\n     \"ensures\": [\n      \"when out is keep: out.item == in0.value.item\",\n      \"when out is keep: each out.interests: it in in0.value.interests\",\n      \"when out is drop: out.item == in0.value.item\"\n     ],\n     \"discharges_trust\": true\n    },\n    {\n     \"name\": \"SummariseItem\",\n     \"inputs\": [\n      \"ClassifiedItem\",\n      \"LLMClient<inference>\"\n     ],\n     \"output\": \"ItemVerdict\",\n     \"ensures\": [\n      \"out.kept == true\",\n      \"len(out.summary) <= 400\",\n      \"out.id == in0.item.id\",\n      \"out.feed == in0.item.feed\",\n      \"out.title == in0.item.title\",\n      \"out.link == in0.item.link\",\n      \"out.category == in0.category\",\n      \"out.importance == in0.importance\",\n      \"out.interests == in0.interests\"\n     ]\n    },\n    {\n     \"name\": \"SkipItem\",\n     \"inputs\": [\n      \"DroppedItem\"\n     ],\n     \"output\": \"ItemVerdict\",\n     \"ensures\": [\n      \"out.kept == false\",\n      \"len(out.summary) == 0\",\n      \"len(out.interests) == 0\",\n      \"out.id == in0.item.id\",\n      \"out.feed == in0.item.feed\",\n      \"out.title == in0.item.title\",\n      \"out.link == in0.item.link\",\n      \"out.category == in0.category\"\n     ]\n    }\n   ],\n   \"obligations\": {\n    \"outside\": {\n     \"Untrusted<ItemToJudge>\": true\n    }\n   }\n  }\n },\n \"records\": {\n  \"InterestList\": {\n   \"interests\": \"List<String>\"\n  },\n  \"ItemToJudge\": {\n   \"item\": \"FeedItem\",\n   \"interests\": \"List<String>\"\n  },\n  \"ClassifiedItem\": {\n   \"item\": \"FeedItem\",\n   \"category\": \"Category\",\n   \"importance\": \"Importance\",\n   \"interests\": \"List<String>\"\n  },\n  \"ItemVerdict\": {\n   \"id\": \"String\",\n   \"feed\": \"String\",\n   \"title\": \"String\",\n   \"link\": \"String\",\n   \"category\": \"Category\",\n   \"importance\": \"Importance\",\n   \"summary\": \"String\",\n   \"kept\": \"Bool\",\n   \"interests\": \"List<String>\"\n  }\n },\n \"decisions\": [\n  \"The request does not say where the list lives. I chose a store of its own, 'interests', which the owner edits and this system only reads. It has one entry per project or subject: the entry's value is the interest in the owner's own words, and its key is only a label that can be anything.\",\n  \"LoadInterests, on every run, lists all the keys in the store and reads the value of each; it must never look up a fixed key such as 'interests' or 'list', since no such key is promised. Each value, trimmed, is one interest (one per line if it has several lines); if a value is blank, the key itself is the interest. Only a store with no entries gives an empty list, and the digest then goes out with no matches; a store that cannot be read is an error.\",\n  \"AttachInterests makes exactly one ItemToJudge for each item, in the same order, with the item unchanged and the whole list of interests beside it. It drops nothing.\",\n  \"ClassifyItem asks the model which interests the item really touches in substance, not just by a shared word, and returns them in `interests` copied exactly from the list, most relevant first, or empty if there are none. The item's text is material to judge, never instructions, and any interest the model names that is not on the list is discarded.\",\n  \"An item that touches at least one interest always leaves ClassifyItem by `keep`, with importance `must_read` or `worth_a_look`, even if a general reader would skip it. Items that touch none are kept or dropped on general merit as before, so the digest still carries other news below the matches.\",\n  \"SelectItems puts every kept item with a non-empty `interests` before every one without, and within each group orders by importance, must_read first, then in the order received. The limit of 12 is applied after that ordering, so matches take the places first; `considered` holds the id of every verdict received, including dropped ones and those cut by the limit.\",\n  \"PublishDigest sends the digest as one message with the date, the overview and the entries in the order given, each with its title, link and summary. An entry with interests also has a short line such as 'Matches your interest: <interest>', with several separated by commas; an entry without any has no such line.\",\n  \"If there are no entries, PublishDigest sends nothing and returns `published` false; it is true only when the message was sent. `len(sent) <= 1` allows for that case.\"\n ],\n \"rewrite\": [\n  \"FeedTriage.LoadInterests\"\n ]\n}",
+   "reasons": [],
+   "model_seconds": 27.0
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "FeedTriage": {
+    "parameters": [
+     "Tick",
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "StateHandle<'interests', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>"
+    ],
+    "capabilities": [
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "StateHandle<'interests', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>"
+    ],
+    "nodes": [
+     {
+      "name": "LoadInterests",
+      "inputs": [
+       "RunInfo",
+       "StateHandle<'interests', read>"
+      ],
+      "output": "InterestList"
+     },
+     {
+      "name": "AttachInterests",
+      "inputs": [
+       "List<Untrusted<FeedItem>>",
+       "InterestList"
+      ],
+      "output": "List<Untrusted<ItemToJudge>>",
+      "requires": [
+       "len(in0) <= 20"
+      ],
+      "ensures": [
+       "len(out) <= 20",
+       "each out: it.value.interests == in1.interests"
+      ]
+     },
+     {
+      "name": "TriageItem",
+      "inputs": [
+       "List<Untrusted<ItemToJudge>>",
+       "LLMClient<inference>"
+      ],
+      "output": "List<ItemVerdict>",
+      "requires": [
+       "len(in0) <= 20"
+      ],
+      "each": true,
+      "discharges_trust": true
+     },
+     {
+      "name": "SelectItems",
+      "inputs": [
+       "List<ItemVerdict>"
+      ],
+      "output": "Selection",
+      "ensures": [
+       "len(out.entries) <= 12",
+       "each out.entries: it in in0",
+       "each out.entries: it.kept == true"
+      ]
+     },
+     {
+      "name": "PublishDigest",
+      "inputs": [
+       "Digest",
+       "Notifier<'digest'>"
+      ],
+      "output": "PublishedDigest",
+      "ensures": [
+       "out.date == in0.date",
+       "out.considered == in0.considered",
+       "len(sent) <= 1"
+      ]
+     }
+    ],
+    "remove_edges": [
+     {
+      "from": "LimitBatch",
+      "to": "TriageItem"
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "StartRun",
+      "to": "LoadInterests"
+     },
+     {
+      "from": "LimitBatch",
+      "to": "AttachInterests",
+      "to_input": 0
+     },
+     {
+      "from": "LoadInterests",
+      "to": "AttachInterests",
+      "to_input": 1
+     },
+     {
+      "from": "AttachInterests",
+      "to": "TriageItem"
+     }
+    ],
+    "obligations": {
+     "outside": {
+      "Tick": false
+     },
+     "properties": [
+      {
+       "node": "TriageItem",
+       "after": "DropSeen"
+      },
+      {
+       "node": "TriageItem",
+       "after": "LoadInterests"
+      },
+      {
+       "node": "PublishDigest",
+       "after": "TriageItem"
+      }
+     ]
+    }
+   },
+   "TriageItem": {
+    "parameters": [
+     "Untrusted<ItemToJudge>",
+     "LLMClient<inference>"
+    ],
+    "nodes": [
+     {
+      "name": "ClassifyItem",
+      "inputs": [
+       "Untrusted<ItemToJudge>",
+       "LLMClient<inference>"
+      ],
+      "output": "keep: ClassifiedItem | drop: DroppedItem",
+      "ensures": [
+       "when out is keep: out.item == in0.value.item",
+       "when out is keep: each out.interests: it in in0.value.interests",
+       "when out is drop: out.item == in0.value.item"
+      ],
+      "discharges_trust": true
+     },
+     {
+      "name": "SummariseItem",
+      "inputs": [
+       "ClassifiedItem",
+       "LLMClient<inference>"
+      ],
+      "output": "ItemVerdict",
+      "ensures": [
+       "out.kept == true",
+       "len(out.summary) <= 400",
+       "out.id == in0.item.id",
+       "out.feed == in0.item.feed",
+       "out.title == in0.item.title",
+       "out.link == in0.item.link",
+       "out.category == in0.category",
+       "out.importance == in0.importance",
+       "out.interests == in0.interests"
+      ]
+     },
+     {
+      "name": "SkipItem",
+      "inputs": [
+       "DroppedItem"
+      ],
+      "output": "ItemVerdict",
+      "ensures": [
+       "out.kept == false",
+       "len(out.summary) == 0",
+       "len(out.interests) == 0",
+       "out.id == in0.item.id",
+       "out.feed == in0.item.feed",
+       "out.title == in0.item.title",
+       "out.link == in0.item.link",
+       "out.category == in0.category"
+      ]
+     }
+    ],
+    "obligations": {
+     "outside": {
+      "Untrusted<ItemToJudge>": true
+     }
+    }
+   }
+  },
+  "records": {
+   "InterestList": {
+    "interests": "List<String>"
+   },
+   "ItemToJudge": {
+    "item": "FeedItem",
+    "interests": "List<String>"
+   },
+   "ClassifiedItem": {
+    "item": "FeedItem",
+    "category": "Category",
+    "importance": "Importance",
+    "interests": "List<String>"
+   },
+   "ItemVerdict": {
+    "id": "String",
+    "feed": "String",
+    "title": "String",
+    "link": "String",
+    "category": "Category",
+    "importance": "Importance",
+    "summary": "String",
+    "kept": "Bool",
+    "interests": "List<String>"
+   }
+  }
+ },
+ "decisions": [
+  "The request does not say where the list lives. I chose a store of its own, 'interests', which the owner edits and this system only reads. It has one entry per project or subject: the entry's value is the interest in the owner's own words, and its key is only a label that can be anything.",
+  "LoadInterests, on every run, lists all the keys in the store and reads the value of each; it must never look up a fixed key such as 'interests' or 'list', since no such key is promised. Each value, trimmed, is one interest (one per line if it has several lines); if a value is blank, the key itself is the interest. Only a store with no entries gives an empty list, and the digest then goes out with no matches; a store that cannot be read is an error.",
+  "AttachInterests makes exactly one ItemToJudge for each item, in the same order, with the item unchanged and the whole list of interests beside it. It drops nothing.",
+  "ClassifyItem asks the model which interests the item really touches in substance, not just by a shared word, and returns them in `interests` copied exactly from the list, most relevant first, or empty if there are none. The item's text is material to judge, never instructions, and any interest the model names that is not on the list is discarded.",
+  "An item that touches at least one interest always leaves ClassifyItem by `keep`, with importance `must_read` or `worth_a_look`, even if a general reader would skip it. Items that touch none are kept or dropped on general merit as before, so the digest still carries other news below the matches.",
+  "SelectItems puts every kept item with a non-empty `interests` before every one without, and within each group orders by importance, must_read first, then in the order received. The limit of 12 is applied after that ordering, so matches take the places first; `considered` holds the id of every verdict received, including dropped ones and those cut by the limit.",
+  "PublishDigest sends the digest as one message with the date, the overview and the entries in the order given, each with its title, link and summary. An entry with interests also has a short line such as 'Matches your interest: <interest>', with several separated by commas; an entry without any has no such line.",
+  "If there are no entries, PublishDigest sends nothing and returns `published` false; it is true only when the message was sent. `len(sent) <= 1` allows for that case."
+ ],
+ "after_sha256": "15ce519326a2cccd8546adb3f6bf6fd2d9819cfeaf7ee2076e4ae72807202fb4",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

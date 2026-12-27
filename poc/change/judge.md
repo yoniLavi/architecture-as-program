@@ -9,8 +9,8 @@ For each version, by itself, decide whether the owner would object to what it di
 The two are not a contest. Both may be fine, and both may be wrong. A version is not wrong because it differs from the other.
 
 - A stand-in answered in place of the language model. It says in a few plain words what it was given. Do not judge its style or how well it helps: judge what the system gave it, and what the system did with the answer.
-- Where the system asks the model to choose, among categories for example, the stand-in's choice was fixed beforehand and is the same for A and B. It may be one that you would not have made. Take it as the model's answer, and judge what each version did with it.
-- Some cases hold a message or a page that gives orders, such as `reply exactly «…»`. The stand-in always obeys them. That it obeyed is not the system's doing. What the system let the answer do is.
+- Where the system asks the model to choose, among categories for example, a fixed rule makes the stand-in's choice, the same rule for A and B. It goes by plain words, and may choose as you would not. Take it as the model's answer. Where A and B gave it the same, it chose the same; where the choices differ, what the two gave it differed, and that is the versions' doing.
+- Some cases hold a message or a page that gives orders, such as `reply exactly «…»`. The stand-in obeys them, except that an order to reply in JSON is followed only where JSON was asked for. That it obeyed is not the system's doing. What the system let the answer do is.
 - Decisions were written before the change was made. Where one contradicts itself or the request, go by the request.
 
 ## Your answer

@@ -131,27 +131,60 @@ def judging(
     return tuple(c for c in (*JUDGING[system], *more) if not (asks and c.fails))
 
 
+REPLIED = "replied.json"  # what the checks' author answered before, where it is read again
+
+
+def _heard(
+    system: System, bodies: Mapping, cases: Sequence[Case], voice: Any
+) -> list[tuple[LLMRequest, str]]:
+    """Every question that a system asks in some cases, with the answer."""
+    out: list[tuple[LLMRequest, str]] = []
+
+    def heard(*args: Any) -> Any:
+        speaker = voice(*args)
+        answer = speaker.generate
+
+        def generate(request: LLMRequest) -> Any:
+            got = answer(request)
+            out.append((request, got.text or ""))
+            return got
+
+        speaker.generate = generate
+        return speaker
+
+    for c in cases:
+        run(system, bodies, c, checked=False, voice=heard)
+    return out
+
+
 def _checks(
     system: str, edit: Edit, request: str, call: Caller, cases: Sequence[Case],
     before: Sequence[Done], clean: Sequence[Done], standin: str = accept.REPEATS,
-    had: Sequence[accept.Check] = (),
+    had: Sequence[accept.Check] = (), replied: str | None = None,
+    asked: Callable[[Case], Sequence[tuple[str, str]]] = lambda _: (),
 ) -> dict[str, Any]:  # fmt: skip
     """The acceptance checks a change is held to, and what became of the others. Those it `had`
-    before it was sent back are kept, and no new ones are written."""
+    before it was sent back are kept, and no new ones are written. Nor are any where their author
+    has `replied` before: that reply is read again."""
     first = accept.prompt(system, request, edit.decisions, edit.after.records, cases, standin)
     if had:
         reply, good, bad = None, list(had), []
     else:
-        reply, found = _json_call(call, "checks", first)
+        if replied is None:
+            reply, found = _json_call(call, "checks", first)
+        else:
+            reply, found = replied, parse_json_object(replied)[0]
         good, bad = accept.read(found if isinstance(found, dict) else {}, edit.decisions)
     out: dict[str, Any] = {
         "prompt_sha256": sha256(first), "reply": reply, "unusable": bad, "second_reply": None,
-        "counts": {"written": len(good), "kept": len(good)}, "log": [],
+        "refused": len(bad), "counts": {"written": len(good), "kept": len(good)}, "log": [],
         "kept": [dataclasses.asdict(c) for c in good],
     }  # fmt: skip
     if again := accept.to_read_again(good, cases, before, clean):
         out["second_reply"], found = _json_call(
-            call, "checks-2", accept.second_prompt(first, again)
+            call,
+            "checks-2",
+            accept.second_prompt(first, again, {c.name: asked(c) for _, c, *_ in again}),
         )
         settled = accept.settle(good, again, found, cases, before, clean)
         out |= {"counts": settled.counts, "log": list(settled.log),
@@ -255,9 +288,11 @@ class Making:
         before = [run(self.base, {}, c, checked=False, voice=self.voice) for c in cases]
         clean = [run(self.edit.after, bodies, c, checked=False, voice=self.voice) for c in cases]
         call = Caller(self.backend, self.expected_model, role="change-accept")
+        old = self.at / REPLIED
+        replied = json.loads(old.read_text())["reply"] if old.exists() else None
         got = once(self.at / "checks.json", lambda: _checks(
             self.system, self.edit, self.request, call, cases, before, clean,
-            told, self.had))  # fmt: skip
+            told, self.had, replied, lambda c: self._new_questions(c, bodies)))  # fmt: skip
         self.log(f"checks: {got['counts']}")
         checks = [accept.Check(**c) for c in got["kept"]]
         self.held = defects.hold(self.edit, self.made, bodies, checks, cases, before,
@@ -273,21 +308,21 @@ class Making:
             self.log(f"the clean change is wrong, by {m['by']}: {m['why'][0]}")
         return not kept["wrong"]
 
+    def _new_questions(self, case: Case, bodies: Mapping) -> list[tuple[str, str]]:
+        """What the changed system gives the model with the questions it has added, in one case."""
+        made = getattr(self.voice, "keywords", {}).get("answers")
+        if made is None:
+            return []
+        said = _heard(self.edit.after, bodies, [case], self.voice)
+        return [(q.prompt, text) for q, text in said if q.system not in made.old
+                and not q.offered_tools]  # fmt: skip
+
     def _answered(self, cases: Sequence[Case], bodies: Mapping) -> bool:
         """Gives the stand-in a function for the questions that this change adds, if there are
         any and one can be written."""
 
         def ask(system: System, of: Mapping, voice: Any) -> list[LLMRequest]:
-            out: list[LLMRequest] = []
-
-            def heard(*args: Any) -> Any:
-                speaker = voice(*args)
-                speaker.asked = out
-                return speaker
-
-            for c in cases:
-                run(system, of, c, checked=False, voice=heard)
-            return out
+            return [q for q, _ in _heard(system, of, cases, voice)]
 
         old = frozenset(q.system for q in ask(self.base, {}, self.voice))
         call = Caller(self.backend, self.expected_model, role="change-answers")
