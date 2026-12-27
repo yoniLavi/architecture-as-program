@@ -45,8 +45,9 @@ class Records:
     """The Python classes and the JSON of one system's records.
 
     A record that the runtime's classes hold as it is keeps its class; a new or changed one gets
-    a class of its own. A body from before never meets such a class: a node that handles a
-    changed record is written again."""
+    a class of its own. A node that handles a changed record is written again, but for one that
+    cannot be and whose shipped body still serves (`developer.still_serves`): so a record that
+    only gained fields is a kind of the one it was."""
 
     def __init__(self, shapes: go.Shapes) -> None:
         self.shapes = shapes
@@ -63,9 +64,14 @@ class Records:
         # A field left out of comparison is a constant the class carries, no part of the value.
         if old and {f.name for f in dataclasses.fields(old) if f.compare} == set(shape):
             return old
-        fields = [(f, self.python(parse_type(t))) for f, t in shape.items()]
+        kept = {f.name for f in dataclasses.fields(old) if f.compare} if old else set()
+        bases = (old,) if old and kept < set(shape) else ()
+        fields = [
+            (f, self.python(parse_type(t)), dataclasses.field(kw_only=bool(bases)))
+            for f, t in shape.items()
+        ]
         return dataclasses.make_dataclass(
-            name, fields, frozen=True, namespace={"__module__": __name__}
+            name, fields, bases=bases, frozen=True, namespace={"__module__": __name__}
         )
 
     def enum(self, name: str) -> type:

@@ -60,8 +60,10 @@ wrong topic, a wrong ticket) were each refused by the same proof.
 | `poc/developer.py` takes nodes from a fixed table, wants the `types` import that a JSON body may lack, and its contract step knows only the older nodes. | One target made per changed node; imports compared without `types`, as the slice does; contracts checked through the JSON boundary |
 | Lean binders, record types in Rust, name tables, the JSON world. Each was written by hand and follows from the shapes and the clause. | A generator |
 | `Reference.lean` wants a second, hand-written copy of each statement. | Leave changed nodes out of it in a change's copy, and say so |
-| Bodies given to a run by name do not reach a graph inside it. Feed triage has one. | Pass them down in `poc/runtime.py`, or register them for the run |
+| Bodies given to a run by name do not reach a graph inside it. Feed triage has one. | **Mended** (2.4): `execute(bodies=…)`, by graph and node |
 | The boundary binds two kinds, `ResponseChannel` and `EventEmitter`. | The others these graphs hold: state, HTTP, the clock, the notifier, the store and the model |
+| **`RecordAudit` cannot be written again.** It appends to a log, and there is no interface for that; and it states no contract, so no proof could be made. (Found in 2.4.) | Its shipped body is kept where the record it takes only gained a field (`developer.still_serves`), and the record says so. A change that gives customer support a new outcome, or takes a field from an old one, cannot be finished, and is counted with that reason. To mend it: an append interface, its binding and its operation in the proof, and a contract line for the node, which changes a canonical graph |
+| **`'*'` is no wildcard.** To a handle it is one more name, so a graph that says "any host" reaches none. (Found in 2.4.) | In a change's runs it is every host (`run.py`), since that is what whoever writes it means. The language itself is left alone |
 
 **Not tried here:** a sum as an output, an untrusted input and a list over the JSON boundary; a node that calls a model; a change to feed triage.
 

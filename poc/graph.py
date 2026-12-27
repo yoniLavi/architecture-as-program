@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 import tempfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -234,7 +236,8 @@ def validate_graph_dict(graph: dict) -> list[str]:
         # Name the temp file after the graph so validator messages read naturally.
         p = Path(td) / f"{graph.get('name', 'graph')}.json"
         p.write_text(json.dumps(graph))
-        return validate_files([p])
+        copy = _COPY.get()
+        return validate_files([p], copy[1] if copy else None)
 
 
 def validate_graph_dicts(graphs: list[dict], shapes: Shapes | None = None) -> list[str]:
@@ -246,6 +249,8 @@ def validate_graph_dicts(graphs: list[dict], shapes: Shapes | None = None) -> li
     mistake — a sub-graph node misdescribing its boundary output — is only visible
     when the referenced graph is in the same batch, which is what this provides. `shapes` are
     the records of a changed copy, where they are not the committed ones."""
+    if shapes is None and (copy := _COPY.get()) is not None:
+        shapes = copy[1]
     with tempfile.TemporaryDirectory() as td:
         paths = []
         # Files are named by position, not by graph name: two graphs sharing a
@@ -293,6 +298,20 @@ def load_published(name: str) -> dict:
     return json.loads((PUBLISHED_GRAPHS_DIR / f"{name}.json").read_text())
 
 
+_COPY: ContextVar[tuple[Mapping[str, dict], Shapes] | None] = ContextVar("copy", default=None)
+
+
+@contextmanager
+def reading(graphs: Mapping[str, dict], shapes: Shapes) -> Iterator[None]:
+    """Inside, the canonical graphs and their records are these: a changed copy of them, which
+    is to be validated and run as itself and not against what is committed."""
+    token = _COPY.set((graphs, shapes))
+    try:
+        yield
+    finally:
+        _COPY.reset(token)
+
+
 def graphs_by_name() -> dict[str, dict]:
     """Every canonical graph, indexed by its declared `name`.
 
@@ -301,6 +320,8 @@ def graphs_by_name() -> dict[str, dict]:
     graph, not a file — cannot be resolved by `load_graph_dict`. This is the same
     name-keyed index the cross-graph validator builds to check those references,
     which is why it resolves the same set."""
+    if (copy := _COPY.get()) is not None:
+        return dict(copy[0])
     index: dict[str, dict] = {}
     for path in sorted(GRAPHS_DIR.glob("*.json")):
         if path.name == "schema.json":

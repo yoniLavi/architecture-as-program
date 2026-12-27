@@ -7,6 +7,7 @@ import copy
 import json
 import re
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from type_parser import parse_type
@@ -48,8 +49,14 @@ def faulted(change) -> a.Edit:
 
 
 def test_the_nodes_written_are_the_new_one_and_those_that_handle_what_changed():
-    assert d.to_write(BASE, EDIT.after) == [(G, CHANGED), (G, NEW)]
+    """The audit takes the changed ticket in a union that names no roles."""
+    assert d.to_write(BASE, EDIT.after) == [
+        (G, CHANGED),
+        (G, NEW),
+        ("SupportPlatform", "RecordAudit"),
+    ]
     assert d.to_write(BASE, BASE) == []
+    assert d._bodiless() == {"AgentDashboard", "BillingService"}
 
 
 def test_a_brief_holds_the_contract_the_words_the_decisions_and_the_body_from_before():
@@ -113,6 +120,9 @@ def test_only_a_node_whose_brief_a_fault_changes_is_written_again(passing, tmp_p
     clean = d.bodies(BASE, EDIT, model, tmp_path / "clean")
     assert [(r["node"], r["outcome"], r["from"]) for r in clean] == [
         (CHANGED, d.BODY, "written"), (NEW, d.BODY, "written"),
+        # It appends to a log, for which there is no interface here: no model is asked.
+        # Its shipped body reads the ticket's number, which is still there.
+        ("RecordAudit", d.KEPT, "shipped"),
     ]  # fmt: skip
     assert {r["given_sha256"] for r in clean} == {a.given(EDIT)}
 
@@ -126,6 +136,20 @@ def test_only_a_node_whose_brief_a_fault_changes_is_written_again(passing, tmp_p
     assert got[1]["files"]["core.rs"] == "// three\n"
     assert got[1]["given_sha256"] == a.given(fault) != a.given(EDIT)
     assert len(model.sent) == 1
+
+
+@pytest.mark.parametrize(("alter", "serves"), [
+    (lambda s: None, True),
+    (lambda s: s.records["records"]["EscalationTicket"].pop("ticket_id"), False),
+    (lambda s: s.records["records"]["EscalationTicket"].update(ticket_id="Int"), False),
+    (lambda s: s.records["records"].update(AuditConfirmation={"at": "String"}), False),
+    (lambda s: boundary.node_of(s.graphs["SupportPlatform"], "RecordAudit").update(
+        ensures=["len(sent) == 1"]), False),
+])  # fmt: skip
+def test_a_shipped_body_is_kept_only_where_what_it_takes_gained_a_field(alter, serves):
+    after = faulted(alter).after
+    assert d.still_serves(BASE, after, "SupportPlatform", "RecordAudit") is serves
+    assert not d.still_serves(BASE, after, G, NEW) and not d.still_serves(BASE, after, G, CHANGED)
 
 
 def test_a_fault_in_the_wiring_writes_no_body(passing, tmp_path):
@@ -148,7 +172,7 @@ def test_a_fault_that_widens_an_old_nodes_grant_asks_for_that_node(passing, tmp_
     model = Scripted(proof("// 3"))
     got = d.bodies(BASE, faulted(widen), model, tmp_path / "f", clean=(EDIT, clean))
     assert {r["node"]: r["from"] for r in got} == {
-        "SendReply": "written", CHANGED: "clean", NEW: "clean",
+        "SendReply": "written", CHANGED: "clean", NEW: "clean", "RecordAudit": "clean",
     }  # fmt: skip
 
 
@@ -307,3 +331,19 @@ def test_a_body_that_gives_up_loops_or_answers_off_its_shape(tmp_path, code, sta
     body = RUST.replace("/*AFTER*/", code)
     got = d.evaluate(EDIT.after, G, NEW, {"world.wit": WORLD, "lib.rs": body}, tmp_path / "c")
     assert got.stage == stage and said in got.detail, got
+
+
+@pytest.mark.skipif(not _TOOLCHAIN, reason="needs cargo and wasm-tools")
+def test_two_bodies_built_at_once_are_each_its_own(tmp_path):
+    """To cargo every crate made here is one package, fresh if its files are older than the last
+    build: one written while another was being built was once given the other's module."""
+    codes = {"plain": "", "gives up": 'return Err("no".into());'}
+    files = {
+        n: {"world.wit": WORLD, "lib.rs": RUST.replace("/*AFTER*/", c)} for n, c in codes.items()
+    }
+    with ThreadPoolExecutor(2) as pool:
+        made = dict(
+            zip(files, pool.map(lambda n: d.build(files[n], tmp_path / n), files), strict=True)
+        )
+    said = {n: d.judge(EDIT.after, G, NEW, component).detail for n, (component, _) in made.items()}
+    assert said["plain"] == "" and "gave up: no" in said["gives up"]

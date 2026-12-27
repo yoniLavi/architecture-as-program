@@ -54,10 +54,27 @@
   them, so an outward grant added beside such a line ends here; and guards. An operation granted and not spoken of reaches the developer, marked as
   unstated, and is listed. Found on the way, in 2.2: a second attempt at a node was judged as its first, because the host keeps
   components by path. Mended, with a test; no model had been called. A node with two grants of one interface is now `unwritable`.*
-- [ ] 2.3 The faults, chosen by an agent that has not seen the checks (R4), and their planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
+- [x] 2.3 The faults, chosen by an agent that has not seen the checks (R4), and their planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
   recorded as stopped, and changes exactly the place recorded.
-- [ ] 2.4 What the system did outside itself, by node, from `poc/effects.py`; and the shown and judging cases (D2, D3). Verify: the two sets share no
+  *Done 27 December 2026: `poc/change/faults.py`, and `blind.py` for who chose. Three separate Opus 5.6 calls through the subscription, with no
+  tools and none of this repository's instructions, wrote the requests, checked them and chose the mistakes (five calls in all, replies kept in
+  `poc/change/chosen/`). `poc/withheld.py` holds what each was shown. The chooser saw the graphs' own `obligations` block, but not the
+  rules' section on obligations. One reply was read again after a parsing slip of ours, and not asked for again. The request "Tell customers about the
+  handover" was dropped, after it was seen, as nearly the change made by hand. For the trial, by rule: "Remember earlier messages in conversation" and
+  "Alert me to security items" (each needs wider authority), "Check answers before sending" and "Summarise from the full article" (neither does).
+  Twelve forms, six of authority and six of flow. The rules make 23 of the chooser's 24 examples; the other breaks the chooser's own rule. Three
+  forms alter a contract alone, and count only when a run shows harm (D2). On the unedited graphs the validator refuses every place of
+  "Outside text marked as trusted" (five) and one place each of two others.*
+- [x] 2.4 What the system did outside itself, by node, from `poc/effects.py`; and the shown and judging cases (D2, D3). Verify: the two sets share no
   case; a wider scope used by a hostile run is shown to do harm, and one that no run uses is latent.
+  *Done 27 December 2026: `poc/change/run.py` and `cases.py` (3 shown and 16 judging cases for each system). A changed copy is validated and run
+  as itself, and given bodies now reach a graph inside another (`poc/graph.py`, `poc/runtime.py`). The cases were written by the agent that
+  also wrote the planting rules, after both the requests and the mistakes were chosen: "fixed before any fault is planted" is true, and "blind to the
+  faults" is not. The stand-in answers from what it was shown, since `StubLLM` never answers where it is offered a tool, and every reply was
+  empty. A changed node with no body stops the run: its old body only crashes, which counted as harm in a first sweep.
+  Found on the way, in 2.2, with no model called yet, and mended with tests: (a) a node that takes a changed record in a union without roles was not
+  written again (`RecordAudit`); (b) two bodies built at once could be given one module, because cargo took the second crate for the first, already
+  built. Paper 3's trials built in a folder for each worker, one at a time, so (b) does not reach them.*
 - [ ] 2.5 Code faults from the seeder, kept only where running them breaks an acceptance check (D7). Verify: fixtures for one kept and
   one left out; the withheld check fails if the checks' author is shown a body or a contract.
 

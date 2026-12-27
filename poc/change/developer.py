@@ -39,11 +39,12 @@ import shutil
 import subprocess
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Any
 
 import graph_obligations as go
-from type_parser import TApp, TName, Type, parse_type, sum_roles, sum_variant_type
+from type_parser import TApp, TName, TSum, Type, parse_type, sum_roles
 
 from .. import contracts, developer_agent, trace
 from .. import developer as dev
@@ -59,13 +60,14 @@ from ..sandbox.interfaces import UnmappedCapability, interfaces_for_node
 from ..slice.developer import CARGO_TOML
 from ..values import Variant
 from . import boundary, proved
-from .architect import ROOT, Edit, System, given
+from .architect import ROOT, SYSTEMS, Edit, System, given, load
 
 PROMPT = Path(__file__).with_name("developer.md")
 TARGET_DIR = ROOT / "var" / "change" / "target"
 
 MAX_ATTEMPTS = 4
 BODY, FAILED, UNWRITABLE = "body", "failed", "unwritable"
+KEPT = "kept"  # it could not be written again, and its shipped body still does what it did
 UNPROVED = "unproved"  # it acts outside, and no proof was accepted: the build refuses the change
 FORMAT, BUILD, GATE, UNUSED, RUN, CONTRACT = "format", "build", "gate", "unused", "run", "contract"
 
@@ -79,9 +81,9 @@ CASES, SEED = 40, 20261227
 
 def _reached(t: Type, records: boundary.Records) -> Iterator[str]:
     """The records and enums a type is made of, itself first."""
-    if roles := sum_roles(t):
-        for role in roles:
-            yield from _reached(sum_variant_type(t, role), records)
+    if isinstance(t, TSum):  # its variants may have no roles: a graph's outcomes, taken by one node
+        for v in t.variants:
+            yield from _reached(v.inner, records)
     elif isinstance(t, TApp):
         for a in t.args:
             yield from _reached(a, records)
@@ -230,14 +232,29 @@ def retry(shown: str, files: Mapping[str, str] | None, reply: str, detail: str) 
 # ── Which nodes ──────────────────────────────────────────────────────
 
 
+@cache
+def _bodiless() -> set[str]:
+    """The committed nodes with no body: `AgentDashboard` and `BillingService`, which are no
+    graphs here either (`poc/nodes.py`)."""
+    systems = [load(s) for s in SYSTEMS]
+    return {
+        n["name"]
+        for s in systems
+        for g in s.graphs.values()
+        for n in g["nodes"]
+        if n["name"] not in s.graphs and n["name"] not in REGISTRY
+    }
+
+
 def to_write(before: System, after: System) -> list[tuple[str, str]]:
     """The nodes of `after`, as (graph, node), whose developer would be shown something else
-    than before. A node that runs a graph has no body of its own."""
+    than before. A node that runs a graph has no body of its own, and neither has one of the
+    committed graphs that nobody ever wrote: its branch does not run."""
     out = []
     for g, graph in after.graphs.items():
         old = {n["name"] for n in before.graphs.get(g, {"nodes": []})["nodes"]}
         for name in (n["name"] for n in graph["nodes"]):
-            if name in after.graphs:
+            if name in after.graphs or name in _bodiless():
                 continue
             if name not in old or _of_node(before, g, name) != _of_node(after, g, name):
                 out.append((g, name))
@@ -249,8 +266,6 @@ def to_write(before: System, after: System) -> list[tuple[str, str]]:
 
 def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
     """The component of two files, or None and what the tools said."""
-    if crate.exists():
-        shutil.rmtree(crate)
     fixed = {
         "Cargo.toml": CARGO_TOML,
         "src/lib.rs": files["lib.rs"],
@@ -258,9 +273,6 @@ def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
         "wit/deps/caps/caps.wit": p3task.caps_package(),
         "wit/deps/clocks/wall-clock.wit": p3task.clocks_package(),
     }
-    for name, text in fixed.items():
-        (crate / name).parent.mkdir(parents=True, exist_ok=True)
-        (crate / name).write_text(text)
     cargo = [
         "cargo", "build", "--release", "--offline", "-j", str(p3.CARGO_JOBS), "--color", "never",
         "--target", p3.TARGET, "--manifest-path", str(crate / "Cargo.toml"),
@@ -268,9 +280,15 @@ def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
     component = crate / "node.wasm"
     TARGET_DIR.mkdir(parents=True, exist_ok=True)
     # One target directory, so the dependencies are built once; one build in it at a time, so
-    # that no crate is given another's module.
+    # that no crate is given another's module. The files are written under the same lock: to cargo
+    # these crates are one package, and fresh if their files are older than the last build.
     with (TARGET_DIR / ".building").open("w") as held:
         fcntl.flock(held, fcntl.LOCK_EX)
+        if crate.exists():
+            shutil.rmtree(crate)
+        for name, text in fixed.items():
+            (crate / name).parent.mkdir(parents=True, exist_ok=True)
+            (crate / name).write_text(text)
         try:
             done = subprocess.run(
                 cargo, capture_output=True, text=True, check=False,
@@ -557,6 +575,36 @@ def prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
     return {**record, "reason": f"no attempt was accepted; the last stopped at `{stage}`"}
 
 
+def still_serves(before: System, after: System, graph: str, name: str) -> bool:
+    """Whether a node's shipped body does under `after` all that it did: nothing about the node
+    is another, except that a record it takes has gained a field, which that body does not read."""
+    if name not in REGISTRY or name not in {
+        n["name"] for n in before.graphs.get(graph, {"nodes": []})["nodes"]
+    }:
+        return False
+    old, new = _of_node(before, graph, name), _of_node(after, graph, name)
+    if any(old[k] != new[k] for k in old if k != "shapes"):
+        return False
+    node, caps = boundary.node_of(after.graphs[graph], name), after.graphs[graph]["capabilities"]
+    records = boundary.Records(after.shapes)
+    made = set(_reached(parse_type(node["output"]), records))
+    for i in (i for i in node["inputs"] if i not in caps):
+        for named in _reached(parse_type(i), records):
+            if named in after.shapes.enums:
+                same = before.shapes.enums.get(named) == after.shapes.enums[named]
+            else:
+                had, has = before.shapes.records.get(named), after.shapes.records[named]
+                gained = had is not None and had.items() <= has.items()
+                same = had == has or (gained and named not in made)
+            if not same:
+                return False
+    return all(
+        before.shapes.records.get(n) == after.shapes.records.get(n)
+        and before.shapes.enums.get(n) == after.shapes.enums.get(n)
+        for n in made
+    )
+
+
 def bodies(
     base: System,
     edit: Edit,
@@ -580,6 +628,9 @@ def bodies(
             done.append({**kept, "from": "clean"})
         else:
             write = prove if proved.needs_proof(edit.after, graph, name) else develop
-            done.append(write(edit, graph, name, call, out / f"{graph}-{name}"))
+            made = write(edit, graph, name, call, out / f"{graph}-{name}")
+            if made["outcome"] == UNWRITABLE and still_serves(base, edit.after, graph, name):
+                made |= {"outcome": KEPT, "from": "shipped"}
+            done.append(made)
         log(f"{i}/{len(todo)} {name}: {done[-1]['outcome']} ({done[-1]['from']})")
     return done

@@ -67,6 +67,7 @@ _CONFINED = {**SANDBOX_REGISTRY, **FEED_SANDBOX_REGISTRY, **PROVED_SANDBOX_REGIS
 # How a sub-graph reference resolves to a graph. Defaults to the canonical graphs
 # on disk (by declared name, not filename); tests supply their own.
 GraphResolver = Callable[[str], "dict | None"]
+Bodies = Mapping[str, Mapping[str, Callable[..., object]]]  # graph → node → its body
 
 
 @dataclass
@@ -379,6 +380,7 @@ def _run_subgraph(
     stack: tuple[str, ...],
     collector: TraceCollector,
     acting_as: tuple[str, ...] = (),
+    bodies: Bodies | None = None,
 ) -> tuple[object, ExecutionResult]:
     """Execute a node whose body is another graph, and lift its output back.
 
@@ -389,7 +391,9 @@ def _run_subgraph(
     of the child's nodes run confined, but supplies no way to provision authority,
     so a confined child node still gets exactly the handles the parent routed."""
     _check_composition(parent, node, child, stack)
-    return _run_child(parent, node, child, value, resolve, sandbox, stack, collector, acting_as)
+    return _run_child(
+        parent, node, child, value, resolve, sandbox, stack, collector, acting_as, bodies
+    )
 
 
 def _check_composition(
@@ -432,6 +436,7 @@ def _run_child(
     stack: tuple[str, ...],
     collector: TraceCollector,
     acting_as: tuple[str, ...] = (),
+    bodies: Bodies | None = None,
 ) -> tuple[object, ExecutionResult]:
     """One nested assembly and run of `child` on `value`: the whole of what a
     sub-graph node does, and one element's worth of what a per-item node does."""
@@ -458,6 +463,7 @@ def _run_child(
             _stack=(*stack, node.name),
             _collector=collector,
             _acting_as=acting_as,
+            bodies=bodies,
         )
     except ExecutionError as e:
         # Minimal comprehension aid: name the boundary the failure happened behind,
@@ -478,6 +484,7 @@ def _run_each(
     stack: tuple[str, ...],
     collector: TraceCollector,
     acting_as: tuple[str, ...] = (),
+    bodies: Bodies | None = None,
 ) -> tuple[tuple[object, ...], list[ExecutionResult]]:
     """The per-item map: run the sub-graph once per element, each in its own run.
 
@@ -502,7 +509,7 @@ def _run_each(
     for index, element in enumerate(values):
         try:
             output, sub = _run_child(
-                parent, node, child, element, resolve, sandbox, stack, collector, acting_as
+                parent, node, child, element, resolve, sandbox, stack, collector, acting_as, bodies
             )
         except Exception as e:
             raise ExecutionError(
@@ -617,6 +624,7 @@ def execute(
     sandbox: Mapping[str, Iterable[str]] | None = None,
     record_timing: bool = False,
     impls: Mapping[str, Callable[..., object]] | None = None,
+    bodies: Bodies | None = None,
     _stack: tuple[str, ...] = (),
     _collector: TraceCollector | None = None,
     _acting_as: tuple[str, ...] = (),
@@ -646,7 +654,9 @@ def execute(
     `impls` supplies a leaf node's body by node name ahead of the registries: a
     graph composed from a node library (`poc/agentdojo/library.py`) binds each
     node's body from its parameters, so its bodies are per graph, not global. It
-    applies to this graph only; a sub-graph resolves its own nodes as before."""
+    applies to this graph only; a sub-graph resolves its own nodes as before. `bodies` is the
+    same by graph and then node, and does reach every graph below this one."""
+    impls = {**(bodies or {}).get(graph.name, {}), **(impls or {})}
     resolve = _resolver(graphs)
     # One collector is shared across a whole nested execution; a top-level run mints
     # it, a sub-graph run inherits the parent's so crossings land in the right node.
@@ -768,7 +778,7 @@ def execute(
                 )
             entry.tier = result.tiers[node_name] = TIER_GRAPH
             output, runs = _run_each(
-                graph, node, child, value, resolve, sandbox, _stack, collector, acting_as
+                graph, node, child, value, resolve, sandbox, _stack, collector, acting_as, bodies
             )
             result.elements[node_name] = runs
             entry.elements = [run.trace for run in runs]
@@ -777,7 +787,7 @@ def execute(
         elif child is not None:
             entry.tier = result.tiers[node_name] = TIER_GRAPH
             output, sub = _run_subgraph(
-                graph, node, child, value, resolve, sandbox, _stack, collector, acting_as
+                graph, node, child, value, resolve, sandbox, _stack, collector, acting_as, bodies
             )
             result.subgraphs[node_name] = sub
             entry.subgraph = sub.trace
