@@ -1,12 +1,12 @@
 # Tasks
 
-**Not approved.** Revised 27 December 2026; it starts only after `close-missing-obligations` is archived.
+**Not approved.** Revised 27 December 2026; `close-missing-obligations`, which it waited for, is archived.
 
 ## 0. Approval
 
 - [x] 0.1 The author answers the design's open questions. Done 26 December 2026: the five, and two that the first answer raised, are
   recorded in the design ("The author's answers").
-- [ ] 0.2 The author answers the three questions of "Revised after the obligations", and approves the change as revised. Verify: recorded here, with the date.
+- [ ] 0.2 The author approves the change as revised (the three questions of "Revised after the obligations" were answered on 27 December 2026). Verify: recorded here, with the date.
 
 ## 1. One change by hand, and what it shows
 
@@ -26,6 +26,8 @@
 - [ ] 2.2 The developer's step for new and changed nodes. Verify: a body that over-reaches is stopped by the gate, and so is one
   that leaves a grant unused; the record holds the hash of the graph it was given; a body whose brief a fault does not change is
   the clean one, byte for byte.
+- [ ] 2.2a The developer model's proof of a new node that acts outside (R3). Verify: a body with no accepted proof is refused and counted; a statement
+  weaker than the architect's contracts and decisions is found by a planted case.
 - [ ] 2.3 The faults, chosen by an agent that has not seen the checks (R4), and their planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
   recorded as stopped, and changes exactly the place recorded.
 - [ ] 2.4 What the system did outside itself, by node, from `poc/effects.py`; and the shown and judging cases (D2, D3). Verify: the two sets share no

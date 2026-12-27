@@ -52,7 +52,7 @@ strand 5; its early probe is task 1.8).
   prover-neutral tree with where each came from, its prose, and its hash (for 5.1's
   receipts and 5.3's staleness check).
 
-**What the build asks** (`openspec/changes/close-missing-obligations`): every node that acts
+**What the build asks** (`openspec/changes/archive/2026-12-27-close-missing-obligations`): every node that acts
 outside a graph under obligation needs an accepted proof whose statement speaks of what it
 sends (a supplement clause marked `"sends": true`), or a reason in
 `graphs/records/exemptions.json`. Whether a statement says *enough* is for a reader. Read it in

@@ -25,7 +25,7 @@ that reading is what is measured.
 prose, and each grant. The whole graph follows. The code view gets the same list, for the reason that both get the decisions (D3).
 
 **R3. A new node that acts outside needs a proof or an exemption**, or the build refuses the change. Entry 02's models passed the proof gate in 46 of
-48 trials on small nodes, with their statements given. Here the statement comes from the architect's contracts and decisions. An exemption is shown to the reviewers as one.
+48 trials on small nodes, with their statements given. Here the statement comes from the architect's contracts and decisions. The developer model writes the proof (answer 1), so an exemption is not offered to it.
 
 **R4. The mistakes are chosen by an agent that has not seen the checks.** The table of D2 was tried on the validator as it was, and the obligations were
 built against the same examples. Planting those again would measure our memory. The agent sees the two graphs, the requests and the three kinds. Code still does the planting, and
@@ -34,12 +34,10 @@ the list is fixed before V0 is counted.
 **What has become easier since the table below was written.** Record shapes are in `graphs/records/`. All three graphs state contracts. Four Python bodies have a Rust one, so 18 of 22 nodes do. The JSON boundary, the edit step and
 cases for new nodes are still to be built.
 
-**Questions for the author**
-1. *A new node that acts outside:* does the developer model prove it (proposed: it is the programme's own claim, at more model calls and more building), or is it
-   exempt and shown so?
-2. *Is the comparison with the code still wanted* (proposed: yes, over what is left, since it is Paper 1's sentence), or V0 and the graph side alone, which is cheaper and
-   says nothing of what reading the code adds?
-3. *Who chooses the mistakes:* a blind agent (proposed), or our table?
+**The author's answers, 27 December 2026**
+1. *A new node that acts outside* is proved by the developer model. A change that ends with no proof is counted, and the reason is given.
+2. *The comparison with the code* is kept, over what is not refused outright.
+3. *The mistakes* are chosen by a blind agent (R4).
 
 ## Context
 

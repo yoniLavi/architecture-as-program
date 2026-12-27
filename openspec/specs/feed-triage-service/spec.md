@@ -27,7 +27,8 @@ The node that receives fetched feed content SHALL declare its output `Untrusted<
 
 #### Scenario: Removing the label
 - **WHEN** a mutation declares `FetchFeeds`'s output clean
-- **THEN** the feed corpus records that the general validator accepts the graph, as a stated limit, and pins its rejection by the service's own structural check
+- **THEN** the feed corpus records that the general validator accepts the graph as published, which states no obligations, and pins its rejection by the service's own structural check
+- **AND** the general validator refuses the same mutation of the live graph, whose obligations declare what comes from outside
 
 ### Requirement: The service writes nothing outside the repository
 The service SHALL keep its state, fetched data, run records and digests under the repository's gitignored `var/` directory, and SHALL make no network request other than allowlisted fetches and the model backend.

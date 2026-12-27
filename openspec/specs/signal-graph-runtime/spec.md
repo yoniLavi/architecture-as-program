@@ -665,7 +665,8 @@ contract stays checkable without a solver or a new dependency.
 - **THEN** graph validation rejects it rather than deferring the error to execution
 
 #### Scenario: An unresolvable field is rejected at assembly
-- **WHEN** a contract references a field the node's value type does not carry
+- **WHEN** a graph that states obligations has a contract referencing a field that the record's written shape does
+  not hold
 - **THEN** assembly fails rather than the run failing part-way through
 
 #### Scenario: Contracts are evaluated around the body, and a violation carries blame
@@ -675,13 +676,11 @@ contract stays checkable without a solver or a new dependency.
   failed postcondition to the node body.
 
 #### Scenario: An unevaluatable contract fails before execution
-- **WHEN** a contract is malformed, or references a field the node's value type does not carry
-- **THEN** A malformed contract SHALL be rejected by the graph validator, and a contract referencing a field
-  the node's value type does not carry SHALL be rejected at assembly, so an unevaluatable contract fails
-  before execution rather than during it.
-- **AND** The split reflects what each layer can know: the validator is dependency-free and has no field
-  schema for a declared type name, so it checks that a predicate parses; assembly, which holds the value
-  classes, checks that the paths resolve.
+- **WHEN** a contract is malformed, or references a field that the record's written shape does not hold
+- **THEN** a malformed one is rejected by the graph validator, and a missing field where the graph states
+  obligations, both before execution
+- **AND** for any other graph only the predicate's form is checked, and a missing field fails in the run as a
+  contract violation.
 
 ### Requirement: Clock, outbound HTTP, and notification are typed capability kinds
 The runtime SHALL model access to the current time, to outbound HTTP, and to a notification channel as

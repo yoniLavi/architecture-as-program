@@ -135,7 +135,7 @@ weave starts after `add-lab-notebook` is archived (which archives `add-paper-5`)
 
 **26 December 2026: missing proof requirements first.** The author chose to prevent bad
 changes by proof before measuring how well people or models review them
-(`openspec/changes/close-missing-obligations`). Three graphs now state what they must satisfy,
+(`openspec/changes/archive/2026-12-27-close-missing-obligations`). Three graphs now state what they must satisfy,
 the seven nodes that act outside are proved, and a change to those graphs stops the build
 unless it is known to be harmless or is accepted with a reason. `measure-change-review` waits
 on it, and is then revised to ask what review adds to what is already refused.

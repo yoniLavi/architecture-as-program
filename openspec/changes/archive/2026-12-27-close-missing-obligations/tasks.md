@@ -79,7 +79,8 @@
 
 - [x] 6.1 The Purpose of `contract-composition` and the docstring of `poc/contracts.py` no longer say that implication is unchecked. AGENTS.md, `docs/ROADMAP.md` and `proofs/README.md` say what is now required and what is not. `measure-change-review` is revised to stand on this, and goes back to the author.
 - [x] 6.2 Two read-only subagents, conformance and adversarial. The second is asked by name to get a bad change past the build. Verify: findings and what was done are recorded here; a change of claim goes to the author.
-- [ ] 6.3 `make build`, `make proofs` and `make spec-check` pass, the author gives the go, and the change is archived with the new spec's Purpose in the same commit.
+- [x] 6.3 `make build`, `make proofs` and `make spec-check` pass, the author gives the go, and the change is archived with the new spec's Purpose in the same commit.
+  *27 December 2026:* the build passed with 4,794 tests, the gate accepted 17 theorems, and the author gave the go.
 
 ## Review before the archive
 
