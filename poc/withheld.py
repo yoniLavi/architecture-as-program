@@ -387,7 +387,48 @@ def _change_views() -> list[View]:
 
         return View(f"change-architect:{name}", shown, answers, allowed)
 
-    return [view(name) for name in architect.SYSTEMS]
+    def developer_view(name: str) -> View:
+        """Every node of a system as if it had changed: what its developer is shown is held to
+        no request, no kind of mistake, no shipped component's source."""
+        from .change import developer
+        from .generation import task
+
+        base = architect.load(name)
+        edit = architect.Edit({}, ("A decision.",), base)
+        nodes = [(g, n["name"]) for g, graph in base.graphs.items() for n in graph["nodes"]
+                 if n["name"] not in base.graphs]  # fmt: skip
+
+        def shown() -> str:
+            return "\n".join(developer.brief(edit, g, n) for g, n in nodes)
+
+        def given() -> dict[str, str]:
+            own = ("poc/nodes.py", "poc/feed_nodes.py")  # a changed node's body from before
+            return {k: v for k, v in answers().items() if k.removeprefix("body ") not in own}
+
+        # A crate starts with the skeleton and quotes its node's signature and interfaces; a
+        # core quotes the texts of the body that it was proved in place of.
+        def allowed() -> list[str]:
+            now = [developer.current_body(n) or "" for _, n in nodes]
+            signatures = [task.signature(base.graphs[g], n) for g, n in nodes]
+            names = [f"`{i}`" for i in developer.boundary.INTERFACES]
+            text = developer.PROMPT.read_text()
+            skeleton = text[text.index("wit_bindgen::generate!") : text.index("How wit-bindgen")]
+            return [
+                task.caps_package(),
+                task.clocks_package(),
+                *now,
+                *signatures,
+                skeleton,
+                *names,
+                json.dumps([base.graphs, base.records], indent=1, ensure_ascii=False),
+            ]
+
+        return View(f"change-developer:{name}", shown, given, allowed)
+
+    return [
+        *(view(name) for name in architect.SYSTEMS),
+        *(developer_view(name) for name in architect.SYSTEMS),
+    ]
 
 
 def views() -> list[View]:
@@ -449,6 +490,7 @@ BUILDERS: dict[str, str] = {
     "poc/authoring_purposes.py:prompt": "view purposes:",
     "poc/change/architect.py:system": "view change-architect:",
     "poc/change/architect.py:prompt": "view change-architect:",
+    "poc/change/developer.py:brief": "view change-developer:",
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
     ),

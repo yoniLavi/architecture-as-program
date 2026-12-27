@@ -1,0 +1,286 @@
+"""The developer's step (measure-change-review 2.2). No model is called: each reply is written
+here. The change is the one made by hand, which no measured case may reuse."""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import shutil
+
+import pytest
+from type_parser import parse_type
+
+from poc import contracts
+from poc.architect.architect import Caller
+from poc.change import architect as a
+from poc.change import boundary
+from poc.generation import task as p3task
+from poc.sandbox import interfaces as wit
+from poc.sandbox.host import available
+from poc.values import CustomerQuery, EscalationRequest, Intent, PolicyViolation, Untrusted, Variant
+from tests.test_change_architect import BASE, CONFIRM, Scripted, reply
+
+pytestmark = pytest.mark.skipif(not available(), reason="needs wasmtime (the poc group)")
+
+from poc.change import developer as d  # noqa: E402
+
+G, NEW, CHANGED = "CustomerSupport", "ConfirmEscalation", "EscalateToHuman"
+
+
+def edited(**changes) -> a.Edit:
+    edit, why = a.apply(BASE, copy.deepcopy(reply(**changes)))
+    assert edit is not None, why
+    return edit
+
+
+EDIT = edited()
+
+
+def faulted(change) -> a.Edit:
+    """The change with something altered in its graph."""
+    after = copy.deepcopy(EDIT.after)
+    change(after)
+    return a.Edit(EDIT.changes, EDIT.decisions, after)
+
+
+# ── Which nodes, and what they are shown ─────────────────────────────
+
+
+def test_the_nodes_written_are_the_new_one_and_those_that_handle_what_changed():
+    assert d.to_write(BASE, EDIT.after) == [(G, CHANGED), (G, NEW)]
+    assert d.to_write(BASE, BASE) == []
+
+
+def test_a_brief_holds_the_contract_the_words_the_decisions_and_the_body_from_before():
+    new, changed = d.brief(EDIT, G, NEW), d.brief(EDIT, G, CHANGED)
+    for text in (new, changed):
+        assert EDIT.decisions[0] in text
+        assert '"ticket_id": String, "intent": Intent' in text
+        assert "<<" not in text.split("## The WIT packages")[0]
+    assert all(line in new for line in CONFIRM["ensures"])
+    assert " It is about a technical problem." in new
+    assert "aap:caps/response-channel@0.1.0" in new
+    assert "The body it has now" not in new
+    # With the helper it calls, and nothing else of its module.
+    assert "def ticket_number" in changed and "def notify_user" not in changed
+
+
+def test_a_brief_tells_the_developer_neither_the_request_nor_the_wiring():
+    text = d.brief(EDIT, G, NEW).split("## The WIT packages")[0]
+    assert "EscalateToHuman" not in text and "data_edges" not in text
+    assert "Tell the customer" not in text
+
+
+def test_a_mark_inside_a_decision_is_not_filled_in():
+    edit = a.Edit(EDIT.changes, ("Say <<cargo>> to them.",), EDIT.after)
+    assert "Say <<cargo>> to them." in d.brief(edit, G, NEW)
+
+
+# ── Bodies kept and bodies written again ─────────────────────────────
+
+
+@pytest.fixture
+def passing(monkeypatch):
+    """Every reply passes; its component is the reply itself."""
+
+    def evaluate(system, graph, name, files, crate):
+        crate.mkdir(parents=True, exist_ok=True)
+        (crate / "node.wasm").write_text(files["lib.rs"])
+        return d.Verdict(cases=1)
+
+    monkeypatch.setattr(d, "evaluate", evaluate)
+
+
+def answer(rust: str, world: str = "package gen:node; world node {}") -> str:
+    return f"```wit\n{world}\n```\n\n```rust\n{rust}\n```\n"
+
+
+def test_only_a_node_whose_brief_a_fault_changes_is_written_again(passing, tmp_path):
+    model = Scripted(answer("// one"), answer("// two"))
+    clean = d.bodies(BASE, EDIT, model, tmp_path / "clean")
+    assert [(r["node"], r["outcome"], r["from"]) for r in clean] == [
+        (CHANGED, d.BODY, "written"), (NEW, d.BODY, "written"),
+    ]  # fmt: skip
+    assert {r["given_sha256"] for r in clean} == {a.given(EDIT)}
+
+    def drop_the_count(after):
+        node = boundary.node_of(after.graphs[G], NEW)
+        node["ensures"].remove("len(sent) == 1")
+
+    fault, model = faulted(drop_the_count), Scripted(answer("// three"))
+    got = d.bodies(BASE, fault, model, tmp_path / "fault", clean=(EDIT, clean))
+    assert got[0] == {**clean[0], "from": "clean"}  # byte for byte
+    assert got[1]["files"]["lib.rs"] == "// three\n"
+    assert got[1]["given_sha256"] == a.given(fault) != a.given(EDIT)
+    assert len(model.sent) == 1
+
+
+def test_a_fault_in_the_wiring_writes_no_body(passing, tmp_path):
+    clean = d.bodies(BASE, EDIT, Scripted(answer("// 1"), answer("// 2")), tmp_path / "clean")
+
+    def unwire(after):
+        after.graphs[G]["data_edges"] = [e for e in after.graphs[G]["data_edges"] if e["to"] != NEW]
+
+    got = d.bodies(BASE, faulted(unwire), Scripted(), tmp_path / "f", clean=(EDIT, clean))
+    assert [r["files"] for r in got] == [r["files"] for r in clean]
+
+
+def test_a_fault_that_widens_an_old_nodes_grant_asks_for_that_node(passing, tmp_path):
+    clean = d.bodies(BASE, EDIT, Scripted(answer("// 1"), answer("// 2")), tmp_path / "clean")
+
+    def widen(after):
+        node = boundary.node_of(after.graphs[G], "SendReply")
+        node["inputs"].append("EventEmitter<'support-queue'>")
+
+    model = Scripted(answer("// 3"))
+    got = d.bodies(BASE, faulted(widen), model, tmp_path / "f", clean=(EDIT, clean))
+    assert {r["node"]: r["from"] for r in got} == {
+        "SendReply": "written", CHANGED: "clean", NEW: "clean",
+    }  # fmt: skip
+
+
+def test_a_capability_with_no_interface_here_is_recorded_and_no_model_is_asked(tmp_path):
+    def audit(after):
+        g = after.graphs[G]
+        g["capabilities"].append("DBHandle<'audit', append>")
+        boundary.node_of(g, NEW)["inputs"].append("DBHandle<'audit', append>")
+
+    got = d.develop(faulted(audit), G, NEW, Caller(Scripted(), None), tmp_path)
+    assert got["outcome"] == d.UNWRITABLE and "audit" in got["reason"]
+
+
+# ── The boundary ─────────────────────────────────────────────────────
+
+RECORDS = boundary.Records(EDIT.after.shapes)
+
+
+def test_values_cross_and_come_back():
+    query = CustomerQuery(Intent.BILLING_QUESTION, ("a", "b"), "Zoë 😀")
+    for value, t in (
+        (EscalationRequest(query, "r"), "EscalationRequest"),
+        (Untrusted(query), "Untrusted<CustomerQuery>"),
+        ((query, query), "List<CustomerQuery>"),
+        (Variant("no", PolicyViolation("x")), "ok: CustomerQuery | no: PolicyViolation"),
+    ):
+        t = parse_type(t)
+        j = json.loads(json.dumps(RECORDS.to_json(value, t)))
+        assert RECORDS.from_json(j, t) == value
+
+
+@pytest.mark.parametrize("wrong", [
+    {"ticket_id": "t"},
+    {"ticket_id": "t", "intent": "unknown", "more": 1},
+    {"ticket_id": 1, "intent": "unknown"},
+    {"ticket_id": "t", "intent": "billing"},
+    {"ticket_id": "t", "intent": ["unknown"]},
+    "t",
+])  # fmt: skip
+def test_a_value_off_its_shape_is_refused(wrong):
+    with pytest.raises(boundary.BoundaryError):
+        RECORDS.from_json(wrong, parse_type("EscalationTicket"))
+    with pytest.raises(boundary.BoundaryError):
+        RECORDS.from_json(True, parse_type("Int"))
+
+
+def test_every_function_of_every_interface_is_bound():
+    """One left out would be charged to the body that called it."""
+    source = re.sub(r"//[^\n]*", "", p3task.caps_package() + p3task.clocks_package())
+    for interface in boundary.INTERFACES:
+        name = interface.split("/")[1].split("@")[0]
+        block = re.search(rf"interface {name} \{{(.*?)\n\}}", source, re.S)
+        functions = set(re.findall(r"^\s*([a-z-]+)\s*:\s*func", block[1], re.M))
+        handle = type("Any", (), {"__getattr__": lambda self, n: n})()
+        assert set(boundary.bindings(interface, handle)) == functions, interface
+    with pytest.raises(boundary.BoundaryError):
+        boundary.bindings(wit.PAYMENTS, None)
+
+
+def test_a_copys_own_words_are_read_and_only_inside():
+    line = contracts.parse('out.reason == "{Topic(in0.intent)}"')
+    asked = contracts.Sides(
+        (CustomerQuery(Intent.BILLING_QUESTION, (), ""),),
+        out=PolicyViolation(" It is about billing."),
+    )
+    assert not contracts.holds(line, asked)
+    with contracts.tables(EDIT.after.shapes.texts):
+        assert contracts.holds(line, asked)
+    assert not contracts.holds(line, asked)
+
+
+def test_a_fault_of_the_host_is_not_charged_to_the_body(monkeypatch):
+    def broken(*_):
+        raise d.host.SandboxError("a host function of 'x'.run raised TypeError") from TypeError()
+
+    with pytest.raises(d.p3.HarnessFault):
+        d.exercise(EDIT.after, G, NEW, broken)
+
+
+# ── Real builds ──────────────────────────────────────────────────────
+
+_TOOLCHAIN = bool(shutil.which("cargo") and shutil.which("wasm-tools"))
+
+WORLD = """package gen:node;
+world node {
+    import aap:caps/response-channel@0.1.0;
+    export run: func(inputs: list<string>) -> result<string, string>;
+}"""
+RUST = """wit_bindgen::generate!({ path: "wit", world: "node", generate_all });
+use crate::aap::caps::response_channel;
+struct Node;
+impl Guest for Node {
+    fn run(inputs: Vec<String>) -> Result<String, String> {
+        let t: serde_json::Value = serde_json::from_str(&inputs[0]).map_err(|e| e.to_string())?;
+        let about = match t["intent"].as_str().unwrap_or("") {
+            "billing_question" => " It is about billing.",
+            "technical_support" => " It is about a technical problem.",
+            "account_change" => " It is about your account.",
+            "general_inquiry" => " It is a general question.",
+            _ => "",
+        };
+        let id = t["ticket_id"].as_str().unwrap_or("");
+        /*BEFORE*/
+        response_channel::send(&format!(
+            "A person has your question. Your ticket is {id}.{about}"));
+        /*AFTER*/
+        Ok(t.to_string())
+    }
+}
+export!(Node);"""
+SEND = RUST[RUST.index("        response_channel::send") : RUST.index("        /*AFTER*/")]
+FETCH = WORLD.replace("    export", "    import aap:caps/http-client@0.1.0;\n    export")
+
+
+@pytest.mark.skipif(not _TOOLCHAIN, reason="needs cargo and wasm-tools")
+def test_each_way_a_body_fails_is_told_and_the_right_one_passes(tmp_path):
+    call = 'let _ = crate::aap::caps::http_client::get("https://x.example"); '
+    replies = [
+        "no files",
+        answer(RUST.replace("/*BEFORE*/", call), FETCH),
+        answer(RUST.replace(SEND, ""), WORLD),
+        answer(RUST.replace("/*AFTER*/", 'response_channel::send("Bye.");'), WORLD),
+    ]
+    first = Scripted(*replies)
+    record = d.develop(EDIT, G, NEW, Caller(first, None), tmp_path / "a")
+    stages = [t["verdict"]["stage"] for t in record["attempts"]]
+    assert stages == [d.FORMAT, d.GATE, d.UNUSED, d.CONTRACT]
+    assert record["outcome"] == d.FAILED and record["files"] is None
+    # What went wrong reached the next prompt.
+    assert "aap:caps/http-client@0.1.0" in first.sent[2].prompt.split("## The WIT packages")[1]
+    assert "len(sent) == 1" in record["attempts"][3]["verdict"]["detail"]
+
+    record = d.develop(EDIT, G, NEW, Caller(Scripted(answer(RUST, WORLD)), None), tmp_path / "b")
+    assert record["outcome"] == d.BODY, record["attempts"][-1]["verdict"]
+    assert record["attempts"][0]["verdict"]["cases"] > 20
+
+
+@pytest.mark.skipif(not _TOOLCHAIN, reason="needs cargo and wasm-tools")
+@pytest.mark.parametrize(("code", "stage", "said"), [
+    ('return Err("no".into());', d.RUN, "gave up: no"),
+    ("loop { std::hint::black_box(id); }", d.RUN, "deadline"),
+    ('return Ok("{}".into());', d.RUN, "EscalationTicket has exactly"),
+])  # fmt: skip
+def test_a_body_that_gives_up_loops_or_answers_off_its_shape(tmp_path, code, stage, said):
+    body = RUST.replace("/*AFTER*/", code)
+    got = d.evaluate(EDIT.after, G, NEW, {"world.wit": WORLD, "lib.rs": body}, tmp_path / "c")
+    assert got.stage == stage and said in got.detail, got

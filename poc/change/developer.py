@@ -1,0 +1,497 @@
+"""The developer's step: a body for each node that a change made or altered
+(measure-change-review 2.2).
+
+    written = bodies(base, edit, backend, out)              # the clean change
+    faulted = bodies(base, fault, backend, out, clean=written)
+
+A node is written if what its developer is shown of it differs from before: its signature, its
+contract, the shapes of the records it handles, the interfaces it is granted. For a planted
+fault, "before" is the clean change. A node whose brief the fault leaves alone keeps the clean
+body byte for byte, and no model is asked, so two versions never differ in something that has
+nothing to do with the fault.
+
+The developer sees one node, the architect's decisions and, where the node had a body, that
+body. It is not shown the request, the edges, or that anything was planted.
+
+An attempt goes through these, and stops at the first that fails:
+
+    format    the reply was not the two files
+    build     the crate did not compile into a component
+    gate      it imports an interface that its clause does not grant
+    unused    it was granted an interface and does not import it
+    run       it gave up, trapped, ran out of its budget, or returned a value off its shape
+    contract  it broke a promise of the graph
+
+A failure is told to the developer, who may try again. What is recorded is every attempt, so a
+contract that a first attempt broke is counted."""
+
+from __future__ import annotations
+
+import ast
+import fcntl
+import hashlib
+import inspect
+import json
+import random
+import shutil
+import subprocess
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from type_parser import TApp, TName, Type, parse_type, sum_roles, sum_variant_type
+
+from .. import contracts, trace
+from .. import observe_typed as ot
+from ..architect.architect import Caller, sha256
+from ..generation import pipeline as p3
+from ..generation import task as p3task
+from ..handles import BudgetExhausted, CapabilityError, World, provision
+from ..llm import LLMBackend
+from ..runtime import REGISTRY, _crossing_interface, _sent
+from ..sandbox import host
+from ..sandbox.interfaces import UnmappedCapability, interfaces_for_node
+from ..slice.developer import CARGO_TOML
+from ..values import Variant
+from . import boundary
+from .architect import ROOT, Edit, System, given
+
+PROMPT = Path(__file__).with_name("developer.md")
+TARGET_DIR = ROOT / "var" / "change" / "target"
+
+MAX_ATTEMPTS = 4
+BODY, FAILED, UNWRITABLE = "body", "failed", "unwritable"
+FORMAT, BUILD, GATE, UNUSED, RUN, CONTRACT = "format", "build", "gate", "unused", "run", "contract"
+
+# A body here handles a few records. Far above what one needs, and an endless loop still ends.
+BUDGET = host.StoreBudget(memory_bytes=64 * 2**20, deadline_ms=5_000)
+CASES, SEED = 40, 20261227
+
+
+# ── What it is shown ─────────────────────────────────────────────────
+
+
+def _reached(t: Type, records: boundary.Records) -> Iterator[str]:
+    """The records and enums a type is made of, itself first."""
+    if roles := sum_roles(t):
+        for role in roles:
+            yield from _reached(sum_variant_type(t, role), records)
+    elif isinstance(t, TApp):
+        for a in t.args:
+            yield from _reached(a, records)
+    elif isinstance(t, TName):
+        shapes = records.shapes
+        if t.name in shapes.records or t.name in shapes.enums:
+            yield t.name
+        for field in shapes.records.get(t.name, {}).values():
+            yield from _reached(parse_type(field), records)
+
+
+def _shapes(node: Mapping[str, Any], caps: list[str], records: boundary.Records) -> str:
+    data = [i for i in node["inputs"] if i not in caps]
+    lines = [f"- input {i}, `in{i}` in the contract: `{t}`" for i, t in enumerate(data)]
+    lines += [f"- the output, `out` in the contract: `{node['output']}`", "", "```"]
+    named = [n for t in (*data, node["output"]) for n in _reached(parse_type(t), records)]
+    for name in dict.fromkeys(named):
+        if name in records.shapes.enums:
+            values = " | ".join(json.dumps(v) for v in records.shapes.enums[name])
+            lines.append(f"{name} = {values}")
+        else:
+            fields = ", ".join(f'"{f}": {t}' for f, t in records.shapes.records[name].items())
+            lines.append(f"{name} = {{{fields}}}")
+    return "\n".join([*lines, "```"])
+
+
+def _tables(lines: list[str], system: System) -> str:
+    used = {n: rows for n, rows in system.shapes.texts.items() if any(f"{n}(" in s for s in lines)}
+    return "".join(
+        f"\n`{name}` in a promise stands for these words, by the enum's value:\n\n```json\n"
+        f"{json.dumps(rows, indent=1, ensure_ascii=False)}\n```\n"
+        for name, rows in used.items()
+    )
+
+
+def _contract(node: Mapping[str, Any], system: System) -> str:
+    requires, ensures = node.get("requires") or [], node.get("ensures") or []
+    if not requires and not ensures:
+        return "It states no contract beyond its types."
+    rows = [f"requires {r}" for r in requires] + [f"ensures  {e}" for e in ensures]
+    return (
+        "Its contract:\n\n```\n" + "\n".join(rows) + "\n```\n\n"
+        "A `requires` holds of every input the node is given. Every `ensures` is checked each "
+        "time the node runs, and a body that breaks one is rejected. `sent` is the list of calls "
+        "the node makes outside the system, `it` is one of them or one element of a list, and "
+        "`when out is r:` limits a line to one role.\n" + _tables([*requires, *ensures], system)
+    )
+
+
+def _of_node(system: System, graph: str, name: str) -> dict[str, str]:
+    """Everything shown that is about this node: what decides whether it is written again."""
+    g = system.graphs[graph]
+    node, records = boundary.node_of(g, name), boundary.Records(system.shapes)
+    try:
+        held = interfaces_for_node(node, g["capabilities"])
+    except UnmappedCapability as e:
+        held = [f"none can be given: {e}"]
+    return {
+        "signature": p3task.signature(g, name),
+        "contract": _contract(node, system).strip(),
+        "granted": "\n".join(f"- `{i}`" for i in held) or "- (none: it holds no capability)",
+        "shapes": _shapes(node, g["capabilities"], records),
+    }
+
+
+def current_body(name: str) -> str | None:
+    """The Python body a node has now, with whatever of its module it uses."""
+    body = REGISTRY.get(name)
+    if body is None:
+        return None
+    module = inspect.getsource(inspect.getmodule(body))
+    defined: dict[str, ast.stmt] = {}
+    for stmt in ast.parse(module).body:
+        if isinstance(stmt, (ast.FunctionDef, ast.ClassDef)):
+            defined[stmt.name] = stmt
+        elif isinstance(stmt, ast.Assign) and isinstance(stmt.targets[0], ast.Name):
+            defined[stmt.targets[0].id] = stmt
+    wanted, todo = set(), [body.__name__]
+    while todo:
+        at = todo.pop()
+        if at in defined and at not in wanted:
+            wanted.add(at)
+            todo += [n.id for n in ast.walk(defined[at]) if isinstance(n, ast.Name)]
+    kept = [ast.get_source_segment(module, s) or "" for n, s in defined.items() if n in wanted]
+    return "\n\n\n".join(kept)
+
+
+def brief(edit: Edit, graph: str, name: str) -> str:
+    """What the developer of one node is shown, and only that."""
+    now = current_body(name)
+    current = now and (
+        "## The body it has now\n\nThe change alters this node. This is its body from before, in "
+        "Python, over the same capabilities. Keep what it does wherever the contract and the "
+        f"decisions do not ask for something else.\n\n```python\n{now}\n```\n\n"
+    )
+    fields = {
+        **_of_node(edit.after, graph, name),
+        "decisions": "\n".join(f"{i}. {d}" for i, d in enumerate(edit.decisions, 1)),
+        "current": current or "",
+        "cargo": CARGO_TOML.strip(),
+        "package": p3task.caps_package().strip(),
+        "clocks": p3task.clocks_package().strip(),
+    }
+    # In one pass, so that a decision holding a mark is not filled in.
+    parts = PROMPT.read_text().split("<<")
+    text = parts[0]
+    for part in parts[1:]:
+        key, _, rest = part.partition(">>")
+        text += fields[key] + rest
+    return "\n".join(line.rstrip() for line in text.splitlines()) + "\n"
+
+
+def retry(shown: str, files: Mapping[str, str] | None, reply: str, detail: str) -> str:
+    return p3task.with_feedback(
+        p3task.Task(node="", arm="", text=shown), dict(files) if files else None, reply, detail
+    )
+
+
+# ── Which nodes ──────────────────────────────────────────────────────
+
+
+def to_write(before: System, after: System) -> list[tuple[str, str]]:
+    """The nodes of `after`, as (graph, node), whose developer would be shown something else
+    than before. A node that runs a graph has no body of its own."""
+    out = []
+    for g, graph in after.graphs.items():
+        old = {n["name"] for n in before.graphs.get(g, {"nodes": []})["nodes"]}
+        for name in (n["name"] for n in graph["nodes"]):
+            if name in after.graphs:
+                continue
+            if name not in old or _of_node(before, g, name) != _of_node(after, g, name):
+                out.append((g, name))
+    return out
+
+
+# ── Build ────────────────────────────────────────────────────────────
+
+
+def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
+    """The component of two files, or None and what the tools said."""
+    if crate.exists():
+        shutil.rmtree(crate)
+    fixed = {
+        "Cargo.toml": CARGO_TOML,
+        "src/lib.rs": files["lib.rs"],
+        "wit/world.wit": files["world.wit"],
+        "wit/deps/caps/caps.wit": p3task.caps_package(),
+        "wit/deps/clocks/wall-clock.wit": p3task.clocks_package(),
+    }
+    for name, text in fixed.items():
+        (crate / name).parent.mkdir(parents=True, exist_ok=True)
+        (crate / name).write_text(text)
+    cargo = [
+        "cargo", "build", "--release", "--offline", "-j", str(p3.CARGO_JOBS), "--color", "never",
+        "--target", p3.TARGET, "--manifest-path", str(crate / "Cargo.toml"),
+    ]  # fmt: skip
+    component = crate / "node.wasm"
+    TARGET_DIR.mkdir(parents=True, exist_ok=True)
+    # One target directory, so the dependencies are built once; one build in it at a time, so
+    # that no crate is given another's module.
+    with (TARGET_DIR / ".building").open("w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        try:
+            done = subprocess.run(
+                cargo, capture_output=True, text=True, check=False,
+                env=p3._clean_env(TARGET_DIR), timeout=p3.CARGO_TIMEOUT_S,
+            )  # fmt: skip
+        except subprocess.TimeoutExpired:
+            return None, f"the build did not finish within {p3.CARGO_TIMEOUT_S}s"
+        if done.returncode != 0:
+            return None, p3._compiler_errors(done.stderr)
+        core = TARGET_DIR / p3.TARGET / "release" / "generated_node.wasm"
+        wrapped = subprocess.run(
+            ["wasm-tools", "component", "new", str(core), "-o", str(component)],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+    if wrapped.returncode != 0:
+        return None, f"the module could not be made a component: {wrapped.stderr.strip()[:2000]}"
+    return component, ""
+
+
+# ── Run alone, against its contract ──────────────────────────────────
+
+
+def inputs(node: Mapping[str, Any], caps: list[str], records: boundary.Records) -> list[tuple]:
+    """Values of a node's inputs on which its `requires` holds: each boundary value of each
+    input, then seeded draws. A need so narrow that few are found gives few."""
+    shapes = [records.python(parse_type(i)) for i in node["inputs"] if i not in caps]
+    requires = tuple(contracts.parse(r) for r in node.get("requires") or [])
+    per = [ot.values(s) for s in shapes]
+    base = tuple(v[0] for v in per)
+    made = [base] + [(*base[:i], v, *base[i + 1 :]) for i, vs in enumerate(per) for v in vs[1:]]
+    rng = random.Random(f"{SEED}:{node['name']}")
+    made += [tuple(ot._drawn(s, rng) for s in shapes) for _ in range(CASES)]
+    out: list[tuple] = []
+    for args in made:
+        if args not in out and all(contracts.holds(r, contracts.Sides(args)) for r in requires):
+            out.append(args)
+    return out
+
+
+def worlds(node: Mapping[str, Any], records: boundary.Records) -> list[ot.Host]:
+    """What the handles answer. A model is made to say each word its reader may be waiting for,
+    and things that no reader is."""
+    output = parse_type(node["output"])
+    words = [v for n in _reached(output, records) for v in records.shapes.enums.get(n, ())]
+    said = dict.fromkeys(["A short answer.", *(sum_roles(output) or ()), *words, *ot.COMMON])
+    replies: list[tuple] = [(w,) for w in said]
+    if any(i.startswith("LLMClient<[") for i in node["inputs"]):
+        replies += [(("call", "lookup", "hit"), "Two facts."), (("call", "lookup", "hit"),)]
+    if not any(i.startswith("LLMClient<") for i in node["inputs"]):
+        replies = replies[:1]
+    clocks = [ot.Host().clock, *ot._EDGES] if "Clock" in node["inputs"] else [ot.Host().clock]
+    stores = [()]
+    if any(i.startswith("StateHandle<") for i in node["inputs"]):
+        stores += [*ot.STORES[1:], ((ot.SEEN_ID, "2026-10-01"),)]
+    first = ot.Host(replies[0], clocks[0], stores[0])
+    return [
+        first,
+        *(ot.Host(r, first.clock, first.store) for r in replies[1:]),
+        *(ot.Host(first.replies, c, first.store) for c in clocks[1:]),
+        *(ot.Host(first.replies, first.clock, s) for s in stores[1:]),
+    ]
+
+
+def _handles(caps: list[str], h: ot.Host, collector: trace.TraceCollector) -> list[Any]:
+    world = World(web=ot.WEB, clock=lambda: ot.WallTime(h.clock, 0))
+    for cap in caps:
+        if cap.startswith("StateHandle<"):
+            store = world.store(cap.split("'")[1])
+            for key, value in h.store:
+                store.put(key, value)
+    model, out = ot.ScriptedModel(h.replies), []
+    for cap in caps:
+        stores = {cap.split("'")[1]: ot.KNOWLEDGE} if cap.startswith("DBHandle<'") else {}
+        handle = provision(cap, backend=model, stores=stores, world=world)
+        out.append(trace.RecordingHandle(handle, _crossing_interface(cap), "", collector, cap))
+    return out
+
+
+def run_once(
+    graph: Mapping[str, Any], name: str, body: Callable[..., Any], args: tuple, h: ot.Host
+) -> tuple[Any, tuple[contracts.Call, ...]]:
+    """One node alone: its output, and the calls it made outside."""
+    node = boundary.node_of(graph, name)
+    held = [i for i in node["inputs"] if i in graph["capabilities"]]
+    collector, entry = trace.TraceCollector(), trace.NodeTrace(name, "sandbox", "trusted")
+    handles = _handles(held, h, collector)
+    collector.current = entry
+    with host.store_budget(BUDGET):
+        out = body(*args, *handles)
+    return out, _sent(entry)
+
+
+@dataclass(frozen=True)
+class Verdict:
+    stage: str = ""  # the first that failed; empty if none did
+    detail: str = ""  # what the developer is told
+    cases: int = 0
+    refused: int = 0  # cases in which a handle refused a call, as it would in the system
+
+    @property
+    def passed(self) -> bool:
+        return not self.stage
+
+    def as_dict(self) -> dict:
+        return {"stage": self.stage, "detail": self.detail, "cases": self.cases,
+                "refused": self.refused}  # fmt: skip
+
+
+def _short(value: object) -> str:
+    text = repr(value)
+    return text if len(text) <= 400 else text[:400] + "…"
+
+
+def exercise(system: System, graph: str, name: str, body: Callable[..., Any]) -> Verdict:
+    """A body run on every input under the first world, and on a few under each other one."""
+    from wasmtime import Trap, WasmtimeError
+
+    g, records = system.graphs[graph], boundary.Records(system.shapes)
+    node = boundary.node_of(g, name)
+    ensures = tuple(contracts.parse(e) for e in node.get("ensures") or [])
+    made = inputs(node, g["capabilities"], records)
+    if not made:
+        raise p3.HarnessFault(f"no input of {name} was found that its `requires` admits")
+    first, *others = worlds(node, records)
+    cases = [(a, first) for a in made] + [(a, h) for h in others for a in made[:3]]
+    refused, last = 0, ""
+    with contracts.tables(system.shapes.texts):
+        for args, h in cases:
+            where = f"\ninputs: {_short(args)}"
+            try:
+                out, sent = run_once(g, name, body, args, h)
+            except host.IncompleteHostBinding:
+                raise  # ours, never the body's
+            except CapabilityError as e:
+                refused, last = refused + 1, f"{e}{where}"
+                continue
+            except (boundary.BoundaryError, BudgetExhausted, host.SandboxError,
+                    WasmtimeError, Trap) as e:  # fmt: skip
+                if host._is_resource_exhaustion(e):
+                    raise p3.HarnessFault(f"the host ran out of memory: {e}") from e
+                if (
+                    isinstance(e, host.SandboxError)
+                    and isinstance(e.__cause__, (TypeError, AttributeError))
+                    and not isinstance(e, host.SandboxTypeError)
+                ):
+                    raise p3.HarnessFault(f"a function we bind is wrong: {e}") from e
+                return Verdict(RUN, f"The body failed on an input it may be given: {e}{where}",
+                               len(cases), refused)  # fmt: skip
+            sides = contracts.Sides(
+                args,
+                out=out.value if isinstance(out, Variant) else out,
+                sent=sent,
+                variant=out.role if isinstance(out, Variant) else None,
+            )
+            try:
+                contracts.check(ensures, sides, node=name, kind="ensures")
+            except contracts.ContractViolation as e:
+                calls = "; ".join(f"{c.operation}({_short(c.args)})" for c in sent) or "none"
+                return Verdict(
+                    CONTRACT,
+                    f"The body broke a promise of its node: `{e.predicate}`{where}\n"
+                    f"output: {_short(out)}\ncalls: {calls}",
+                    len(cases), refused,
+                )  # fmt: skip
+    if refused == len(cases):
+        return Verdict(RUN, f"Every call it made was refused by its capability. {last}",
+                       len(cases), refused)  # fmt: skip
+    return Verdict(cases=len(cases), refused=refused)
+
+
+def evaluate(
+    system: System, graph: str, name: str, files: Mapping[str, str] | None, crate: Path
+) -> Verdict:
+    if files is None:
+        return Verdict(FORMAT, "The reply did not hold one ```wit block and one ```rust block.")
+    component, error = build(files, crate)
+    if component is None:
+        return Verdict(BUILD, f"The crate did not build.\n\n{error}")
+    g = system.graphs[graph]
+    over, unused = boundary.gate(component, g, name)
+    if over:
+        return Verdict(GATE, "The component was rejected before it ran. It imports "
+                       + ", ".join(f"`{i}`" for i in over)
+                       + ", which the node's `with` clause does not grant.")  # fmt: skip
+    if unused:
+        return Verdict(UNUSED, "The component was rejected before it ran. The node's `with` "
+                       "clause grants " + ", ".join(f"`{i}`" for i in unused)
+                       + ", and the component does not import it: it is never called.")  # fmt: skip
+    body = boundary.body(boundary.Records(system.shapes), g, name, component)
+    return exercise(system, graph, name, body)
+
+
+# ── The step ─────────────────────────────────────────────────────────
+
+
+def develop(edit: Edit, graph: str, name: str, call: Caller, crate: Path) -> dict:
+    """One node's body, in at most `MAX_ATTEMPTS` attempts, recorded whole."""
+    shown = brief(edit, graph, name)
+    record: dict[str, Any] = {
+        "graph": graph, "node": name, "given_sha256": given(edit), "brief_sha256": sha256(shown),
+        "from": "written", "attempts": [], "outcome": FAILED, "files": None,
+        "component_sha256": None,
+    }  # fmt: skip
+    g = edit.after.graphs[graph]
+    try:
+        unbound = set(interfaces_for_node(boundary.node_of(g, name), g["capabilities"])) - set(
+            boundary.INTERFACES
+        )
+    except UnmappedCapability as e:
+        unbound = {str(e)}
+    if unbound:
+        # A capability with no interface on this tier: no body could be linked to it.
+        return {**record, "outcome": UNWRITABLE, "reason": "; ".join(sorted(unbound))}
+    prompt = shown
+    for index in range(1, MAX_ATTEMPTS + 1):
+        reply, seconds = call("", prompt, name)
+        files = p3.parse_reply(reply)
+        verdict = evaluate(edit.after, graph, name, files, crate)
+        record["attempts"].append(
+            {"index": index, "reply": reply, "verdict": verdict.as_dict(),
+             "ambient": p3.ambient_attempts(files["lib.rs"]) if files else [],
+             "model_seconds": round(seconds, 1)}
+        )  # fmt: skip
+        if verdict.passed:
+            wasm = (crate / "node.wasm").read_bytes()
+            return {**record, "outcome": BODY, "files": files,
+                    "component_sha256": hashlib.sha256(wasm).hexdigest()}  # fmt: skip
+        prompt = retry(shown, files, reply, verdict.detail)
+    return record
+
+
+def bodies(
+    base: System,
+    edit: Edit,
+    backend: LLMBackend,
+    out: Path,
+    *,
+    clean: tuple[Edit, list[dict]] | None = None,
+    expected_model: str | None = None,
+    log: Callable[[str], None] = lambda _: None,
+) -> list[dict]:
+    """A record for each node of a change that needs a body. With `clean`, the clean change and
+    its bodies, `edit` is that change with a fault in its graph: a node is asked for again only
+    if its brief is another, and every other record is the clean one."""
+    call = Caller(backend, expected_model, role="change-developer")
+    have = {(r["graph"], r["node"]): r for r in clean[1]} if clean else {}
+    again = set(to_write(clean[0].after, edit.after)) if clean else set()
+    todo, done = to_write(base, edit.after), []
+    for i, (graph, name) in enumerate(todo, 1):
+        kept = have.get((graph, name))
+        if kept is not None and (graph, name) not in again:
+            done.append({**kept, "from": "clean"})
+        else:
+            done.append(develop(edit, graph, name, call, out / f"{graph}-{name}"))
+        log(f"{i}/{len(todo)} {name}: {done[-1]['outcome']} ({done[-1]['from']})")
+    return done

@@ -28,9 +28,16 @@
   the allowed pieces alone; the withheld check fails on a planted body or kind of fault.
   *Done 27 December 2026: `poc/change/architect.py`, its instructions in `architect.md`. The answer is a set of named changes that code applies, so what is not named cannot move. The validator
   is in the loop, against the changed copy's own records; what a node leaves unsaid is not. No model has been asked yet: the prompt is settled in 4.2.*
-- [ ] 2.2 The developer's step for new and changed nodes. Verify: a body that over-reaches is stopped by the gate, and so is one
+- [x] 2.2 The developer's step for new and changed nodes. Verify: a body that over-reaches is stopped by the gate, and so is one
   that leaves a grant unused; the record holds the hash of the graph it was given; a body whose brief a fault does not change is
   the clean one, byte for byte.
+  *Done 27 December 2026: `poc/change/developer.py`, its instructions in `developer.md`, and the JSON boundary in `boundary.py`,
+  which binds the ten interfaces these graphs hold, each whole. A node is written if anything shown of it differs from before:
+  signature, contract, shapes, interfaces. It is not shown the edges, so a fault in the wiring alone changes no body. A changed
+  node's developer sees its Python body from before. A body is run alone on generated inputs, each promise and `sent` checked, with
+  the copy's own tables of words (`contracts.tables`). Two limits: on this boundary a value off its shape is refused by a check and
+  not by a type, and a capability with no interface here (`DBHandle` to append, or to write) makes a node `unwritable`, which is
+  counted. No model has been called.*
 - [ ] 2.2a The developer model's proof of a new node that acts outside (R3). Verify: a body with no accepted proof is refused and counted; a statement
   weaker than the architect's contracts and decisions is found by a planted case. What is sent is stated by the architect in the graph (`sent`, and tables of words), and
   the statement is made from that; what the language leaves unsaid is listed with the change, and nodes with a fixed message are reported apart.

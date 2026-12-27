@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import dataclasses
 import operator
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import Enum
@@ -188,8 +190,27 @@ def _normal(v: object) -> object:
 
 
 @cache
-def _texts() -> dict[str, dict[str, str]]:
+def _committed_texts() -> dict[str, dict[str, str]]:
     return load_shapes().texts
+
+
+_TABLES: ContextVar[dict[str, dict[str, str]] | None] = ContextVar("contract_texts", default=None)
+
+
+def _texts() -> dict[str, dict[str, str]]:
+    given = _TABLES.get()
+    return _committed_texts() if given is None else given
+
+
+@contextmanager
+def tables(texts: dict[str, dict[str, str]]) -> Iterator[None]:
+    """Contracts read inside use these tables of words: a changed copy of the graphs has its
+    own records, and its lines are about those."""
+    token = _TABLES.set(texts)
+    try:
+        yield
+    finally:
+        _TABLES.reset(token)
 
 
 def _filled(sides: Sides, text: cl.Text, it: object) -> object:
