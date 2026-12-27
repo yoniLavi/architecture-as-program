@@ -156,6 +156,32 @@ no language and translates nothing, and that no case can know an item's id. The 
 **The first thing learned**: in two of the first five changes the architect wrote a decision that needs the time, and granted no clock. The graph passed every check on it. The developer said so
 in a comment or a refusal, and had no way to send it back.
 
+**A fault once found stays found.** When cases and checks were written again, "carry over what didn't fit" passed the new ones, though an old check had caught a real fault in it: a day with
+nothing new sent an empty digest. That check is kept with the change (`known.json`), and the change counts as wrong at first and was sent back. I read the code to decide this.
+
+### C10. Who answers the questions that a change adds
+
+Found 27 December 2026 while making the changes, before any alteration of them was run. The stand-in that plays the system's model knew the questions of the shipped system. A change may add others.
+It answered those as if they were the old ones, and two results were wrong for that reason alone:
+
+- The weekly look-back asks for the week's threads as JSON. It was told "0 item(s) worth your attention today", so no thread was ever listed, and no mistake in what the node was given could show.
+- "Log questions we cannot answer" asks whether the passages answer the question. It got a word it cannot read, said that something went wrong, and was condemned by a check for it.
+
+**What is done now.** For a change that adds questions, one blind call writes a short pure function that answers them, or one for each question (`poc/change/answers.py`, `answers.md`). Its author sees each new question's
+instructions and up to three samples of what came with it, and not the request, the graph or a check. It is asked for plain rules that quote what was given.
+
+- It is written once, before the checks, and answers both versions of a pair. It is held to the list of `poc/authoring_free.py` and runs in a child process.
+- A model failure or a fixed reply that a case asks for goes first. Old questions are answered as before. If the function fails on a question, the stand-in answers as it used to.
+- A new question is known by its instructions differing from every question the shipped system asked on the same cases. An alteration that changes instructions is still answered by the function.
+- The author of the checks is told that these answers go by plain words, and that a poor choice is no fault of the system.
+
+**What was made again.** Every change whose checks were written before this step was given new checks with its answers, and the old ones are in `registered/voided/before-answers/`. Cases, graphs and
+first bodies stayed. "Log questions" had been condemned, sent back, and stood; it now stands at first, on its first bodies, because the refusal was our stand-in's doing. The instructions
+were mended for length: they ask for plain rules, a function may be written for each question, and each may have 8,000 characters. Before that, none was usable for the weekly look-back and for "check security items".
+
+**What it does not show.** The answers are rules by word, and often poor: asked whether "Refunds take 5 working days" answers "When does my refund arrive?", one says no. A mistake that only a good
+model's answer would bring out stays unseen. The pilots and the trial ran without this step, and none of their figures is used with the run's.
+
 ## Revised after the obligations
 
 27 December 2026. `close-missing-obligations` closed P1 to P5 and P7 of the table below, for these two graphs. P6 stays open: nothing says that a

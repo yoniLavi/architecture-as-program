@@ -88,7 +88,7 @@ def taken(rows: Mapping[str, Sequence[dict]]) -> dict[str, tuple[str, dict]]:
 def making(name: str, system: str, request: str, backend: Any, model: str | None,
            log: trial.Log) -> trial.Making:  # fmt: skip
     return trial.Making(name, system, request, backend, model, HERE / name, BUILT / name, log,
-                        voice=Speaker, more=cases)  # fmt: skip
+                        voice=Speaker, more=cases, program=True)  # fmt: skip
 
 
 # ── Sent back, once ──────────────────────────────────────────────────
@@ -96,6 +96,9 @@ def making(name: str, system: str, request: str, backend: Any, model: str | None
 STANDS = "stands"
 NEVER = (developer.FAILED, developer.UNPROVED)  # of a node that has no accepted body
 LONGEST = 1200  # characters of a refusal that are told
+# Checks that rightly condemned a change before its cases and checks were written again (design
+# C9). New checks that miss the fault do not undo that it was found.
+KNOWN = "known.json"
 AGAIN = "again"  # where the second attempt at a change is kept, beside the first
 # Alterations of it were run in the pilot, so it cannot be in the run, and is not sent back.
 IN_THE_PILOT = {"limit-messages-per-session"}
@@ -167,6 +170,11 @@ def named(reply: Mapping[str, Any], edit: architect.Edit) -> list[tuple[str, str
     return out
 
 
+def known(at: Path) -> list[dict]:
+    path = at / KNOWN
+    return json.loads(path.read_text()) if path.exists() else []
+
+
 def complaints(at: Path) -> list[str]:
     """What was found of an attempt, for those who are to mend it: what a check says and why it
     stands, and never the check itself."""
@@ -179,7 +187,7 @@ def complaints(at: Path) -> list[str]:
                 out.append(f"No code for {r['graph']}.{r['node']} was accepted. The last was "
                            f"refused so: {why[:LONGEST]}")  # fmt: skip
         return out
-    kept = json.loads((at / "checks.json").read_text())
+    kept = {"log": [*json.loads((at / "checks.json").read_text())["log"], *known(at)]}
     out = [f"{x['check']['says']} It does not, in the case {json.dumps(x['case'])}: {x['why']}"
            for x in kept["log"] if x["verdict"] == accept.STANDS]  # fmt: skip
     wrong = json.loads((at / "clean.json").read_text())["wrong"]
@@ -192,10 +200,12 @@ def returned(first: trial.Making) -> Returned:
     path = first.at / "checks.json"
     kept = json.loads(path.read_text()) if path.exists() else {"kept": [], "log": []}
     had = [accept.Check(**c) for c in kept["kept"]]
-    had += [accept.Check(**x["check"]) for x in kept["log"] if x["verdict"] == accept.STANDS]
+    log = [*kept["log"], *known(first.at)]
+    had += [accept.Check(**x["check"]) for x in log if x["verdict"] == accept.STANDS]
     return Returned(first.name, first.system, first.request, first.backend, first.expected_model,
                     first.at / AGAIN, first.built / AGAIN, first.log, voice=Speaker,
-                    more=lambda w: cases(first if had else w), had=had, first=first)  # fmt: skip
+                    more=lambda w: cases(first if had else w), had=had, first=first,
+                    program=True)  # fmt: skip
 
 
 def ending(name: str) -> dict[str, str]:
@@ -253,12 +263,14 @@ def outcome(at: Path) -> str:
         return "not made"
     if edit["outcome"] != architect.EDITED:
         return f"no edit: {edit['outcome']}"
-    if (met := read("met-clean.json")) is None:
+    if (built := read("met-clean.json")) is None:
         return "not made"
-    if met["refused"]:
-        return "refused by " + ", ".join(sorted({r["by"] for r in met["refused"]}))
+    if built["refused"]:
+        return "refused by " + ", ".join(sorted({r["by"] for r in built["refused"]}))
     if (clean := read("clean.json")) is None:
         return "not made"
+    if known(at):
+        return f"wrong by {met.CHECK}"
     if clean["wrong"]:
         return "wrong by " + ", ".join(sorted({m["by"] for m in clean["wrong"]}))
     return STANDS

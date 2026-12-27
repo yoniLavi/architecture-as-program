@@ -415,3 +415,16 @@ def test_a_list_of_a_length_that_is_hardly_ever_drawn_is_made(need):
     assert need != "== 7" or {len(x.days) for (x,) in got} == {7}
     few = {**node, "requires": ["len(in0.days) < 2"]}
     assert {len(x.days) for (x,) in d.inputs(few, [], records)} == {0, 1}
+
+
+@pytest.mark.parametrize(("need", "kept"), [
+    ("in0.count == 5", {5}), ("in0.count > 400", None),
+    ('in0.kind in ["red", "blue"]', {"red", "blue"}), ('in0.kind == "red"', {"red"}),
+])  # fmt: skip
+def test_a_value_that_a_need_fixes_is_made(need, kept):
+    """A node that alerts at five failures in a row takes a count of five, and none was drawn."""
+    shape = {"Counted": {"count": "Int", "kind": "String"}}
+    records = boundary.Records(go.Shapes(shape))
+    node = {"name": "N", "inputs": ["Counted"], "requires": [need]}
+    got = [getattr(x, need[4:].split()[0]) for (x,) in d.inputs(node, [], records)]
+    assert got and (set(got) <= kept if kept else min(got) > 400)

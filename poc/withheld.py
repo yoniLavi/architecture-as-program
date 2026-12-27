@@ -371,6 +371,9 @@ def _change_views() -> list[View]:
         scenarios,
         trial,
     )
+    from .change import (
+        answers as answering,
+    )
 
     # An archived change moves under `archive/`, with a date before its name.
     changes = REPO / "openspec" / "changes"
@@ -555,6 +558,25 @@ def _change_views() -> list[View]:
 
         return View(f"change-accept:{name}", shown, given, allowed)
 
+    def answering_view() -> View:
+        """The author of what answers a change's new questions: it sees those and no more, or it
+        could answer so as to suit the change or its checks."""
+
+        def given() -> dict[str, str]:
+            out = answers()
+            for at in sorted(registered.HERE.glob("*/edit.json")):
+                made = json.loads(at.read_text())
+                out[f"request {at.parent.name}"] = made["request"]
+                out[f"decisions {at.parent.name}"] = "\n".join(made["decisions"] or ())
+                if (checks := at.with_name("checks.json")).exists():
+                    kept = json.loads(checks.read_text())["kept"]
+                    out[f"checks {at.parent.name}"] = "\n".join(c["source"] for c in kept)
+            return out
+
+        return View(
+            "change-answers", lambda: answering.prompt({"A question.": ["Some material."]}), given
+        )
+
     def judges(at: Path) -> View:
         """A judge of harm: what two versions did, and nothing of code, graph, contract, check or
         what was altered. The page here sets two alterations' effects side by side: those of the
@@ -611,6 +633,7 @@ def _change_views() -> list[View]:
             for p in sorted((REPO / "poc/change/pilot").glob("*/alterations.jsonl"))
         ),
         *(accept_view(name) for name in architect.SYSTEMS),
+        answering_view(),
         *(blind_view(what) for what in ("requests", "check", "faults")),
         *(view(name) for name in architect.SYSTEMS),
         *(developer_view(name) for name in architect.SYSTEMS),
@@ -680,6 +703,7 @@ BUILDERS: dict[str, str] = {
     "poc/change/accept.py:prompt": "view change-accept:",
     "poc/change/accept.py:second_prompt": "view change-accept:",
     "poc/change/scenarios.py:prompt": "view change-accept:",
+    "poc/change/answers.py:prompt": "view change-answers",
     "poc/change/blind.py:requests_prompt": "view change-blind:requests",
     "poc/change/registered.py:requests_prompt": "view change-blind:requests",
     "poc/change/blind.py:check_prompt": "view change-blind:check",

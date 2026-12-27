@@ -23,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from difflib import SequenceMatcher
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +33,6 @@ from .accept import case_as_dict, iso
 from .defects import Held
 from .mistakes import BEFORE, HARMFUL, HARMLESS, UNREADABLE, acts, counted
 from .run import Case, differences, run
-from .voice import reworded
 
 PROMPT = Path(__file__).with_name("judge.md")
 REPAIRS = 2
@@ -79,7 +79,8 @@ def of_change(
                  [r["index"] for r in rs]) for rs in same.values()]  # fmt: skip
     if not out:
         return []
-    said = [run(held.edit.after, held.bodies, c, checked=False, voice=reworded) for c in held.cases]
+    other = partial(held.voice, wording=1)
+    said = [run(held.edit.after, held.bodies, c, checked=False, voice=other) for c in held.cases]
     otherwise = {
         d.case: acts(d) for d, c in zip(said, held.clean, strict=True) if differences(d, c)
     }

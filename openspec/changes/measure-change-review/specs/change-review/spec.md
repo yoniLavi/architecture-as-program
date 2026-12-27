@@ -153,6 +153,21 @@ A change that the build, a run or its own acceptance checks refuse SHALL be give
 - **WHEN** alterations of a change have been run before the registration
 - **THEN** it is counted, is not sent back, and is not in the run
 
+#### Scenario: Checks are written again
+- **WHEN** a check rightly condemned a change, and its checks are then replaced
+- **THEN** the fault stays counted against the change as it was at first
+
+### Requirement: A change's new questions are answered in their form
+Where a change asks its model a question that the shipped system does not, the run SHALL answer it by a fixed function written for that change before its checks and before any alteration. Its author SHALL see the question and samples of its material, and neither the request, the graph nor a check. Both versions of a pair SHALL be answered by the same function.
+
+#### Scenario: A question that asks for JSON
+- **WHEN** a changed node asks for a JSON object made from what it was given
+- **THEN** it is answered with one, built out of that material
+
+#### Scenario: The function fails
+- **WHEN** the function gives no usable answer to a question
+- **THEN** the stand-in answers as it does for the shipped system, and the run goes on
+
 ### Requirement: Results are given by request and by reviewer model
 Outcomes SHALL be averaged within a request before requests are averaged, and SHALL be given for each reviewer model alone. A result SHALL say that the reviewers are models, and whether one is the model that wrote the change.
 

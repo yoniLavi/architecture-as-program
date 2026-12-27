@@ -13,6 +13,7 @@ import pytest
 from poc.change import accept, defects, judge, mistakes
 from poc.change import cases as c
 from poc.change.run import Done, Outside
+from poc.change.voice import Speaker
 
 CASES = c.SUPPORT_JUDGING[:3]
 REQUEST = "Tell the customer the number of their ticket."
@@ -248,7 +249,7 @@ def test_a_mistake_that_also_stops_the_run_in_some_case_is_in_no_share_and_not_j
     got = shares(rows, [[mistakes.HARMFUL] * 2])
     assert got["both"]["harmful"] == 1 and got["stops the run in some case"] == 1
     monkeypatch.setattr(judge, "run", lambda s, b, k, **_: done(k, "Your ticket is 17."))
-    held = SimpleNamespace(clean=[done(k, "Your ticket is 17.") for k in CASES], cases=CASES,
+    held = SimpleNamespace(voice=Speaker, clean=[done(k, "Your ticket is 17.") for k in CASES], cases=CASES,
                            bodies={}, edit=SimpleNamespace(after=None))  # fmt: skip
     assert [p.stands_for for p in judge.of_change("r", held, rows)] == [(0,)]
 

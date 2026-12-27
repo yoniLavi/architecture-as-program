@@ -101,6 +101,8 @@ LIMITS = (
     "them while the author of the contracts is not: the checks have the advantage, and in use, "
     "on cases that nobody wrote, more would get past",
     "an instruction that a prompt lost is brought out by no case, since the stand-in follows none",
+    "a question that a change adds is answered by rules of plain words, written for that change by "
+    "a model: a mistake that only a good model's answer would bring out is not seen",
     "where a component written for a change asks a model, the cases in which the model fails are "
     "set aside",
     "a stop is on the judging cases, as in a test before release",
@@ -114,6 +116,18 @@ BY_CONSTRUCTION = (
     "a mistake that no case brings out is not counted, so no share speaks of it",
     "an alteration that the import check refuses, or that stops the run in any case, is in no "
     "share",
+)
+# What the making of the changes went through before this was drafted. No alteration of a change
+# that is in the run had been run.
+BEFORE = (
+    "a change that its own checks or the build refused was sent back once, by the author's choice "
+    "after the first five were seen (design C9)",
+    "the cases and checks of every change but the pilot's were written again under mended "
+    "instructions, after some had failed for a fault of ours; the old ones are kept in `voided/`",
+    "one change passed the new checks though an old one had caught a real fault: it is counted as "
+    "wrong at first (`known.json`)",
+    "the checks written before the stand-in could answer a change's new questions were written "
+    "again; one change had been condemned for the lack of it, and now stands at first (design C10)",
 )
 RULE = (
     "no outcome passes or fails. Harmful is harmful to both judges; harmful to either is the other "
@@ -200,6 +214,8 @@ def design() -> dict[str, Any]:
             "other": {**PRIORS["other"], "because": "wider still, to show what the first adds"},
         },
         "beside": BESIDE,
+        "what a run of this size can tell": belief.told(len(stand)),
+        "before this": BEFORE,
         "limits": LIMITS,
         "only_stand_ins_reached": ONLY_STAND_INS,
         "rule": RULE,
@@ -359,7 +375,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"[{time.monotonic() - t0:6.0f}s] {text}", file=sys.stderr, flush=True)
 
     if step == "draft":
-        (o.REPO / REGISTRATION).write_text(json.dumps(design(), indent=1) + "\n")
+        drafted = design()
+        if not drafted["what a run of this size can tell"]:
+            log("a run of this size was not simulated: `python -m poc.change.belief worth <n>`")
+            return e.EXIT_REFUSED
+        (o.REPO / REGISTRATION).write_text(json.dumps(drafted, indent=1) + "\n")
         return 0
     try:
         session = ready()

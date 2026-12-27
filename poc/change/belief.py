@@ -1,7 +1,7 @@
 """What the registered run is believed to show, before and after, and what one of its size can
 teach (measure-change-review 5.2; design C3, C4).
 
-    uv run --group poc python -m poc.change.belief worth     # simulated; no model, about 15 minutes
+    uv run --group poc python -m poc.change.belief worth 10  # simulated; no model, about 15 minutes
 
 **The unit is the request**, since mistakes come in clusters: none from one change, a hundred from
 another. A share's belief is the hierarchy of `poc/architect/cost_model.py`, a rate for each request
@@ -111,14 +111,21 @@ def worth(
     return out
 
 
+def told(requests: int) -> list[dict[str, Any]]:
+    """What was simulated for a run of that many requests, as the registration gives it."""
+    kept = json.loads(OUT.read_text())["runs"] if OUT.exists() else []
+    return [r for r in kept if r["requests"] == requests]
+
+
 def main(argv: list[str]) -> int:
-    if argv != ["worth"]:
+    if argv[:1] != ["worth"] or not all(a.isdecimal() for a in argv[1:]):
         print(__doc__)
         return 2
     lower_priority(background=False)
-    todo = [(n, m, s, False) for n in (6, 9, 12) for s in (0.7, 1.5)
+    todo = [(n, m, s, False) for n in sorted({6, 9, 12, *map(int, argv[1:])})
+            for s in (0.7, 1.5)
             for m in (0.1, 0.25, 0.4, 0.6, 0.8)]  # fmt: skip
-    todo += [(9, 0.4, 1.5, True), (9, 0.6, 1.5, True)]
+    todo += [(n, m, 1.5, True) for n in sorted({9, *map(int, argv[1:])}) for m in (0.4, 0.6)]
     kept = json.loads(OUT.read_text())["runs"] if OUT.exists() else []
     had = {(r["requests"], r["mean"], r["spread"], r.get("tied", False)): r for r in kept}
     t0, made = time.monotonic(), []

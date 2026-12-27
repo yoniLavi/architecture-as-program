@@ -48,7 +48,7 @@ from pathlib import Path
 from typing import Any
 
 import graph_obligations as go
-from contract_language import Length
+from contract_language import Compare, Length, Member
 from contract_language import Path as At
 from type_parser import TApp, TName, TSum, Type, parse_type, sum_roles
 
@@ -345,18 +345,23 @@ def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
 # ── Run alone, against its contract ──────────────────────────────────
 
 
-def _sized(args: tuple, lengths: Sequence[Length]) -> tuple:
-    """The same inputs with each list as long as a need says it is, its items used again in turn. A
-    list of just seven days is hardly ever drawn."""
-    for need in lengths:
-        if not isinstance(need.of, At) or need.of.input is None:
+Need = Length | Compare | Member
+
+
+def _made_to_fit(args: tuple, needs: Sequence[Need]) -> tuple:
+    """The same inputs with what a need fixes put right: a list as long as it says, its items used
+    again in turn, and a value that it compares with a constant. Neither a list of just seven days
+    nor a count of just five is likely to be drawn."""
+    for need in needs:
+        at = need.of if isinstance(need, Length) else need.path
+        if not isinstance(at, At) or at.input is None:
             continue
-        i = need.of.input
-        args = (*args[:i], _fit(args[i], need.of.rest, need), *args[i + 1 :])
+        i = at.input
+        args = (*args[:i], _fit(args[i], at.rest, need), *args[i + 1 :])
     return args
 
 
-def _fit(value: Any, rest: tuple[str, ...], need: Length) -> Any:
+def _fit(value: Any, rest: tuple[str, ...], need: Need) -> Any:
     if isinstance(value, Untrusted):
         return Untrusted(_fit(value.value, rest, need))
     if rest:
@@ -364,14 +369,23 @@ def _fit(value: Any, rest: tuple[str, ...], need: Length) -> Any:
             return value
         inner = _fit(getattr(value, rest[0]), rest[1:], need)
         return dataclasses.replace(value, **{rest[0]: inner})
+    if isinstance(need, Member):
+        return value if value in need.values else need.values[0]
+    if isinstance(need, Compare):
+        return _bounded(value, need.op, need.value)
     if not isinstance(value, tuple) or not value:
         return value
-    size = len(value)
-    if need.op in ("==", ">=", ">"):
-        size = max(size, need.n + (need.op == ">"))
-    if need.op in ("==", "<=", "<"):
-        size = min(size, need.n - (need.op == "<"))
-    return tuple(value[i % len(value)] for i in range(size))
+    return tuple(value[i % len(value)] for i in range(_bounded(len(value), need.op, need.n)))
+
+
+def _bounded(value: Any, op: str, by: Any) -> Any:
+    if op == "==":
+        return by
+    if type(value) is not int or type(by) is not int:
+        return value
+    if op in (">=", ">"):
+        return max(value, by + (op == ">"))
+    return min(value, by - (op == "<")) if op in ("<=", "<") else value
 
 
 def inputs(node: Mapping[str, Any], caps: list[str], records: boundary.Records) -> list[tuple]:
@@ -385,8 +399,8 @@ def inputs(node: Mapping[str, Any], caps: list[str], records: boundary.Records) 
     made = [base] + [(*base[:i], v, *base[i + 1 :]) for i, vs in enumerate(per) for v in vs[1:]]
     rng = random.Random(f"{SEED}:{node['name']}")
     made += [tuple(ot._drawn(s, rng) for s in shapes) for _ in range(CASES)]
-    lengths = [r.atom for r in requires if isinstance(r.atom, Length) and not (r.guard or r.each)]
-    made += [m for d in made if (m := _sized(d, lengths)) != d]
+    needs = [r.atom for r in requires if isinstance(r.atom, Need) and not (r.guard or r.each)]
+    made += [m for d in made if (m := _made_to_fit(d, needs)) != d]
     out: list[tuple] = []
     for drawn in made:
         # Over the boundary and back: a constant that a class carries is drawn like a field, and no

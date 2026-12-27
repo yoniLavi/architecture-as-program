@@ -33,6 +33,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -47,7 +48,19 @@ from ..llm import (
     UsageLimitReached,
 )
 from ..polite import lower_priority
-from . import accept, blind, defects, developer, faults, met, report, reviewer, views, voice
+from . import (
+    accept,
+    answers,
+    blind,
+    defects,
+    developer,
+    faults,
+    met,
+    report,
+    reviewer,
+    views,
+    voice,
+)
 from .architect import EDITED, ROOT, Edit, System, author, load, policy, reapply
 from .boundary import node_of
 from .cases import JUDGING, SHOWN
@@ -191,6 +204,8 @@ class Making:
     # Cases written for this change, once its edit is known.
     more: Callable[[Making], Sequence[Case]] = lambda _: ()
     had: Sequence[accept.Check] = ()  # checks written for it before it was sent back
+    # Whether a function is written that answers the questions it adds.
+    program: bool = False
 
     base: System = dataclasses.field(init=False)
     edit: Edit = dataclasses.field(init=False)
@@ -234,12 +249,15 @@ class Making:
         more = self.more(self)
         cases = judging(self.system, self.edit.after, self.made, more)
         bodies = defects.callables(self.edit, self.made, self.built / "clean")
+        told = accept.REPEATS if self.voice is Standin else voice.TOLD
+        if self.program and self._answered(cases, bodies):
+            told += answers.TOLD
         before = [run(self.base, {}, c, checked=False, voice=self.voice) for c in cases]
         clean = [run(self.edit.after, bodies, c, checked=False, voice=self.voice) for c in cases]
         call = Caller(self.backend, self.expected_model, role="change-accept")
         got = once(self.at / "checks.json", lambda: _checks(
             self.system, self.edit, self.request, call, cases, before, clean,
-            accept.REPEATS if self.voice is Standin else voice.TOLD, self.had))  # fmt: skip
+            told, self.had))  # fmt: skip
         self.log(f"checks: {got['counts']}")
         checks = [accept.Check(**c) for c in got["kept"]]
         self.held = defects.hold(self.edit, self.made, bodies, checks, cases, before,
@@ -254,6 +272,36 @@ class Making:
         for m in kept["wrong"]:
             self.log(f"the clean change is wrong, by {m['by']}: {m['why'][0]}")
         return not kept["wrong"]
+
+    def _answered(self, cases: Sequence[Case], bodies: Mapping) -> bool:
+        """Gives the stand-in a function for the questions that this change adds, if there are
+        any and one can be written."""
+
+        def ask(system: System, of: Mapping, voice: Any) -> list[LLMRequest]:
+            out: list[LLMRequest] = []
+
+            def heard(*args: Any) -> Any:
+                speaker = voice(*args)
+                speaker.asked = out
+                return speaker
+
+            for c in cases:
+                run(system, of, c, checked=False, voice=heard)
+            return out
+
+        old = frozenset(q.system for q in ask(self.base, {}, self.voice))
+        call = Caller(self.backend, self.expected_model, role="change-answers")
+        got = once(self.at / "answers.json", lambda: answers.written(
+            call, old, lambda made: ask(self.edit.after, bodies,
+                                        partial(self.voice, answers=made)), self.log))  # fmt: skip
+        self.log(
+            f"answers: {got['questions']} new questions, {len(got['attempts'])} attempts"
+            f"{'' if got['source'] or not got['questions'] else ', and none was usable'}"
+        )
+        if (made := answers.kept(got, old)) is None:
+            return False
+        self.voice = partial(self.voice, answers=made)
+        return True
 
     # ── Its versions ──
 

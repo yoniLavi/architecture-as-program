@@ -62,7 +62,7 @@ class Check:
     source: str
 
 
-def split(text: str) -> list[Check]:
+def split(text: str, most: int = MAX_SOURCE) -> list[Check]:
     """The checks in one block of Python, each admitted alone or refused."""
     try:
         tree = ast.parse(text)
@@ -75,17 +75,17 @@ def split(text: str) -> list[Check]:
                 f"line {part.lineno}: only functions stand at the top, "
                 f"`def name({', '.join(ARGUMENTS)}):`"
             )
-        made.append(admit(ast.get_source_segment(text, part) or ""))
+        made.append(admit(ast.get_source_segment(text, part) or "", most))
     names = [c.name for c in made]
     if len(set(names)) != len(names):
         raise Refused("two checks have one name")
     return made
 
 
-def admit(source: str) -> Check:
+def admit(source: str, most: int = MAX_SOURCE) -> Check:
     """One function held to the list, or `Refused`."""
-    if len(source) > MAX_SOURCE:
-        raise Refused(f"a check is at most {MAX_SOURCE} characters")
+    if len(source) > most:
+        raise Refused(f"a check is at most {most} characters")
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError, RecursionError, MemoryError) as e:

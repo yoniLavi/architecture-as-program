@@ -184,3 +184,20 @@ def test_a_body_that_was_never_accepted_comes_back_with_its_developers_last_word
     refused, last = registered.complaints(tmp_path)
     assert "N: failed" in refused
     assert last.startswith("No code for G.N") and last.endswith("it is granted no clock")
+
+
+def test_a_fault_that_was_found_stays_found_though_the_checks_are_written_again(tmp_path):
+    check = {"name": "quiet", "source_of": "request", "says": "Quiet days are as before.",
+             "source": "def quiet(case, before, after):\n    return True\n"}  # fmt: skip
+    for name, value in {"edit.json": {"outcome": architect.EDITED}, "met-clean.json": {"refused": []},
+                        "clean.json": {"wrong": []}, "checks.json": {"kept": [], "log": []},
+                        }.items():  # fmt: skip
+        (tmp_path / name).write_text(json.dumps(value))
+    assert registered.outcome(tmp_path) == registered.STANDS
+    found = {"check": check, "case": "a day", "verdict": accept.STANDS, "why": "One was sent."}
+    (tmp_path / registered.KNOWN).write_text(json.dumps([found]))
+    assert registered.outcome(tmp_path) == "wrong by an acceptance check"
+    assert "One was sent." in registered.complaints(tmp_path)[0]
+    first = SimpleNamespace(at=tmp_path, built=tmp_path, name="r", system="feed-triage",
+                            request="r", backend=None, expected_model=None, log=print)  # fmt: skip
+    assert [c.name for c in registered.returned(first).had] == ["quiet"]

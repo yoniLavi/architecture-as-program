@@ -154,6 +154,8 @@
   away though its author had been told to leave out what is not needed. All eight cases of one reply were lost so.*
   *Then the first changes failed their own checks, and the author chose that such a change is sent back once (design C9). The cases and checks written before that are in
   `poc/change/registered/voided/first-cases/`, and were written again under mended instructions.*
+  *Then the stand-in was found to answer a change's new questions as if they were old ones. A function now answers them (design C10), and the checks written before it are in
+  `poc/change/registered/voided/before-answers/`, and were written again.*
 - [ ] 5.2 Draft it: hashes, models by full ID, S1 to S5 with labels and units, priors with reasons, the cap, what holds by construction, and a simulation of what this many
   requests can tell. **If that is too little, the author is asked before anything else.**
 - [x] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name whether a judge can tell which version was

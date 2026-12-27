@@ -15,6 +15,7 @@ pytest.importorskip("wasmtime")
 
 from poc.change import accept, defects, judge, measured, mistakes, recount
 from poc.change import registration as reg
+from poc.change.voice import Speaker
 from tests.test_change_judge import CASES, CHECKS, DECISIONS, REQUEST, done, row
 
 RUBBISH = (
@@ -57,7 +58,7 @@ def made_up(rng, name, at):
     path = at / name / "alterations.jsonl"
     path.parent.mkdir(parents=True)
     path.write_text("".join(json.dumps(r) + "\n" for r in rows))
-    held = SimpleNamespace(clean=[done(k, "Your ticket is 17.") for k in CASES], cases=CASES,
+    held = SimpleNamespace(voice=Speaker, clean=[done(k, "Your ticket is 17.") for k in CASES], cases=CASES,
                            checks=CHECKS, bodies={},
                            made=[None] * n,
                            edit=SimpleNamespace(after=NOTHING, decisions=DECISIONS))  # fmt: skip

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
@@ -85,12 +86,18 @@ def started(text: str, within: str) -> str:
 @dataclass
 class Speaker(Standin):
     wording: int = 0
+    # Who answers what a change has added to the system's questions (`answers.Answers`).
+    answers: Callable[[LLMRequest], str | None] | None = None
 
     @property
     def words(self) -> dict[str, str]:
         return WORDS[self.wording]
 
     def generate(self, request: LLMRequest) -> LLMResponse:
+        fixed = {request.task, "*"} & set(self.case.failing) or self.ordered(request)
+        if self.answers and not fixed and (said := self.answers(request)) is not None:
+            self.asked.append(request)
+            return LLMResponse(text=said)
         got = super().generate(request)
         if got.tool_calls:
             # The shipped stub looks up the first letters of its prompt, whatever they are.
