@@ -1,7 +1,7 @@
 # Measure the review of a change
 
-**Status: revised 27 December 2026 to stand on `close-missing-obligations` (archived that day), not approved.** What the revision
-changes, and the author's three answers, are in the design, "Revised after the obligations". Approval of the whole is task 0.2.
+**Status: revised 27 December 2026 to stand on `close-missing-obligations` (archived that day), and approved by the author the same day.** What the revision
+changes, and the author's three answers, are in the design, "Revised after the obligations". The registered run needs an approval of its own (task 5.6).
 
 **As proposed 26 December 2026.** The author asked for this proposal after Paper 1
 was reread against everything built since. Its claims about existing code were checked against the code the same

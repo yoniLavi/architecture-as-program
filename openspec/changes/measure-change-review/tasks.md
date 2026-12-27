@@ -1,13 +1,12 @@
 # Tasks
 
-**Not approved.** Revised 27 December 2026; `close-missing-obligations`, which it waited for, is archived.
+**Approved 27 December 2026**, as revised that day. A registered run needs its own approval (5.6); `close-missing-obligations`, which it waited for, is archived.
 
 ## 0. Approval
 
 - [x] 0.1 The author answers the design's open questions. Done 26 December 2026: the five, and two that the first answer raised, are
   recorded in the design ("The author's answers").
-- [ ] 0.2 The author approves the change as revised (the three questions of "Revised after the obligations" were answered on 27 December 2026). Verify: recorded here, with the date.
-
+- [x] 0.2 The author approves the change as revised (the three questions of "Revised after the obligations" were answered on 27 December 2026). *Approved 27 December 2026.*
 ## 1. One change by hand, and what it shows
 
 - [ ] 1.1 Take one invented request on a pilot graph through every step of D1 by hand: a new node, a new record field, a body
