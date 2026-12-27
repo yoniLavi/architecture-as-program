@@ -200,3 +200,19 @@ def test_every_edit_of_every_set_applies_as_the_tool_s():
         for unit in s.units():
             for m in seeder.list_set(name, unit):
                 seeder.apply((seeder.RUST / m.file).read_text(), m)
+
+
+def test_an_alteration_outside_any_function_is_listed_with_no_function(tmp_path, monkeypatch):
+    """The tool alters the value of a constant too, and names no function for it. The registered
+    run of `measure-change-review` stopped there, before anything was altered."""
+    at = {"line": 1, "column": 1}
+    row = {"package": "u", "file": "src/lib.rs", "function": None, "genre": "BinaryOperator",
+           "name": "src/lib.rs:1:1: replace + with -", "replacement": "-", "diff": "",
+           "span": {"start": at, "end": at}}  # fmt: skip
+
+    def tool(*_, **__):
+        return seeder.subprocess.CompletedProcess([], 0, json.dumps([row]), "")
+
+    monkeypatch.setattr(seeder.subprocess, "run", tool)
+    [found] = seeder.list_unit("u", tmp_path)
+    assert found.function == "" and found.replacement == "-"

@@ -194,6 +194,9 @@
 - [x] 5.6 The author approves the registration. Verify: recorded here, at a commit.
   *Approved 27 December 2026, with the run: eight requests, both judges, at most 720 readings on the subscription. The draft is that of `6ba9f10b`; notebook entry 05 is opened
   in the commit that registers it.*
+  *Registered again 28 December 2026, with the author's approval. The first step had stopped at `f2551073` before anything was altered: our listing of alterations could not read one that
+  lies outside any function, 4 of 1,191, all in the value of a constant in `CheckSupportHours`. They are kept. Only the hash of the tree differs. The author also approved mending further
+  faults of this kind without asking, as long as no reading has been made, only that hash changes and no result does; each is to be told here and in the entry.*
 
 ## 6. The run
 

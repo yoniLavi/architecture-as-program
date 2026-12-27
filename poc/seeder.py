@@ -111,7 +111,8 @@ def list_unit(unit: str, rust: Path = RUST) -> list[Mutant]:
                 id=hashlib.sha256(m["name"].encode()).hexdigest()[:12],
                 unit=m["package"],
                 file=m["file"],
-                function=m["function"]["function_name"],
+                # None for one outside any function, as in the value of a constant.
+                function=(m["function"] or {}).get("function_name", ""),
                 genre=m["genre"],
                 name=m["name"],
                 start=(span["start"]["line"], span["start"]["column"]),
