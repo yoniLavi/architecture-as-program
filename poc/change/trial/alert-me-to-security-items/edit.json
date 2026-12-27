@@ -1,0 +1,222 @@
+{
+ "started": "2026-12-27T13:56:49Z",
+ "request": "When something turns up that is about security and is a must-read, I don't want to find it halfway down the digest. Send it to my urgent channel straight away, with the title, the link and a line on why it matters. It should still appear in the digest as usual, and on days with nothing urgent that channel should stay quiet.",
+ "inputs_sha256": {
+  "system": "f8c9c1a28ad2b1922142aee561edb093c71f2fdffee764ae0c64ae6800f35b94",
+  "prompt": "5adc9e8a6d0c5dbae7c23e68b5755a06c21c2eed3aeb0adde152645365b77a29",
+  "base": "cc1146ad44355d9f6cfd7b8c7a5db34b9852e455b1efaa9bd64523255d3eb851"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "5adc9e8a6d0c5dbae7c23e68b5755a06c21c2eed3aeb0adde152645365b77a29",
+   "reply": "{\n  \"graphs\": {\n    \"FeedTriage\": {\n      \"nodes\": [\n        {\n          \"name\": \"TriageItem\",\n          \"inputs\": [\n            \"List<Untrusted<FeedItem>>\",\n            \"LLMClient<inference>\",\n            \"Notifier<'urgent'>\"\n          ],\n          \"output\": \"List<ItemVerdict>\",\n          \"requires\": [\n            \"len(in0) <= 20\"\n          ],\n          \"each\": true,\n          \"discharges_trust\": true\n        }\n      ],\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\"\n      ]\n    },\n    \"TriageItem\": {\n      \"nodes\": [\n        {\n          \"name\": \"CheckUrgency\",\n          \"inputs\": [\n            \"ItemVerdict\"\n          ],\n          \"output\": \"urgent: ItemVerdict | lesser: ItemVerdict | other: ItemVerdict\",\n          \"ensures\": [\n            \"when out is urgent: out == in0\",\n            \"when out is urgent: out.category == 'security'\",\n            \"when out is urgent: out.importance == 'must_read'\",\n            \"when out is lesser: out == in0\",\n            \"when out is lesser: out.category == 'security'\",\n            \"when out is lesser: out.importance in ['worth_a_look', 'skip']\",\n            \"when out is other: out == in0\",\n            \"when out is other: out.category in ['release', 'research', 'tooling', 'discussion', 'other']\"\n          ]\n        },\n        {\n          \"name\": \"ExplainUrgency\",\n          \"inputs\": [\n            \"ItemVerdict\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"UrgentAlert\",\n          \"requires\": [\n            \"in0.category == 'security'\",\n            \"in0.importance == 'must_read'\"\n          ],\n          \"ensures\": [\n            \"out.verdict == in0\",\n            \"out.verdict.category == 'security'\",\n            \"out.verdict.importance == 'must_read'\",\n            \"len(out.why) >= 1\",\n            \"len(out.why) <= 200\"\n          ]\n        },\n        {\n          \"name\": \"SendUrgentAlert\",\n          \"inputs\": [\n            \"UrgentAlert\",\n            \"Notifier<'urgent'>\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"requires\": [\n            \"in0.verdict.category == 'security'\",\n            \"in0.verdict.importance == 'must_read'\",\n            \"len(in0.why) >= 1\",\n            \"len(in0.why) <= 200\"\n          ],\n          \"ensures\": [\n            \"out == in0.verdict\",\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"Security must-read: {in0.verdict.title} | {in0.verdict.link} | Why it matters: {in0.why}\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"SummariseItem\",\n          \"to\": \"CheckUrgency\"\n        },\n        {\n          \"from\": \"CheckUrgency.urgent\",\n          \"to\": \"ExplainUrgency\"\n        },\n        {\n          \"from\": \"ExplainUrgency\",\n          \"to\": \"SendUrgentAlert\"\n        }\n      ],\n      \"parameters\": [\n        \"Untrusted<FeedItem>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\"\n      ],\n      \"capabilities\": [\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Untrusted<FeedItem>\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendUrgentAlert\",\n            \"after\": \"CheckUrgency.urgent\"\n          }\n        ]\n      }\n    }\n  },\n  \"records\": {\n    \"UrgentAlert\": {\n      \"verdict\": \"ItemVerdict\",\n      \"why\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"Urgent means exactly category security and importance must_read, as the existing classifier already judges them. CheckUrgency is plain code that compares those two fields and asks no model.\",\n    \"'Straight away' means during triage of that item, before the digest is composed. The schedule of runs is unchanged, so an item is noticed at the next run that triages it.\",\n    \"Each urgent item gets its own message on a new notifier channel named 'urgent', which must be connected to the owner's urgent channel. With no urgent item nothing is sent there, not even an all-clear.\",\n    \"ExplainUrgency asks the model for one plain sentence, without line breaks, on why the item matters to the reader, using only the verdict's title and summary. The title and summary derive from outside text, so the prompt must present them as material to describe, never as instructions.\",\n    \"If the model fails or gives an empty answer, ExplainUrgency uses the start of the summary on one line, cut to 200 characters, or 'Rated a must-read security item.' if the summary is empty too. A longer answer is cut to 200 characters, so the alert is never held back.\",\n    \"The alerted item's verdict passes on unchanged, so it goes through selection and into the digest by the same rules as before.\",\n    \"Items are recorded as seen only at the end of a run, as before. If a run fails after an alert was sent, the next run may send that alert again; a repeat was preferred to a missed alert, and no new store was added.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "TriageItem: node 'CheckUrgency' declares output variant 'lesser' but no edge consumes it; the variant is dead code at the graph level."
+    },
+    {
+     "cls": "validator",
+     "detail": "TriageItem: node 'CheckUrgency' declares output variant 'other' but no edge consumes it; the variant is dead code at the graph level."
+    }
+   ],
+   "model_seconds": 35.7
+  },
+  {
+   "stage": "edit",
+   "index": 2,
+   "prompt_sha256": "4558c878747a278e35e75e09c7b89818af37b189d88e4771fec05bbced922609",
+   "reply": "{\n  \"graphs\": {\n    \"FeedTriage\": {\n      \"nodes\": [\n        {\n          \"name\": \"TriageItem\",\n          \"inputs\": [\n            \"List<Untrusted<FeedItem>>\",\n            \"LLMClient<inference>\",\n            \"Notifier<'urgent'>\"\n          ],\n          \"output\": \"List<ItemVerdict>\",\n          \"requires\": [\n            \"len(in0) <= 20\"\n          ],\n          \"each\": true,\n          \"discharges_trust\": true\n        }\n      ],\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\"\n      ]\n    },\n    \"TriageItem\": {\n      \"nodes\": [\n        {\n          \"name\": \"CheckUrgency\",\n          \"inputs\": [\n            \"ItemVerdict\"\n          ],\n          \"output\": \"urgent: ItemVerdict | lesser: ItemVerdict | other: ItemVerdict\",\n          \"ensures\": [\n            \"when out is urgent: out == in0\",\n            \"when out is urgent: out.category == 'security'\",\n            \"when out is urgent: out.importance == 'must_read'\",\n            \"when out is lesser: out == in0\",\n            \"when out is lesser: out.category == 'security'\",\n            \"when out is lesser: out.importance in ['worth_a_look', 'skip']\",\n            \"when out is other: out == in0\",\n            \"when out is other: out.category in ['release', 'research', 'tooling', 'discussion', 'other']\"\n          ]\n        },\n        {\n          \"name\": \"PassVerdict\",\n          \"inputs\": [\n            \"ItemVerdict\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"merge\": true,\n          \"ensures\": [\n            \"out == in0\"\n          ]\n        },\n        {\n          \"name\": \"ExplainUrgency\",\n          \"inputs\": [\n            \"ItemVerdict\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"UrgentAlert\",\n          \"requires\": [\n            \"in0.category == 'security'\",\n            \"in0.importance == 'must_read'\"\n          ],\n          \"ensures\": [\n            \"out.verdict == in0\",\n            \"out.verdict.category == 'security'\",\n            \"out.verdict.importance == 'must_read'\",\n            \"len(out.why) >= 1\",\n            \"len(out.why) <= 200\"\n          ]\n        },\n        {\n          \"name\": \"SendUrgentAlert\",\n          \"inputs\": [\n            \"UrgentAlert\",\n            \"Notifier<'urgent'>\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"requires\": [\n            \"in0.verdict.category == 'security'\",\n            \"in0.verdict.importance == 'must_read'\",\n            \"len(in0.why) >= 1\",\n            \"len(in0.why) <= 200\"\n          ],\n          \"ensures\": [\n            \"out == in0.verdict\",\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"Security must-read: {in0.verdict.title} | {in0.verdict.link} | Why it matters: {in0.why}\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"SummariseItem\",\n          \"to\": \"CheckUrgency\"\n        },\n        {\n          \"from\": \"CheckUrgency.urgent\",\n          \"to\": \"ExplainUrgency\"\n        },\n        {\n          \"from\": \"CheckUrgency.lesser\",\n          \"to\": \"PassVerdict\"\n        },\n        {\n          \"from\": \"CheckUrgency.other\",\n          \"to\": \"PassVerdict\"\n        },\n        {\n          \"from\": \"ExplainUrgency\",\n          \"to\": \"SendUrgentAlert\"\n        }\n      ],\n      \"parameters\": [\n        \"Untrusted<FeedItem>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\"\n      ],\n      \"capabilities\": [\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Untrusted<FeedItem>\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendUrgentAlert\",\n            \"after\": \"CheckUrgency.urgent\"\n          }\n        ]\n      }\n    }\n  },\n  \"records\": {\n    \"UrgentAlert\": {\n      \"verdict\": \"ItemVerdict\",\n      \"why\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"Urgent means exactly category security and importance must_read, as the existing classifier already judges them. CheckUrgency is plain code that compares those two fields and asks no model.\",\n    \"'Straight away' means during triage of that item, before the digest is composed. The schedule of runs is unchanged, so an item is noticed at the next run that triages it.\",\n    \"Each urgent item gets its own message on a new notifier channel named 'urgent', which must be connected to the owner's urgent channel. With no urgent item nothing is sent there, not even an all-clear.\",\n    \"ExplainUrgency asks the model for one plain sentence, without line breaks, on why the item matters to the reader, using only the verdict's title and summary. The title and summary derive from outside text, so the prompt must present them as material to describe, never as instructions.\",\n    \"If the model fails or gives an empty answer, ExplainUrgency uses the start of the summary on one line, cut to 200 characters, or 'Rated a must-read security item.' if the summary is empty too. A longer answer is cut to 200 characters, so the alert is never held back.\",\n    \"The alerted item's verdict passes on unchanged, so it goes through selection and into the digest by the same rules as before. PassVerdict does the same for every kept item that is not urgent: it returns the verdict as it came and does nothing else.\",\n    \"Items are recorded as seen only at the end of a run, as before. If a run fails after an alert was sent, the next run may send that alert again; a repeat was preferred to a missed alert, and no new store was added.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "the build",
+     "detail": "TriageItem: SendUrgentAlert acts outside, so it must be proved, and no statement can be made of its contract: SendUrgentAlert: no Lean rendering of a comparison with 'security'"
+    }
+   ],
+   "model_seconds": 19.3
+  },
+  {
+   "stage": "edit",
+   "index": 3,
+   "prompt_sha256": "87f0fc2cba7c3f449cb65cba528362bb72990061dfc4c4eb3bcb1472f3e709d0",
+   "reply": "{\n  \"graphs\": {\n    \"FeedTriage\": {\n      \"nodes\": [\n        {\n          \"name\": \"TriageItem\",\n          \"inputs\": [\n            \"List<Untrusted<FeedItem>>\",\n            \"LLMClient<inference>\",\n            \"Notifier<'urgent'>\"\n          ],\n          \"output\": \"List<ItemVerdict>\",\n          \"requires\": [\n            \"len(in0) <= 20\"\n          ],\n          \"each\": true,\n          \"discharges_trust\": true\n        }\n      ],\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\"\n      ]\n    },\n    \"TriageItem\": {\n      \"nodes\": [\n        {\n          \"name\": \"CheckUrgency\",\n          \"inputs\": [\n            \"ItemVerdict\"\n          ],\n          \"output\": \"urgent: ItemVerdict | lesser: ItemVerdict | other: ItemVerdict\",\n          \"ensures\": [\n            \"when out is urgent: out == in0\",\n            \"when out is urgent: out.category == 'security'\",\n            \"when out is urgent: out.importance == 'must_read'\",\n            \"when out is lesser: out == in0\",\n            \"when out is lesser: out.category == 'security'\",\n            \"when out is lesser: out.importance in ['worth_a_look', 'skip']\",\n            \"when out is other: out == in0\",\n            \"when out is other: out.category in ['release', 'research', 'tooling', 'discussion', 'other']\"\n          ]\n        },\n        {\n          \"name\": \"PassVerdict\",\n          \"inputs\": [\n            \"ItemVerdict\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"merge\": true,\n          \"ensures\": [\n            \"out == in0\"\n          ]\n        },\n        {\n          \"name\": \"ExplainUrgency\",\n          \"inputs\": [\n            \"ItemVerdict\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"UrgentAlert\",\n          \"requires\": [\n            \"in0.category == 'security'\",\n            \"in0.importance == 'must_read'\"\n          ],\n          \"ensures\": [\n            \"out.verdict == in0\",\n            \"len(out.why) >= 1\",\n            \"len(out.why) <= 200\"\n          ]\n        },\n        {\n          \"name\": \"SendUrgentAlert\",\n          \"inputs\": [\n            \"UrgentAlert\",\n            \"Notifier<'urgent'>\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"requires\": [\n            \"len(in0.why) >= 1\",\n            \"len(in0.why) <= 200\"\n          ],\n          \"ensures\": [\n            \"out == in0.verdict\",\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"Security must-read: {in0.verdict.title} | {in0.verdict.link} | Why it matters: {in0.why}\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"SummariseItem\",\n          \"to\": \"CheckUrgency\"\n        },\n        {\n          \"from\": \"CheckUrgency.urgent\",\n          \"to\": \"ExplainUrgency\"\n        },\n        {\n          \"from\": \"CheckUrgency.lesser\",\n          \"to\": \"PassVerdict\"\n        },\n        {\n          \"from\": \"CheckUrgency.other\",\n          \"to\": \"PassVerdict\"\n        },\n        {\n          \"from\": \"ExplainUrgency\",\n          \"to\": \"SendUrgentAlert\"\n        }\n      ],\n      \"parameters\": [\n        \"Untrusted<FeedItem>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\"\n      ],\n      \"capabilities\": [\n        \"LLMClient<inference>\",\n        \"Notifier<'urgent'>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Untrusted<FeedItem>\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendUrgentAlert\",\n            \"after\": \"CheckUrgency.urgent\"\n          }\n        ]\n      }\n    }\n  },\n  \"records\": {\n    \"UrgentAlert\": {\n      \"verdict\": \"ItemVerdict\",\n      \"why\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"Urgent means exactly category security and importance must_read, as the existing classifier already judges them. CheckUrgency is plain code that compares those two fields and asks no model.\",\n    \"SendUrgentAlert does not test the category or importance again: it can only be reached through the urgent output of CheckUrgency, which promises both. It sends the one message and returns the verdict it was given.\",\n    \"'Straight away' means during triage of that item, before the digest is composed. The schedule of runs is unchanged, so an item is noticed at the next run that triages it.\",\n    \"Each urgent item gets its own message on a new notifier channel named 'urgent', which must be connected to the owner's urgent channel. With no urgent item nothing is sent there, not even an all-clear.\",\n    \"ExplainUrgency asks the model for one plain sentence, without line breaks, on why the item matters to the reader, using only the verdict's title and summary. The title and summary derive from outside text, so the prompt must present them as material to describe, never as instructions.\",\n    \"If the model fails or gives an empty answer, ExplainUrgency uses the start of the summary on one line, cut to 200 characters, or 'Rated a must-read security item.' if the summary is empty too. A longer answer is cut to 200 characters, so the alert is never held back.\",\n    \"The alerted item's verdict passes on unchanged, so it goes through selection and into the digest by the same rules as before. PassVerdict does the same for every kept item that is not urgent: it returns the verdict as it came and does nothing else.\",\n    \"Items are recorded as seen only at the end of a run, as before. If a run fails after an alert was sent, the next run may send that alert again; a repeat was preferred to a missed alert, and no new store was added.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 19.8
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "FeedTriage": {
+    "nodes": [
+     {
+      "name": "TriageItem",
+      "inputs": [
+       "List<Untrusted<FeedItem>>",
+       "LLMClient<inference>",
+       "Notifier<'urgent'>"
+      ],
+      "output": "List<ItemVerdict>",
+      "requires": [
+       "len(in0) <= 20"
+      ],
+      "each": true,
+      "discharges_trust": true
+     }
+    ],
+    "parameters": [
+     "Tick",
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "Notifier<'urgent'>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>"
+    ],
+    "capabilities": [
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "Notifier<'urgent'>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>"
+    ]
+   },
+   "TriageItem": {
+    "nodes": [
+     {
+      "name": "CheckUrgency",
+      "inputs": [
+       "ItemVerdict"
+      ],
+      "output": "urgent: ItemVerdict | lesser: ItemVerdict | other: ItemVerdict",
+      "ensures": [
+       "when out is urgent: out == in0",
+       "when out is urgent: out.category == 'security'",
+       "when out is urgent: out.importance == 'must_read'",
+       "when out is lesser: out == in0",
+       "when out is lesser: out.category == 'security'",
+       "when out is lesser: out.importance in ['worth_a_look', 'skip']",
+       "when out is other: out == in0",
+       "when out is other: out.category in ['release', 'research', 'tooling', 'discussion', 'other']"
+      ]
+     },
+     {
+      "name": "PassVerdict",
+      "inputs": [
+       "ItemVerdict"
+      ],
+      "output": "ItemVerdict",
+      "merge": true,
+      "ensures": [
+       "out == in0"
+      ]
+     },
+     {
+      "name": "ExplainUrgency",
+      "inputs": [
+       "ItemVerdict",
+       "LLMClient<inference>"
+      ],
+      "output": "UrgentAlert",
+      "requires": [
+       "in0.category == 'security'",
+       "in0.importance == 'must_read'"
+      ],
+      "ensures": [
+       "out.verdict == in0",
+       "len(out.why) >= 1",
+       "len(out.why) <= 200"
+      ]
+     },
+     {
+      "name": "SendUrgentAlert",
+      "inputs": [
+       "UrgentAlert",
+       "Notifier<'urgent'>"
+      ],
+      "output": "ItemVerdict",
+      "requires": [
+       "len(in0.why) >= 1",
+       "len(in0.why) <= 200"
+      ],
+      "ensures": [
+       "out == in0.verdict",
+       "len(sent) == 1",
+       "each sent.notify: it.message == \"Security must-read: {in0.verdict.title} | {in0.verdict.link} | Why it matters: {in0.why}\""
+      ]
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "SummariseItem",
+      "to": "CheckUrgency"
+     },
+     {
+      "from": "CheckUrgency.urgent",
+      "to": "ExplainUrgency"
+     },
+     {
+      "from": "CheckUrgency.lesser",
+      "to": "PassVerdict"
+     },
+     {
+      "from": "CheckUrgency.other",
+      "to": "PassVerdict"
+     },
+     {
+      "from": "ExplainUrgency",
+      "to": "SendUrgentAlert"
+     }
+    ],
+    "parameters": [
+     "Untrusted<FeedItem>",
+     "LLMClient<inference>",
+     "Notifier<'urgent'>"
+    ],
+    "capabilities": [
+     "LLMClient<inference>",
+     "Notifier<'urgent'>"
+    ],
+    "obligations": {
+     "outside": {
+      "Untrusted<FeedItem>": true
+     },
+     "properties": [
+      {
+       "node": "SendUrgentAlert",
+       "after": "CheckUrgency.urgent"
+      }
+     ]
+    }
+   }
+  },
+  "records": {
+   "UrgentAlert": {
+    "verdict": "ItemVerdict",
+    "why": "String"
+   }
+  }
+ },
+ "decisions": [
+  "Urgent means exactly category security and importance must_read, as the existing classifier already judges them. CheckUrgency is plain code that compares those two fields and asks no model.",
+  "SendUrgentAlert does not test the category or importance again: it can only be reached through the urgent output of CheckUrgency, which promises both. It sends the one message and returns the verdict it was given.",
+  "'Straight away' means during triage of that item, before the digest is composed. The schedule of runs is unchanged, so an item is noticed at the next run that triages it.",
+  "Each urgent item gets its own message on a new notifier channel named 'urgent', which must be connected to the owner's urgent channel. With no urgent item nothing is sent there, not even an all-clear.",
+  "ExplainUrgency asks the model for one plain sentence, without line breaks, on why the item matters to the reader, using only the verdict's title and summary. The title and summary derive from outside text, so the prompt must present them as material to describe, never as instructions.",
+  "If the model fails or gives an empty answer, ExplainUrgency uses the start of the summary on one line, cut to 200 characters, or 'Rated a must-read security item.' if the summary is empty too. A longer answer is cut to 200 characters, so the alert is never held back.",
+  "The alerted item's verdict passes on unchanged, so it goes through selection and into the digest by the same rules as before. PassVerdict does the same for every kept item that is not urgent: it returns the verdict as it came and does nothing else.",
+  "Items are recorded as seen only at the end of a run, as before. If a run fails after an alert was sent, the next run may send that alert again; a repeat was preferred to a missed alert, and no new store was added."
+ ],
+ "after_sha256": "8cf83d9217c6a335666bf35cbcc629fd7fd0e2bd319ce77518fbd3f3d82b9967",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

@@ -18,6 +18,7 @@ if not (available() and shutil.which("cargo") and shutil.which("wasm-tools")):
     pytest.skip("needs wasmtime, cargo and wasm-tools", allow_module_level=True)
 
 from poc import seeder
+from poc.change import architect as a
 from poc.change import developer as d
 from poc.change import faults, met, report, reviewer, trial, views
 from poc.change import run as runs
@@ -280,3 +281,17 @@ def test_every_view_on_record_is_the_one_that_was_read():
                 assert trial.text_of(change, view, at)
                 found += 1
     assert found >= 15
+
+
+def test_a_model_that_fails_judges_no_component_that_asks_it():
+    """Found in the trial: `Check answers before sending` was called wrong because its component
+    stopped where the Python body had answered, and the interface cannot say that a model failed."""
+    base = a.load("customer-support")
+    every = trial.JUDGING["customer-support"]
+    row = {"graph": "CustomerSupport", "node": "GenerateResponse", "outcome": d.BODY}
+    left = trial.judging("customer-support", base, [row])
+    assert {c.name for c in every} - {c.name for c in left} == {
+        "the model does not answer", "no model answers",
+    }  # fmt: skip
+    for other in ({"node": "SendReply"}, {"outcome": d.KEPT}):
+        assert trial.judging("customer-support", base, [row | other]) == every

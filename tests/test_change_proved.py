@@ -164,6 +164,15 @@ def test_an_operation_that_the_contract_rules_out_is_not_given_to_the_core(tmp_p
         proved.project(_saving(["len(sent) == 1"]), "BookingDesk", "SaveBooking", tmp_path / "x")
 
 
+def test_a_contract_that_sends_what_is_not_text_has_no_statement(tmp_path):
+    """Found in the trial: a list of records was to be stored, the core's `put` takes text, and
+    five attempts were spent on a body that could not be written."""
+    lines = ["len(sent) == 1", "each sent.put: it.value == in0.room"]  # an enum, and no text
+    with pytest.raises(proved.NoStatement, match=r"with `in0\.room`, which is not"):
+        proved.project(_saving(lines), "BookingDesk", "SaveBooking", tmp_path / "p")
+    assert "`put(key: String, value: String)`" in a.system()
+
+
 def test_two_grants_of_one_interface_are_not_given_to_a_body(tmp_path):
     def twice(after):
         g = after.graphs[G]

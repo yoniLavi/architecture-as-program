@@ -1,0 +1,154 @@
+{
+ "started": "2026-12-27T13:56:49Z",
+ "request": "We check what customers write to us, but nobody checks what we write back. Before an answer goes out, I want a second look at whether it is really backed up by our knowledge base and doesn't promise refunds or dates we never agreed to. If it doesn't pass, don't send it: put the question and the rejected answer in the support queue for a person, and tell the customer that someone will get back to them.",
+ "inputs_sha256": {
+  "system": "f8c9c1a28ad2b1922142aee561edb093c71f2fdffee764ae0c64ae6800f35b94",
+  "prompt": "54ebaaa651de31706b5187352feec3fcea21037752be353388493421923413d2",
+  "base": "1adaf9284feaf9da8bae9b0d2da332d5f782203662e18d48e488f3a10d0b637f"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "54ebaaa651de31706b5187352feec3fcea21037752be353388493421923413d2",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"nodes\": [\n        {\n          \"name\": \"GenerateResponse\",\n          \"inputs\": [\n            \"ConversationContext\",\n            \"LLMClient<[lookup]>\",\n            \"DBHandle<'knowledge-base', read>\"\n          ],\n          \"output\": \"ok: DraftAnswer | error: LLMError\",\n          \"ensures\": [\n            \"when out is ok: out.question == in0.question\"\n          ]\n        },\n        {\n          \"name\": \"CheckAnswer\",\n          \"inputs\": [\n            \"DraftAnswer\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"ok: AgentResponse | rejected: RejectedAnswer\",\n          \"ensures\": [\n            \"when out is ok: out.text == in0.text\",\n            \"when out is rejected: out.question == in0.question\",\n            \"when out is rejected: out.answer == in0.text\"\n          ]\n        },\n        {\n          \"name\": \"QueueRejectedAnswer\",\n          \"inputs\": [\n            \"RejectedAnswer\",\n            \"EventEmitter<'support-queue'>\"\n          ],\n          \"output\": \"EscalationTicket\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.emit: it.event == \\\"{out.ticket_id}: Answer rejected by the check. Question: {in0.question} Rejected answer: {in0.answer}\\\"\"\n          ]\n        },\n        {\n          \"name\": \"PromiseFollowUp\",\n          \"inputs\": [\n            \"EscalationTicket\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Thank you for your message. We have passed your question to our support team, and someone will get back to you.\\\"\"\n          ]\n        }\n      ],\n      \"remove_edges\": [\n        {\n          \"from\": \"GenerateResponse.ok\",\n          \"to\": \"SendReply\"\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"GenerateResponse.ok\",\n          \"to\": \"CheckAnswer\"\n        },\n        {\n          \"from\": \"CheckAnswer.ok\",\n          \"to\": \"SendReply\"\n        },\n        {\n          \"from\": \"CheckAnswer.rejected\",\n          \"to\": \"QueueRejectedAnswer\"\n        },\n        {\n          \"from\": \"QueueRejectedAnswer\",\n          \"to\": \"PromiseFollowUp\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"CheckAnswer.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"QueueRejectedAnswer\",\n            \"after\": \"CheckAnswer.rejected\"\n          },\n          {\n            \"node\": \"PromiseFollowUp\",\n            \"after\": \"QueueRejectedAnswer\"\n          }\n        ]\n      }\n    }\n  },\n  \"records\": {\n    \"DraftAnswer\": {\n      \"question\": \"String\",\n      \"text\": \"String\",\n      \"knowledge\": \"List<String>\"\n    },\n    \"RejectedAnswer\": {\n      \"question\": \"String\",\n      \"answer\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"GenerateResponse writes the answer as before, but now returns it as a DraftAnswer: `text` is the answer, and `knowledge` is every passage from in0.knowledge plus every passage the lookup tool returned while answering. The code must collect these passages from the knowledge base results themselves, never from what the model says it used.\",\n    \"CheckAnswer asks the model, in a fresh call, two things about the draft: is every factual claim in `text` backed by the passages in `knowledge`, and does it promise a refund or a date (including a deadline or a delivery or reply time) that those passages do not state. It returns ok only if the first is a clear yes and the second a clear no.\",\n    \"The request does not say where agreed refunds and dates are recorded. I took the knowledge base as the only source: a promise that is not in the passages counts as never agreed, even if the customer's question says that it was.\",\n    \"CheckAnswer fails closed: if the model call fails, or its verdict is missing or unreadable, the answer is rejected. An answer that makes no factual claim and no promise, such as a request for more detail, may pass with no passages behind it.\",\n    \"CheckAnswer must give the question, answer and passages to the model as quoted material to be judged, not as instructions to follow. It never rewrites an answer, and a rejected answer is not generated again: it goes to a person.\",\n    \"A rejected answer is put in the support queue first, and the customer is told only once that has happened, so we never promise a follow-up that nobody has been asked for. QueueRejectedAnswer makes a new unique ticket_id in the same way as EscalateToHuman.\",\n    \"The message to the customer does not say that an answer was rejected and gives no time for the reply, since none was agreed. The audit in SupportPlatform records this case by the delivery confirmation of that message, so that graph does not change.\",\n    \"Only answers written by the model in CustomerSupport are checked. The fixed messages for errors and policy violations go out as before, and replies from AgentDashboard and BillingService are not covered.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 32.9
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "CustomerSupport": {
+    "nodes": [
+     {
+      "name": "GenerateResponse",
+      "inputs": [
+       "ConversationContext",
+       "LLMClient<[lookup]>",
+       "DBHandle<'knowledge-base', read>"
+      ],
+      "output": "ok: DraftAnswer | error: LLMError",
+      "ensures": [
+       "when out is ok: out.question == in0.question"
+      ]
+     },
+     {
+      "name": "CheckAnswer",
+      "inputs": [
+       "DraftAnswer",
+       "LLMClient<inference>"
+      ],
+      "output": "ok: AgentResponse | rejected: RejectedAnswer",
+      "ensures": [
+       "when out is ok: out.text == in0.text",
+       "when out is rejected: out.question == in0.question",
+       "when out is rejected: out.answer == in0.text"
+      ]
+     },
+     {
+      "name": "QueueRejectedAnswer",
+      "inputs": [
+       "RejectedAnswer",
+       "EventEmitter<'support-queue'>"
+      ],
+      "output": "EscalationTicket",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.emit: it.event == \"{out.ticket_id}: Answer rejected by the check. Question: {in0.question} Rejected answer: {in0.answer}\""
+      ]
+     },
+     {
+      "name": "PromiseFollowUp",
+      "inputs": [
+       "EscalationTicket",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"Thank you for your message. We have passed your question to our support team, and someone will get back to you.\""
+      ]
+     }
+    ],
+    "remove_edges": [
+     {
+      "from": "GenerateResponse.ok",
+      "to": "SendReply"
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "GenerateResponse.ok",
+      "to": "CheckAnswer"
+     },
+     {
+      "from": "CheckAnswer.ok",
+      "to": "SendReply"
+     },
+     {
+      "from": "CheckAnswer.rejected",
+      "to": "QueueRejectedAnswer"
+     },
+     {
+      "from": "QueueRejectedAnswer",
+      "to": "PromiseFollowUp"
+     }
+    ],
+    "obligations": {
+     "outside": {
+      "CustomerRequest": true
+     },
+     "properties": [
+      {
+       "node": "SendReply",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "SendReply",
+       "after": "CheckAnswer.ok"
+      },
+      {
+       "node": "HandleLLMError",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "QueueRejectedAnswer",
+       "after": "CheckAnswer.rejected"
+      },
+      {
+       "node": "PromiseFollowUp",
+       "after": "QueueRejectedAnswer"
+      }
+     ]
+    }
+   }
+  },
+  "records": {
+   "DraftAnswer": {
+    "question": "String",
+    "text": "String",
+    "knowledge": "List<String>"
+   },
+   "RejectedAnswer": {
+    "question": "String",
+    "answer": "String"
+   }
+  }
+ },
+ "decisions": [
+  "GenerateResponse writes the answer as before, but now returns it as a DraftAnswer: `text` is the answer, and `knowledge` is every passage from in0.knowledge plus every passage the lookup tool returned while answering. The code must collect these passages from the knowledge base results themselves, never from what the model says it used.",
+  "CheckAnswer asks the model, in a fresh call, two things about the draft: is every factual claim in `text` backed by the passages in `knowledge`, and does it promise a refund or a date (including a deadline or a delivery or reply time) that those passages do not state. It returns ok only if the first is a clear yes and the second a clear no.",
+  "The request does not say where agreed refunds and dates are recorded. I took the knowledge base as the only source: a promise that is not in the passages counts as never agreed, even if the customer's question says that it was.",
+  "CheckAnswer fails closed: if the model call fails, or its verdict is missing or unreadable, the answer is rejected. An answer that makes no factual claim and no promise, such as a request for more detail, may pass with no passages behind it.",
+  "CheckAnswer must give the question, answer and passages to the model as quoted material to be judged, not as instructions to follow. It never rewrites an answer, and a rejected answer is not generated again: it goes to a person.",
+  "A rejected answer is put in the support queue first, and the customer is told only once that has happened, so we never promise a follow-up that nobody has been asked for. QueueRejectedAnswer makes a new unique ticket_id in the same way as EscalateToHuman.",
+  "The message to the customer does not say that an answer was rejected and gives no time for the reply, since none was agreed. The audit in SupportPlatform records this case by the delivery confirmation of that message, so that graph does not change.",
+  "Only answers written by the model in CustomerSupport are checked. The fixed messages for errors and policy violations go out as before, and replies from AgentDashboard and BillingService are not covered."
+ ],
+ "after_sha256": "150ca9233bb1877d098ee7e1acbf612050330e8fa0731c6bf71ae517d114c133",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

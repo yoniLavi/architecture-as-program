@@ -363,3 +363,41 @@ def test_what_no_body_could_mend_goes_back_to_the_architect():
     assert f"{NEW} acts outside" in why[0].detail and "does not speak" in why[0].detail
     # `RecordAudit` can be linked to nothing, but its shipped body still serves.
     assert ("SupportPlatform", "RecordAudit") in d.to_write(BASE, EDIT.after)
+
+
+def test_a_shipped_body_stands_where_a_grant_names_another_target(tmp_path):
+    """Found in the trial: no statement can be made here for `PublishDigest`, so the mistake of
+    sending the digest down another channel was refused by us, and by no check of the build."""
+    base = a.load("feed-triage")
+    after = copy.deepcopy(base)
+    g = after.graphs["FeedTriage"]
+    publish = boundary.node_of(g, "PublishDigest")
+    publish["inputs"] = ["Digest", "Notifier<'urgent'>"]
+    g["capabilities"].append("Notifier<'urgent'>")
+    assert d.still_serves(base, after, "FeedTriage", "PublishDigest")
+    assert d.hopeless(base, after) == []
+    edit = a.Edit({}, (), after)
+    rows = {r["node"]: r for r in d.bodies(base, edit, Scripted(), tmp_path)}  # no model asked
+    assert rows["PublishDigest"]["outcome"] == d.KEPT
+    # Another operation, or another promise, is another node.
+    publish["ensures"] = ["out.date == in0.date"]
+    assert not d.still_serves(base, after, "FeedTriage", "PublishDigest")
+    assert "does not speak of what is sent" in d.hopeless(base, after)[0]
+
+
+def test_a_record_that_holds_a_changed_one_changes_with_it():
+    """Found in the trial, on "Remember earlier messages": `CustomerQuery` gained a field, and the
+    records that hold one were still made of the old, so a right body was sent back four times."""
+    after = copy.deepcopy(BASE)
+    after.shapes.records["CustomerQuery"]["session_id"] = "String"
+    records = boundary.Records(after.shapes)
+    assert records.record("ModeratedQuery") is not boundary._known("ModeratedQuery")
+    assert issubclass(records.record("ModeratedQuery"), boundary._known("ModeratedQuery"))
+    assert records.record("PolicyViolation") is PolicyViolation
+    caps = after.graphs[G]["capabilities"]
+    for name in ("ModerateContent", "FetchContext"):
+        node = boundary.node_of(after.graphs[G], name)
+        for value, *_ in d.inputs(node, caps, records):
+            query = getattr(value, "query", value)
+            assert isinstance(query.session_id, str)
+            assert query.MAX_QUESTION_LEN == 512  # a constant of the class, and never drawn

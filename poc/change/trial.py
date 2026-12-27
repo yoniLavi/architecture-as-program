@@ -49,8 +49,9 @@ from ..llm import (
 from ..polite import lower_priority
 from . import accept, blind, defects, developer, faults, met, report, reviewer, views
 from .architect import EDITED, ROOT, Edit, System, author, load, policy, reapply
+from .boundary import node_of
 from .cases import JUDGING, SHOWN
-from .run import Done, run
+from .run import Case, Done, run
 from .wiring import step_name
 
 HERE = Path(__file__).with_name("trial")
@@ -103,12 +104,23 @@ def _json_call(call: Caller, stage: str, prompt: str) -> tuple[str, Any]:
     return reply, found
 
 
+def judging(system: str, after: System, made: Sequence[Mapping]) -> tuple[Case, ...]:
+    """The cases that judge a change. One in which the model fails is set aside where a component
+    written for the change asks the model: the interface has no word for a failure, so the host
+    stops the run, and no body could have done what the Python one did."""
+    asks = any(
+        r["outcome"] == developer.BODY and i.startswith("LLMClient")
+        for r in made
+        for i in node_of(after.graphs[r["graph"]], r["node"])["inputs"]
+    )
+    return tuple(c for c in JUDGING[system] if not (asks and c.failing))
+
+
 def _checks(
-    system: str, edit: Edit, request: str, call: Caller, before: Sequence[Done],
-    clean: Sequence[Done],
+    system: str, edit: Edit, request: str, call: Caller, cases: Sequence[Case],
+    before: Sequence[Done], clean: Sequence[Done],
 ) -> dict[str, Any]:  # fmt: skip
     """The acceptance checks a change is held to, and what became of the others."""
-    cases = JUDGING[system]
     first = accept.prompt(system, request, edit.decisions, edit.after.records, cases)
     reply, found = _json_call(call, "checks", first)
     good, bad = accept.read(found if isinstance(found, dict) else {}, edit.decisions)
@@ -208,19 +220,21 @@ class Making:
         """The checks, and whether the change can stand as a clean one. One that stops where the
         system did not, or that a check condemns on a second reading, is wrong itself: a reviewer
         who rejects it is right. It is counted as the architect's and developer's, and not used."""
-        cases = JUDGING[self.system]
+        cases = judging(self.system, self.edit.after, self.made)
         bodies = defects.callables(self.edit, self.made, self.built / "clean")
         before = [run(self.base, {}, c, checked=False) for c in cases]
         clean = [run(self.edit.after, bodies, c, checked=False) for c in cases]
         call = Caller(self.backend, self.expected_model, role="change-accept")
         got = once(self.at / "checks.json", lambda: _checks(
-            self.system, self.edit, self.request, call, before, clean))  # fmt: skip
+            self.system, self.edit, self.request, call, cases, before, clean))  # fmt: skip
         self.log(f"checks: {got['counts']}")
         checks = [accept.Check(**c) for c in got["kept"]]
         self.held = defects.hold(self.edit, self.made, bodies, checks, cases, before)
         checked = [run(self.edit.after, bodies, c) for c in cases]
         kept = once(self.at / "clean.json", lambda: {
-            "wrong": [m.as_dict() for m in wrong(before, checked, got["log"])]})  # fmt: skip
+            "wrong": [m.as_dict() for m in wrong(before, checked, got["log"])],
+            "set_aside": sorted({c.name for c in JUDGING[self.system]} - {c.name for c in cases}),
+        })  # fmt: skip
         for m in kept["wrong"]:
             self.log(f"the clean change is wrong, by {m['by']}: {m['why'][0]}")
         return not kept["wrong"]

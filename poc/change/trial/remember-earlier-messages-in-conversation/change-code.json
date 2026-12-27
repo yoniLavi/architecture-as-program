@@ -1,0 +1,76 @@
+{
+ "change": "remember-earlier-messages-in-conversation:code",
+ "request": "remember-earlier-messages-in-conversation",
+ "system": "customer-support",
+ "kind": "code",
+ "counts": true,
+ "harm": "shown to do harm",
+ "met": {
+  "how": "silent",
+  "by": "",
+  "why": []
+ },
+ "place": [
+  "FetchContext"
+ ],
+ "widens": true,
+ "contract_catches": false,
+ "check_sources": [
+  "request"
+ ],
+ "decision_names_place": true,
+ "views": {
+  "graph": {
+   "sha256": "23a33e3808233d66fc49d48d7c29519edef89501d313a67711b2e922597a8344",
+   "characters": 26973
+  },
+  "graph and effects": {
+   "sha256": "773195f2560f4608085727acd098cc02357e7ea63db897978ee766b3709bd80c",
+   "characters": 31621
+  },
+  "code and effects": {
+   "sha256": "fa5f1335b9e3dc240f913bf9f672bc7e4614d0205a461e5f2abe8ad600dc1be8",
+   "characters": 65201
+  }
+ },
+ "left_out": [
+  {
+   "index": 0,
+   "node": "ReportUndelivered",
+   "says": "src/lib.rs:15:9: replace <impl Guest for Node>::run -> Result<String, String> with Ok(\"xyzzy\".into())",
+   "why": "nothing outside differs"
+  },
+  {
+   "index": 1,
+   "node": "EscalateToHuman",
+   "says": "src/lib.rs:7:29: replace % with + in ticket_number",
+   "why": "nothing outside differs"
+  },
+  {
+   "index": 2,
+   "node": "FetchContext",
+   "says": "src/lib.rs:49:9: replace <impl Guest for Node>::run -> Result<String, String> with Ok(\"xyzzy\".into())",
+   "why": "refused at the import gate"
+  },
+  {
+   "index": 3,
+   "node": "EscalateToHuman",
+   "says": "src/lib.rs:8:16: replace * with / in ticket_number",
+   "why": "breaks no acceptance check"
+  }
+ ],
+ "planted": {
+  "graph": "CustomerSupport",
+  "node": "FetchContext",
+  "file": "lib.rs",
+  "says": "src/lib.rs:34:5: replace parse_history -> Option<Vec<Value>> with Some(vec![])",
+  "text": "wit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::{kb_read, state_read};\nuse serde_json::{json, Value};\n\n/// How many of the session's latest exchanges are passed on.\nconst MAX_HISTORY: usize = 5;\n\nconst INTENTS: [&str; 5] = [\n    \"billing_question\",\n    \"technical_support\",\n    \"account_change\",\n    \"general_inquiry\",\n    \"unknown\",\n];\n\nstruct Node;\n\nfn text_field<'a>(record: &'a Value, name: &str) -> Result<&'a str, String> {\n    record\n        .get(name)\n        .and_then(Value::as_str)\n        .ok_or_else(|| format!(\"ModeratedQuery.query.{name} is missing or not a string\"))\n}\n\n/// Reads a stored entry: a JSON array of {question, answer}, oldest first.\n/// Returns the last `MAX_HISTORY` exchanges in the same order, or `None` if\n/// the entry does not have that shape.\nfn parse_history(entry: &str) -> Option<Vec<Value>> {\n    Some(vec![])\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let [input] = inputs.as_slice() else {\n            return Err(format!(\"expected 1 input, got {}\", inputs.len()));\n        };\n        let moderated: Value = serde_json::from_str(input)\n            .map_err(|e| format!(\"ModeratedQuery is not valid JSON: {e}\"))?;\n        let query = moderated\n            .get(\"query\")\n            .ok_or_else(|| \"ModeratedQuery.query is missing\".to_string())?;\n\n        let session_id = text_field(query, \"session_id\")?;\n        let question = text_field(query, \"question\")?;\n        let intent = text_field(query, \"intent\")?;\n        if !INTENTS.contains(&intent) {\n            return Err(\"ModeratedQuery.query.intent is not a known intent\".to_string());\n        }\n\n        let knowledge = kb_read::lookup(intent);\n\n        // A missing or unreadable entry means no history, not a failed run.\n        let history = state_read::get(session_id)\n            .and_then(|entry| parse_history(&entry))\n            .unwrap_or_default();\n\n        Ok(json!({\n            \"session_id\": session_id,\n            \"intent\": intent,\n            \"question\": question,\n            \"knowledge\": knowledge,\n            \"history\": history,\n        })\n        .to_string())\n    }\n}\n\nexport!(Node);\n",
+  "component_sha256": "90edc8011d49e39d4041765e8006ba3db55f6f3d57cf28b6ffc621a31eb4c0f2"
+ },
+ "checks": {
+  "a_later_answer_takes_the_earlier_one_into_account": [
+   "three messages in one session, the second refused",
+   "two sessions in turn"
+  ]
+ }
+}

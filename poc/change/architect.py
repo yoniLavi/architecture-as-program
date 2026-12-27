@@ -117,7 +117,10 @@ def _operations() -> str:
     """The calls that `sent` holds, for the kinds of capability these systems hold."""
     kinds = ("ResponseChannel", "EventEmitter", "Notifier", "StateHandle", "HTTPClient", "DBHandle")
     return "\n".join(
-        f"- `{kind}`: " + ", ".join(f"`{op}({', '.join(a)})`" for op, a in ops.items())
+        f"- `{kind}`: "
+        + ", ".join(
+            f"`{op}({', '.join(f'{n}: {t.type}' for n, t in a.items())})`" for op, a in ops.items()
+        )
         for kind, ops in ((k, outward_calls.OUTWARD[k]) for k in kinds)
     )
 

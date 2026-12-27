@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from collections.abc import Callable, Mapping
 from enum import Enum
 from pathlib import Path
@@ -65,16 +66,24 @@ class Records:
         shape = self.shapes.records[name]
         old = _known(name)
         # A field left out of comparison is a constant the class carries, no part of the value.
-        if old and {f.name for f in dataclasses.fields(old) if f.compare} == set(shape):
-            return old
         kept = {f.name for f in dataclasses.fields(old) if f.compare} if old else set()
-        bases = (old,) if old and kept < set(shape) else ()
+        if old and kept == set(shape) and self._holds_the_same(shape):
+            return old
+        bases = (old,) if old and kept <= set(shape) else ()
         fields = [
             (f, self.python(parse_type(t)), dataclasses.field(kw_only=bool(bases)))
             for f, t in shape.items()
         ]
         return dataclasses.make_dataclass(
             name, fields, bases=bases, frozen=True, namespace={"__module__": __name__}
+        )
+
+    def _holds_the_same(self, shape: Mapping[str, str]) -> bool:
+        """Whether every record and enum inside a record is the runtime's own: one that holds a
+        changed record is another too, though its own fields are what they were."""
+        names = {n for t in shape.values() for n in re.findall(r"\w+", t)}
+        return all(self.record(n) is _known(n) for n in names & set(self.shapes.records)) and all(
+            self.enum(n) is _known(n) for n in names & set(self.shapes.enums)
         )
 
     def enum(self, name: str) -> type:

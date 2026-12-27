@@ -271,9 +271,10 @@ def hopeless(before: System, after: System) -> list[str]:
     out = []
     for graph, name in to_write(before, after):
         g = after.graphs[graph]
+        if still_serves(before, after, graph, name):
+            continue
         if why := boundary.unlinkable(g, name):
-            if not still_serves(before, after, graph, name):
-                out.append(f"{graph}: {name} cannot be given a body: {why}")
+            out.append(f"{graph}: {name} cannot be given a body: {why}")
         elif proved.needs_proof(after, graph, name):
             with tempfile.TemporaryDirectory() as at:
                 try:
@@ -344,7 +345,8 @@ def build(files: Mapping[str, str], crate: Path) -> tuple[Path | None, str]:
 def inputs(node: Mapping[str, Any], caps: list[str], records: boundary.Records) -> list[tuple]:
     """Values of a node's inputs on which its `requires` holds: each boundary value of each
     input, then seeded draws. A need so narrow that few are found gives few."""
-    shapes = [records.python(parse_type(i)) for i in node["inputs"] if i not in caps]
+    types = [parse_type(i) for i in node["inputs"] if i not in caps]
+    shapes = [records.python(t) for t in types]
     requires = tuple(contracts.parse(r) for r in node.get("requires") or [])
     per = [ot.values(s) for s in shapes]
     base = tuple(v[0] for v in per)
@@ -352,7 +354,12 @@ def inputs(node: Mapping[str, Any], caps: list[str], records: boundary.Records) 
     rng = random.Random(f"{SEED}:{node['name']}")
     made += [tuple(ot._drawn(s, rng) for s in shapes) for _ in range(CASES)]
     out: list[tuple] = []
-    for args in made:
+    for drawn in made:
+        # Over the boundary and back: a constant that a class carries is drawn like a field, and no
+        # body is told of it, so none could hand it on.
+        args = tuple(
+            records.from_json(records.to_json(v, t), t) for v, t in zip(drawn, types, strict=True)
+        )
         if args not in out and all(contracts.holds(r, contracts.Sides(args)) for r in requires):
             out.append(args)
     return out
@@ -610,15 +617,27 @@ def prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
     return {**record, "reason": f"no attempt was accepted; the last stopped at `{stage}`"}
 
 
+def _aimless(system: System, graph: str, name: str) -> tuple:
+    """A node's signature, with each grant by its kind alone."""
+    g = system.graphs[graph]
+    node = boundary.node_of(g, name)
+    inputs = [i.partition("<")[0] if i in g["capabilities"] else i for i in node["inputs"]]
+    return inputs, node["output"], bool(node.get("discharges_trust"))
+
+
 def still_serves(before: System, after: System, graph: str, name: str) -> bool:
     """Whether a node's shipped body does under `after` all that it did: nothing about the node
-    is another, except that a record it takes has gained a field, which that body does not read."""
+    is another, except that a record it takes has gained a field, which that body does not read,
+    or that a grant names another target. A body is linked to a grant's operations and never sees
+    its target, and what is proved of one is of any target; so the build would keep the body."""
     if name not in REGISTRY or name not in {
         n["name"] for n in before.graphs.get(graph, {"nodes": []})["nodes"]
     }:
         return False
     old, new = _of_node(before, graph, name), _of_node(after, graph, name)
-    if any(old[k] != new[k] for k in old if k != "shapes"):
+    if any(old[k] != new[k] for k in old if k not in ("shapes", "signature")):
+        return False
+    if _aimless(before, graph, name) != _aimless(after, graph, name):
         return False
     node, caps = boundary.node_of(after.graphs[graph], name), after.graphs[graph]["capabilities"]
     records = boundary.Records(after.shapes)
@@ -668,7 +687,10 @@ def bodies(
         else:
             write = prove if proved.needs_proof(edit.after, graph, name) else develop
             made = write(edit, graph, name, call, out / f"{graph}-{name}")
-            if made["outcome"] == UNWRITABLE and still_serves(base, edit.after, graph, name):
+            impossible = made["outcome"] == UNWRITABLE or (
+                made["outcome"] == UNPROVED and not made["attempts"]
+            )
+            if impossible and still_serves(base, edit.after, graph, name):
                 made |= {"outcome": KEPT, "from": "shipped"}
         log(f"{name}, of {len(todo)}: {made['outcome']} ({made['from']})")
         return made

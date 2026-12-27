@@ -541,15 +541,23 @@ def _paths(root: str, term: str, t: Type, types: Types) -> Iterator[tuple[str, s
 
 def binding(p: Plan, types: Types) -> dict:
     """What `poc/statements.py` needs to know to write the node's contract in Lean."""
-    paths, pools = {}, {}
+    paths, pools, kinds_of = {}, {}, {}
     ins = [parse_type(i) for i in p.data]
     for i, t in enumerate(ins):
         for path, term, rust in _paths(f"in{i}", f"in{i}", t, types):
-            paths[path] = term
+            paths[path], kinds_of[path] = term, rust
             if rust == TEXTS:
                 pools[path] = f"{term}.map (·.val)"
-    for path, term, _ in _paths("out", "out.1", parse_type(p.node["output"]), types):
-        paths[path] = term
+    for path, term, rust in _paths("out", "out.1", parse_type(p.node["output"]), types):
+        paths[path], kinds_of[path] = term, rust
+    for line in map(cl.parse, p.node.get("ensures") or []):
+        right = str(line.atom.right) if line.calls and isinstance(line.atom, cl.Equal) else ""
+        if kinds_of.get(right, TEXT) != TEXT:
+            raise NoStatement(
+                f"`{line.source}` compares what a call is given, which is text, with `{right}`, "
+                "which is not. A node before it can write the value out as a text, for this one "
+                "to hand on"
+            )
     scopes = {
         "HTTPClient": {"form": "allowlist"},
         "DBHandle": {"form": "mode", "mode": "read"},
