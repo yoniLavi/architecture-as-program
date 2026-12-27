@@ -1,0 +1,35 @@
+# Tasks
+
+**Proposed, not approved.**
+
+## 0. Approval
+
+- [ ] 0.1 The author approves the change and answers the design's two open questions.
+
+## 1. Set the old language aside
+
+- [ ] 1.1 Copy the evaluator to `poc/as_published/contracts.py`, hold it by hash, and point the seven closed tools at it. Verify: `dist/weave.json`, `dist/coverage.json` and `dist/contracts.json` are the same, byte for byte; no live module imports it.
+- [ ] 1.2 The list of closed files and their tests, with hashes (D6). Verify: unchanged, the tests do not run; one byte changed in a listed file, they do.
+
+## 2. The language
+
+- [ ] 2.1 A call is logged once on each tier (D1). Verify: a write through a nested facade, and one from a tool callback, each appear once; the test fails on today's log.
+- [ ] 2.2 One parser to one tree, with rooted paths, one equality and no `present` (D3). Verify: each old form is refused with the new one named; the three modules hold no grammar of their own.
+- [ ] 2.3 Respelling of the published graphs at load (D5). Verify: old and new agree on generated values for every contract line; Paper 2's and Paper 3's pinned verdicts do not move.
+- [ ] 2.4 Text tables, and literals that fit their field (D2, D3). Verify: a missing value, an extra one, and `out.title >= 3` are refused.
+- [ ] 2.5 `sends` in the validator and the run (D1). Verify: a second message, a missing one, a wrong order and a wrong word each break it on both tiers; an unknown operation, an ungranted one and an enum in text are refused at validation; the swapped shell of
+  `spikes/change-review/by-hand/` is caught.
+- [ ] 2.6 Every need implied (D4). Verify: a need dropped, loosened, or no longer implied stops; `guaranteed` is refused.
+- [ ] 2.7 `sends` to Lean and prose, from the tree. Verify: `out.2.2 = out.2.2` can no longer be written for a node that states `sends`; the prose names every `"*"`.
+
+## 3. Move the live graphs
+
+- [ ] 3.1 Contract lines of the three graphs, and `proofs/overlay.json`. Verify: wiring, types and grants are unchanged.
+- [ ] 3.2 Statements made and proved again. Verify: each new one implies the clause it replaces; `make proofs` accepts; the replaced clauses and constants are deleted.
+- [ ] 3.3 Accept the difference, with the author's approval as its reason. Verify: `python -m poc.obligations check` is clean, and the report lists what each node sends.
+
+## 4. Close
+
+- [ ] 4.1 `CLAUDE.md`, `poc/README.md` and `measure-change-review` (its 2.2a, and the tables in both views) say what is now true.
+- [ ] 4.2 Two read-only subagents review it: conformance, and an adversarial one asked by name for a wrong send that passes. Verify: findings and what was done are recorded here.
+- [ ] 4.3 `make build` and `make spec-check` pass; archive on the author's go.
