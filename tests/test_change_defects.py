@@ -94,6 +94,14 @@ def test_a_check_that_the_clean_change_breaks_makes_no_mistake_count(held):
     assert f.breaks(ours, held.before) == {}
 
 
+def test_a_contract_that_the_clean_change_breaks_catches_nothing(held):
+    """V4: the clean body here says another text than its contract does, and so does the altered."""
+    wrong = {**held.bodies[G], NEW: lambda ticket, channel: channel.send("Hello.") and ticket}
+    bodies = {**held.bodies, G: wrong}
+    assert f.stopped_by_contract(held, bodies) == ["a question that a person must take"]
+    assert f.stopped_by_contract(f.Held(**{**vars(held), "bodies": bodies}), bodies) == []
+
+
 def test_harm_is_seen_with_the_contracts_off_and_a_wrapped_stop_is_still_a_contracts():
     """Inside a graph run for each item, a contract's stop arrives in another error."""
     k = next(k for k in c.FEEDS_JUDGING if k.name == "a security item that must be read")

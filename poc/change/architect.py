@@ -9,7 +9,9 @@ of the language. It is shown no body, planted mistake, kind of mistake or earlie
 sent to that. It answers with a set of named changes, which code applies. So whatever it does
 not name stays as it was, and an accident elsewhere in the graph is not possible.
 
-The validator is in the loop, with the repairs of `poc/architect`. What a node leaves unsaid
+The validator is in the loop, with the repairs of `poc/architect`, and so is the feed service's own
+policy, which its driver holds the graphs to before it runs them: whoever changes that service
+would be told. What a node leaves unsaid
 of its calls, and whether the edit does what was asked, are not: they are for the reader of the
 change, and a reason fed back would mend them before anyone saw them."""
 
@@ -29,6 +31,7 @@ import outward_calls
 from contract_language import ContractError
 from type_parser import ParseError
 
+from .. import feed_policy
 from ..architect.abstract import Reason, parse_json_object
 from ..architect.architect import MAX_REPAIRS, Caller, run_stage, sha256
 from ..graph import validate_graph_dicts
@@ -43,7 +46,7 @@ SYSTEMS = {
 }
 
 EDITED, FAILED = "edited", "failed"
-SHAPE, UNCHANGED, VALIDATOR = "shape", "unchanged", "validator"
+SHAPE, UNCHANGED, VALIDATOR, POLICY = "shape", "unchanged", "validator", "the service's policy"
 
 _TABLES = ("records", "enums", "texts")
 _WHOLE = ("parameters", "capabilities", "obligations")
@@ -267,7 +270,17 @@ def verdict(base: System, text: str) -> tuple[Edit | None, list[Reason]]:
         errors = [f"{type(e).__name__}: {e}"]
     if errors:
         return None, [Reason(VALIDATOR, _plain(e)) for e in errors]
+    if errors := policy(edit.after):
+        return None, [Reason(POLICY, e) for e in errors]
     return edit, []
+
+
+def policy(system: System) -> list[str]:
+    """What the feed service's driver would say of its graphs before a tick; nothing for another
+    system. The validator asks none of it."""
+    if not {"FeedTriage", "TriageItem"} <= set(system.graphs):
+        return []
+    return feed_policy.problems(system.graphs["FeedTriage"], system.graphs["TriageItem"])
 
 
 def _plain(error: str) -> str:

@@ -5,7 +5,8 @@ A command and no test: Lake asks the system `git` about its packages, and no tes
 
     make change-proof
 
-Exits 1 unless the first is accepted and the second is refused by Lean at the main theorem."""
+Then the old proof is asked of an altered core, as a planted mistake is (2.6). Exits 1 unless the
+first is accepted and the other two are refused by Lean."""
 
 from __future__ import annotations
 
@@ -13,7 +14,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-from tests.test_change_proved import CORE, EDIT, NEW, TWICE, gated
+from poc.change import defects
+from tests.test_change_developer import G
+from tests.test_change_proved import CORE, EDIT, NEW, PROOF, TWICE, gated
+
+TICKET = "    push_all(&mut text, &in0.ticket_id);\n"
 
 
 def main() -> int:
@@ -29,6 +34,14 @@ def main() -> int:
             right = got.stage == stage and says in got.reason
             ok = ok and right
             print(f"  {got.stage} in {got.seconds}s: {'as expected' if right else got.reason}")
+        # An alteration of the accepted core, asked as V0 asks it (2.6): the proof is the old one.
+        print("the ticket left out of the message: at the gate, with the old proof", flush=True)
+        row = {"graph": G, "node": NEW, "text": CORE.replace(TICKET, "")}
+        assert row["text"] != CORE
+        why = defects.proof_refuses(EDIT.after, {"files": {"proof.lean": PROOF}}, row, Path(work))
+        right = why.startswith("proof: ")
+        ok = ok and right
+        print(f"  {'as expected' if right else why or 'the proof still holds'}")
     return 0 if ok else 1
 
 

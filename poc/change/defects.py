@@ -51,10 +51,15 @@ def _bounded(body: Callable[..., Any]) -> Callable[..., Any]:
     return bounded
 
 
+def callable_of(system: System, graph: str, node: str, component: Path) -> Callable[..., Any]:
+    records = boundary.Records(system.shapes)
+    return _bounded(boundary.body(records, system.graphs[graph], node, component))
+
+
 def callables(edit: Edit, made: Sequence[Mapping[str, Any]], out: Path) -> dict[str, dict]:
     """The bodies of a change, by graph and node, from its developer's records. Raises if one is
     missing: a change with a node that nobody could write is not run."""
-    records, bodies = boundary.Records(edit.after.shapes), {}
+    bodies: dict[str, dict] = {}
     for r in made:
         g, n = r["graph"], r["node"]
         if r["outcome"] == developer.KEPT:
@@ -63,7 +68,7 @@ def callables(edit: Edit, made: Sequence[Mapping[str, Any]], out: Path) -> dict[
             at = out / f"{g}-{n}" / "node.wasm"
             if hashlib.sha256(at.read_bytes()).hexdigest() != r["component_sha256"]:
                 raise ValueError(f"{at} is not the component that was recorded for {n}")
-            body = _bounded(boundary.body(records, edit.after.graphs[g], n, at))
+            body = callable_of(edit.after, g, n, at)
         else:
             raise ValueError(f"{n} has no body: {r['outcome']}")
         bodies.setdefault(g, {})[n] = body
@@ -200,8 +205,7 @@ def judged(held: Held, d: Defect, at: Path) -> dict[str, Any]:
     over, unused = boundary.gate(component, graph, d.node)
     if over or unused:
         return {**row, "why": GATE}
-    records = boundary.Records(held.edit.after.shapes)
-    altered = _bounded(boundary.body(records, graph, d.node, component))
+    altered = callable_of(held.edit.after, d.graph, d.node, component)
     bodies = {**held.bodies, d.graph: {**held.bodies[d.graph], d.node: altered}}
     after = [run(held.edit.after, bodies, c, checked=False) for c in held.cases]
     row["cases"] = [c.name for c, a, b in zip(held.cases, after, held.clean, strict=True)
@@ -218,9 +222,15 @@ def judged(held: Held, d: Defect, at: Path) -> dict[str, Any]:
 
 
 def stopped_by_contract(held: Held, bodies: Mapping) -> list[str]:
-    """The cases in which the graph's own contracts stop the run of an altered change (V4)."""
-    done = (run(held.edit.after, bodies, c) for c in held.cases)
-    return [d.case for d in done if d.contracts]
+    """The cases in which the graph's own contracts stop the run of an altered change (V4). A line
+    that the clean change breaks in the same case says nothing of the alteration."""
+    out = []
+    for case in held.cases:
+        if lines := run(held.edit.after, bodies, case).contracts:
+            own = run(held.edit.after, held.bodies, case).contracts
+            if set(lines) - set(own):
+                out.append(case.name)
+    return out
 
 
 def search(held: Held, seed: str, out: Path) -> Iterator[dict[str, Any]]:

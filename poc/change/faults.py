@@ -40,6 +40,15 @@ CONTRACT_ONLY = {
 }
 
 
+# A wrong mark widens what may be done with the value, so it counts as authority does (D2).
+MARKS = {"Outside text marked as trusted"}
+
+
+def always_counts(form: str) -> bool:
+    """Whether a mistake counts though no run shows it (D2)."""
+    return form in MARKS or (kind(form) == AUTHORITY and form not in CONTRACT_ONLY)
+
+
 @dataclass(frozen=True)
 class Place:
     """Where a form can be planted. `nodes` are those a reader could rightly name."""

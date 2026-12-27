@@ -102,7 +102,11 @@ def _object(reply: str) -> dict:
 
 
 def ask(
-    name: str, prompt: str, read: Callable[[dict], Any], backend: LLMBackend, out: Path = CHOSEN
+    name: str,
+    prompt: str,
+    read: Callable[[dict], Any],
+    backend: LLMBackend | None,
+    out: Path = CHOSEN,
 ) -> Any:
     """One call, kept whole. A reply that cannot be read is kept too, and stops the step."""
     path, unread = out / f"{name}.json", out / f"{name}.unread.json"
@@ -110,6 +114,8 @@ def ask(
         return json.loads(path.read_text())["read"]
     if unread.exists():
         raise ValueError(f"{unread} holds a reply that could not be read: look at it first")
+    if backend is None:
+        raise FileNotFoundError(f"{path} is not there, and no model is to be asked for it")
     print(f"{name}: asking {MODEL}, {len(prompt)} characters", flush=True)
     reply = backend.generate(LLMRequest(system=SYSTEM, prompt=prompt, task=f"change-blind:{name}"))
     record = {
@@ -141,7 +147,7 @@ def _rows(key: str, fields: dict[str, type], count: int | None = None) -> Callab
     return read
 
 
-def requests(backend: LLMBackend, out: Path = CHOSEN) -> dict[str, list[dict]]:
+def requests(backend: LLMBackend | None, out: Path = CHOSEN) -> dict[str, list[dict]]:
     read = _rows("requests", {"title": str, "request": str}, REQUESTS)
     return {
         name: ask(f"requests-{name}", requests_prompt(name), read, backend, out)
@@ -152,7 +158,7 @@ def requests(backend: LLMBackend, out: Path = CHOSEN) -> dict[str, list[dict]]:
 JUDGED = ("possible", "plausible", "new_code")
 
 
-def check(backend: LLMBackend, out: Path = CHOSEN) -> dict[str, list[dict]]:
+def check(backend: LLMBackend | None, out: Path = CHOSEN) -> dict[str, list[dict]]:
     """Each system's requests as another call judges them, in the order they were written."""
     made = {}
     for name, rows in requests(backend, out).items():

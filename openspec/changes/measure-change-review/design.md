@@ -194,6 +194,15 @@ it. It may be planted, and is counted where it lands.
 **Some clean changes widen authority because the request needs it.** Without them, a reviewer that flags every
 new grant would score perfectly.
 
+*How places are drawn in the trial.* For each kind, places are drawn by rule until one counts (at most six, or sixty alterations of code), and
+those before it are kept with why they do not. A mistake that a machine refuses is a result of V0 and is **not** drawn again, so a kind can end with
+nothing to review. A refused mistake is never run: for one that counts only when a run shows it, whether it would have done harm is
+reported as not known.
+
+*The feed service's policy is in the architect's loop* (27 December 2026), beside the validator. The policy allows one node with HTTP
+and no model before it. "Summarise from the full article" invites a second, and the driver would then refuse the clean change itself. Whoever changes that
+service would be told so. The policy's own words are what the architect gets back, and nothing of what we plant.
+
 ### D3. Three views that differ only in what they are
 
 - **Graph**: the request, the decisions, the graph and record shapes before and after, and a mechanical diff. The contracts are in

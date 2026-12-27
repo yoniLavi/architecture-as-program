@@ -586,7 +586,7 @@ proofs:
 	uv run python -m poc.proved record
 
 # The gate that measure-change-review holds a changed node to (its task 2.2a), whole, on the
-# change made by hand: a right core is accepted, a second message refused. Two Lean builds.
+# change made by hand: a right core is accepted, a second message and an altered core refused. Three Lean builds.
 change-proof:
 	nice -n 19 uv run --group poc python -m tests.change_proof_check
 

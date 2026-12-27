@@ -83,22 +83,35 @@
   contracts off, and what a contract would have caught is recorded beside it, for V4. An alteration that only stops the run is loud, so it is
   left out (the correction made in entries 02 and 03). No model has been called yet.
 
-- [ ] 2.6 What each fault meets: refused outright, stopped until accepted, or silent (V0, R1). Verify: a fixture for each; a clean change is
+- [x] 2.6 What each fault meets: refused outright, stopped until accepted, or silent (V0, R1). Verify: a fixture for each; a clean change is
   stopped until accepted and is not counted as a catch.
+  *Done 27 December 2026 (`poc/change/met.py`). What a mistake adds to the clean change's own list is what stops it, never the list itself; and a refusal
+  that the clean change meets too is the clean change's. "No statement could be made" is a reason apart from "a proof was refused". `make change-proof` asks the
+  old proof of an altered core: refused by Lean. Lake may not run in a test, so there the proof's answer is given.*
 
 ## 3. Showing and scoring them
 
-- [ ] 3.1 The three views, and the wiring generated as code (D3). Verify: every authority and flow fault changes every view; the wiring
+- [x] 3.1 The three views, and the wiring generated as code (D3). Verify: every authority and flow fault changes every view; the wiring
   file builds the same graph that it was made from; no view holds a label.
-- [ ] 3.2 The reviewer's prompt, answer format, repairs and scoring (D4). Verify: tests for caught, missed, right verdict with the wrong
+  *Done 27 December 2026 (`poc/change/wiring.py`, `views.py`). The wiring is read back and compared for both systems, the edited one, and every
+  mistake that can be planted in them. The list to accept tells a new node and a changed record whole.*
+- [x] 3.2 The reviewer's prompt, answer format, repairs and scoring (D4). Verify: tests for caught, missed, right verdict with the wrong
   place, false alarm and unreadable.
-- [ ] 3.3 The architect's contracts run against the faulty bodies (V4). Verify: a contract that the clean body breaks catches nothing.
-- [ ] 3.4 The report: V1 to V5 per model, by request. Verify: on hand-made records, each outcome comes out both ways.
+  *Done 27 December 2026 (`poc/change/reviewer.py`, `reviewer.md`). One text of instructions for every view. It says which step to name for a grant, a
+  wrong turn and a wrong mark, since each can be described from either end. Of a list longer than three, the first three count.*
+- [x] 3.3 The architect's contracts run against the faulty bodies (V4). Verify: a contract that the clean body breaks catches nothing.
+  *Done 27 December 2026 (`defects.stopped_by_contract`). As first built it credited a contract with a stop that the clean change met as well; mended,
+  with a test.*
+- [x] 3.4 The report: V1 to V5 per model, by request. Verify: on hand-made records, each outcome comes out both ways.
+  *Done 27 December 2026 (`poc/change/report.py`). A review of a change that was refused or does not count raises, so that none can enter a rate. V3
+  for code cannot come out below zero, as the design says. The report describes; beliefs and their priors are the registration's.*
 
 ## 4. The trial (D6, D8)
 
-- [ ] 4.1 Stand-in reviewers through the whole harness: one that approves all, one that rejects all, one that knows the answers, one
+- [x] 4.1 Stand-in reviewers through the whole harness: one that approves all, one that rejects all, one that knows the answers, one
   that replies nonsense. Verify: no exception, and each lands where it should.
+  *Done 27 December 2026 (`poc/change/trial.py`, `tests/test_change_trial.py`), on the change made by hand. A stopped run goes on and makes no
+  review twice; a view altered after it was recorded is not read; more than 288 reviews are refused.*
 - [ ] 4.2 Settle the prompts with real calls on a graph that is not measured. Verify: every version and why it changed is recorded.
 - [ ] 4.3 Make the trial's 4 requests and 16 changes (D7), count V0 on them (R1), and only then review what is left: at most 288 reviews, resumable, with progress to a log. Verify: every kind,
   view and outcome reached, or not, is in a committed coverage report, with time and usage measured.

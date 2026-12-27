@@ -356,7 +356,7 @@ def _change_views() -> list[View]:
     """The architect of measure-change-review: no body, no kind of mistake, no earlier case."""
     from . import developer as dev
     from . import developer_agent
-    from .change import accept, architect, blind, cases, developer, proved, run
+    from .change import accept, architect, blind, cases, developer, faults, proved, reviewer, run
 
     # An archived change moves under `archive/`, with a date before its name.
     changes = REPO / "openspec" / "changes"
@@ -533,7 +533,18 @@ def _change_views() -> list[View]:
 
         return View(f"change-accept:{name}", shown, given, allowed)
 
+    def reviewer_given() -> dict[str, str]:
+        """What a reviewer of a change is told of no change: the rules mistakes are planted by.
+        `tests/test_change_views.py` holds each view of a change to the same."""
+        rules = {f"rule {r['name']}": json.dumps(r) for r in faults.chosen().values()}
+        return {
+            **answers(),
+            **rules,
+            "how they are planted": (REPO / "poc/change/faults.py").read_text(),
+        }
+
     return [
+        View("change-reviewer", reviewer.system, reviewer_given, lambda: [blind.language()]),
         *(accept_view(name) for name in architect.SYSTEMS),
         *(blind_view(what) for what in ("requests", "check", "faults")),
         *(view(name) for name in architect.SYSTEMS),
@@ -606,6 +617,7 @@ BUILDERS: dict[str, str] = {
     "poc/change/blind.py:requests_prompt": "view change-blind:requests",
     "poc/change/blind.py:check_prompt": "view change-blind:check",
     "poc/change/blind.py:faults_prompt": "view change-blind:faults",
+    "poc/change/reviewer.py:system": "view change-reviewer",
     "poc/change/developer.py:brief": "view change-developer:",
     "poc/change/developer.py:proof_prompt": "view change-proof:",
     "poc/feed_nodes.py:item_prompt": (
