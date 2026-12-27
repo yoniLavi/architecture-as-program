@@ -324,6 +324,29 @@ least one catch, one miss and one false alarm, or the registration waits.
   less, and an honest developer does not call a channel that no contract line or decision mentions. So "maker also holds the channel" tends to end
   at the import check, and few such mistakes may be left to review. The trial counts it.
 
+*What the trial says of this design* (4.3, 27 December 2026; `poc/change/trial/README.md`). For the author, at 4.4:
+
+- **As designed, a registered run would mostly measure what holds by construction.** Mistakes in the graph were caught in every view, by both models,
+  every time. The one mistake in code was caught in the code and missed in the graph, which does not show code. So V1 comes to the
+  share of silent mistakes that lie in code, and reviewers add little to it.
+- **It is dear in mistakes, not in readings.** A change takes some twenty minutes, and gave one mistake that a reader is needed for. Repeating a
+  reading gave nothing. Fifty such mistakes would take about fifty changes, or seventeen hours of proofs.
+- **A clean change is not known to be clean.** Six false alarms were one true defect. A registered run must have each alarm on a clean change judged
+  by somebody who does not know the view it came from, or V2 counts right answers as wrong.
+- **What a code mistake does was shown, and not seen**, because the stand-in model repeats its prompt. The effects need words that read as a reply does.
+
+What could not be done, and what mending it would cost:
+
+- *A request that fetches inside the per-item graph.* The validator asks a step given an HTTP client to return marked text, and asks it of a whole graph used
+  as a step, though a licensed step inside it clears the mark. Mending: ask it of the steps inside instead. Small, but it is the live validator, with the
+  corpus and the planted mistakes to run again.
+- *A guard on a line of a node that acts outside* (`when out is ok: …`). No statement can be made, so architects split the node in two. Mending: a case split in
+  the statement maker.
+- *A contract may set text equal to what is no text*, and the validator accepts it. The statement maker refuses it here. Mending: a check of types
+  in the validator. Small, and in the live language.
+- *A component cannot be told that a model failed.* The interface `caps.wit` has no word for it, and published work pins that file. Mending: a second version of the
+  interface, for later work only.
+
 ## Risks
 
 - **Planted faults may be too easy**, and every view catches all of them. The trial shows it, and the faults are made

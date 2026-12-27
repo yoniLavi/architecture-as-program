@@ -117,8 +117,11 @@
   changed, by three rules of the language; the developer's, the chooser's and the reviewer's prompts stand as written. Most of what was found was in
   the harness, and design D8 has it. One change takes 20 to 25 minutes to make, nearly all of it proofs, and a review 5 to 20 seconds.
   30 readings were made, which count towards the 288.*
-- [ ] 4.3 Make the trial's 4 requests and 16 changes (D7), count V0 on them (R1), and only then review what is left: at most 288 reviews, resumable, with progress to a log. Verify: every kind,
+- [x] 4.3 Make the trial's 4 requests and 16 changes (D7), count V0 on them (R1), and only then review what is left: at most 288 reviews, resumable, with progress to a log. Verify: every kind,
   view and outcome reached, or not, is in a committed coverage report, with time and usage measured.
+  *Done 27 December 2026: `poc/change/trial/`, its README and `report.md`. 3 of 4 requests became changes; 12 versions, of which 6 went to readers, in 108
+  readings. V0 was committed (`8e909ce4`) before any was made. Every kind, view and outcome was reached. Four faults of the harness
+  were mended while it ran, which an unregistered trial allows, and each is listed. The numbers are too few to be a finding.*
 - [ ] 4.4 **The author reads the trial and decides**: a registered run and its size, a changed design, or an end. Verify: recorded here. If it
   ends, groups 5 and 6 are struck out and entry 05 records the trial.
 

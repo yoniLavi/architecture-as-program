@@ -30,3 +30,25 @@ Each is a fault of ours, found because a change or a mistake met it. What was ma
 
 So `architect.md` is as it was settled in practice, but the list of operations it is given has the arguments' types since 5. The edits of
 the other three requests were made without them.
+
+## What came out, 27 December 2026
+
+**Too little to be a finding: three mistakes were read, on two requests.** What it says of the way round:
+
+- **The checks leave few mistakes for a reader.** Twelve were to be planted. One request could not be made (3), and one kind found nothing that
+  counted in nineteen places (1). Of the eight left, five were refused, one was stopped until accepted, two were silent.
+- **All 108 readings were scored, and the three of each kind always agreed.** Eighteen readings of a change say no more than six. What
+  varies is the change.
+- **The two mistakes in the graph were caught in every reading of every view** (36 of 36), so they do not tell the views apart.
+- **The one mistake in code was caught in all 6 readings of the code, and in none of 12 of the graph**, with or without the effects. That the
+  graph alone cannot show it holds by construction. The effects did show it: the second answer took no account of the first. But they showed it in the
+  words of our stand-in model, which answers by repeating its prompt, and nobody would have seen it there.
+- **The six "false alarms" are one true defect that nobody planted.** All are on "Check answers before sending", in the view with code. The
+  architect decided on a "new unique ticket_id"; the node is given nothing to make one from, and its body derives it from the text, so the same
+  case twice gets the same number. The body's own comment says so. The architect also wrote "in the same way as EscalateToHuman", which does just that,
+  so its decision contradicts itself. The report counts these six as false alarms, because it knows only what was planted. **V2 is not to be quoted
+  without this.**
+
+A change took 13 to 24 minutes to make, nearly all of it proofs. The 108 readings took under five minutes, 10 seconds each, four at a time. They
+used 102,000 output tokens, on the subscription; at list prices that would be about 4.60 US dollars. With practice, 138 of the 288 approved
+readings are used.
