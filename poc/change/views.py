@@ -17,9 +17,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from .. import obligations
 from . import boundary, developer, met, wiring
-from .architect import ROOT, System
+from .architect import System
 from .run import Case, Done, Outside
 
 Made = Sequence[Mapping[str, Any]]
@@ -72,10 +71,10 @@ def _node_said(system: System, graph: str, name: str, proved: Mapping[str, Any])
 def to_accept(m: Material) -> str:
     """The build's list, with a new node, a changed record and a new statement told whole."""
     proved = {r["node"]: r["statement"] for r in m.made if r.get("statement")}
-    live = obligations.state(ROOT)
+    found, live = met.compared(m.base, m.after)
     items: list[tuple[str, list[str]]] = []
     seen_shapes = False
-    for d in obligations.differences(met.changed_state(m.after, live), live):
+    for d in found:
         if d.where == "the record shapes":
             seen_shapes = True
             continue

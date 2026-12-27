@@ -20,6 +20,7 @@ if not (available() and shutil.which("cargo") and shutil.which("wasm-tools")):
 from poc import seeder
 from poc.change import developer as d
 from poc.change import faults, met, report, reviewer, trial, views
+from poc.change import run as runs
 from tests.test_change_architect import reply
 from tests.test_change_defects import TICKET
 from tests.test_change_developer import CHANGED, NEW, RUST, WORLD
@@ -204,7 +205,7 @@ def test_a_view_that_was_altered_is_not_read(made, tmp_path):
 def test_more_reviews_than_were_approved_are_refused(made, tmp_path):
     at, _, changes, _ = made
     todo = trial.jobs(changes, ["one"], 200)
-    with pytest.raises(ValueError, match="more than the 288 approved"):
+    with pytest.raises(ValueError, match="left of the 288 approved"):
         trial.read_all(changes, todo, at, tmp_path / "r", lambda *_: Knows([]))
 
 
@@ -232,3 +233,50 @@ def test_an_edit_that_the_feed_services_policy_refuses_goes_back_to_the_architec
     answer = {"decisions": ["The digest may look things up."], "graphs": {"FeedTriage": changes}}
     edit, why = a.verdict(feeds, json.dumps(answer))
     assert edit is None and {r.cls for r in why} == {a.POLICY}, why
+
+
+def test_the_practice_system_is_there_only_while_it_is_installed():
+    from poc.change import architect as a
+    from poc.change import blind, boundary, cases, practice
+    from poc.change.run import run
+    from poc.nodes import REGISTRY
+
+    tables = (a.SYSTEMS, a.ELSEWHERE, blind.PURPOSES, cases.SHOWN, cases.JUDGING, REGISTRY)
+    before = [dict(t) for t in tables]
+    with practice.installed():
+        base = a.load(practice.NAME)
+        assert met.clean(base, base, []) == {"refused": [], "to_accept": []}
+        told = run(base, {}, practice.SHOWN[1])
+        assert [o.node for o in told.outside] == ["SaveBooking", "TellGuest", "TellTaken"]
+        assert not {c.name for c in practice.SHOWN} & {c.name for c in practice.JUDGING}
+    assert [dict(t) for t in tables] == before and practice not in boundary.CLASSES
+    assert practice.NAME not in trial.requests()
+
+
+def test_a_change_that_stops_or_that_a_check_condemns_is_not_a_clean_one():
+    """Both reviewers rejected such a change on the practice system, and were right."""
+    ran, stopped = (runs.Done("a case", (), ({},), (why,)) for why in ("", "a join still waiting"))
+    condemned = [{"check": {"says": "Nothing stops."}, "verdict": "stands"},
+                 {"check": {"says": "Another."}, "verdict": "drop"}]  # fmt: skip
+    assert trial.wrong([ran], [ran], []) == trial.wrong([stopped], [stopped], []) == []
+    [by_run] = trial.wrong([ran], [stopped], [])
+    assert by_run.by == met.RUN and "still waiting" in by_run.why[0]
+    [by_check] = trial.wrong([ran], [ran], condemned)
+    assert (by_check.by, by_check.why) == (met.CHECK, ("Nothing stops.",))
+
+
+def test_what_practice_read_is_out_of_the_same_approval(tmp_path):
+    assert trial.practised() == 30 and trial.practised(tmp_path) == 0
+    job = trial.Job("x", "graph", "m", 0)
+    with pytest.raises(ValueError, match="259 reviews are more than the 258 left"):
+        trial.read_all([], [job] * 259, tmp_path, tmp_path / "r.jsonl", None)
+
+
+def test_every_view_on_record_is_the_one_that_was_read():
+    found = 0
+    for at in [trial.HERE, *(trial.HERE.parent / "practice" / "runs").iterdir()]:
+        for change in trial._changes(at) if at.is_dir() else []:
+            for view in change["views"]:
+                assert trial.text_of(change, view, at)
+                found += 1
+    assert found >= 15

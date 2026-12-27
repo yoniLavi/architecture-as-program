@@ -347,3 +347,19 @@ def test_two_bodies_built_at_once_are_each_its_own(tmp_path):
         )
     said = {n: d.judge(EDIT.after, G, NEW, component).detail for n, (component, _) in made.items()}
     assert said["plain"] == "" and "gave up: no" in said["gives up"]
+
+
+def test_what_no_body_could_mend_goes_back_to_the_architect():
+    """Found on the practice system: a contract on a store that counts writes and deletions as
+    one has no statement, and the change was lost after its other bodies had been paid for."""
+    assert d.hopeless(BASE, EDIT.after) == []
+    silent = copy.deepcopy(reply())
+    node = next(n for n in silent["graphs"][G]["nodes"] if n["name"] == NEW)
+    node["ensures"] = ["out.ticket_id == in0.ticket_id"]
+    edit, why = a.verdict(BASE, json.dumps(silent))
+    assert edit is not None, why
+    edit, why = a.verdict(BASE, json.dumps(silent), d.hopeless)
+    assert edit is None and [r.cls for r in why] == [a.BUILD]
+    assert f"{NEW} acts outside" in why[0].detail and "does not speak" in why[0].detail
+    # `RecordAudit` can be linked to nothing, but its shipped body still serves.
+    assert ("SupportPlatform", "RecordAudit") in d.to_write(BASE, EDIT.after)

@@ -37,7 +37,9 @@ import json
 import random
 import shutil
 import subprocess
+import tempfile
 from collections.abc import Callable, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache
@@ -260,6 +262,25 @@ def to_write(before: System, after: System) -> list[tuple[str, str]]:
                 continue
             if name not in old or _of_node(before, g, name) != _of_node(after, g, name):
                 out.append((g, name))
+    return out
+
+
+def hopeless(before: System, after: System) -> list[str]:
+    """What the build would refuse of a change whatever its bodies were: a node to be written
+    that no component can be linked to, or that acts outside and has no statement to prove."""
+    out = []
+    for graph, name in to_write(before, after):
+        g = after.graphs[graph]
+        if why := boundary.unlinkable(g, name):
+            if not still_serves(before, after, graph, name):
+                out.append(f"{graph}: {name} cannot be given a body: {why}")
+        elif proved.needs_proof(after, graph, name):
+            with tempfile.TemporaryDirectory() as at:
+                try:
+                    proved.project(after, graph, name, Path(at) / "project")
+                except proved.NoStatement as e:
+                    out.append(f"{graph}: {name} acts outside, so it must be proved, and no "
+                               f"statement can be made of its contract: {e}")  # fmt: skip
     return out
 
 
@@ -527,12 +548,6 @@ def develop(edit: Edit, graph: str, name: str, call: Caller, crate: Path) -> dic
 
 
 def prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
-    """`_prove`, with the shells' target directory to itself from the first file it writes."""
-    with alone(PROOFS_DIR):
-        return _prove(edit, graph, name, call, out)
-
-
-def _prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
     """A core and a proof for a node that acts outside, in at most `dev.MAX_ATTEMPTS` attempts.
     With none accepted the change is one the build refuses, and the record says why."""
     node = boundary.node_of(edit.after.graphs[graph], name)
@@ -548,7 +563,8 @@ def _prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
     if why := boundary.unlinkable(edit.after.graphs[graph], name):
         return {**record, "outcome": UNWRITABLE, "reason": why}
     try:
-        made = proved.project(edit.after, graph, name, out / "project")
+        with alone(PROOFS_DIR):
+            made = proved.project(edit.after, graph, name, out / "project")
     except proved.NoStatement as e:
         return {**record, "reason": f"no statement can be made of its contract: {e}"}
     shown = proof_prompt(edit, made)
@@ -569,11 +585,15 @@ def _prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
         except developer_agent.Malformed as e:
             submission, stage, detail = None, FORMAT, e.detail
         else:
-            verdict = dev.gate(
-                made.target, submission, out / "gate", cache=PROOFS_DIR,
-                root=made.root, judge=by_run,
-            )  # fmt: skip
-            shutil.rmtree(out / "gate", ignore_errors=True)
+            # Only the build has the target directory to itself, and not the model's thinking. The
+            # project is written again inside, since another node may have been built meanwhile.
+            with alone(PROOFS_DIR):
+                made = proved.project(edit.after, graph, name, out / "project")
+                verdict = dev.gate(
+                    made.target, submission, out / "gate", cache=PROOFS_DIR,
+                    root=made.root, judge=by_run,
+                )  # fmt: skip
+                shutil.rmtree(out / "gate", ignore_errors=True)
             stage, detail = ("", "") if verdict.accepted else (verdict.stage, verdict.reason)
             if stage and developer_agent._TIMED_OUT.search(detail) and developer_agent.overloaded():
                 raise p3.HarnessFault(f"{name}: {stage} timed out on an overloaded machine")
@@ -629,23 +649,29 @@ def bodies(
     clean: tuple[Edit, list[dict]] | None = None,
     expected_model: str | None = None,
     log: Callable[[str], None] = lambda _: None,
+    at_once: int = 1,
 ) -> list[dict]:
     """A record for each node of a change that needs a body. With `clean`, the clean change and
     its bodies, `edit` is that change with a fault in its graph: a node is asked for again only
-    if its brief is another, and every other record is the clean one."""
+    if its brief is another, and every other record is the clean one. `at_once` nodes are written
+    side by side: no brief depends on another's answer, and builds still go one at a time."""
     call = Caller(backend, expected_model, role="change-developer")
     have = {(r["graph"], r["node"]): r for r in clean[1]} if clean else {}
     again = set(to_write(clean[0].after, edit.after)) if clean else set()
-    todo, done = to_write(base, edit.after), []
-    for i, (graph, name) in enumerate(todo, 1):
-        kept = have.get((graph, name))
-        if kept is not None and (graph, name) not in again:
-            done.append({**kept, "from": "clean"})
+    todo = to_write(base, edit.after)
+
+    def one(place: tuple[str, str]) -> dict:
+        graph, name = place
+        kept = have.get(place)
+        if kept is not None and place not in again:
+            made = {**kept, "from": "clean"}
         else:
             write = prove if proved.needs_proof(edit.after, graph, name) else develop
             made = write(edit, graph, name, call, out / f"{graph}-{name}")
             if made["outcome"] == UNWRITABLE and still_serves(base, edit.after, graph, name):
                 made |= {"outcome": KEPT, "from": "shipped"}
-            done.append(made)
-        log(f"{i}/{len(todo)} {name}: {done[-1]['outcome']} ({done[-1]['from']})")
-    return done
+        log(f"{name}, of {len(todo)}: {made['outcome']} ({made['from']})")
+        return made
+
+    with ThreadPoolExecutor(at_once) as pool:
+        return list(pool.map(one, todo))

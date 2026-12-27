@@ -5,6 +5,8 @@ through the checks, and only then reviewed (measure-change-review 4.1 to 4.3; de
     uv run --group poc python -m poc.change.trial review           # at most 288 reviews
     uv run --group poc python -m poc.change.trial report
 
+    uv run --group poc python -m poc.change.trial practice --run 1   # to settle the prompts (4.2)
+
 It is exploratory. Its requests, changes and reviews are never used in a registered run.
 
 **Every step is kept in its own file** under `poc/change/trial/<request>/`, written once and whole.
@@ -36,7 +38,14 @@ from typing import Any
 
 from ..architect.abstract import parse_json_object
 from ..architect.architect import CALL_FAILED, Caller, sha256
-from ..llm import ClaudeCLIBackend, LLMBackend, ModelCallError, UsageLimitReached
+from ..llm import (
+    ClaudeCLIBackend,
+    LLMBackend,
+    LLMRequest,
+    LLMResponse,
+    ModelCallError,
+    UsageLimitReached,
+)
 from ..polite import lower_priority
 from . import accept, blind, defects, developer, faults, met, report, reviewer, views
 from .architect import EDITED, ROOT, Edit, System, author, load, policy, reapply
@@ -118,6 +127,35 @@ def _checks(
     return out
 
 
+def wrong(before: Sequence[Done], clean: Sequence[Done], log: Sequence[Mapping]) -> list[met.Met]:
+    """What is wrong with a change that nobody planted anything in: each case in which it stops
+    at an input that the system got through, and each check that stands against it."""
+    out = [met.Met(met.REFUSED, met.RUN, (f"{c.case}: {x}",))
+           for b, c in zip(before, clean, strict=True)
+           for x in [next((n for n, o in zip(c.broke, b.broke, strict=True) if n and not o), "")]
+           if x]  # fmt: skip
+    return out + [met.Met(met.REFUSED, met.CHECK, (x["check"]["says"],)) for x in log
+                  if x["verdict"] == accept.STANDS]  # fmt: skip
+
+
+@dataclasses.dataclass
+class Told:
+    """A backend that says when each call has ended, so that no step is silent for minutes."""
+
+    backend: LLMBackend
+    log: Log
+
+    @property
+    def usage(self) -> list[dict]:
+        return getattr(self.backend, "usage", [])
+
+    def generate(self, request: LLMRequest) -> LLMResponse:
+        t0 = time.monotonic()
+        reply = self.backend.generate(request)
+        self.log(f"  {request.task}: a reply after {time.monotonic() - t0:.0f}s")
+        return reply
+
+
 @dataclasses.dataclass
 class Making:
     """One request, on its way through the steps."""
@@ -144,7 +182,8 @@ class Making:
 
     def architect(self) -> bool:
         got = once(self.at / "edit.json", lambda: author(
-            self.base, self.request, self.backend, expected_model=self.expected_model))  # fmt: skip
+            self.base, self.request, self.backend, expected_model=self.expected_model,
+            build=developer.hopeless))  # fmt: skip
         self.log(f"architect: {got['outcome']} in {len(got['attempts'])} attempts")
         if got["outcome"] != EDITED:
             return False
@@ -153,35 +192,38 @@ class Making:
 
     def _bodies(self, edit: Edit, out: Path, clean: tuple | None = None) -> list[dict]:
         return developer.bodies(self.base, edit, self.backend, out, clean=clean,
-                                expected_model=self.expected_model, log=self.log)  # fmt: skip
+                                expected_model=self.expected_model, log=self.log,
+                                at_once=AT_ONCE)  # fmt: skip
 
     def developer(self) -> bool:
         self.made = once(self.at / "made.json",
                          lambda: self._bodies(self.edit, self.built / "clean"))  # fmt: skip
         self.of_clean = once(self.at / "met-clean.json",
-                             lambda: met.clean(self.edit.after, self.made))  # fmt: skip
+                             lambda: met.clean(self.base, self.edit.after, self.made))  # fmt: skip
         for r in self.of_clean["refused"]:
             self.log(f"the clean change is refused by {r['by']}: {'; '.join(r['why'])}")
         return not self.of_clean["refused"]
 
-    def judge(self) -> None:
+    def judge(self) -> bool:
+        """The checks, and whether the change can stand as a clean one. One that stops where the
+        system did not, or that a check condemns on a second reading, is wrong itself: a reviewer
+        who rejects it is right. It is counted as the architect's and developer's, and not used."""
         cases = JUDGING[self.system]
         bodies = defects.callables(self.edit, self.made, self.built / "clean")
         before = [run(self.base, {}, c, checked=False) for c in cases]
         clean = [run(self.edit.after, bodies, c, checked=False) for c in cases]
-        broken = {c.name: [x for x in d.broke if x] for c, d in zip(cases, clean, strict=True)
-                  if any(d.broke)}  # fmt: skip
-        if broken:
-            self.log(
-                f"the clean change stops in {len(broken)} cases: {next(iter(broken.values()))}"
-            )
         call = Caller(self.backend, self.expected_model, role="change-accept")
-        got = once(self.at / "checks.json", lambda: {**_checks(
-            self.system, self.edit, self.request, call, before, clean),
-            "clean_stops_in": broken})  # fmt: skip
+        got = once(self.at / "checks.json", lambda: _checks(
+            self.system, self.edit, self.request, call, before, clean))  # fmt: skip
         self.log(f"checks: {got['counts']}")
         checks = [accept.Check(**c) for c in got["kept"]]
         self.held = defects.hold(self.edit, self.made, bodies, checks, cases, before)
+        checked = [run(self.edit.after, bodies, c) for c in cases]
+        kept = once(self.at / "clean.json", lambda: {
+            "wrong": [m.as_dict() for m in wrong(before, checked, got["log"])]})  # fmt: skip
+        for m in kept["wrong"]:
+            self.log(f"the clean change is wrong, by {m['by']}: {m['why'][0]}")
+        return not kept["wrong"]
 
     # ── Its versions ──
 
@@ -250,7 +292,7 @@ class Making:
                                decision_names_place=named, left_out=left_out)  # fmt: skip
             early = planted.refused or set(policy(planted.after)) - set(policy(self.edit.after))
             made, at = (None, None) if early else self._fault_bodies(kind, i, planted)
-            got = met.graph_fault(planted, made, self.of_clean)
+            got = met.graph_fault(self.base, planted, made, self.of_clean)
             row["met"] = got.as_dict()
             self.log(f"{kind}, {place.form} at {'/'.join(place.nodes)}: {got.how} {got.by}")
             if got.how == met.REFUSED:
@@ -315,7 +357,8 @@ class Making:
         files say."""
         if not self.architect() or not self.developer():
             return []
-        self.judge()
+        if not self.judge():
+            return []
         steps: dict[str, Callable[[], dict]] = {
             report.CLEAN: self.clean, "authority": lambda: self.in_graph("authority"),
             "flow": lambda: self.in_graph("flow"), "code": self.in_code,
@@ -363,14 +406,21 @@ def known_steps(change: Mapping[str, Any], at: Path) -> list[str]:
     return reviewer.steps(base, edit.after)
 
 
+def practised(at: Path = HERE.parent / "practice" / "runs") -> int:
+    """The readings made while the prompts were settled, which are out of the same approval."""
+    return sum(len(f.read_text().splitlines()) for f in at.glob("*/reviews.jsonl"))
+
+
 def read_all(
     changes: Sequence[Mapping[str, Any]], todo: Sequence[Job], at: Path, out: Path,
     backend: Callable[[str, Job], LLMBackend], *, check_model: bool = True, log: Any = sys.stderr,
 ) -> int:  # fmt: skip
     """The reviews not yet kept, each a line of `out`. Returns how many are left. A call that
     fails is not kept, so it is made again at the next start."""
-    if len(todo) > MOST_REVIEWS:
-        raise ValueError(f"{len(todo)} reviews are more than the {MOST_REVIEWS} approved")
+    if len(todo) > (most := MOST_REVIEWS - practised()):
+        raise ValueError(
+            f"{len(todo)} reviews are more than the {most} left of the {MOST_REVIEWS} approved"
+        )
     by = {c["change"]: c for c in changes}
     texts = {(j.change, j.view): text_of(by[j.change], j.view, at) for j in todo}
     known = {c: known_steps(by[c], at) for c in {j.change for j in todo}}
@@ -461,34 +511,76 @@ def _unmade(at: Path) -> list[str]:
             continue
         if clean.exists() and json.loads(clean.read_text())["refused"]:
             continue
+        held = at / name / "clean.json"
+        if held.exists() and json.loads(held.read_text())["wrong"]:
+            continue
         if not (at / name / "change-code.json").exists():
             out.append(name)
     return out
 
 
+def _maker(name: str, system: str, request: str, at: Path, built: Path, windows: dict,
+           t0: float, where: str) -> Making:  # fmt: skip
+    def log(text: str) -> None:
+        print(f"[{time.monotonic() - t0:6.0f}s] {where}: {text}", file=sys.stderr, flush=True)
+
+    backend = ClaudeCLIBackend(model=MAKER, windows=windows, timeout=1800)
+    return Making(name, system, request, Told(backend, log), MAKER, at / name, built / name, log)
+
+
+def _practise(which: str) -> int:
+    """The whole way round on a system that nothing measures, with one reading of each view. Each
+    run is kept with the prompts it used, by hash; `practice/README.md` says why each changed."""
+    from . import practice
+
+    at = Path(practice.__file__).parent / "runs" / which
+    windows: dict[str, float] = {}
+    with practice.installed():
+        built = BUILT.parent / "practice" / which
+        work = _maker("ring-the-guest", practice.NAME, practice.REQUEST, at, built, windows,
+                      time.monotonic(), "practice")  # fmt: skip
+        try:
+            changes = work.make()
+        except UsageLimitReached as e:
+            work.log(f"stopped at the usage ceiling ({e}); run again to go on")
+            return 3
+        if not changes:
+            return 1
+        kept = at / "reviews.jsonl"
+
+        def ask(_text: str, job: Job) -> LLMBackend:
+            return ClaudeCLIBackend(model=job.model, windows=windows)
+
+        left = read_all(changes, jobs(changes, REVIEWERS, 1), at, kept, ask)
+        reviews = [json.loads(x) for x in kept.read_text().splitlines()]
+        print(report.render(report.report(changes, reviews)))
+        return 3 if left else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
-    p.add_argument("step", choices=("make", "review", "report"))
+    p.add_argument("step", choices=("make", "review", "report", "practice"))
     p.add_argument("--only", help="one request, by its name")
+    p.add_argument("--run", help="the name of a practice run")
     args = p.parse_args(argv)
-    print(f"priority: {lower_priority()}", file=sys.stderr, flush=True)
+    # Not macOS's background band: in it one check of a proof took 9m33s, against 1m27s.
+    print(f"priority: {lower_priority(background=False)}", file=sys.stderr, flush=True)
+    if args.step == "practice":
+        if not args.run:
+            p.error("a practice run has a name: --run")
+        return _practise(args.run)
     if args.step == "make":
         t0, windows = time.monotonic(), {}
         for i, (name, (system, row)) in enumerate(requests().items(), 1):
             if args.only not in (None, name):
                 continue
-
-            def log(text: str, at: str = f"{i}/4 {name}") -> None:
-                print(f"[{time.monotonic() - t0:6.0f}s] {at}: {text}", file=sys.stderr, flush=True)
-
-            backend = ClaudeCLIBackend(model=MAKER, windows=windows, timeout=1800)
+            work = _maker(name, system, row["request"], HERE, BUILT, windows, t0, f"{i}/4 {name}")
             try:
-                made = Making(name, system, row["request"], backend, MAKER, HERE / name,
-                              BUILT / name, log).make()  # fmt: skip
+                made = work.make()
             except UsageLimitReached as e:
-                log(f"stopped at the usage ceiling ({e}); run again to go on")
+                work.log(f"stopped at the usage ceiling ({e}); run again to go on")
                 return 3
-            log(f"{len(made)} versions; {len(backend.usage)} calls in this run")
+            work.log(f"{len(made)} versions")
         return 0
     changes = _changes(HERE)
     if args.step == "review":

@@ -33,8 +33,11 @@ class BoundaryError(ValueError):
     """A value that is not of its shape, or a body's own `Err`."""
 
 
+CLASSES = [values, feed_values]  # where a record's class is looked for
+
+
 def _known(name: str) -> type | None:
-    return getattr(values, name, None) or getattr(feed_values, name, None)
+    return next((c for m in CLASSES if (c := getattr(m, name, None))), None)
 
 
 def _inside(t: Type, head: str) -> Type | None:

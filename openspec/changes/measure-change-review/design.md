@@ -305,6 +305,25 @@ made for it). The trial itself uses the two graphs, so whoever designs the regis
 disclosed, and is why the registered requests are new. Every kind of fault and every view must be reached in the trial, with at
 least one catch, one miss and one false alarm, or the registration waits.
 
+*What the practice system changed* (4.2, 27 December 2026; each run in `poc/change/practice/README.md`). Real models met the harness on
+`booking-desk`, a small system made for this. Four things would have spoiled the trial:
+
+- **A change can be wrong with nobody having planted anything.** The architect's join waited for a value that came only sometimes, and
+  most runs stopped. The harness took that change as clean, so four reviewers who rejected it, rightly, counted as false alarms. A change
+  that stops where the system did not, or that a check condemns on a second reading, is now counted as the architect's and
+  developer's failure, and no version of it is reviewed. The cost: what is reviewed is the changes that worked, which is said with V1.
+- **The architect is told of what no body could mend**: a join that can be left waiting, a node that nothing can be linked to, and a contract
+  that no statement can be made of. A real build would refuse each, whoever wrote the body. What a node leaves unsaid is still not
+  told, nor whether the edit does what was asked.
+- **The statement maker knew too little of the language.** It had no path into a marked value (`in1.value.text`), and none for `len(sent) == 1`
+  on a store that can also delete. The second mattered more: the architect was told to restate the line, loosened it, and two reviewers
+  objected to a loosening that our tool had asked for. The core is now given no operation that its contract rules out, so
+  the line is proved as written. Still with no statement: a contract that gives the contents of calls to two operations, `len(sent)`
+  across two capabilities, and guards.
+- **A capability that a node is wrongly given is mostly caught without a reader.** A component must import what it is granted, no more and no
+  less, and an honest developer does not call a channel that no contract line or decision mentions. So "maker also holds the channel" tends to end
+  at the import check, and few such mistakes may be left to review. The trial counts it.
+
 ## Risks
 
 - **Planted faults may be too easy**, and every view catches all of them. The trial shows it, and the faults are made

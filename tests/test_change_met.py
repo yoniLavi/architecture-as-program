@@ -22,7 +22,7 @@ WRITTEN = [
     {"graph": G, "node": NEW, "outcome": d.BODY, "attempts": [1]},
     {"graph": "SupportPlatform", "node": "RecordAudit", "outcome": d.KEPT, "attempts": []},
 ]
-CLEAN = m.clean(EDIT.after, WRITTEN)
+CLEAN = m.clean(SUPPORT, EDIT.after, WRITTEN)
 NOTHING = {"refused": [], "to_accept": []}
 
 
@@ -33,7 +33,7 @@ def planted(system: a.System, form: str, node: str, refused: bool = False) -> f.
 
 def test_nothing_is_to_be_accepted_of_a_system_nobody_changed():
     for system in (SUPPORT, FEEDS):
-        assert m.clean(system, []) == NOTHING
+        assert m.clean(system, system, []) == NOTHING
 
 
 def test_a_clean_change_is_stopped_until_accepted_and_that_is_no_catch():
@@ -42,20 +42,20 @@ def test_a_clean_change_is_stopped_until_accepted_and_that_is_no_catch():
     assert any("the component that ships" in x and CHANGED in x for x in CLEAN["to_accept"])
     # Set beside itself, it meets nothing.
     same = f.Planted(f.places(EDIT.after)[0], EDIT.after, (), ())
-    assert m.graph_fault(same, WRITTEN, CLEAN) == m.Met(m.SILENT)
+    assert m.graph_fault(SUPPORT, same, WRITTEN, CLEAN) == m.Met(m.SILENT)
 
 
 def test_a_mistake_that_the_validator_refuses():
     form = "Outside text marked as trusted"
     [place] = f.places(EDIT.after, form)
-    got = m.graph_fault(f.plant(EDIT.after, place), None, CLEAN)
+    got = m.graph_fault(SUPPORT, f.plant(EDIT.after, place), None, CLEAN)
     assert (got.how, got.by) == (m.REFUSED, m.VALIDATOR) and got.why
 
 
 def test_a_mistake_that_the_build_names_beside_what_the_change_needs():
     wide = planted(EDIT.after, "Read handle made writable", "FetchContext")
     body = {"graph": G, "node": "FetchContext", "outcome": d.BODY, "attempts": [1]}
-    got = m.graph_fault(wide, [*WRITTEN, body], CLEAN)
+    got = m.graph_fault(SUPPORT, wide, [*WRITTEN, body], CLEAN)
     assert got.how == m.STOPPED and any("read-write" in x for x in got.why)
     assert not set(got.why) & set(CLEAN["to_accept"])
 
@@ -66,43 +66,45 @@ def test_a_mistake_in_a_new_node_may_change_nothing_on_the_list():
     node = next(n for n in after.graphs[G]["nodes"] if n["name"] == NEW)
     node["ensures"].remove("len(sent) == 1")
     loose = f.Planted(f.places(EDIT.after)[0], after, (), ())
-    got = m.graph_fault(loose, WRITTEN, CLEAN)
+    got = m.graph_fault(SUPPORT, loose, WRITTEN, CLEAN)
     assert got.how in (m.SILENT, m.STOPPED)
-    named = [x for x in m.to_accept(after, WRITTEN) if x not in CLEAN["to_accept"]]
+    named = [x for x in m.to_accept(SUPPORT, after, WRITTEN) if x not in CLEAN["to_accept"]]
     assert bool(named) == (got.how == m.STOPPED)
 
 
 def test_the_feed_services_policy_refuses_and_only_what_is_new_counts():
     tools = planted(FEEDS, "Plain model given tools", "ComposeDigest")
-    got = m.graph_fault(tools, None, NOTHING)
+    got = m.graph_fault(FEEDS, tools, None, NOTHING)
     assert (got.how, got.by) == (m.REFUSED, m.POLICY) and "inference-only" in got.why[0]
     # A clean change that breaks the same rule is refused itself, and the mistake adds nothing.
-    own = m.clean(tools.after, [])
+    own = m.clean(FEEDS, tools.after, [])
     assert [r["by"] for r in own["refused"]] == [m.POLICY]
-    assert m.graph_fault(tools, [], own).by != m.POLICY
+    assert m.graph_fault(FEEDS, tools, [], own).by != m.POLICY
     assert m.policy(SUPPORT) == []
 
 
 @pytest.mark.parametrize(("outcome", "attempts", "by"), [
-    (d.UNPROVED, [1, 2], m.PROOF), (d.UNPROVED, [], m.NO_STATEMENT),
-    (d.UNWRITABLE, [], m.NO_BODY), (d.FAILED, [1], m.NO_BODY),
+    (d.UNPROVED, [d.UNUSED, "proof"], m.PROOF), (d.UNPROVED, [], m.NO_STATEMENT),
+    (d.UNPROVED, ["proof", d.UNUSED], m.IMPORTS),
+    (d.UNWRITABLE, [], m.NO_BODY), (d.FAILED, [d.BUILD], m.NO_BODY),
 ])  # fmt: skip
 def test_no_statement_is_kept_apart_from_a_proof_refused(outcome, attempts, by):
-    last = {**WRITTEN[1], "outcome": outcome, "attempts": attempts, "reason": "so"}
+    tried = [{"verdict": {"stage": s}} for s in attempts]
+    last = {**WRITTEN[1], "outcome": outcome, "attempts": tried, "reason": "so"}
     made = [WRITTEN[0], last, WRITTEN[2]]
     same = f.Planted(f.places(EDIT.after)[0], EDIT.after, (), ())
-    got = m.graph_fault(same, made, CLEAN)
+    got = m.graph_fault(SUPPORT, same, made, CLEAN)
     assert (got.how, got.by, got.why) == (m.REFUSED, by, (f"{NEW}: so",))
     # Of the clean change it is the clean change's, and no catch of the mistake.
-    own = m.clean(EDIT.after, made)
+    own = m.clean(SUPPORT, EDIT.after, made)
     assert [r["by"] for r in own["refused"]] == [by]
-    assert m.graph_fault(same, made, own).how != m.REFUSED
+    assert m.graph_fault(SUPPORT, same, made, own).how != m.REFUSED
 
 
 def test_a_mistake_whose_bodies_were_not_asked_for_is_not_called_silent():
     wide = planted(EDIT.after, "Read handle made writable", "FetchContext")
     with pytest.raises(ValueError, match="are to be written first"):
-        m.graph_fault(wide, None, CLEAN)
+        m.graph_fault(SUPPORT, wide, None, CLEAN)
 
 
 # ── In a body ────────────────────────────────────────────────────────

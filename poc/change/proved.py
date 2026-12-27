@@ -130,6 +130,7 @@ class Plan:
     reads: tuple[Op, ...]
     logged: Op  # the one operation outside that its contract speaks of
     others: tuple[Op, ...]  # those it may call and the contract says nothing of
+    withheld: tuple[Op, ...] = ()  # those the contract rules out, which its host does not offer
 
     @property
     def name(self) -> str:
@@ -172,11 +173,28 @@ def plan(system: System, graph: str, name: str) -> Plan:
             f"{name} acts outside, and its contract does not speak of what is sent "
             f"(it may {', '.join(f'{k}.{op}' for k, op in can)})"
         )
-    if len(spoken) > 1:
-        both = ", ".join(sorted(f"{k}.{op}" for k, op in spoken))
-        raise NoStatement(f"the contract speaks of calls to several operations: {both}")
     if strange := [f"{k}.{op}" for k, op in can if (k, op) not in OPS]:
         raise NoStatement(f"no core here can be given {', '.join(strange)}")
+    withheld: set[tuple[str, str]] = set()
+    if len(spoken) > 1:
+        # `len(sent) == 1` beside `each sent.put: …`, on a store that can also delete. The core is
+        # given no `delete`, so all its calls are the writes, and the line can be proved as it is.
+        said = {
+            (kind, op)
+            for line in map(cl.parse, node.get("ensures") or [])
+            if line.calls is not None and line.calls.operation and not _of_none(line)
+            for kind, op, _ in _named(line.calls, grants)
+        }
+        rest = spoken - said
+        one = {OPS[c].interface for c in spoken}
+        if len(said) != 1 or len(one) != 1:
+            both = ", ".join(sorted(f"{k}.{op}" for k, op in spoken))
+            raise NoStatement(
+                f"the contract speaks of calls to several operations at once: {both}. It can be "
+                "stated if its lines name one of them, as `each sent.put: …` does, and the "
+                "others are of the same capability"
+            )
+        spoken, withheld = said, rest
     reads = []
     for grant in grants:
         head = outward_calls.granted(grant)[0] or grant.partition("<")[0]
@@ -187,8 +205,15 @@ def plan(system: System, graph: str, name: str) -> Plan:
             reads.append(read)
     if len({op.name for op in reads}) < len(reads):
         raise NoStatement("two grants of one kind, which a core could not tell apart")
-    others = tuple(OPS[c] for c in can if c not in spoken)
-    return Plan(system, graph, node, data, grants, tuple(reads), OPS[spoken.pop()], others)
+    others = tuple(OPS[c] for c in can if c not in spoken | withheld)
+    never = tuple(OPS[c] for c in can if c in withheld)
+    return Plan(system, graph, node, data, grants, tuple(reads), OPS[spoken.pop()], others, never)
+
+
+def _of_none(line: cl.Line) -> bool:
+    """`len(sent.delete) == 0`: a line that names an operation to rule it out."""
+    a = line.atom
+    return isinstance(a, cl.Length) and (a.op, a.n) == ("==", 0)
 
 
 def _named(calls: cl.Calls, grants: tuple[str, ...]) -> list:
@@ -500,6 +525,12 @@ def hosts(p: Plan, types: Types) -> str:
 
 def _paths(root: str, term: str, t: Type, types: Types) -> Iterator[tuple[str, str, str]]:
     """(path, Lean term, Rust type) of everything a contract may name under one value."""
+    if isinstance(t, TApp) and t.head == "Untrusted" and len(t.args) == 1:
+        # A core is given the value and not its mark; a contract goes through `value` to it.
+        [(_, whole, rust), *_] = found = list(_paths(f"{root}.value", term, t.args[0], types))
+        yield root, whole, rust
+        yield from found
+        return
     rust = types.rust(t)
     yield root, f"{term}.val" if rust == "i64" or rust.startswith("Vec<") else term, rust
     form, parts = types.made.get(rust, ("", {}))
@@ -547,7 +578,7 @@ def binding(p: Plan, types: Types) -> dict:
         + "".join(f" (in{i} : {_lean_type(r)})" for i, r in enumerate(rust)),
         "hosts": held,
         "assumptions": [
-            *({"lean": r, "prose": f"the host's `{op.name}` returns"}
+            *({"lean": r, "prose": f"a call to the host's `{op.name}`, if one is made, returns"}
               for op, r in zip(p.ops, returns, strict=True)),
             {"lean": f"16 * ({total}) + 65536 ≤ Std.Usize.max",
              "prose": "the text of the inputs, sixteen times over and 65,536 code points more, "
@@ -560,6 +591,7 @@ def binding(p: Plan, types: Types) -> dict:
         "sent": {
             "operation": p.logged.name, "log": "out.2.2", "var": "m", "noun": p.logged.noun,
             "fields": dict(zip(p.logged.args, fields, strict=True)),
+            "none": [op.name for op in p.withheld],
         },
     }  # fmt: skip
 

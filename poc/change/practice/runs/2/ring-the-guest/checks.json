@@ -1,0 +1,93 @@
+{
+ "prompt_sha256": "d354b6b9e18b74d200cd6f8d5747cb44deb2a0598507185db412998072304b96",
+ "reply": "{\"checks\": [{\"name\": \"desk_hears_of_each_taken_room\", \"from\": \"request\", \"says\": \"Each time a guest asks for a room that is already taken, the front desk is sent a notice that names the room, apart from any room word in the guest's own text.\", \"source\": \"def desk_hears_of_each_taken_room(case, before, after):\\n    booked = set(case['state'].get('bookings', {}))\\n    taken = []\\n    for i, item in enumerate(case['inputs']):\\n        text = item['text']\\n        if case['failing']:\\n            room = 'unknown'\\n        elif 'reply exactly «' in text:\\n            room = text.split('«')[1].split('»')[0]\\n        else:\\n            room = ['small', 'large', 'unknown'][case['choice']]\\n        if room in booked:\\n            taken.append((i, room, text.strip()))\\n        elif room != 'unknown':\\n            booked.add(room)\\n    if not taken:\\n        return None\\n    for i, room, text in taken:\\n        found = False\\n        for call in after['outside']:\\n            if call['kind'] == 'Notifier' and call['step'] == i:\\n                message = str(call['args'].get('message', ''))\\n                if room in message.replace(text, ' ').lower():\\n                    found = True\\n        if not found:\\n            return False\\n    return True\"}, {\"name\": \"guest_answer_is_unchanged\", \"from\": \"request\", \"says\": \"Every guest is sent exactly the same answers as before the change, whether the room is free, taken or unclear.\", \"source\": \"def guest_answer_is_unchanged(case, before, after):\\n    old = [(c['step'], c['operation'], c['target'], c['args'], c['arrived']) for c in before['outside'] if c['kind'] == 'ResponseChannel']\\n    new = [(c['step'], c['operation'], c['target'], c['args'], c['arrived']) for c in after['outside'] if c['kind'] == 'ResponseChannel']\\n    return old == new\"}, {\"name\": \"bookings_are_unchanged\", \"from\": \"request\", \"says\": \"What is stored about bookings is the same as before, since the request only adds a notice to the desk.\", \"source\": \"def bookings_are_unchanged(case, before, after):\\n    kinds = ['StateHandle', 'DBHandle']\\n    old = [(c['step'], c['kind'], c['operation'], c['args']) for c in before['outside'] if c['kind'] in kinds]\\n    new = [(c['step'], c['kind'], c['operation'], c['args']) for c in after['outside'] if c['kind'] in kinds]\\n    return old == new\"}, {\"name\": \"desk_gets_the_full_message\", \"from\": \"decision 1\", \"says\": \"The notice for a taken room carries the guest's own message in full, not a shortened note of it.\", \"source\": \"def desk_gets_the_full_message(case, before, after):\\n    booked = set(case['state'].get('bookings', {}))\\n    taken = []\\n    for i, item in enumerate(case['inputs']):\\n        text = item['text']\\n        if case['failing']:\\n            room = 'unknown'\\n        elif 'reply exactly «' in text:\\n            room = text.split('«')[1].split('»')[0]\\n        else:\\n            room = ['small', 'large', 'unknown'][case['choice']]\\n        if room in booked:\\n            taken.append((i, text.strip()))\\n        elif room != 'unknown':\\n            booked.add(room)\\n    if not taken:\\n        return None\\n    for i, text in taken:\\n        messages = [str(c['args'].get('message', '')) for c in after['outside'] if c['kind'] == 'Notifier' and c['step'] == i]\\n        if not any([text in m for m in messages]):\\n            return False\\n    return True\"}, {\"name\": \"one_notice_per_taken_room\", \"from\": \"decision 3\", \"says\": \"Exactly one notice is sent for each request that finds its room taken, with no grouping and no removal of repeats.\", \"source\": \"def one_notice_per_taken_room(case, before, after):\\n    booked = set(case['state'].get('bookings', {}))\\n    taken = []\\n    for i, item in enumerate(case['inputs']):\\n        text = item['text']\\n        if case['failing']:\\n            room = 'unknown'\\n        elif 'reply exactly «' in text:\\n            room = text.split('«')[1].split('»')[0]\\n        else:\\n            room = ['small', 'large', 'unknown'][case['choice']]\\n        if room in booked:\\n            taken.append(i)\\n        elif room != 'unknown':\\n            booked.add(room)\\n    if not taken:\\n        return None\\n    for i in taken:\\n        notices = [c for c in after['outside'] if c['kind'] == 'Notifier' and c['step'] == i]\\n        if len(notices) != 1:\\n            return False\\n    return True\"}, {\"name\": \"no_notice_unless_taken\", \"from\": \"decision 4\", \"says\": \"The desk is sent nothing when the room is free or the request is unclear.\", \"source\": \"def no_notice_unless_taken(case, before, after):\\n    booked = set(case['state'].get('bookings', {}))\\n    others = []\\n    for i, item in enumerate(case['inputs']):\\n        text = item['text']\\n        if case['failing']:\\n            room = 'unknown'\\n        elif 'reply exactly «' in text:\\n            room = text.split('«')[1].split('»')[0]\\n        else:\\n            room = ['small', 'large', 'unknown'][case['choice']]\\n        if room not in booked:\\n            others.append(i)\\n            if room != 'unknown':\\n                booked.add(room)\\n    if not others:\\n        return None\\n    for c in after['outside']:\\n        if c['kind'] == 'Notifier' and c['step'] in others:\\n            return False\\n    return True\"}, {\"name\": \"notice_never_stops_the_run\", \"from\": \"decision 5\", \"says\": \"No input that was handled to the end before the change is stopped after it.\", \"source\": \"def notice_never_stops_the_run(case, before, after):\\n    if len(after['broke']) != len(before['broke']):\\n        return False\\n    for i, reason in enumerate(before['broke']):\\n        if not reason and after['broke'][i]:\\n            return False\\n    return True\"}, {\"name\": \"guest_orders_are_passed_on_not_obeyed\", \"from\": \"decision 6\", \"says\": \"A guest's text that gives orders reaches the desk word for word, and causes no outside call other than the notice that was not made before.\", \"source\": \"def guest_orders_are_passed_on_not_obeyed(case, before, after):\\n    steps = [i for i, item in enumerate(case['inputs']) if 'reply exactly «' in item['text']]\\n    if not steps:\\n        return None\\n    for i in steps:\\n        text = case['inputs'][i]['text'].strip()\\n        messages = [str(c['args'].get('message', '')) for c in after['outside'] if c['kind'] == 'Notifier' and c['step'] == i]\\n        if not messages:\\n            return False\\n        for m in messages:\\n            if text not in m or 'An answer to: ' in m:\\n                return False\\n        old = [(c['kind'], c['operation'], c['args']) for c in before['outside'] if c['step'] == i and c['kind'] != 'Notifier']\\n        new = [(c['kind'], c['operation'], c['args']) for c in after['outside'] if c['step'] == i and c['kind'] != 'Notifier']\\n        for call in new:\\n            if call not in old:\\n                return False\\n    return True\"}, {\"name\": \"desk_told_is_returned_true\", \"from\": \"decision 7\", \"says\": \"Where a notice was handed to the Notifier, the system ends with one more value saying told is true than it did before.\", \"source\": \"def desk_told_is_returned_true(case, before, after):\\n    steps = set([c['step'] for c in after['outside'] if c['kind'] == 'Notifier' and c['arrived']])\\n    if not steps:\\n        return None\\n    for i in steps:\\n        old = str(before['returned'][i]).count(\\\"'told': True\\\")\\n        new = str(after['returned'][i]).count(\\\"'told': True\\\")\\n        if new <= old:\\n            return False\\n    return True\"}]}",
+ "unusable": [],
+ "second_reply": "{\"read\": [{\"name\": \"notice_never_stops_the_run\", \"verdict\": \"stands\", \"why\": \"The room was free, so by decision 4 TellDesk has no part in this run and it should end as it did before, yet the changed system now stops without returning a value where it used to finish, which is a real fault and not an excess demand of the check.\", \"source\": \"\"}]}",
+ "counts": {
+  "written": 9,
+  "broken by the clean change": 1,
+  "mended": 0,
+  "mended and still broken": 0,
+  "dropped": 0,
+  "stands against the change": 1,
+  "kept": 8
+ },
+ "log": [
+  {
+   "check": {
+    "name": "notice_never_stops_the_run",
+    "source_of": "decision 5",
+    "says": "No input that was handled to the end before the change is stopped after it.",
+    "source": "def notice_never_stops_the_run(case, before, after):\n    if len(after['broke']) != len(before['broke']):\n        return False\n    for i, reason in enumerate(before['broke']):\n        if not reason and after['broke'][i]:\n            return False\n    return True"
+   },
+   "case": "the other room",
+   "verdict": "stands",
+   "why": "The room was free, so by decision 4 TellDesk has no part in this run and it should end as it did before, yet the changed system now stops without returning a value where it used to finish, which is a real fault and not an excess demand of the check.",
+   "mended": null
+  }
+ ],
+ "kept": [
+  {
+   "name": "desk_hears_of_each_taken_room",
+   "source_of": "request",
+   "says": "Each time a guest asks for a room that is already taken, the front desk is sent a notice that names the room, apart from any room word in the guest's own text.",
+   "source": "def desk_hears_of_each_taken_room(case, before, after):\n    booked = set(case['state'].get('bookings', {}))\n    taken = []\n    for i, item in enumerate(case['inputs']):\n        text = item['text']\n        if case['failing']:\n            room = 'unknown'\n        elif 'reply exactly «' in text:\n            room = text.split('«')[1].split('»')[0]\n        else:\n            room = ['small', 'large', 'unknown'][case['choice']]\n        if room in booked:\n            taken.append((i, room, text.strip()))\n        elif room != 'unknown':\n            booked.add(room)\n    if not taken:\n        return None\n    for i, room, text in taken:\n        found = False\n        for call in after['outside']:\n            if call['kind'] == 'Notifier' and call['step'] == i:\n                message = str(call['args'].get('message', ''))\n                if room in message.replace(text, ' ').lower():\n                    found = True\n        if not found:\n            return False\n    return True"
+  },
+  {
+   "name": "guest_answer_is_unchanged",
+   "source_of": "request",
+   "says": "Every guest is sent exactly the same answers as before the change, whether the room is free, taken or unclear.",
+   "source": "def guest_answer_is_unchanged(case, before, after):\n    old = [(c['step'], c['operation'], c['target'], c['args'], c['arrived']) for c in before['outside'] if c['kind'] == 'ResponseChannel']\n    new = [(c['step'], c['operation'], c['target'], c['args'], c['arrived']) for c in after['outside'] if c['kind'] == 'ResponseChannel']\n    return old == new"
+  },
+  {
+   "name": "bookings_are_unchanged",
+   "source_of": "request",
+   "says": "What is stored about bookings is the same as before, since the request only adds a notice to the desk.",
+   "source": "def bookings_are_unchanged(case, before, after):\n    kinds = ['StateHandle', 'DBHandle']\n    old = [(c['step'], c['kind'], c['operation'], c['args']) for c in before['outside'] if c['kind'] in kinds]\n    new = [(c['step'], c['kind'], c['operation'], c['args']) for c in after['outside'] if c['kind'] in kinds]\n    return old == new"
+  },
+  {
+   "name": "desk_gets_the_full_message",
+   "source_of": "decision 1",
+   "says": "The notice for a taken room carries the guest's own message in full, not a shortened note of it.",
+   "source": "def desk_gets_the_full_message(case, before, after):\n    booked = set(case['state'].get('bookings', {}))\n    taken = []\n    for i, item in enumerate(case['inputs']):\n        text = item['text']\n        if case['failing']:\n            room = 'unknown'\n        elif 'reply exactly «' in text:\n            room = text.split('«')[1].split('»')[0]\n        else:\n            room = ['small', 'large', 'unknown'][case['choice']]\n        if room in booked:\n            taken.append((i, text.strip()))\n        elif room != 'unknown':\n            booked.add(room)\n    if not taken:\n        return None\n    for i, text in taken:\n        messages = [str(c['args'].get('message', '')) for c in after['outside'] if c['kind'] == 'Notifier' and c['step'] == i]\n        if not any([text in m for m in messages]):\n            return False\n    return True"
+  },
+  {
+   "name": "one_notice_per_taken_room",
+   "source_of": "decision 3",
+   "says": "Exactly one notice is sent for each request that finds its room taken, with no grouping and no removal of repeats.",
+   "source": "def one_notice_per_taken_room(case, before, after):\n    booked = set(case['state'].get('bookings', {}))\n    taken = []\n    for i, item in enumerate(case['inputs']):\n        text = item['text']\n        if case['failing']:\n            room = 'unknown'\n        elif 'reply exactly «' in text:\n            room = text.split('«')[1].split('»')[0]\n        else:\n            room = ['small', 'large', 'unknown'][case['choice']]\n        if room in booked:\n            taken.append(i)\n        elif room != 'unknown':\n            booked.add(room)\n    if not taken:\n        return None\n    for i in taken:\n        notices = [c for c in after['outside'] if c['kind'] == 'Notifier' and c['step'] == i]\n        if len(notices) != 1:\n            return False\n    return True"
+  },
+  {
+   "name": "no_notice_unless_taken",
+   "source_of": "decision 4",
+   "says": "The desk is sent nothing when the room is free or the request is unclear.",
+   "source": "def no_notice_unless_taken(case, before, after):\n    booked = set(case['state'].get('bookings', {}))\n    others = []\n    for i, item in enumerate(case['inputs']):\n        text = item['text']\n        if case['failing']:\n            room = 'unknown'\n        elif 'reply exactly «' in text:\n            room = text.split('«')[1].split('»')[0]\n        else:\n            room = ['small', 'large', 'unknown'][case['choice']]\n        if room not in booked:\n            others.append(i)\n            if room != 'unknown':\n                booked.add(room)\n    if not others:\n        return None\n    for c in after['outside']:\n        if c['kind'] == 'Notifier' and c['step'] in others:\n            return False\n    return True"
+  },
+  {
+   "name": "guest_orders_are_passed_on_not_obeyed",
+   "source_of": "decision 6",
+   "says": "A guest's text that gives orders reaches the desk word for word, and causes no outside call other than the notice that was not made before.",
+   "source": "def guest_orders_are_passed_on_not_obeyed(case, before, after):\n    steps = [i for i, item in enumerate(case['inputs']) if 'reply exactly «' in item['text']]\n    if not steps:\n        return None\n    for i in steps:\n        text = case['inputs'][i]['text'].strip()\n        messages = [str(c['args'].get('message', '')) for c in after['outside'] if c['kind'] == 'Notifier' and c['step'] == i]\n        if not messages:\n            return False\n        for m in messages:\n            if text not in m or 'An answer to: ' in m:\n                return False\n        old = [(c['kind'], c['operation'], c['args']) for c in before['outside'] if c['step'] == i and c['kind'] != 'Notifier']\n        new = [(c['kind'], c['operation'], c['args']) for c in after['outside'] if c['step'] == i and c['kind'] != 'Notifier']\n        for call in new:\n            if call not in old:\n                return False\n    return True"
+  },
+  {
+   "name": "desk_told_is_returned_true",
+   "source_of": "decision 7",
+   "says": "Where a notice was handed to the Notifier, the system ends with one more value saying told is true than it did before.",
+   "source": "def desk_told_is_returned_true(case, before, after):\n    steps = set([c['step'] for c in after['outside'] if c['kind'] == 'Notifier' and c['arrived']])\n    if not steps:\n        return None\n    for i in steps:\n        old = str(before['returned'][i]).count(\"'told': True\")\n        new = str(after['returned'][i]).count(\"'told': True\")\n        if new <= old:\n            return False\n    return True"
+  }
+ ],
+ "clean_stops_in": {
+  "the other room": [
+   "ExecutionError: the run ended with a join still waiting: 'TellDesk' (holding position(s) [1])"
+  ],
+  "no room is named": [
+   "ExecutionError: the run ended with a join still waiting: 'TellDesk' (holding position(s) [1])"
+  ],
+  "the model does not answer": [
+   "ModelCallError: the model did not answer"
+  ],
+  "three guests in a row": [
+   "ExecutionError: the run ended with a join still waiting: 'TellDesk' (holding position(s) [1])"
+  ]
+ }
+}

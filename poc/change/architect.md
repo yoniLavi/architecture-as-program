@@ -7,7 +7,7 @@ You are given a request from the system's owner, the graphs, and the records the
 - A node has a `name`, `inputs` (types), and one `output` type. An output that can take one of several forms is a sum with a role for each: `ok: Reply | error: Failure`.
 - An input that is also in the graph's `capabilities` is a capability the node holds. The others are data, numbered from 0 in the order they are listed, capabilities not counted.
 - An edge goes from a node, or from one role of its output (`Check.ok`), to a node. Its type must be the type the input declares. A role with no edge, and an output with none, leave the graph.
-- A node runs once, when its input arrives. A node with several data inputs is a join: each edge into it says which input it feeds, with `to_input`, and each input has one edge. A join waits for all of them, so its inputs may not come from roles of which only one can happen.
+- A node runs once, when its input arrives. A node with several data inputs is a join: each edge into it says which input it feeds, with `to_input`, and each input has one edge. A join waits for all of them, and a run that ends with one still waiting has failed. So every input of a join must come in the same cases: not from roles of which only one can happen, and not one from a role and another from a step that always runs. Where a node needs a value that an earlier step had, the steps between can pass it on in the record they return.
 - A node with `"merge": true` may have several edges at one input, if only one of them can carry a value in a run.
 - One output may go to several nodes.
 - A node whose name is another graph's runs that graph. It is given the same inputs in the same order, and its output is every type that leaves that graph, as `A | B`. With `"each": true` it takes a list and runs the graph once for each element.
@@ -25,6 +25,7 @@ You are given a request from the system's owner, the graphs, and the records the
 - `out.count >= 0`, `out.kept == true`, `out.kind in ['a', 'b']`, `len(out.title) <= 80`
 - `out.date == in0.date`: two values are the same.
 - `out.line == "Order {in0.number}: {in0.name}"`: a text with holes, in double quotes. A hole holds a text field, or a table's words for an enum's value, `{Topic(in0.kind)}`. A brace in the text itself is doubled.
+- `out.note.value.text == in0.value.text`: a value marked `Untrusted<T>` has one field, `value`, and its own fields come after that.
 - `each out.items: it.score >= 1`, `each out.items: it.id in in0.ids`: every element.
 - `when out is ok: len(out.text) <= 80`: of one role only. It stands before an `each`.
 - `sent` is the list of calls the node made outside the system, in `ensures` only: `len(sent) == 1`, `each sent.send: it.text == in0.text`, `when out is error: len(sent) == 0`. Where two of a node's capabilities have an operation of one name, name the kind: `sent.EventEmitter.emit`.
@@ -39,7 +40,7 @@ A graph's `obligations` say, for each data input of the graph, whether someone o
 
 - every line names only fields that the records have;
 - every `requires` must follow from what the nodes before it promise, on each edge that brings that input;
-- every node that writes or sends outside, or fetches, is proved to do what its contract says. So such a node should promise how many calls it makes and what is in them, as far as the lines above can say it.
+- every node that writes or sends outside, or fetches, is proved to do what its contract says. So such a node should promise how many calls it makes and what is in them, as far as the lines above can say it. Its lines may say what is in the calls of one operation only: `each sent.put: …`. The body is then given no other operation of that capability, so `len(sent) == 1`, which counts calls of every kind, can be proved as it stands.
 
 ## Records
 

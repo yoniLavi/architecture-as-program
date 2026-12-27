@@ -1,0 +1,136 @@
+{
+  "name": "BookingDesk",
+  "parameters": [
+    "BookingRequest",
+    "LLMClient<inference>",
+    "StateHandle<'bookings', read>",
+    "StateHandle<'bookings', read-write>",
+    "ResponseChannel<guest-session>"
+  ],
+  "capabilities": [
+    "LLMClient<inference>",
+    "StateHandle<'bookings', read>",
+    "StateHandle<'bookings', read-write>",
+    "ResponseChannel<guest-session>"
+  ],
+  "nodes": [
+    {
+      "name": "ReceiveBooking",
+      "inputs": [
+        "BookingRequest"
+      ],
+      "output": "Untrusted<BookingText>"
+    },
+    {
+      "name": "ReadBooking",
+      "inputs": [
+        "Untrusted<BookingText>",
+        "LLMClient<inference>"
+      ],
+      "output": "Booking",
+      "discharges_trust": true,
+      "ensures": [
+        "len(out.note) <= 120"
+      ]
+    },
+    {
+      "name": "FindRoom",
+      "inputs": [
+        "Booking",
+        "StateHandle<'bookings', read>"
+      ],
+      "output": "free: Booking | taken: Booking | unclear: Booking",
+      "ensures": [
+        "when out is free: out == in0",
+        "when out is taken: out == in0",
+        "when out is unclear: out == in0"
+      ]
+    },
+    {
+      "name": "SaveBooking",
+      "inputs": [
+        "Booking",
+        "StateHandle<'bookings', read-write>"
+      ],
+      "output": "SavedBooking",
+      "ensures": [
+        "out.room == in0.room",
+        "len(sent) == 1",
+        "each sent.put: it.value == in0.note"
+      ]
+    },
+    {
+      "name": "TellGuest",
+      "inputs": [
+        "SavedBooking",
+        "ResponseChannel<guest-session>"
+      ],
+      "output": "GuestTold",
+      "ensures": [
+        "len(sent) == 1",
+        "each sent.send: it.text == \"{RoomName(in0.room)} is yours today.\""
+      ]
+    },
+    {
+      "name": "TellTaken",
+      "inputs": [
+        "Booking",
+        "ResponseChannel<guest-session>"
+      ],
+      "output": "GuestTold",
+      "ensures": [
+        "len(sent) == 1",
+        "each sent.send: it.text == \"{RoomName(in0.room)} is taken today. Please ask for another day.\""
+      ]
+    },
+    {
+      "name": "AskAgain",
+      "inputs": [
+        "Booking",
+        "ResponseChannel<guest-session>"
+      ],
+      "output": "GuestTold",
+      "ensures": [
+        "len(sent) == 1",
+        "each sent.send: it.text == \"Which room would you like, the small one or the large one?\""
+      ]
+    }
+  ],
+  "data_edges": [
+    {
+      "from": "ReceiveBooking",
+      "to": "ReadBooking"
+    },
+    {
+      "from": "ReadBooking",
+      "to": "FindRoom"
+    },
+    {
+      "from": "FindRoom.free",
+      "to": "SaveBooking"
+    },
+    {
+      "from": "FindRoom.taken",
+      "to": "TellTaken"
+    },
+    {
+      "from": "FindRoom.unclear",
+      "to": "AskAgain"
+    },
+    {
+      "from": "SaveBooking",
+      "to": "TellGuest"
+    }
+  ],
+  "obligations": {
+    "outside": {
+      "BookingRequest": true
+    },
+    "properties": [
+      {
+        "node": "SaveBooking",
+        "after": "FindRoom.free"
+      }
+    ]
+  }
+}

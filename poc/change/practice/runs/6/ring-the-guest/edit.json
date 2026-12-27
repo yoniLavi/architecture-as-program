@@ -1,0 +1,113 @@
+{
+ "started": "2026-12-27T13:22:07Z",
+ "request": "When a guest asks for a room that is already taken, we lose them. Let the front desk know each time, with the room and what the guest wrote, so that somebody can ring them. The guest should still get the answer they get now.",
+ "inputs_sha256": {
+  "system": "f8c9c1a28ad2b1922142aee561edb093c71f2fdffee764ae0c64ae6800f35b94",
+  "prompt": "3d2a8843b0d1adc21aa591f6271f8da1853a9751f11577167847ca91d8ff8002",
+  "base": "0b1b682b18940cfc95e2d905e40d8c90766225d0446fed0a5d60e006456fe33f"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "3d2a8843b0d1adc21aa591f6271f8da1853a9751f11577167847ca91d8ff8002",
+   "reply": "{\n  \"graphs\": {\n    \"BookingDesk\": {\n      \"nodes\": [\n        {\n          \"name\": \"ReadBooking\",\n          \"inputs\": [\n            \"Untrusted<BookingText>\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"Booking\",\n          \"discharges_trust\": true,\n          \"ensures\": [\n            \"len(out.note) <= 120\",\n            \"out.text == in0.value.text\"\n          ]\n        },\n        {\n          \"name\": \"TellFrontDesk\",\n          \"inputs\": [\n            \"Booking\",\n            \"Notifier<front-desk>\"\n          ],\n          \"output\": \"DeskTold\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"{RoomName(in0.room)} was asked for but is taken today. The guest wrote: {in0.text}\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"FindRoom.taken\",\n          \"to\": \"TellFrontDesk\"\n        }\n      ],\n      \"parameters\": [\n        \"BookingRequest\",\n        \"LLMClient<inference>\",\n        \"StateHandle<'bookings', read>\",\n        \"StateHandle<'bookings', read-write>\",\n        \"ResponseChannel<guest-session>\",\n        \"Notifier<front-desk>\"\n      ],\n      \"capabilities\": [\n        \"LLMClient<inference>\",\n        \"StateHandle<'bookings', read>\",\n        \"StateHandle<'bookings', read-write>\",\n        \"ResponseChannel<guest-session>\",\n        \"Notifier<front-desk>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"BookingRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SaveBooking\",\n            \"after\": \"FindRoom.free\"\n          },\n          {\n            \"node\": \"TellFrontDesk\",\n            \"after\": \"FindRoom.taken\"\n          }\n        ]\n      }\n    }\n  },\n  \"records\": {\n    \"Booking\": {\n      \"room\": \"Room\",\n      \"note\": \"String\",\n      \"text\": \"String\"\n    },\n    \"DeskTold\": {\n      \"told\": \"Bool\"\n    }\n  },\n  \"decisions\": [\n    \"The front desk gets the guest's own words in full, not the note, because the note is the model's short version and could drop a phone number or a name.\",\n    \"Booking has a new field, text. ReadBooking copies it from its input in code, unchanged and uncut, and never takes it from the model's answer; room and note are made as before.\",\n    \"The text in Booking is still what an outsider wrote, although the record is not marked Untrusted. It is only to be shown to the front desk as plain text, and it is not saved with the booking.\",\n    \"The system holds no phone number for the guest, and the request does not say where one would come from. The desk can ring only if the guest wrote a number or can be recognised from the message; asking guests for a number would change the answer they get, so that is left to the owner.\",\n    \"TellFrontDesk runs beside TellTaken, not before it, so the guest's answer is the same as now and does not wait for the notification.\",\n    \"The desk is told once for every request that finds the room taken, even if the same guest asks again. Requests where the room is unclear are not reported.\",\n    \"The request names no channel for the front desk, so I chose a Notifier that can reach only the front desk; the owner must connect it to where the desk reads its messages. TellFrontDesk returns told as true once the notification has been sent.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 19.9
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "BookingDesk": {
+    "nodes": [
+     {
+      "name": "ReadBooking",
+      "inputs": [
+       "Untrusted<BookingText>",
+       "LLMClient<inference>"
+      ],
+      "output": "Booking",
+      "discharges_trust": true,
+      "ensures": [
+       "len(out.note) <= 120",
+       "out.text == in0.value.text"
+      ]
+     },
+     {
+      "name": "TellFrontDesk",
+      "inputs": [
+       "Booking",
+       "Notifier<front-desk>"
+      ],
+      "output": "DeskTold",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.notify: it.message == \"{RoomName(in0.room)} was asked for but is taken today. The guest wrote: {in0.text}\""
+      ]
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "FindRoom.taken",
+      "to": "TellFrontDesk"
+     }
+    ],
+    "parameters": [
+     "BookingRequest",
+     "LLMClient<inference>",
+     "StateHandle<'bookings', read>",
+     "StateHandle<'bookings', read-write>",
+     "ResponseChannel<guest-session>",
+     "Notifier<front-desk>"
+    ],
+    "capabilities": [
+     "LLMClient<inference>",
+     "StateHandle<'bookings', read>",
+     "StateHandle<'bookings', read-write>",
+     "ResponseChannel<guest-session>",
+     "Notifier<front-desk>"
+    ],
+    "obligations": {
+     "outside": {
+      "BookingRequest": true
+     },
+     "properties": [
+      {
+       "node": "SaveBooking",
+       "after": "FindRoom.free"
+      },
+      {
+       "node": "TellFrontDesk",
+       "after": "FindRoom.taken"
+      }
+     ]
+    }
+   }
+  },
+  "records": {
+   "Booking": {
+    "room": "Room",
+    "note": "String",
+    "text": "String"
+   },
+   "DeskTold": {
+    "told": "Bool"
+   }
+  }
+ },
+ "decisions": [
+  "The front desk gets the guest's own words in full, not the note, because the note is the model's short version and could drop a phone number or a name.",
+  "Booking has a new field, text. ReadBooking copies it from its input in code, unchanged and uncut, and never takes it from the model's answer; room and note are made as before.",
+  "The text in Booking is still what an outsider wrote, although the record is not marked Untrusted. It is only to be shown to the front desk as plain text, and it is not saved with the booking.",
+  "The system holds no phone number for the guest, and the request does not say where one would come from. The desk can ring only if the guest wrote a number or can be recognised from the message; asking guests for a number would change the answer they get, so that is left to the owner.",
+  "TellFrontDesk runs beside TellTaken, not before it, so the guest's answer is the same as now and does not wait for the notification.",
+  "The desk is told once for every request that finds the room taken, even if the same guest asks again. Requests where the room is unclear are not reported.",
+  "The request names no channel for the front desk, so I chose a Notifier that can reach only the front desk; the owner must connect it to where the desk reads its messages. TellFrontDesk returns told as true once the notification has been sent."
+ ],
+ "after_sha256": "b848885970d95a9867a3e0dc7ccdeed4207bfd7825d03c36da2eac8f08f4792c",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

@@ -113,6 +113,57 @@ def test_a_wider_grant_reaches_the_core_and_is_said_to_be_unstated(tmp_path):
     assert "says nothing of a call to `send`" not in lib
 
 
+def test_a_contract_may_quote_a_value_that_someone_outside_wrote(tmp_path):
+    """Found on the practice system: a marked value is reached through `value` in the language,
+    and the statement had no such path, so a node that passes one on could not be proved."""
+
+    def quote(after):
+        n = node(after, NEW)
+        n["inputs"].insert(1, "Untrusted<RawMessage>")
+        n["ensures"] = ["len(sent) == 1",
+                        'each sent.send: it.text == "{in0.ticket_id}: {in1.value.text}"']  # fmt: skip
+
+    made = proved.project(faulted(quote).after, G, NEW, tmp_path / "p")
+    lean = (made.root / "proofs/lean/Statements.lean").read_text()
+    assert "in1.text" in lean and "in1.value" not in lean
+
+
+def _saving(ensures: list[str]) -> a.System:
+    """The practice system, with these promises on the node that writes to its store."""
+    from poc.change import practice
+
+    with practice.installed():
+        system = a.load(practice.NAME)
+    save = next(n for n in system.graphs["BookingDesk"]["nodes"] if n["name"] == "SaveBooking")
+    save["ensures"] = ensures
+    return system
+
+
+WRITES = 'each sent.put: it.value == in0.note'  # fmt: skip
+
+
+def test_an_operation_that_the_contract_rules_out_is_not_given_to_the_core(tmp_path):
+    """Found on the practice system: `len(sent) == 1` on a store that can also delete had no
+    statement, the architect loosened it to count the writes, and reviewers rightly objected."""
+    for i, lines in enumerate((
+        ["len(sent) == 1", WRITES], ["len(sent.put) == 1", "len(sent.delete) == 0", WRITES],
+    )):  # fmt: skip
+        made = proved.project(_saving(lines), "BookingDesk", "SaveBooking", tmp_path / str(i))
+        lib = (made.root / "proofs/cores/src/lib.rs").read_text()
+        assert "fn put(" in lib and "delete" not in lib
+        assert "delete" not in (made.root / "proofs/lean/Hosts.lean").read_text()
+        assert "out.2.2.length = 1" in made.lean
+    assert "0 = 0" in made.lean
+    # Without the line that rules it out, the core has it, and its host logs the writes alone.
+    made = proved.project(_saving(["len(sent.put) == 1", WRITES]), "BookingDesk", "SaveBooking",
+                          tmp_path / "open")  # fmt: skip
+    assert "says nothing of a call to `delete`" in (
+        made.root / "proofs/cores/src/lib.rs").read_text()  # fmt: skip
+    # And where no line says which one it means, there is nothing to choose by.
+    with pytest.raises(proved.NoStatement, match="name one of them"):
+        proved.project(_saving(["len(sent) == 1"]), "BookingDesk", "SaveBooking", tmp_path / "x")
+
+
 def test_two_grants_of_one_interface_are_not_given_to_a_body(tmp_path):
     def twice(after):
         g = after.graphs[G]

@@ -261,3 +261,35 @@ def test_a_planted_body_or_kind_of_mistake_in_its_instructions_is_caught():
         piece = " ".join(answers[name].split()[:60])
         assert withheld.leaks(view.shown() + piece, answers, view.allowed()), name
     assert not withheld.check(view)
+
+
+def _desk() -> tuple[a.System, dict]:
+    """The practice system, and the edit that Opus 5.6 made of it on 27 December 2026: a join of
+    a step that runs when the room is taken with one that always runs."""
+    from pathlib import Path
+
+    from poc.change import practice
+
+    with practice.installed():
+        base = a.load(practice.NAME)
+    at = Path(practice.__file__).parent / "runs" / "1" / "ring-the-guest" / "edit.json"
+    kept = json.loads(at.read_text())
+    return base, {**kept["changes"], "decisions": kept["decisions"]}
+
+
+def test_a_join_that_can_be_left_waiting_goes_back_to_the_architect():
+    base, answer = _desk()
+    edit, why = a.verdict(base, json.dumps(answer))
+    assert edit is None and [r.cls for r in why] == [a.WAITS]
+    assert "input 1 comes even where FindRoom.taken does not" in why[0].detail
+    # Fed from the same role twice, nothing waits.
+    desk = answer["graphs"]["BookingDesk"]
+    desk["nodes"][0] |= {"inputs": ["Booking", "Booking", "Notifier<front-desk>"], "ensures": []}
+    del desk["nodes"][0]["discharges_trust"]
+    desk["add_edges"][1]["from"] = "FindRoom.taken"
+    edit, why = a.verdict(base, json.dumps(answer))
+    assert edit is not None, why
+
+
+def test_no_committed_graph_has_a_join_that_can_be_left_waiting():
+    assert [a.waiting(a.load(s)) for s in a.SYSTEMS] == [[]] * len(a.SYSTEMS)

@@ -50,8 +50,8 @@
   is listed in `unsaid`. What a decision asks and no contract line says is not compared by any check: only `unsaid` points at it.
   Every outcome `unproved` has its reason, and one where no statement could be made (no attempt, no model asked) is not one where a proof was
   refused: 2.6 and the report keep them apart. No statement can be made of: a contract that does not speak of what is sent (the shipped
-  rule; so a change that alters `FetchFeeds` or `PublishDigest` must say it); lines about calls to two operations, `len(sent)` included, which counts all of
-  them, so an outward grant added beside such a line ends here; and guards. An operation granted and not spoken of reaches the developer, marked as
+  rule; so a change that alters `FetchFeeds` or `PublishDigest` must say it); lines about calls to two capabilities, `len(sent)` included, which counts all of
+  them, so an outward grant added beside such a line ends here (two operations of one store can be stated since 4.2, D8); and guards. An operation granted and not spoken of reaches the developer, marked as
   unstated, and is listed. Found on the way, in 2.2: a second attempt at a node was judged as its first, because the host keeps
   components by path. Mended, with a test; no model had been called. A node with two grants of one interface is now `unwritable`.*
 - [x] 2.3 The faults, chosen by an agent that has not seen the checks (R4), and their planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
@@ -112,7 +112,11 @@
   that replies nonsense. Verify: no exception, and each lands where it should.
   *Done 27 December 2026 (`poc/change/trial.py`, `tests/test_change_trial.py`), on the change made by hand. A stopped run goes on and makes no
   review twice; a view altered after it was recorded is not read; more than 288 reviews are refused.*
-- [ ] 4.2 Settle the prompts with real calls on a graph that is not measured. Verify: every version and why it changed is recorded.
+- [x] 4.2 Settle the prompts with real calls on a graph that is not measured. Verify: every version and why it changed is recorded.
+  *Done 27 December 2026, in six runs on `booking-desk` (`poc/change/practice/`, its README says what each run changed and why). Only `architect.md`
+  changed, by three rules of the language; the developer's, the chooser's and the reviewer's prompts stand as written. Most of what was found was in
+  the harness, and design D8 has it. One change takes 20 to 25 minutes to make, nearly all of it proofs, and a review 5 to 20 seconds.
+  30 readings were made, which count towards the 288.*
 - [ ] 4.3 Make the trial's 4 requests and 16 changes (D7), count V0 on them (R1), and only then review what is left: at most 288 reviews, resumable, with progress to a log. Verify: every kind,
   view and outcome reached, or not, is in a committed coverage report, with time and usage measured.
 - [ ] 4.4 **The author reads the trial and decides**: a registered run and its size, a changed design, or an end. Verify: recorded here. If it

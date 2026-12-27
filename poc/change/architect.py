@@ -11,16 +11,17 @@ not name stays as it was, and an accident elsewhere in the graph is not possible
 
 The validator is in the loop, with the repairs of `poc/architect`, and so is the feed service's own
 policy, which its driver holds the graphs to before it runs them: whoever changes that service
-would be told. What a node leaves unsaid
-of its calls, and whether the edit does what was asked, are not: they are for the reader of the
-change, and a reason fed back would mend them before anyone saw them."""
+would be told. So are a join that can be left waiting, and a node that no body could get past the
+build (both found on the practice system, 4.2). What a
+node leaves unsaid of its calls, and whether the edit does what was asked, are not: they are for
+the reader of the change, and a reason fed back would mend them before anyone saw them."""
 
 from __future__ import annotations
 
 import copy
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,8 +46,12 @@ SYSTEMS = {
     "feed-triage": ("feed-triage", "triage-item"),
 }
 
+# Where a system is read from, if not from the repository's own graphs.
+ELSEWHERE: dict[str, Path] = {}
+
 EDITED, FAILED = "edited", "failed"
 SHAPE, UNCHANGED, VALIDATOR, POLICY = "shape", "unchanged", "validator", "the service's policy"
+WAITS, BUILD = "a join that can wait", "the build"
 
 _TABLES = ("records", "enums", "texts")
 _WHOLE = ("parameters", "capabilities", "obligations")
@@ -79,8 +84,9 @@ def _words(text: str) -> list[str]:
     return "".join(c if c.isalnum() or c == "_" else " " for c in text).split()
 
 
-def load(system: str, root: Path = ROOT) -> System:
+def load(system: str, root: Path | None = None) -> System:
     """A system as committed, without its drawing, and with only the records it reaches."""
+    root = root or ELSEWHERE.get(system, ROOT)
     graphs = {}
     for stem in SYSTEMS[system]:
         g = json.loads((root / "graphs" / f"{stem}.json").read_text())
@@ -256,8 +262,14 @@ def apply(base: System, reply: object) -> tuple[Edit | None, list[Reason]]:
     return Edit(changes, tuple(decisions), after), []
 
 
-def verdict(base: System, text: str) -> tuple[Edit | None, list[Reason]]:
-    """A reply read, applied and validated: the check in the architect's loop."""
+Build = Callable[[System, System], list[str]]
+
+
+def verdict(
+    base: System, text: str, build: Build | None = None
+) -> tuple[Edit | None, list[Reason]]:
+    """A reply read, applied and validated: the check in the architect's loop. `build` says what
+    the build would refuse of the edit whatever its bodies were (`developer.hopeless`)."""
     reply, reasons = parse_json_object(text)
     if reasons:
         return None, reasons
@@ -272,7 +284,62 @@ def verdict(base: System, text: str) -> tuple[Edit | None, list[Reason]]:
         return None, [Reason(VALIDATOR, _plain(e)) for e in errors]
     if errors := policy(edit.after):
         return None, [Reason(POLICY, e) for e in errors]
+    if errors := waiting(edit.after):
+        return None, [Reason(WAITS, e) for e in errors]
+    if build and (errors := build(base, edit.after)):
+        return None, [Reason(BUILD, e) for e in errors]
     return edit, []
+
+
+def _needs(graph: Mapping[str, Any]) -> dict[str, frozenset[str]]:
+    """For each node, the roles (`Find.taken`) that must have come out for it to run."""
+    into: dict[str, list[dict]] = {n["name"]: [] for n in graph["nodes"]}
+    for e in graph["data_edges"]:
+        into[e["to"]].append(e)
+    found: dict[str, frozenset[str]] = {}
+
+    def of(name: str) -> frozenset[str]:
+        if name not in found:
+            by_input: dict[int, list[frozenset[str]]] = {}
+            for e in into[name]:
+                by_input.setdefault(e.get("to_input", 0), []).append(along(e))
+            # Of several edges at one input any one will do, so only what all need is needed.
+            found[name] = frozenset().union(
+                *(frozenset.intersection(*ways) for ways in by_input.values())
+            )
+        return found[name]
+
+    def along(edge: Mapping[str, Any]) -> frozenset[str]:
+        source, _, role = edge["from"].partition(".")
+        return of(source) | ({edge["from"]} if role else set())
+
+    for name in into:
+        of(name)
+    return found
+
+
+def waiting(system: System) -> list[str]:
+    """The joins of which one input can come without another. The validator refuses those whose
+    inputs can never come together; this one runs in some cases, and stops the run in the rest."""
+    out = []
+    for g in system.graphs.values():
+        needs = _needs(g)
+        for n in g["nodes"]:
+            ways: dict[int, frozenset[str]] = {}
+            for e in g["data_edges"]:
+                if e["to"] == n["name"] and "to_input" in e and not n.get("merge"):
+                    source, _, role = e["from"].partition(".")
+                    ways[e["to_input"]] = needs[source] | ({e["from"]} if role else set())
+            every = frozenset().union(*ways.values())
+            for i, got in sorted(ways.items()):
+                if missing := sorted(every - got):
+                    out.append(
+                        f"{g['name']}: {n['name']} waits for all its inputs, and input {i} "
+                        f"comes even where {', '.join(missing)} does not. The run then stops with "
+                        f"{n['name']} still waiting. Every input must come from steps that run in "
+                        "the same cases."
+                    )
+    return out
 
 
 def policy(system: System) -> list[str]:
@@ -290,14 +357,15 @@ def _plain(error: str) -> str:
 
 
 def author(
-    base: System, request: str, backend: LLMBackend, *, expected_model: str | None = None
-) -> dict:
+    base: System, request: str, backend: LLMBackend, *, expected_model: str | None = None,
+    build: Build | None = None,
+) -> dict:  # fmt: skip
     """One architect attempt, recorded whole. Raises `UsageLimitReached` if the backend stops,
     in which case nothing is recorded."""
     call = Caller(backend, expected_model, role="change-architect")
     started = datetime.now(tz=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     shown, text = system(), prompt(base, request)
-    edit, attempts = run_stage(call, "edit", shown, text, lambda reply: verdict(base, reply))
+    edit, attempts = run_stage(call, "edit", shown, text, lambda reply: verdict(base, reply, build))
     return {
         "started": started,
         "request": request,

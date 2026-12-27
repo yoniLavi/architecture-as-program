@@ -434,7 +434,11 @@ def _one_log(
     """Refuse a line whose calls are more than the one operation, of one grant, that the
     binding logs: the statement would count some of them and be read as of all. A library
     node is proved for every grant of its kind, and each leaves it one operation, the
-    binding's; so there the scope is not asked."""
+    binding's; so there the scope is not asked. An operation that the binding says the host
+    does not offer (`none`) cannot be called, so every line about it is of no calls."""
+    never = (binding.get("sent") or {}).get("none", ())
+    if _split(calls)[1] in never:
+        return
     logged = _log(name, binding, calls)["operation"]
     kinds = [outward_calls.granted(g)[0] for g in grants]
     if library and len(kinds) == 1 and logged in outward_calls.OUTWARD.get(kinds[0], {}):
@@ -442,6 +446,7 @@ def _one_log(
     made = outward_calls.named(cl.Calls(*_split(calls)), grants)
     if isinstance(made, str):
         raise StatementError(f"{name}: {made}")
+    made = [c for c in made if c[1] not in never]
     if [op for _, op, _ in made] != [logged] or kinds.count(made[0][0]) != 1:
         raise StatementError(
             f"{name}: `{calls}` is of {', '.join(f'{k}.{op}' for k, op, _ in made)} on "
@@ -519,6 +524,8 @@ def _lean_atom(name: str, binding: dict, atom: tuple) -> str:
     if form == "eq":
         return f"{_path(name, binding, atom[1])} = {_lean_value(name, binding, atom[2])}"
     if form == "count":
+        if _split(atom[1])[1] in (binding.get("sent") or {}).get("none", ()):
+            return f"0 {_LEAN_OPS[atom[2]]} {atom[3]}"
         log = _log(name, binding, atom[1])["log"]
         return f"{_paren(log)}.length {_LEAN_OPS[atom[2]]} {atom[3]}"
     if form == "call-eq":

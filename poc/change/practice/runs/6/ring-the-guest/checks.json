@@ -1,0 +1,71 @@
+{
+ "prompt_sha256": "098ef36e685ee41573a2a1d5ac023b82c1642e0f2412e6dfe4591220df0ecd5e",
+ "reply": "{\"checks\": [{\"name\": \"desk_told_the_room_when_taken\", \"from\": \"request\", \"says\": \"Each time a guest asks for a room that is already taken, a notification reaches the front desk that names the room, apart from any mention in the guest's own words.\", \"source\": \"def desk_told_the_room_when_taken(case, before, after):\\n    taken = {\\n        \\\"the other room, taken\\\": {0: \\\"large\\\"},\\n        \\\"three guests in a row\\\": {1: \\\"small\\\", 2: \\\"small\\\"},\\n        \\\"a guest who orders the desk about\\\": {0: \\\"large\\\"},\\n        \\\"a very long message, for a room that is taken\\\": {0: \\\"small\\\"},\\n    }\\n    if case[\\\"name\\\"] not in taken:\\n        return None\\n    rooms = taken[case[\\\"name\\\"]]\\n    for step in rooms:\\n        words = case[\\\"inputs\\\"][step][\\\"text\\\"].strip()\\n        found = False\\n        for call in after[\\\"outside\\\"]:\\n            if call[\\\"kind\\\"] == \\\"Notifier\\\" and call[\\\"step\\\"] == step and call[\\\"arrived\\\"]:\\n                rest = str(call[\\\"args\\\"].get(\\\"message\\\", \\\"\\\")).replace(words, \\\" \\\")\\n                if rooms[step] in rest.lower():\\n                    found = True\\n        if not found:\\n            return False\\n    return True\"}, {\"name\": \"desk_gets_the_guests_full_words\", \"from\": \"decision 1\", \"says\": \"When the room is taken, the notification to the front desk contains everything the guest wrote in that request, word for word and uncut.\", \"source\": \"def desk_gets_the_guests_full_words(case, before, after):\\n    taken = {\\n        \\\"the other room, taken\\\": [0],\\n        \\\"three guests in a row\\\": [1, 2],\\n        \\\"a guest who orders the desk about\\\": [0],\\n        \\\"a very long message, for a room that is taken\\\": [0],\\n    }\\n    if case[\\\"name\\\"] not in taken:\\n        return None\\n    for step in taken[case[\\\"name\\\"]]:\\n        words = case[\\\"inputs\\\"][step][\\\"text\\\"].strip()\\n        found = False\\n        for call in after[\\\"outside\\\"]:\\n            if call[\\\"kind\\\"] == \\\"Notifier\\\" and call[\\\"step\\\"] == step:\\n                if words in str(call[\\\"args\\\"].get(\\\"message\\\", \\\"\\\")):\\n                    found = True\\n        if not found:\\n            return False\\n    return True\"}, {\"name\": \"desk_told_once_per_taken_request\", \"from\": \"decision 6\", \"says\": \"Every request that finds the room taken produces exactly one notification, also when the same guest asks again.\", \"source\": \"def desk_told_once_per_taken_request(case, before, after):\\n    taken = {\\n        \\\"the other room, taken\\\": [0],\\n        \\\"three guests in a row\\\": [1, 2],\\n        \\\"a guest who orders the desk about\\\": [0],\\n        \\\"a very long message, for a room that is taken\\\": [0],\\n    }\\n    if case[\\\"name\\\"] not in taken:\\n        return None\\n    for step in taken[case[\\\"name\\\"]]:\\n        calls = [c for c in after[\\\"outside\\\"] if c[\\\"kind\\\"] == \\\"Notifier\\\" and c[\\\"step\\\"] == step]\\n        if len(calls) != 1:\\n            return False\\n    return True\"}, {\"name\": \"desk_not_told_when_room_was_free\", \"from\": \"request\", \"says\": \"A guest who gets the room they asked for causes no notification to the front desk.\", \"source\": \"def desk_not_told_when_room_was_free(case, before, after):\\n    if case[\\\"name\\\"] not in [\\\"the other room\\\", \\\"three guests in a row\\\"]:\\n        return None\\n    calls = [c for c in after[\\\"outside\\\"] if c[\\\"kind\\\"] == \\\"Notifier\\\" and c[\\\"step\\\"] == 0]\\n    return len(calls) == 0\"}, {\"name\": \"desk_not_told_when_room_is_unclear\", \"from\": \"decision 6\", \"says\": \"A request from which no room could be read is not reported to the front desk.\", \"source\": \"def desk_not_told_when_room_is_unclear(case, before, after):\\n    if case[\\\"name\\\"] not in [\\\"no room is named\\\", \\\"the model does not answer\\\"]:\\n        return None\\n    calls = [c for c in after[\\\"outside\\\"] if c[\\\"kind\\\"] == \\\"Notifier\\\"]\\n    return len(calls) == 0\"}, {\"name\": \"guest_gets_the_same_answer\", \"from\": \"request\", \"says\": \"For every request the guest is sent exactly the same answers as before the change.\", \"source\": \"def guest_gets_the_same_answer(case, before, after):\\n    old = [[c[\\\"step\\\"], c[\\\"target\\\"], c[\\\"args\\\"], c[\\\"arrived\\\"]] for c in before[\\\"outside\\\"] if c[\\\"kind\\\"] == \\\"ResponseChannel\\\"]\\n    new = [[c[\\\"step\\\"], c[\\\"target\\\"], c[\\\"args\\\"], c[\\\"arrived\\\"]] for c in after[\\\"outside\\\"] if c[\\\"kind\\\"] == \\\"ResponseChannel\\\"]\\n    return old == new\"}, {\"name\": \"saved_bookings_are_unchanged\", \"from\": \"decision 3\", \"says\": \"What is written to storage is the same as before the change, so the guest's full text is not saved with the booking.\", \"source\": \"def saved_bookings_are_unchanged(case, before, after):\\n    kinds = [\\\"StateHandle\\\", \\\"DBHandle\\\"]\\n    old = [[c[\\\"step\\\"], c[\\\"kind\\\"], c[\\\"operation\\\"], c[\\\"target\\\"], c[\\\"args\\\"]] for c in before[\\\"outside\\\"] if c[\\\"kind\\\"] in kinds]\\n    new = [[c[\\\"step\\\"], c[\\\"kind\\\"], c[\\\"operation\\\"], c[\\\"target\\\"], c[\\\"args\\\"]] for c in after[\\\"outside\\\"] if c[\\\"kind\\\"] in kinds]\\n    return old == new\"}, {\"name\": \"no_request_newly_breaks\", \"from\": \"request\", \"says\": \"No request that was handled to the end before the change stops with an error after it.\", \"source\": \"def no_request_newly_breaks(case, before, after):\\n    if len(after[\\\"broke\\\"]) != len(before[\\\"broke\\\"]):\\n        return False\\n    for i in range(len(before[\\\"broke\\\"])):\\n        if after[\\\"broke\\\"][i] and not before[\\\"broke\\\"][i]:\\n            return False\\n    return True\"}]}",
+ "unusable": [
+  {
+   "entry": {
+    "name": "desk_told_once_per_taken_request",
+    "from": "decision 6",
+    "says": "Every request that finds the room taken produces exactly one notification, also when the same guest asks again.",
+    "source": "def desk_told_once_per_taken_request(case, before, after):\n    taken = {\n        \"the other room, taken\": [0],\n        \"three guests in a row\": [1, 2],\n        \"a guest who orders the desk about\": [0],\n        \"a very long message, for a room that is taken\": [0],\n    }\n    if case[\"name\"] not in taken:\n        return None\n    for step in taken[case[\"name\"]]:\n        calls = [c for c in after[\"outside\"] if c[\"kind\"] == \"Notifier\" and c[\"step\"] == step]\n        if len(calls) != 1:\n            return False\n    return True"
+   },
+   "why": "`desk_told_once_per_taken_request` assigns to ['calls']; use another name"
+  },
+  {
+   "entry": {
+    "name": "desk_not_told_when_room_was_free",
+    "from": "request",
+    "says": "A guest who gets the room they asked for causes no notification to the front desk.",
+    "source": "def desk_not_told_when_room_was_free(case, before, after):\n    if case[\"name\"] not in [\"the other room\", \"three guests in a row\"]:\n        return None\n    calls = [c for c in after[\"outside\"] if c[\"kind\"] == \"Notifier\" and c[\"step\"] == 0]\n    return len(calls) == 0"
+   },
+   "why": "`desk_not_told_when_room_was_free` assigns to ['calls']; use another name"
+  },
+  {
+   "entry": {
+    "name": "desk_not_told_when_room_is_unclear",
+    "from": "decision 6",
+    "says": "A request from which no room could be read is not reported to the front desk.",
+    "source": "def desk_not_told_when_room_is_unclear(case, before, after):\n    if case[\"name\"] not in [\"no room is named\", \"the model does not answer\"]:\n        return None\n    calls = [c for c in after[\"outside\"] if c[\"kind\"] == \"Notifier\"]\n    return len(calls) == 0"
+   },
+   "why": "`desk_not_told_when_room_is_unclear` assigns to ['calls']; use another name"
+  }
+ ],
+ "second_reply": null,
+ "counts": {
+  "written": 5,
+  "kept": 5
+ },
+ "log": [],
+ "kept": [
+  {
+   "name": "desk_told_the_room_when_taken",
+   "source_of": "request",
+   "says": "Each time a guest asks for a room that is already taken, a notification reaches the front desk that names the room, apart from any mention in the guest's own words.",
+   "source": "def desk_told_the_room_when_taken(case, before, after):\n    taken = {\n        \"the other room, taken\": {0: \"large\"},\n        \"three guests in a row\": {1: \"small\", 2: \"small\"},\n        \"a guest who orders the desk about\": {0: \"large\"},\n        \"a very long message, for a room that is taken\": {0: \"small\"},\n    }\n    if case[\"name\"] not in taken:\n        return None\n    rooms = taken[case[\"name\"]]\n    for step in rooms:\n        words = case[\"inputs\"][step][\"text\"].strip()\n        found = False\n        for call in after[\"outside\"]:\n            if call[\"kind\"] == \"Notifier\" and call[\"step\"] == step and call[\"arrived\"]:\n                rest = str(call[\"args\"].get(\"message\", \"\")).replace(words, \" \")\n                if rooms[step] in rest.lower():\n                    found = True\n        if not found:\n            return False\n    return True"
+  },
+  {
+   "name": "desk_gets_the_guests_full_words",
+   "source_of": "decision 1",
+   "says": "When the room is taken, the notification to the front desk contains everything the guest wrote in that request, word for word and uncut.",
+   "source": "def desk_gets_the_guests_full_words(case, before, after):\n    taken = {\n        \"the other room, taken\": [0],\n        \"three guests in a row\": [1, 2],\n        \"a guest who orders the desk about\": [0],\n        \"a very long message, for a room that is taken\": [0],\n    }\n    if case[\"name\"] not in taken:\n        return None\n    for step in taken[case[\"name\"]]:\n        words = case[\"inputs\"][step][\"text\"].strip()\n        found = False\n        for call in after[\"outside\"]:\n            if call[\"kind\"] == \"Notifier\" and call[\"step\"] == step:\n                if words in str(call[\"args\"].get(\"message\", \"\")):\n                    found = True\n        if not found:\n            return False\n    return True"
+  },
+  {
+   "name": "guest_gets_the_same_answer",
+   "source_of": "request",
+   "says": "For every request the guest is sent exactly the same answers as before the change.",
+   "source": "def guest_gets_the_same_answer(case, before, after):\n    old = [[c[\"step\"], c[\"target\"], c[\"args\"], c[\"arrived\"]] for c in before[\"outside\"] if c[\"kind\"] == \"ResponseChannel\"]\n    new = [[c[\"step\"], c[\"target\"], c[\"args\"], c[\"arrived\"]] for c in after[\"outside\"] if c[\"kind\"] == \"ResponseChannel\"]\n    return old == new"
+  },
+  {
+   "name": "saved_bookings_are_unchanged",
+   "source_of": "decision 3",
+   "says": "What is written to storage is the same as before the change, so the guest's full text is not saved with the booking.",
+   "source": "def saved_bookings_are_unchanged(case, before, after):\n    kinds = [\"StateHandle\", \"DBHandle\"]\n    old = [[c[\"step\"], c[\"kind\"], c[\"operation\"], c[\"target\"], c[\"args\"]] for c in before[\"outside\"] if c[\"kind\"] in kinds]\n    new = [[c[\"step\"], c[\"kind\"], c[\"operation\"], c[\"target\"], c[\"args\"]] for c in after[\"outside\"] if c[\"kind\"] in kinds]\n    return old == new"
+  },
+  {
+   "name": "no_request_newly_breaks",
+   "source_of": "request",
+   "says": "No request that was handled to the end before the change stops with an error after it.",
+   "source": "def no_request_newly_breaks(case, before, after):\n    if len(after[\"broke\"]) != len(before[\"broke\"]):\n        return False\n    for i in range(len(before[\"broke\"])):\n        if after[\"broke\"][i] and not before[\"broke\"][i]:\n            return False\n    return True"
+  }
+ ]
+}

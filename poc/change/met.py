@@ -27,7 +27,9 @@ from .faults import Planted
 REFUSED, STOPPED, SILENT = "refused", "stopped", "silent"
 
 VALIDATOR, POLICY = "the validator", "the feed service's policy"
+RUN, CHECK = "a run", "an acceptance check"  # of the clean change alone
 CONTRACT, PROOF = "a run against the contract", "a proof"
+IMPORTS = "the import check"  # a grant with no use, or a reach past the grants
 NO_STATEMENT, NO_BODY = "no statement could be made", "no body was accepted"
 
 Records = Sequence[Mapping[str, Any]]
@@ -58,13 +60,19 @@ def changed_state(system: System, live: dict) -> dict:
     return {**made, "shapes": shapes}
 
 
-def to_accept(system: System, made: Records) -> list[str]:
+def compared(base: System, after: System) -> tuple[list[obligations.Difference], dict]:
+    """What the build finds different after a change, and the state it compares with."""
+    live = obligations.state(ROOT)
+    old = changed_state(base, live)
+    return obligations.differences(changed_state(after, live), old), old
+
+
+def to_accept(base: System, system: System, made: Records) -> list[str]:
     """What stops the build of a changed system until someone accepts it, in the build's words.
 
     The proofs' side is the live one, but for the nodes written again: a new component of a node
     that has a proof is one more thing to accept."""
-    live = obligations.state(ROOT)
-    found = obligations.differences(changed_state(system, live), live)
+    found, live = compared(base, system)
     lines = [str(d) for d in found if not d.harmless]
     for r in made:
         if r["outcome"] == developer.BODY and r["node"] in live["gate"].get(r["graph"], {}):
@@ -83,13 +91,17 @@ def unwritten(made: Records) -> list[tuple[str, str]]:
     for r in made:
         where = f"{r['node']}: {r.get('reason') or r['outcome']}"
         if r["outcome"] == developer.UNPROVED:
-            out.append((PROOF if r["attempts"] else NO_STATEMENT, where))
+            last = (r["attempts"] or [None])[-1]
+            by = NO_STATEMENT if last is None else PROOF
+            if last and last["verdict"]["stage"] in (developer.GATE, developer.UNUSED):
+                by = IMPORTS
+            out.append((by, where))
         elif r["outcome"] in (developer.UNWRITABLE, developer.FAILED):
             out.append((NO_BODY, where))
     return out
 
 
-def clean(system: System, made: Records) -> dict[str, Any]:
+def clean(base: System, system: System, made: Records) -> dict[str, Any]:
     """The clean change's own: what of it a machine refuses, and what there is to accept. With
     anything refused, the change cannot be used, and is counted with the reason."""
     return {
@@ -97,11 +109,13 @@ def clean(system: System, made: Records) -> dict[str, Any]:
             *(asdict(Met(REFUSED, POLICY, (p,))) for p in policy(system)),
             *(asdict(Met(REFUSED, by, (why,))) for by, why in unwritten(made)),
         ],
-        "to_accept": to_accept(system, made),
+        "to_accept": to_accept(base, system, made),
     }
 
 
-def graph_fault(planted: Planted, made: Records | None, of_clean: Mapping[str, Any]) -> Met:
+def graph_fault(
+    base: System, planted: Planted, made: Records | None, of_clean: Mapping[str, Any]
+) -> Met:
     """What a mistake in the graph meets. `made` are the bodies written for it, and None where
     the validator refused it and none were asked for."""
     if planted.refused:
@@ -114,7 +128,7 @@ def graph_fault(planted: Planted, made: Records | None, of_clean: Mapping[str, A
     if new := [(by, why) for by, why in unwritten(made) if why not in known]:
         by = new[0][0]
         return Met(REFUSED, by, tuple(why for b, why in new if b == by))
-    more = tuple(x for x in to_accept(planted.after, made) if x not in of_clean["to_accept"])
+    more = tuple(x for x in to_accept(base, planted.after, made) if x not in of_clean["to_accept"])
     return Met(STOPPED, why=more) if more else Met(SILENT)
 
 
