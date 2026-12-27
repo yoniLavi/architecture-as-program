@@ -63,11 +63,12 @@ def test_controls_are_in_the_judges_rate_and_in_no_share(tmp_path):
         assert (got[m]["controls"], got[m]["objected to one"]) == (2, 2)
 
 
-def test_the_cap_holds_for_what_is_judged_though_more_was_run(tmp_path):
+def test_the_cap_holds_for_what_is_judged_though_more_was_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(defects, "ordered", lambda made, name: made)
     rows = [row(0), row(1, why=defects.LOUD), row(2), row(3)]
     (tmp_path / "r").mkdir()
     (tmp_path / "r" / "alterations.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    change = measured.Change("r", "", SimpleNamespace(checks=CHECKS))  # type: ignore[arg-type]
+    change = measured.Change("r", "", SimpleNamespace(checks=CHECKS, made=[None] * 4))  # type: ignore[arg-type]
     assert [r["index"] for r in measured.kept_rows(change, tmp_path, 2)] == [0, 1, 2]
     out = tmp_path / "readings.jsonl"
     asked([(pair("a", (0,)), "x A"), (pair("b", (2,)), "x B")], out, Judge())
@@ -78,12 +79,17 @@ def test_the_cap_holds_for_what_is_judged_though_more_was_run(tmp_path):
         measured.results([change], tmp_path, out, 3)
 
 
-def test_one_judge_alone_is_no_result(tmp_path):
+def test_one_judge_alone_is_no_result(tmp_path, monkeypatch):
+    monkeypatch.setattr(defects, "ordered", lambda made, name: made)
     out = tmp_path / "readings.jsonl"
     asked(todo(1), out, Judge())
     out.write_text(out.read_text().splitlines(keepends=True)[0])
     (tmp_path / "r").mkdir()
-    (tmp_path / "r" / "alterations.jsonl").write_text(json.dumps(row(0)) + "\n")
-    change = measured.Change("r", "", SimpleNamespace(checks=CHECKS))  # type: ignore[arg-type]
+    (tmp_path / "r" / "alterations.jsonl").write_text(
+        "".join(
+            json.dumps(row(i, why=defects.LOUD if i else defects.UNASKED)) + "\n" for i in range(4)
+        )
+    )
+    change = measured.Change("r", "", SimpleNamespace(checks=CHECKS, made=[None] * 4))  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="not every judge"):
         measured.results([change], tmp_path, out, 2)

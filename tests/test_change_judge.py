@@ -31,7 +31,7 @@ CLEAN = {k.name: mistakes.acts(done(k, "Your ticket is 17.")) for k in CASES}
 
 def row(i, text="", why=defects.UNASKED, checks=(), contracts=(), cases=CASES[:1]):
     return {
-        "index": i, "why": why, "checks": {k: ["x"] for k in checks}, "contracts": contracts,
+        "index": i, "why": why, "stops": [], "checks": {k: ["x"] for k in checks}, "contracts": contracts,
         "acts": {k.name: mistakes.acts(done(k, text)) for k in cases},
     }  # fmt: skip
 
@@ -241,3 +241,21 @@ def test_at_most_three_proofs_are_asked_and_none_twice(monkeypatch, tmp_path):
     out.write_text(out.read_text().splitlines(keepends=True)[0])
     again = mistakes.proofs(held, "s", rows, out, tmp_path, print)  # type: ignore[arg-type]
     assert [r["index"] for r in again] == [r["index"] for r in got] and len(asked) == 5
+
+
+def test_a_mistake_that_also_stops_the_run_in_some_case_is_in_no_share_and_not_judged(monkeypatch):
+    rows = [row(0, "one"), {**row(1, "two"), "stops": ["another case"]}]
+    got = shares(rows, [[mistakes.HARMFUL] * 2])
+    assert got["both"]["harmful"] == 1 and got["stops the run in some case"] == 1
+    monkeypatch.setattr(judge, "run", lambda s, b, k, **_: done(k, "Your ticket is 17."))
+    held = SimpleNamespace(clean=[done(k, "Your ticket is 17.") for k in CASES], cases=CASES,
+                           bodies={}, edit=SimpleNamespace(after=None))  # fmt: skip
+    assert [p.stands_for for p in judge.of_change("r", held, rows)] == [(0,)]
+
+
+def test_a_request_of_which_nothing_could_be_counted_is_not_one_without_harm():
+    past = shares([row(0)], [[mistakes.BEFORE] * 2])
+    none = shares([row(0)], [[mistakes.HARMLESS] * 2])
+    got = mistakes.over_requests({"past": past, "none": none})["both"]
+    assert got["no harmful mistake"] == ["none"]
+    assert got["nothing that could be counted"] == ["past"]

@@ -38,9 +38,13 @@ pair stands for four alterations that give every escalation the number `ESC-0000
 Three requests, so no finding.
 
 - **The page decides what a judge says.** The first pilot would have put a judge's false alarms at one in two.
-- **Judges and acceptance checks see different harm.** Of the differences that broke no check, both judges call 71% harmful (each request counted once). While the checks also
+- **Judges and acceptance checks see different harm.** Of the differences that broke no check, both judges call 70% harmful (each request counted once). While the checks also
   defined harm, all of these were left out.
 - **No request came to nothing for want of harm**, "Alert me to security items" included, which had no countable mistake in the trial.
 - **Most of what nothing stops is one kind**: a text that a node makes up, a ticket's number or a line on why it matters, comes out empty, garbled or always
   the same. No contract and no check stops it.
-- Mistakes are not evenly spread within a request either: 30 of the 39 silent ones in "Check answers" are in the arithmetic of one ticket number.
+- Mistakes are not evenly spread within a request either: 30 of the 39 silent ones in "Check answers" are in the one step that makes the ticket's
+  number and text.
+
+**Counted again after review.** One mistake in "Check answers" also stops the run in three cases, and so is told of there. It is in no share now, and S1 went from 61% to
+59%. Its reading is kept.

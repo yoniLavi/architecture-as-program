@@ -26,6 +26,7 @@ from .. import authoring_registration as guards
 from .. import experiment as e
 from .. import observe as o
 from ..architect import cost_model
+from ..architect.abstract import parse_json_object
 from ..architect.architect import sha256
 from ..llm import ClaudeCLIBackend
 from ..polite import lower_priority
@@ -37,12 +38,14 @@ RUNS = "poc/change/runs"
 EXCEPTED = (RUNS, REGISTRATION)
 Refused = e.Refused
 PRIORS = {"stated": cost_model.PRIORS["primary"], "other": cost_model.PRIORS["sensitivity"]}
+PILOT_CAP = 20
 CLAIMED = ("S1", "S2", "S4")
 
 OUTCOMES = {
     "S1": {
         "label": "harmful mistakes that nothing stops: no contract of the graph in a run, and no "
-        "acceptance check",
+        "acceptance check. Of changes that passed their own contracts and checks, and of mistakes "
+        "whose run ends in every case",
         "unit": "harmful mistakes not stopped / harmful mistakes, for each request, then the mean "
         "over requests that have any",
         "kind": "the primary outcome: an estimate and a belief, before and after",
@@ -68,17 +71,49 @@ OUTCOMES = {
     "S5": {
         "label": "how often the two judges say the same of a pair; how often each objects to one "
         "side of a control",
-        "unit": "pairs of runs, a count over all requests; controls, a count for each judge",
-        "kind": "descriptive: how far S1 to S4 can be trusted",
+        "unit": "pairs of runs that both judges answered on, a count over all requests; controls, "
+        "a count for each judge",
+        "kind": "descriptive. A control differs only in the wording of the stand-in's replies, so "
+        "its rate is the least a judge's false alarms can be, and not how often a harmless "
+        "difference in what is said is called harmful",
     },
 }
+BESIDE = {
+    "requests": "each of the twelve and what became of it; of its acceptance checks, how many the "
+    "clean change broke, how many were mended or dropped, and how many are kept; of its own cases, "
+    "how many are used",
+    "refused by the import check": "alterations, a count for each request",
+    "only stops the run": "alterations that differ outside only in cases they stop, a count",
+    "stops the run in some case": "alterations that differ silently in one case and stop another, "
+    "a count: such a mistake is told of, so it is in no share",
+    "left out": "alterations for which a judge objects to the change as built or gives no answer "
+    "that can be read, a count, with the judge's words",
+    "no harmful mistake": "requests by name, in no mean of S1 to S3",
+    "each judge alone": "S1 and S2 with harm as that judge sees it",
+    "proofs": "altered cores drawn from the mistakes that count, whether or not harmful: how many "
+    "the proof made for the right body refuses, a count",
+}
+LIMITS = (
+    "the mistakes are small and made by a tool, and are no sample of the ones developers make",
+    "the judges are models, and one is the model that wrote the changes: two that agree may be "
+    "wrong together",
+    "harm and stops are found on the same cases, and the author of the acceptance checks is shown "
+    "them while the author of the contracts is not: the checks have the advantage, and in use, "
+    "on cases that nobody wrote, more would get past",
+    "an instruction that a prompt lost is brought out by no case, since the stand-in follows none",
+    "where a component written for a change asks a model, the cases in which the model fails are "
+    "set aside",
+    "a stop is on the judging cases, as in a test before release",
+    "two small systems",
+)
 BY_CONSTRUCTION = (
+    "the shares are of changes that passed: a change whose contracts or checks condemn it is out, "
+    "and a check that a clean change breaks may be mended or dropped by a reader who sees its runs",
     "S2 is never below S1",
     "S3 is S2 less S1",
-    "a change that breaks its own contracts or checks is not used, so none is stopped before it is "
-    "altered",
     "a mistake that no case brings out is not counted, so no share speaks of it",
-    "an alteration that the import check refuses, or that only stops the run, is in no share",
+    "an alteration that the import check refuses, or that stops the run in any case, is in no "
+    "share",
 )
 RULE = (
     "no outcome passes or fails. Harmful is harmful to both judges; harmful to either is the other "
@@ -89,9 +124,17 @@ RULE = (
 COUNTS_ON = tuple({"path": p} for p in (
     "refused by the import check", "only stops the run", "changes nothing outside",
     "breaks no check", "breaks a check", "a contract stops it", "no contract stops it",
-    "a check from a decision stops it", "harmful to both", "harmful to one", "harmless to both",
+    "a check from a decision stops it", "a check from the request stops it",
+    "harmful to both", "harmful to one", "harmless to both",
+    "a case of the change's own is judged",
     "a control passed", "a control objected to", "a proof refuses it", "a proof still holds",
 ))  # fmt: skip
+
+
+# Paths that no real judge has taken on the page as it is. They are tested with stand-ins, and an
+# objection to the change as built was made five times on the page that was void.
+ONLY_STAND_INS = ("the change as built objected to", "an answer that cannot be read",
+                  "an answer sent back for repair")  # fmt: skip
 
 
 class Session(guards.Run):
@@ -144,9 +187,22 @@ def design() -> dict[str, Any]:
         "most_readings": len(stand) * (mistakes.CAP + judge.CONTROLS) * len(measured.JUDGES),
         "primary": "S1",
         "outcomes": OUTCOMES,
-        "claims": {"little": f"the mean is under {belief.LITTLE}",
-                   "much": f"the mean is over {belief.MUCH}"},
-        "priors": PRIORS,
+        "claims": {
+            "little": f"the mean over requests is under {belief.LITTLE}. At three of four stopped, "
+            "reading no code still leaves some harm in most changes with several mistakes, so no "
+            "higher share would deserve the word; and a run of this size can tell it from a half",
+            "much": f"the mean over requests is over {belief.MUCH}: in an average request, more "
+            "gets past than is stopped",
+        },
+        "priors": {
+            "stated": {**PRIORS["stated"], "because": "nothing measured before says what the share "
+                       "is: a mean anywhere, 90% between 10% and 90%. The pilot is left out, since "
+                       "its three requests settled the prompts"},
+            "other": {**PRIORS["other"], "because": "wider still, to show what the first adds"},
+        },
+        "beside": BESIDE,
+        "limits": LIMITS,
+        "only_stand_ins_reached": ONLY_STAND_INS,
         "rule": RULE,
         "by_construction": BY_CONSTRUCTION,
         "counts_on": COUNTS_ON,
@@ -166,9 +222,13 @@ def reached() -> dict[str, Any]:
     for path in sorted(at.glob("*/alterations.jsonl")):
         known = json.loads((measured.trial.HERE / path.parent.name / "checks.json").read_text())
         source = {c["name"]: c["source_of"].split()[0] for c in known["kept"]}
+        silent = 0
         for r in measured._lines(path):
+            if silent == PILOT_CAP:
+                break  # what was run past it was put to no judge
+            silent += r["why"] in mistakes.SILENT
             rows[names.get(r["why"], r["why"])] += 1
-            if r["why"] in mistakes.SILENT:
+            if mistakes.counted(r):
                 rows[("a" if r["contracts"] else "no") + " contract stops it"] += 1
                 for s in {source[c] for c in r["checks"]}:
                     rows[f"a check from {'the request' if s == 'request' else 'a decision'} "
@@ -183,9 +243,23 @@ def reached() -> dict[str, Any]:
         else:
             pairs.setdefault((r["request"], r["key"]), []).append(r["fate"])
     for said in pairs.values():
-        n = said.count(mistakes.HARMFUL)
-        rows[("harmless to both", "harmful to one", "harmful to both")[n]] += 1
-    return {"rows": dict(sorted(rows.items()))}
+        found = mistakes.together(said)
+        rows[{mistakes.HARMFUL: "harmful to both", mistakes.HARMLESS: "harmless to both",
+              "disputed": "harmful to one"}.get(found, found)] += 1  # fmt: skip
+    fallen = at / "cases"
+    own = own_cases(registered.HERE / measured.FALLEN)
+    kept = measured._lines(fallen / measured.FALLEN / "alterations.jsonl")
+    shown = {r["index"]: own & set(r["acts"]) for r in kept if "acts" in r}
+    for r in measured._lines(fallen / "readings.jsonl"):
+        rows["a case of the change's own is judged"] += any(shown[i] for i in r["stands_for"])
+    return {"rows": dict(sorted((k, n) for k, n in rows.items() if n))}
+
+
+def own_cases(at: Path) -> set[str]:
+    """The names of the cases that were written for a change."""
+    path = at / "cases.json"
+    found = parse_json_object(json.loads(path.read_text())["reply"])[0] if path.exists() else None
+    return {x["name"] for x in (found or {}).get("cases", [])}
 
 
 def ready(
@@ -230,8 +304,31 @@ def changes(names: Sequence[str]) -> list[measured.Change]:
     return out
 
 
+def became(name: str) -> dict[str, Any]:
+    """What became of a request, and what its checks and cases went through."""
+    at = registered.HERE / name
+
+    def read(file: str) -> dict:
+        return json.loads((at / file).read_text()) if (at / file).exists() else {}
+
+    own = own_cases(at)
+    aside = set(read("clean.json").get("set_aside", ()))
+    return {"outcome": registered.outcome(at), "checks": read("checks.json").get("counts", {}),
+            "its own cases": len(own), "of them set aside": len(own & aside)}  # fmt: skip
+
+
 def as_text(got: Mapping[str, Any]) -> str:
-    out = [measured.as_text(got, "What gets past: the registered run"),
+    stand = sum(x["outcome"] == "stands" for x in got["requests"].values())
+    out = [f"# The twelve requests\n\n{stand} of {len(got['requests'])} came to a change that "
+           "could be used. The rest are counted here, and in no share.\n",
+           "| Request | What became of it | Checks kept | Broken by the clean change | Its own "
+           "cases, and set aside |", "|---|---|---|---|---|"]  # fmt: skip
+    for n, x in got["requests"].items():
+        k = x["checks"]
+        out.append(f"| {n} | {x['outcome']} | {k.get('kept', '')} | "
+                   f"{k.get('broken by the clean change', '')} | {x['its own cases']}, "
+                   f"{x['of them set aside']} |")  # fmt: skip
+    out += ["\n" + measured.as_text(got, "What gets past: the registered run"),
            "What is believed of requests like these, before and after:\n",
            "| | Before | After | Under a quarter | Over a half | The other prior |",
            "|---|---|---|---|---|---|"]  # fmt: skip
@@ -245,6 +342,7 @@ def as_text(got: Mapping[str, Any]) -> str:
         apart = "" if x["the priors agree"] else ", apart"
         out.append(f"| {k} | {of(a)} | {of(b)} | {b['little']:.2f} | {b['much']:.2f} | "
                    f"{of(x['other']['after'])}{apart} |")  # fmt: skip
+    out += ["\nWherever a figure above is given, so is this:\n", *(f"- {x}" for x in LIMITS)]
     return "\n".join(out) + "\n"
 
 
@@ -269,6 +367,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     at, built = o.REPO / RUNS, session.var
     held = changes([n for n, x in session.registered["requests"].items() if x == "stands"])
     log(f"{len(held)} changes read")
+    if step != "alter":
+        measured.whole(held, at, mistakes.CAP)
     if step == "alter":
         measured.alter(held, at, built, mistakes.CAP, log, session.stamp)
     elif step == "prove":
@@ -286,6 +386,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         got = measured.results(held, at, at / "readings.jsonl", mistakes.CAP)
         got = {"registration_commit": session.registration_commit, **got,
+               "requests": {n: became(n) for n in session.registered["requests"]},
                "beliefs": beliefs(got["by request"])}  # fmt: skip
         measured.trial._write(at / "report.json", json.dumps(got, indent=1) + "\n")
         measured.trial._write(at / "report.md", as_text(got))

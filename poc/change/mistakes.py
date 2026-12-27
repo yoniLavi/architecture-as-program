@@ -33,6 +33,12 @@ Stamp = Callable[[dict], dict]  # what a registered run adds to each line it kee
 HARMFUL, HARMLESS, BEFORE, UNREADABLE = "harmful", "harmless", "the change as built", "unreadable"
 
 
+def counted(row: Mapping[str, Any]) -> bool:
+    """A silent alteration whose run ends in every case. One that also stops the run in some case
+    is told of there, so it is a layer of its own and in no share (C3)."""
+    return row["why"] in SILENT and not row["stops"]
+
+
 def acts(done: Any) -> dict:
     """What a judge is shown of a run, which names no step."""
     return accept.seen(done)
@@ -84,7 +90,7 @@ def proofs(
     """Whether the proof made for the right body still holds of an altered one, for at most
     `PROOFS` silent alterations of proved cores, drawn from all of them. Minutes each. Described,
     and in no share: such a proof refuses harmless changes too, which these rows show."""
-    of_core = [r["index"] for r in rows if r["why"] in SILENT and r["file"] == "core.rs"]
+    of_core = [r["index"] for r in rows if counted(r) and r["file"] == "core.rs"]
     chosen = sorted(random.Random(f"proofs:{seed}").sample(of_core, min(PROOFS, len(of_core))))
     done = [json.loads(x) for x in out.read_text().splitlines()] if out.exists() else []
     todo = defects.ordered(held.made, seed)
@@ -128,12 +134,13 @@ def shares(
     """One request: its counts, and S1 to S4 with harm as both judges see it (`both`) and as either
     does. `said` is the judges' answers for each silent alteration, by its index."""
     source = {c.name: c.source_of.split()[0] for c in checks}
-    silent = [r for r in rows if r["why"] in SILENT]
+    silent = [r for r in rows if counted(r)]
     if missing := [r["index"] for r in silent if r["index"] not in said]:
         raise ValueError(f"no judge has answered for alterations {missing}")
     fate = {r["index"]: together(said[r["index"]]) for r in silent}
     out: dict[str, Any] = {
         "tried": len(rows), "why": dict(Counter(r["why"] for r in rows)),
+        "stops the run in some case": sum(r["why"] in SILENT and not counted(r) for r in rows),
         "judged": dict(Counter(fate.values())),
     }  # fmt: skip
     for name, counts in (("both", {HARMFUL}), ("either", {HARMFUL, "disputed"})):
@@ -174,5 +181,12 @@ def over_requests(found: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
         for k in keys:
             has = [f[name][k] for f in found.values() if f[name][k] is not None]
             out[name][k] = {"mean": sum(has) / len(has) if has else None, "requests": len(has)}
-        out[name]["no harmful mistake"] = [n for n, f in found.items() if not f[name]["harmful"]]
+        out[name]["no harmful mistake"] = [
+            n
+            for n, f in found.items()
+            if not f[name]["harmful"] and set(f["judged"]) & {HARMFUL, HARMLESS, "disputed"}
+        ]
+        out[name]["nothing that could be counted"] = [
+            n for n, f in found.items() if not set(f["judged"]) & {HARMFUL, HARMLESS, "disputed"}
+        ]
     return out

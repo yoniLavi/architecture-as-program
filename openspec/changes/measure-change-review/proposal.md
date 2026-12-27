@@ -5,7 +5,7 @@ registered run asks one question: **if people review only the graph, what stops 
 
 - 12 new requests on the same two systems, changed by an architect and a developer model as in the trial.
 - Mistakes are planted in code only. Two judges, who see what the system did and no code, say which are harmful.
-- The result is the share of harmful mistakes that neither the graph's contracts nor acceptance checks written before the code stop.
+- The result is the share of harmful mistakes that neither the graph's contracts nor acceptance checks written without sight of the code stop.
 - No reviewer is asked. The comparison of views below was run as the trial, and is reported as exploratory.
 - The run still needs an approval of its own (task 5.6).
 

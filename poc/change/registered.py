@@ -74,6 +74,9 @@ def taken(rows: Mapping[str, Sequence[dict]]) -> dict[str, tuple[str, dict]]:
         raise ValueError("two requests have one name")
     if again := set(out) & {trial.slug(r["title"]) for n in rows for r in used(n)}:
         raise ValueError(f"used before: {sorted(again)}")
+    old = {r["request"] for n in rows for r in used(n)}
+    if same := sorted(n for n, (_, r) in out.items() if r["request"] in old):
+        raise ValueError(f"used before: {same}")
     return out
 
 

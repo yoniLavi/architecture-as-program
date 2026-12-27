@@ -6,6 +6,7 @@
     uv run --group poc python -m poc.change.measured pilot prove    # at most three a request
     uv run --group poc python -m poc.change.measured pilot report
 
+    … measured cases alter --cap 10        # a change with cases of its own, that fell
     … measured practice judge --run 1       # to settle the judges' prompt, on the practice system
 
 The **pilot** is the trial's three changes, whose edits, bodies and checks are read from the trial's
@@ -22,6 +23,7 @@ import argparse
 import dataclasses
 import json
 import random
+import re
 import sys
 import time
 from collections import Counter
@@ -33,7 +35,7 @@ from typing import Any
 from ..architect.architect import CALL_FAILED, Caller, sha256
 from ..llm import ClaudeCLIBackend, LLMBackend, LLMRequest, ModelCallError, UsageLimitReached
 from ..polite import lower_priority
-from . import defects, judge, mistakes, practice, trial
+from . import accept, defects, judge, mistakes, practice, trial
 from .architect import ROOT
 from .run import run
 from .voice import Speaker
@@ -92,6 +94,22 @@ def of_the_practice() -> list[Change]:
     return [found] if found else []
 
 
+FALLEN = "limit-messages-per-session"
+
+
+def of_the_fallen() -> list[Change]:
+    """A change of the registered run's requests that its own checks condemned, and that is so in
+    no registered share. It is the one made first, and the pilot's only one with cases written for
+    it: an hour's limit, reached and passed."""
+    from . import registered
+
+    system, row = registered.taken(registered.checked(None))[FALLEN]
+    w = registered.making(FALLEN, system, row["request"], _Nobody(), None, lambda _: None)
+    if not (w.architect() and w.developer()) or w.judge():
+        raise ValueError(f"{FALLEN} did not fall by its checks alone")
+    return [Change(FALLEN, row["request"], w.held)]
+
+
 # ── Alterations ──────────────────────────────────────────────────────
 
 
@@ -127,11 +145,47 @@ def kept_rows(c: Change, at: Path, cap: int) -> list[dict]:
     return out
 
 
+def unfinished(c: Change, rows: Sequence[Mapping[str, Any]], cap: int) -> str:
+    """Why a change's lines are not all of those that count, or nothing. A digest holds a line and
+    not the file, so one that was cut short or lost a line would give a share like any other."""
+    if [r["index"] for r in rows] != list(range(len(rows))):
+        return f"{c.name}: a line is missing, or out of its place"
+    todo = defects.ordered(c.held.made, c.name)
+    silent = sum(r["why"] in mistakes.SILENT for r in rows)
+    if silent < cap and len(rows) < len(todo):
+        return f"{c.name}: {len(rows)} of {len(todo)} alterations are run, {silent} of {cap} silent"
+    return ""
+
+
+def whole(changes: Sequence[Change], at: Path, cap: int) -> None:
+    if short := [why for c in changes if (why := unfinished(c, kept_rows(c, at, cap), cap))]:
+        raise ValueError("; ".join(short))
+
+
+# Of what a page never says. The request and the decisions may say any of them.
+TELLS = re.compile(r"\b(alter|mutat|mutant|xyzzy|replace \S+ with|contract|acceptance)", re.I)
+
+
+def tells(c: Change, page: str) -> list[str]:
+    """What on a page would say how it was made: a word of `TELLS`, or a line of a contract. What
+    the owner asked, what was decided and what the cases hold are the change's own words."""
+    own = " ".join((c.request, *c.held.edit.decisions,
+                    *(json.dumps(accept.case_as_dict(k), ensure_ascii=False)
+                      for k in c.held.cases)))  # fmt: skip
+    lines = {line for g in c.held.edit.after.graphs.values() for n in g["nodes"]
+             for line in (*(n.get("requires") or ()), *(n.get("ensures") or ()))}  # fmt: skip
+    found = {m.group(0).lower() for m in TELLS.finditer(page)}
+    had = {m.group(0).lower() for m in TELLS.finditer(f"{own} {judge.ORDER}")}
+    return sorted((found - had) | {x for x in lines if x in page and x not in own})
+
+
 def pairs(c: Change, at: Path, cap: int) -> list[tuple[judge.Pair, str]]:
     """The pairs of a change and the page of each, which is kept as it is made."""
     out = []
     for p in judge.of_change(c.name, c.held, kept_rows(c, at, cap)):
         text = judge.prompt(c.request, c.held.edit.decisions, c.held.cases, p)
+        if said := tells(c, text):
+            raise ValueError(f"{c.name}, {p.key}: the page says {said}")
         path = at / c.name / "pages" / f"{p.key}.md"
         if not path.exists():
             trial._write(path, text)
@@ -220,7 +274,8 @@ def agreement(readings: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     for r in readings:
         by.setdefault((r["request"], r["key"], r["control"]), {})[r["model"]] = r["fate"]
     real = [list(x.values()) for (_, _, control), x in by.items() if not control]
-    both = [x for x in real if len(x) == len(JUDGES)]
+    # Two who could not be read have not said the same.
+    both = [x for x in real if len(x) == len(JUDGES) and judge.UNREADABLE not in x]
     out: dict[str, Any] = {"pairs": len(both), "agree": sum(len(set(x)) == 1 for x in both)}
     for m in JUDGES:
         said = [x[m] for (_, _, control), x in by.items() if control and m in x]
@@ -231,18 +286,31 @@ def agreement(readings: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
 
 
 def results(changes: Sequence[Change], at: Path, said_in: Path, cap: int) -> dict[str, Any]:
+    whole(changes, at, cap)
     readings = _lines(said_in)
     found = {}
     for c in changes:
         said: dict[int, list[str]] = {}
+        one: dict[str, dict[int, list[str]]] = {m: {} for m in JUDGES}
         for r in readings:
             if r["request"] == c.name and not r["control"]:
                 for i in r["stands_for"]:
                     said.setdefault(i, []).append(r["fate"])
+                    one[r["model"]][i] = [r["fate"]]
         if short := [i for i, x in said.items() if len(x) != len(JUDGES)]:
             raise ValueError(f"{c.name}: not every judge has answered for alterations {short}")
         rows = kept_rows(c, at, cap)
         found[c.name] = mistakes.shares(rows, said, c.held.checks)
+        found[c.name]["each judge alone"] = {
+            m: mistakes.shares(rows, {i: x for i, x in one[m].items()}, c.held.checks)["both"]
+            for m in JUDGES
+        }
+        found[c.name]["left out"] = [
+            {"judge": r["model"], "alterations": r["stands_for"], "why": why}
+            for r in readings if r["request"] == c.name and not r["control"]
+            and r["fate"] in (mistakes.BEFORE, mistakes.UNREADABLE)
+            for why in [r["said"] and r["said"][judge.SIDES[r["side"] == "A"]]["why"]]
+        ]  # fmt: skip
     proved = {c.name: p for c in changes if (p := _lines(at / c.name / "proofs.jsonl"))}
     return {"proofs": proved, "by request": found, "over requests": mistakes.over_requests(found),
             "judges": agreement(readings)}  # fmt: skip
@@ -277,6 +345,24 @@ def as_text(got: Mapping[str, Any], title: str) -> str:
         a, b = (over[x][k] for x in ("both", "either"))
         out.append(f"| {k.split()[0]}: {says} | {pct(a['mean'])} ({a['requests']} requests) | "
                    f"{pct(b['mean'])} ({b['requests']}) |")  # fmt: skip
+    out += ["\nBeside them, and in no share:\n",
+            "| Request | Refused by the import check | Only stops the run | Stops it in some case "
+            "| Nothing outside differs | Left out: the change as built objected to, or no answer |",
+            "|---|---|---|---|---|---|"]  # fmt: skip
+    for n, f in got["by request"].items():
+        why, fate = f["why"], f["judged"]
+        left = fate.get(mistakes.BEFORE, 0) + fate.get(mistakes.UNREADABLE, 0)
+        out.append(f"| {n} | {why.get(defects.GATE, 0)} | {why.get(defects.LOUD, 0)} | "
+                   f"{f['stops the run in some case']} | {why.get(defects.LATENT, 0)} | "
+                   f"{left} |")  # fmt: skip
+    for k in ("no harmful mistake", "nothing that could be counted"):
+        if over["both"][k]:
+            out.append(f"\nWith {k}, and in no mean: {', '.join(over['both'][k])}.")
+    out.append("\nEach judge alone, S1 and S2 averaged over requests: " + "; ".join(
+        f"{m}, " + " and ".join(pct(sum(x) / len(x) if x else None) for x in (
+            [f["each judge alone"][m][s] for f in got["by request"].values()
+             if f["each judge alone"][m][s] is not None] for s in ("S1", "S2")))
+        for m in JUDGES) + ".")  # fmt: skip
     j = got["judges"]
     out.append(f"\nThe judges agree on {j['agree']} of {j['pairs']} pairs.")
     for m in JUDGES:
@@ -295,7 +381,7 @@ def as_text(got: Mapping[str, Any], title: str) -> str:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("which", choices=("pilot", "practice"))
+    parser.add_argument("which", choices=("pilot", "practice", "cases"))
     parser.add_argument("step", choices=("alter", "judge", "prove", "report"))
     parser.add_argument("--cap", type=int, default=mistakes.CAP)
     parser.add_argument("--run", default="1", help="which practice run of the prompt")
@@ -309,6 +395,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.which == "pilot":
         return _steps(args, of_the_trial(), PILOT, PILOT, log)
+    if args.which == "cases":
+        return _steps(args, of_the_fallen(), PILOT / "cases", PILOT / "cases", log)
     with practice.installed():
         at = PILOT / "practice"
         return _steps(args, of_the_practice(), at, at / "runs" / args.run, log)
@@ -330,6 +418,7 @@ def _steps(args: Any, changes: Sequence[Change], at: Path, said: Path, log: Log)
         trial._write(said / "report.json", json.dumps(got, indent=1) + "\n")
         trial._write(said / "report.md", as_text(got, f"The {args.which}: exploratory"))
         return 0
+    whole(changes, at, args.cap)
     todo = [x for c in changes for x in pairs(c, at, args.cap)]
     prompt = judge.PROMPT.read_text()
     log(f"{len(todo)} pairs, {sum(p.control for p, _ in todo)} of them controls, "

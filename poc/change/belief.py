@@ -14,9 +14,14 @@ mean of requests of this sort on these two systems, and of no others.
 **The prior is `cost_model`'s weak one**, a mean anywhere (90% between 10% and 90%). The pilot is
 not in it: its three requests helped to settle the prompts.
 
-**Three claims, and no test.** `little`: under a quarter gets past everything, so three mistakes
-in four are stopped. `much`: over a half does, so more get past than are stopped. `between` is the
-rest. Each is given a probability before and after."""
+**Three claims, and no test.** `little`: in a request like these, under a quarter of the
+harmful mistakes gets past everything, on average. `much`: over a half does. `between` is the rest.
+They speak of an average request and not of all mistakes taken together. Each is given a
+probability before and after.
+
+**What the hierarchy takes for granted** is that a request's rate has nothing to do with how many
+harmful mistakes it has. Where requests of one or two differ from the large ones, the belief leans
+to the large. `worth` has two such truths, and the plain mean is always given beside a belief."""
 
 from __future__ import annotations
 
@@ -72,10 +77,13 @@ def said(e: np.ndarray) -> dict[str, Any]:
             "much": round(much, 3)}  # fmt: skip
 
 
-def worth(requests: int, mean: float, spread: float, reps: int = 100) -> dict[str, Any]:
+def worth(
+    requests: int, mean: float, spread: float, tied: bool = False, reps: int = 100
+) -> dict[str, Any]:
     """Runs simulated for one truth: requests whose rates have that mean, and lie about it with that
     spread (on the logistic scale). How many harmful mistakes each has is drawn from the pilot's
-    three (4, 16 and 13) and from 1 and 20, so that a request may say little or much."""
+    three (4, 16 and 13) and from 1 and 20, so that one may say little or much. Where `tied`,
+    the fewer mistakes a request has, the more of them get past."""
     rng = np.random.default_rng([requests, int(mean * 100), int(spread * 100)])
     z = np.random.default_rng(0).normal(size=20000)
     # The centre at which the rates have the mean that was asked for.
@@ -87,12 +95,14 @@ def worth(requests: int, mean: float, spread: float, reps: int = 100) -> dict[st
     for r in range(reps):
         p = 1 / (1 + np.exp(-(lo + spread * rng.normal(size=requests))))
         n = rng.choice([1, 4, 13, 16, 20], size=requests)
+        if tied:
+            n, p = np.sort(n), np.sort(p)[::-1]
         got = said(after(list(zip(map(int, n), map(int, rng.binomial(n, p)), strict=True)),
                          model.COARSE, r))  # fmt: skip
         ends.append(got)
         widths.append(got["interval_90"][1] - got["interval_90"][0])
         held += got["interval_90"][0] <= mean <= got["interval_90"][1]
-    out = {"requests": requests, "mean": mean, "spread": spread,
+    out = {"requests": requests, "mean": mean, "spread": spread, "tied": tied,
            "interval's width": round(float(np.mean(widths)), 2),
            "interval holds the truth": round(held / reps, 2)}  # fmt: skip
     for claim in ("little", "much"):
@@ -106,10 +116,14 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     lower_priority(background=False)
-    todo = [(n, m, s) for n in (6, 9, 12) for s in (0.7, 1.5) for m in (0.1, 0.25, 0.4, 0.6, 0.8)]
+    todo = [(n, m, s, False) for n in (6, 9, 12) for s in (0.7, 1.5)
+            for m in (0.1, 0.25, 0.4, 0.6, 0.8)]  # fmt: skip
+    todo += [(9, 0.4, 1.5, True), (9, 0.6, 1.5, True)]
+    kept = json.loads(OUT.read_text())["runs"] if OUT.exists() else []
+    had = {(r["requests"], r["mean"], r["spread"], r.get("tied", False)): r for r in kept}
     t0, made = time.monotonic(), []
     for i, one in enumerate(todo, 1):
-        made.append(worth(*one))
+        made.append(had.get(one) or worth(*one))
         print(f"[{time.monotonic() - t0:5.0f}s] {i}/{len(todo)} {json.dumps(made[-1])}",
               file=sys.stderr, flush=True)  # fmt: skip
     OUT.parent.mkdir(parents=True, exist_ok=True)

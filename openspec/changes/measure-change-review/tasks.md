@@ -152,9 +152,31 @@
   run. Verify: what each agent was shown is recorded; the requests that came to nothing are counted, and not replaced.
 - [ ] 5.2 Draft it: hashes, models by full ID, S1 to S5 with labels and units, priors with reasons, the cap, what holds by construction, and a simulation of what this many
   requests can tell. **If that is too little, the author is asked before anything else.**
-- [ ] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name whether a judge can tell which version was
+- [x] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name whether a judge can tell which version was
   altered. Verify: findings and what was done are recorded here.
-- [ ] 5.4 Falsifiability for each outcome, invariants as property tests, and a stress pass with malformed replies. Verify: recorded here.
+  *Done 27 December 2026, before the draft. Neither found a tell of which side was altered; the pilot's real pages could not be rebuilt for them. Their findings:*
+
+  | Finding | Done |
+  |---|---|
+  | A mistake that also stops the run in some case is in the shares, against C3 | Out of them, and told apart (`mistakes.counted`) |
+  | A cut or shortened file of alterations gives a normal report | Refused (`measured.whole`) |
+  | The report says nothing of the requests that fell, what was left out, each judge alone, or the limits | It does (`registration.as_text`), each with a test |
+  | Requests whose mistakes could not be counted are called "no harmful mistake" | Named apart |
+  | The checks are written after the bodies, where C1 says before | The text is corrected; the author sees no body |
+  | Paths counted on that the pilot never reached: a judge on a change's own cases; a check from the request | Both are listed. The second is reached. The first needs a few readings on a change that fell (`measured cases`) |
+  | `reached` counted alterations past the pilot's cap, and could misname a pair | Mended |
+  | S5 was not shown coming out both ways; two unreadable answers agreed | A test; they are left out |
+  | The page is not checked for words that give it away | It is, before it is kept (`measured.tells`) |
+  | Controls only bound false alarms from below; harm and stops share cases; failing cases are set aside; the shares are of changes that passed | Said in the labels, the limits and the report |
+  | "Little" was glossed as three mistakes in four stopped | It speaks of an average request |
+  | A belief leans to large requests | Said, and simulated |
+  | A trial request under another title would pass | Its text is compared too |
+  | Built components are not in the repository | Left so: a lost one stops the run by its hash, and gives no wrong result. They are kept until the run ends |
+  | A check that raises on an altered run is not recorded | Left: neither review found one. It counts as no stop |
+- [x] 5.4 Falsifiability for each outcome, invariants as property tests, and a stress pass with malformed replies. Verify: recorded here.
+  *Done: S1 to S4 at 0 and at 1 and S5 either way (`test_change_judge.py`, `test_change_stress.py`), the beliefs either way (`test_change_registration.py`). Twelve made-up runs
+  with judges who answer with rubbish end in a report that a recount by other code agrees with, S1 never above S2 and S3 their difference. The pass found that half a character
+  in a reply stopped the run; mended.*
 - [ ] 5.5 Pilot path coverage: every layer and outcome counted on was reached. Verify: a committed coverage report.
 - [ ] 5.6 The author approves the registration. Verify: recorded here, at a commit.
 

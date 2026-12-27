@@ -30,7 +30,7 @@ from ..architect.abstract import Reason, parse_json_object
 from ..architect.architect import Caller, run_stage, sha256
 from .accept import case_as_dict, iso
 from .defects import Held
-from .mistakes import BEFORE, HARMFUL, HARMLESS, SILENT, UNREADABLE, acts
+from .mistakes import BEFORE, HARMFUL, HARMLESS, UNREADABLE, acts, counted
 from .run import Case, differences, run
 from .voice import reworded
 
@@ -73,7 +73,7 @@ def of_change(
     clean = {d.case: acts(d) for d in held.clean}
     same: dict[str, list[Mapping]] = {}
     for r in rows:
-        if r["why"] in SILENT:
+        if counted(r):
             same.setdefault(json.dumps(r["acts"], sort_keys=True), []).append(r)
     out = [_pair(name, rs[0]["acts"], {c: clean[c] for c in rs[0]["acts"]},
                  [r["index"] for r in rs]) for rs in same.values()]  # fmt: skip

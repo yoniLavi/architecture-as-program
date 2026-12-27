@@ -24,8 +24,8 @@ code, so more readings would measure what holds by construction. What is not kno
 
 ### C1. The run
 
-For each request: the architect edits the graph and writes decisions and contracts → an agent that sees no code writes the acceptance checks → the developer writes
-the bodies → alterations of the code are drawn → each is run → two judges say which do harm → what stops each is recorded. All but the judges exists.
+For each request: the architect edits the graph and writes decisions and contracts → the developer writes the bodies → an agent that sees no code writes the
+acceptance checks → alterations of the code are drawn → each is run → two judges say which do harm → what stops each is recorded. All but the judges exists.
 
 - **Alterations** come from `cargo-mutants`, in a drawn order. For each request they are drawn until 40 differ outside or none are left, so one change cannot
   outweigh the rest.
@@ -70,7 +70,7 @@ proof to go with it. What a proof rules out is what its statement says, and the 
 | Result | What it says |
 |---|---|
 | Little is left (S1 small) | With contracts and acceptance checks, reviewing the graph alone lets few such mistakes through |
-| Little is left, but much without the checks (S2 large) | The graph is not enough by itself: what the system does has to be checked too, by checks written before the code |
+| Little is left, but much without the checks (S2 large) | The graph is not enough by itself: what the system does has to be checked too, by checks written without sight of the code |
 | Much is left | Somebody has to read the code, or watch the system, for mistakes of this kind |
 
 What "little" is, is argued and fixed in the registration, with the beliefs held before the run (`poc/belief.py`).
@@ -81,6 +81,11 @@ What "little" is, is argued and fixed in the registration, with the beliefs held
 - The judges are models, one of them the model that wrote the change. Two that agree may be wrong together.
 - A mistake that no judging case brings out is not counted.
 - A stop is on the judging cases, as in a test before release. Contracts also stop a run in use, which is not measured.
+- **Harm and stops are found on the same cases**, and the author of the checks is shown them while the author of the contracts is not. So the checks have the advantage, and
+  on cases nobody wrote more would get past.
+- **The shares are of changes that passed** their own contracts and checks. A check that the clean change broke may have been mended or dropped by a reader who saw its runs.
+- A control differs only in wording, so its rate is the least a judge's false alarms can be.
+- Where a component written for a change asks a model, the cases in which the model fails are set aside. The report says how many.
 - Two small systems.
 
 ### C6. What building it showed
@@ -109,6 +114,28 @@ revised, and the new requests ask for such things. A mistake no case brings out 
 - **A case that cannot be used is dropped**, and kept with the reason.
 - **What it costs:** one call a change, and longer pages for the judges. The pilot had no such cases, so its shares are no guide to the run's.
 - **A change can now fall to a case of its own** that shows it wrong. It is counted, as any other that comes to nothing.
+
+### C8. What two reviews found before any registration
+
+27 December 2026, task 5.3. Two read-only agents, one for conformance and one to break it. What changed the code:
+
+- **A mistake that stops the run in some case and is silent in another was counted as stopped by nothing.** C3 says a mistake that counts runs to the end. It is now a
+  layer of its own, in no share and put to no judge. In the pilot it was one of 63, and S1 goes from 61% to 59%.
+- **A file of alterations cut short gave a report like any other.** A digest holds a line, not the file. No reading and no report is now made unless every line is there, up to
+  the cap or the end of the list.
+- **The report left out what became of the twelve requests**, what was put out of the count, and the limits. It now gives them, and each judge's result alone.
+- **A page that says how it was made is refused** before it is kept: a word such as "altered", or a line of a contract.
+- **Two judges who could not be read counted as agreeing.** They do not now.
+
+What changed the text: the acceptance checks are written after the bodies, by an author who sees none, where C1 had put them before. Nothing that author is first shown
+comes from a body but which cases are set aside. The limits marked in C5 are the reviews' too.
+
+**A belief is about an average request**, and takes a request's rate to have nothing to do with how many mistakes it has. Where the small requests differ from the large, it leans
+to the large, so the plain mean is always given beside it.
+
+**What a run of this size can tell** (`poc/change/registered/worth.json`, simulated): with nine requests that have harmful mistakes the 90% interval is about 25 points wide. A
+true mean of 80% is almost always told to be over a half, and one of 10% to be under a quarter in five runs of six or more. One of 40% or 60% often stays undecided. Six
+requests tell nearly as much at the ends, and less between.
 
 ## Revised after the obligations
 

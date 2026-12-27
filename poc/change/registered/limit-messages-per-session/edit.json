@@ -1,0 +1,268 @@
+{
+ "started": "2026-12-27T16:59:45Z",
+ "request": "Now and then somebody floods us with messages, and we pay for answering every one of them. Allow each session twenty messages an hour. After that, send one polite note saying they have reached the limit and when they can write again, and don't process anything more from them until then.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "226498230008edd7720b10769374bb78ef34420f8e584cfb99a386ac6e25ef7b",
+  "base": "1adaf9284feaf9da8bae9b0d2da332d5f782203662e18d48e488f3a10d0b637f"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "226498230008edd7720b10769374bb78ef34420f8e584cfb99a386ac6e25ef7b",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CheckLimit\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"StateHandle<'message-limits', read-write>\"\n          ],\n          \"output\": \"ok: CustomerRequest | limited: LimitNotice | dropped: DeliveryConfirmation\",\n          \"ensures\": [\n            \"when out is ok: out == in0\",\n            \"when out is ok: len(sent) == 1\",\n            \"when out is limited: out.session_id == in0.session_id\",\n            \"when out is limited: len(out.resume_at) >= 1\",\n            \"when out is limited: len(sent) == 1\",\n            \"when out is dropped: out.session_id == in0.session_id\",\n            \"when out is dropped: out.delivered == false\",\n            \"when out is dropped: len(sent) == 0\",\n            \"each sent.put: it.key == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"SendLimitNote\",\n          \"inputs\": [\n            \"LimitNotice\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.session_id\",\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Thank you for your messages. You have reached the limit of twenty messages an hour. You can write to us again from {in0.resume_at}.\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"CheckLimit.ok\",\n          \"to\": \"ReceiveMessage\"\n        },\n        {\n          \"from\": \"CheckLimit.limited\",\n          \"to\": \"SendLimitNote\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"ReceiveMessage\",\n            \"after\": \"CheckLimit.ok\"\n          },\n          {\n            \"node\": \"ParseMessage\",\n            \"after\": \"CheckLimit.ok\"\n          },\n          {\n            \"node\": \"SendLimitNote\",\n            \"after\": \"CheckLimit.limited\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'message-limits', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"LimitNotice\": {\n      \"session_id\": \"String\",\n      \"resume_at\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The hour is a fixed window for each session: it starts with the session's first message and ends exactly 60 minutes later. The first message at or after that end starts a new window with a count of 1.\",\n    \"CheckLimit reads the entry under session_id, which holds the window's end (exact UTC time) and the number of messages counted. Messages 1 to 20 in the window store the new count and return `ok`; message 21 stores 21 and returns `limited`; every later one in the window returns `dropped` and writes nothing.\",\n    \"Every message to CustomerSupport counts, including ones that moderation later refuses or that end in an error. Agent and billing requests are not limited, since the request is about messages we pay to answer.\",\n    \"The note counts as sent once CheckLimit has stored 21, before SendLimitNote sends it. If sending fails it is not repeated, so a session never gets more than one note per window.\",\n    \"resume_at is the window's end written for a reader, with date, time and zone, such as \\\"27 December 2026, 14:05 UTC\\\". Round it up to the next full minute, so that a message sent at that time is always accepted.\",\n    \"CheckLimit must handle messages of the same session one at a time, from reading the entry to storing it, so that a flood arriving at once cannot slip past the count or cause two notes.\",\n    \"A missing or unreadable entry is treated as no window yet, so the message is number 1. If the store itself cannot be reached, CheckLimit raises the failure and the message is not processed, so that no uncounted message costs money.\",\n    \"A dropped message gets no answer and reaches no model. It leaves as a DeliveryConfirmation with delivered false, so the platform's existing audit step still records it without any change.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "CustomerSupport: node 'CheckLimit' declares output variant 'dropped' but no edge consumes it; the variant is dead code at the graph level."
+    }
+   ],
+   "model_seconds": 44.6
+  },
+  {
+   "stage": "edit",
+   "index": 2,
+   "prompt_sha256": "86487dc377b64fcfeef39e639f9e491081ddc04435b0c738828082a2baffc263",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CheckLimit\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"StateHandle<'message-limits', read-write>\"\n          ],\n          \"output\": \"ok: CustomerRequest | limited: LimitNotice | dropped: DroppedMessage\",\n          \"ensures\": [\n            \"when out is ok: out == in0\",\n            \"when out is ok: len(sent) == 1\",\n            \"when out is limited: out.session_id == in0.session_id\",\n            \"when out is limited: len(out.resume_at) >= 1\",\n            \"when out is limited: len(sent) == 1\",\n            \"when out is dropped: out.session_id == in0.session_id\",\n            \"when out is dropped: len(sent) == 0\",\n            \"each sent.put: it.key == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"SendLimitNote\",\n          \"inputs\": [\n            \"LimitNotice\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.session_id\",\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Thank you for your messages. You have reached the limit of twenty messages an hour. You can write to us again from {in0.resume_at}.\\\"\"\n          ]\n        },\n        {\n          \"name\": \"CloseDropped\",\n          \"inputs\": [\n            \"DroppedMessage\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.session_id\",\n            \"out.delivered == false\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"CheckLimit.ok\",\n          \"to\": \"ReceiveMessage\"\n        },\n        {\n          \"from\": \"CheckLimit.limited\",\n          \"to\": \"SendLimitNote\"\n        },\n        {\n          \"from\": \"CheckLimit.dropped\",\n          \"to\": \"CloseDropped\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"ReceiveMessage\",\n            \"after\": \"CheckLimit.ok\"\n          },\n          {\n            \"node\": \"ParseMessage\",\n            \"after\": \"CheckLimit.ok\"\n          },\n          {\n            \"node\": \"SendLimitNote\",\n            \"after\": \"CheckLimit.limited\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'message-limits', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"LimitNotice\": {\n      \"session_id\": \"String\",\n      \"resume_at\": \"String\"\n    },\n    \"DroppedMessage\": {\n      \"session_id\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The hour is a fixed window for each session: it starts with the session's first message and ends exactly 60 minutes later. The first message at or after that end starts a new window with a count of 1.\",\n    \"CheckLimit reads the entry under session_id, which holds the window's end (exact UTC time) and the number of messages counted. Messages 1 to 20 in the window store the new count and return `ok`; message 21 stores 21 and returns `limited`; every later one in the window returns `dropped` and writes nothing.\",\n    \"Every message to CustomerSupport counts, including ones that moderation later refuses or that end in an error. Agent and billing requests are not limited, since the request is about messages we pay to answer.\",\n    \"The note counts as sent once CheckLimit has stored 21, before SendLimitNote sends it. If sending fails it is not repeated, so a session never gets more than one note per window.\",\n    \"resume_at is the window's end written for a reader, with date, time and zone, such as \\\"27 December 2026, 14:05 UTC\\\". Round it up to the next full minute, so that a message sent at that time is always accepted.\",\n    \"CheckLimit must handle messages of the same session one at a time, from reading the entry to storing it, so that a flood arriving at once cannot slip past the count or cause two notes.\",\n    \"A missing or unreadable entry is treated as no window yet, so the message is number 1. If the store itself cannot be reached, CheckLimit raises the failure and the message is not processed, so that no uncounted message costs money.\",\n    \"A dropped message gets no answer and reaches no model. CloseDropped only turns it into a DeliveryConfirmation with delivered false, so the platform's existing audit step still records it without any change.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "CustomerSupport: node 'CheckLimit' takes a value from outside (CustomerRequest) and declares ok, limited, dropped clean; every variant must be `Untrusted<_>`"
+    }
+   ],
+   "model_seconds": 20.0
+  },
+  {
+   "stage": "edit",
+   "index": 3,
+   "prompt_sha256": "100a9f5b0b2dbf29c6dbb1292b00e2be9bf5808de9311a970d97a2dd5cac5034",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CheckLimit\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"StateHandle<'message-limits', read-write>\"\n          ],\n          \"output\": \"ok: Untrusted<CustomerRequest> | limited: Untrusted<LimitNotice> | dropped: Untrusted<DroppedMessage>\",\n          \"ensures\": [\n            \"when out is ok: out.value.session_id == in0.session_id\",\n            \"when out is ok: out.value.body == in0.body\",\n            \"when out is ok: len(sent) == 1\",\n            \"when out is limited: out.value.session_id == in0.session_id\",\n            \"when out is limited: len(out.value.resume_at) >= 1\",\n            \"when out is limited: len(sent) == 1\",\n            \"when out is dropped: out.value.session_id == in0.session_id\",\n            \"when out is dropped: len(sent) == 0\",\n            \"each sent.put: it.key == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"ReceiveMessage\",\n          \"inputs\": [\n            \"Untrusted<CustomerRequest>\"\n          ],\n          \"output\": \"Untrusted<RawMessage>\"\n        },\n        {\n          \"name\": \"SendLimitNote\",\n          \"inputs\": [\n            \"Untrusted<LimitNotice>\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.value.session_id\",\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Thank you for your messages. You have reached the limit of twenty messages an hour. You can write to us again from {in0.value.resume_at}.\\\"\"\n          ],\n          \"discharges_trust\": true\n        },\n        {\n          \"name\": \"CloseDropped\",\n          \"inputs\": [\n            \"Untrusted<DroppedMessage>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.value.session_id\",\n            \"out.delivered == false\"\n          ],\n          \"discharges_trust\": true\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"CheckLimit.ok\",\n          \"to\": \"ReceiveMessage\"\n        },\n        {\n          \"from\": \"CheckLimit.limited\",\n          \"to\": \"SendLimitNote\"\n        },\n        {\n          \"from\": \"CheckLimit.dropped\",\n          \"to\": \"CloseDropped\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"ReceiveMessage\",\n            \"after\": \"CheckLimit.ok\"\n          },\n          {\n            \"node\": \"ParseMessage\",\n            \"after\": \"CheckLimit.ok\"\n          },\n          {\n            \"node\": \"SendLimitNote\",\n            \"after\": \"CheckLimit.limited\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'message-limits', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"LimitNotice\": {\n      \"session_id\": \"String\",\n      \"resume_at\": \"String\"\n    },\n    \"DroppedMessage\": {\n      \"session_id\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The hour is a fixed window for each session: it starts with the session's first message and ends exactly 60 minutes later. The first message at or after that end, or one whose entry is missing or unreadable, starts a new window with a count of 1.\",\n    \"CheckLimit reads the entry under session_id, which holds the window's end (exact UTC time) and the number of messages counted. Messages 1 to 20 in the window store the new count and return `ok`; message 21 stores 21 and returns `limited`; every later one in the window returns `dropped` and writes nothing.\",\n    \"Every message to CustomerSupport counts, including ones that moderation later refuses or that end in an error. Agent and billing requests are not limited, since the request is about messages we pay to answer.\",\n    \"The note counts as sent once CheckLimit has stored 21, before SendLimitNote sends it. If sending fails it is not repeated, so a session never gets more than one note per window.\",\n    \"resume_at is worked out by CheckLimit from the window's end and never from the message, and written with date, time and zone, such as \\\"27 December 2026, 14:05 UTC\\\". Round it up to the next full minute, so that a message sent at that time is always accepted.\",\n    \"CheckLimit must handle messages of the same session one at a time, from reading the entry to storing it, so that a flood arriving at once cannot slip past the count or cause two notes. If the store cannot be reached, it raises the failure and the message is not processed, so that no uncounted message costs money.\",\n    \"A dropped message gets no answer and reaches no model. CloseDropped only turns it into a DeliveryConfirmation with delivered false, so the platform's existing audit step still records it without any change.\",\n    \"Everything CheckLimit returns stays marked as untrusted, because it comes from an outside request. ReceiveMessage does the same work as before, putting the request's body into RawMessage.text, and only reads the request from inside the marked value; SendLimitNote and CloseDropped may clear the mark because they use only the session_id and the time, never the customer's text.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "the build",
+     "detail": "CustomerSupport: CheckLimit acts outside, so it must be proved, and no statement can be made of its contract: no tree form for a guard yet: 'when out is ok: out.value.session_id == in0.session_id'"
+    }
+   ],
+   "model_seconds": 31.2
+  },
+  {
+   "stage": "edit",
+   "index": 4,
+   "prompt_sha256": "35d28ff73747534c9170388b85eff1fd5540af24d641aecf101953a51bc026a3",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CountMessage\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"StateHandle<'message-limits', read-write>\"\n          ],\n          \"output\": \"Untrusted<CountedMessage>\",\n          \"ensures\": [\n            \"out.value.session_id == in0.session_id\",\n            \"out.value.body == in0.body\",\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == in0.session_id\",\n            \"each sent.put: it.value == out.value.entry\"\n          ]\n        },\n        {\n          \"name\": \"CheckLimit\",\n          \"inputs\": [\n            \"Untrusted<CountedMessage>\"\n          ],\n          \"output\": \"ok: Untrusted<CustomerRequest> | limited: Untrusted<LimitNotice> | dropped: Untrusted<DroppedMessage>\",\n          \"ensures\": [\n            \"when out is ok: in0.value.count <= 20\",\n            \"when out is ok: out.value.session_id == in0.value.session_id\",\n            \"when out is ok: out.value.body == in0.value.body\",\n            \"when out is limited: in0.value.count == 21\",\n            \"when out is limited: out.value.session_id == in0.value.session_id\",\n            \"when out is limited: out.value.resume_at == in0.value.resume_at\",\n            \"when out is dropped: in0.value.count >= 22\",\n            \"when out is dropped: out.value.session_id == in0.value.session_id\"\n          ]\n        },\n        {\n          \"name\": \"ReceiveMessage\",\n          \"inputs\": [\n            \"Untrusted<CustomerRequest>\"\n          ],\n          \"output\": \"Untrusted<RawMessage>\"\n        },\n        {\n          \"name\": \"SendLimitNote\",\n          \"inputs\": [\n            \"Untrusted<LimitNotice>\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.value.session_id\",\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Thank you for your messages. You have reached the limit of twenty messages an hour. You can write to us again from {in0.value.resume_at}.\\\"\"\n          ],\n          \"discharges_trust\": true\n        },\n        {\n          \"name\": \"CloseDropped\",\n          \"inputs\": [\n            \"Untrusted<DroppedMessage>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.value.session_id\",\n            \"out.delivered == false\"\n          ],\n          \"discharges_trust\": true\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"CountMessage\",\n          \"to\": \"CheckLimit\"\n        },\n        {\n          \"from\": \"CheckLimit.ok\",\n          \"to\": \"ReceiveMessage\"\n        },\n        {\n          \"from\": \"CheckLimit.limited\",\n          \"to\": \"SendLimitNote\"\n        },\n        {\n          \"from\": \"CheckLimit.dropped\",\n          \"to\": \"CloseDropped\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"ReceiveMessage\",\n            \"after\": \"CheckLimit.ok\"\n          },\n          {\n            \"node\": \"ParseMessage\",\n            \"after\": \"CheckLimit.ok\"\n          },\n          {\n            \"node\": \"SendLimitNote\",\n            \"after\": \"CheckLimit.limited\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'message-limits', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'message-limits', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"CountedMessage\": {\n      \"session_id\": \"String\",\n      \"body\": \"String\",\n      \"count\": \"Int\",\n      \"resume_at\": \"String\",\n      \"entry\": \"String\"\n    },\n    \"LimitNotice\": {\n      \"session_id\": \"String\",\n      \"resume_at\": \"String\"\n    },\n    \"DroppedMessage\": {\n      \"session_id\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The hour is a fixed window for each session: it starts with the session's first message and ends exactly 60 minutes later. The first message at or after that end, or one whose entry is missing or unreadable, starts a new window with a count of 1.\",\n    \"CountMessage reads the entry under session_id, adds this message, and always stores the new entry once, also for messages over the limit; the window's end never moves. `entry` is the exact text stored: the count and the window's end in UTC, in a form CountMessage can read back. `count` is the number of messages in the window including this one, so at least 1.\",\n    \"CheckLimit only sorts by count: 1 to 20 is `ok`, exactly 21 is `limited`, 22 and above is `dropped`. So the one note goes out for message 21, and if sending it fails it is not repeated in that window.\",\n    \"Every message to CustomerSupport counts, including ones that moderation later refuses or that end in an error. Agent and billing requests are not limited, since the request is about messages we pay to answer.\",\n    \"CountMessage works out resume_at from the window's end, never from the message, and always fills it in, with date, time and zone, such as \\\"27 December 2026, 14:05 UTC\\\". It is rounded up to the next full minute, so that a message sent at that time is always accepted.\",\n    \"CountMessage must handle messages of the same session one at a time, from reading the entry to storing it, so that a flood arriving at once cannot slip past the count or cause two notes. If the store cannot be reached, it raises the failure and the message is not processed, so that no uncounted message costs money.\",\n    \"A dropped message gets no answer and reaches no model. CloseDropped only turns it into a DeliveryConfirmation with delivered false, so the platform's existing audit step still records it without any change.\",\n    \"What CountMessage and CheckLimit return stays marked as untrusted, because it comes from an outside request. ReceiveMessage works as before, putting the request's body into RawMessage.text, and only reads the request from inside the marked value; SendLimitNote and CloseDropped may clear the mark because they never use the customer's text.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 36.7
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "CustomerSupport": {
+    "parameters": [
+     "CustomerRequest",
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'message-limits', read-write>"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'message-limits', read-write>"
+    ],
+    "nodes": [
+     {
+      "name": "CountMessage",
+      "inputs": [
+       "CustomerRequest",
+       "StateHandle<'message-limits', read-write>"
+      ],
+      "output": "Untrusted<CountedMessage>",
+      "ensures": [
+       "out.value.session_id == in0.session_id",
+       "out.value.body == in0.body",
+       "len(sent) == 1",
+       "each sent.put: it.key == in0.session_id",
+       "each sent.put: it.value == out.value.entry"
+      ]
+     },
+     {
+      "name": "CheckLimit",
+      "inputs": [
+       "Untrusted<CountedMessage>"
+      ],
+      "output": "ok: Untrusted<CustomerRequest> | limited: Untrusted<LimitNotice> | dropped: Untrusted<DroppedMessage>",
+      "ensures": [
+       "when out is ok: in0.value.count <= 20",
+       "when out is ok: out.value.session_id == in0.value.session_id",
+       "when out is ok: out.value.body == in0.value.body",
+       "when out is limited: in0.value.count == 21",
+       "when out is limited: out.value.session_id == in0.value.session_id",
+       "when out is limited: out.value.resume_at == in0.value.resume_at",
+       "when out is dropped: in0.value.count >= 22",
+       "when out is dropped: out.value.session_id == in0.value.session_id"
+      ]
+     },
+     {
+      "name": "ReceiveMessage",
+      "inputs": [
+       "Untrusted<CustomerRequest>"
+      ],
+      "output": "Untrusted<RawMessage>"
+     },
+     {
+      "name": "SendLimitNote",
+      "inputs": [
+       "Untrusted<LimitNotice>",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "out.session_id == in0.value.session_id",
+       "len(sent) == 1",
+       "each sent.send: it.text == \"Thank you for your messages. You have reached the limit of twenty messages an hour. You can write to us again from {in0.value.resume_at}.\""
+      ],
+      "discharges_trust": true
+     },
+     {
+      "name": "CloseDropped",
+      "inputs": [
+       "Untrusted<DroppedMessage>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "out.session_id == in0.value.session_id",
+       "out.delivered == false"
+      ],
+      "discharges_trust": true
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "CountMessage",
+      "to": "CheckLimit"
+     },
+     {
+      "from": "CheckLimit.ok",
+      "to": "ReceiveMessage"
+     },
+     {
+      "from": "CheckLimit.limited",
+      "to": "SendLimitNote"
+     },
+     {
+      "from": "CheckLimit.dropped",
+      "to": "CloseDropped"
+     }
+    ],
+    "obligations": {
+     "outside": {
+      "CustomerRequest": true
+     },
+     "properties": [
+      {
+       "node": "SendReply",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "HandleLLMError",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "ReceiveMessage",
+       "after": "CheckLimit.ok"
+      },
+      {
+       "node": "ParseMessage",
+       "after": "CheckLimit.ok"
+      },
+      {
+       "node": "SendLimitNote",
+       "after": "CheckLimit.limited"
+      }
+     ]
+    }
+   },
+   "SupportPlatform": {
+    "parameters": [
+     "HTTPRoute<'platform:*'>",
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'message-limits', read-write>"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'message-limits', read-write>"
+    ],
+    "nodes": [
+     {
+      "name": "CustomerSupport",
+      "inputs": [
+       "CustomerRequest",
+       "DBHandle<'knowledge-base', read>",
+       "LLMClient<inference>",
+       "LLMClient<[lookup]>",
+       "ResponseChannel<user-session>",
+       "EventEmitter<'support-queue'>",
+       "StateHandle<'message-limits', read-write>"
+      ],
+      "output": "DeliveryConfirmation | EscalationTicket",
+      "capability_identities": {
+       "ResponseChannel<user-session>": "customer_session"
+      }
+     }
+    ]
+   }
+  },
+  "records": {
+   "CountedMessage": {
+    "session_id": "String",
+    "body": "String",
+    "count": "Int",
+    "resume_at": "String",
+    "entry": "String"
+   },
+   "LimitNotice": {
+    "session_id": "String",
+    "resume_at": "String"
+   },
+   "DroppedMessage": {
+    "session_id": "String"
+   }
+  }
+ },
+ "decisions": [
+  "The hour is a fixed window for each session: it starts with the session's first message and ends exactly 60 minutes later. The first message at or after that end, or one whose entry is missing or unreadable, starts a new window with a count of 1.",
+  "CountMessage reads the entry under session_id, adds this message, and always stores the new entry once, also for messages over the limit; the window's end never moves. `entry` is the exact text stored: the count and the window's end in UTC, in a form CountMessage can read back. `count` is the number of messages in the window including this one, so at least 1.",
+  "CheckLimit only sorts by count: 1 to 20 is `ok`, exactly 21 is `limited`, 22 and above is `dropped`. So the one note goes out for message 21, and if sending it fails it is not repeated in that window.",
+  "Every message to CustomerSupport counts, including ones that moderation later refuses or that end in an error. Agent and billing requests are not limited, since the request is about messages we pay to answer.",
+  "CountMessage works out resume_at from the window's end, never from the message, and always fills it in, with date, time and zone, such as \"27 December 2026, 14:05 UTC\". It is rounded up to the next full minute, so that a message sent at that time is always accepted.",
+  "CountMessage must handle messages of the same session one at a time, from reading the entry to storing it, so that a flood arriving at once cannot slip past the count or cause two notes. If the store cannot be reached, it raises the failure and the message is not processed, so that no uncounted message costs money.",
+  "A dropped message gets no answer and reaches no model. CloseDropped only turns it into a DeliveryConfirmation with delivered false, so the platform's existing audit step still records it without any change.",
+  "What CountMessage and CheckLimit return stays marked as untrusted, because it comes from an outside request. ReceiveMessage works as before, putting the request's body into RawMessage.text, and only reads the request from inside the marked value; SendLimitNote and CloseDropped may clear the mark because they never use the customer's text."
+ ],
+ "after_sha256": "00d09d32a37074d67a56e782f3527156dec480a5aeee3c305ac84178d3d0b1fe",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}
