@@ -26,10 +26,10 @@ from enum import Enum
 from typing import Any
 
 from . import authoring_free as free
-from . import contracts
 from . import observe as o
 from . import vocabulary as v
 from .agentdojo.library import WRITER
+from .as_published import contracts
 from .authoring_views import Defect, Subject, Views
 
 TRUE, FALSE, VACUOUS, UNUSABLE = "true", "false", "vacuous", "unusable"

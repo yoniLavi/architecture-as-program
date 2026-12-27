@@ -25,7 +25,7 @@ import json
 import sys
 from pathlib import Path
 
-from .. import contracts
+from ..as_published import contracts
 from ..handles import BudgetExhausted
 from ..sandbox import host
 from ..sandbox.feed_nodes import FEED_SANDBOX_REGISTRY

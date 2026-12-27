@@ -34,7 +34,7 @@ from typing import Any
 
 from type_parser import TApp, TName, TSum, parse_type, strip_trust, unparse
 
-from .. import contracts
+from ..as_published import contracts
 from ..values import Variant
 
 # ── The record schemas the tool nodes read and write ────────────────

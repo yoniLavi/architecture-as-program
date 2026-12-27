@@ -37,6 +37,8 @@ from pathlib import Path
 
 import pytest
 
+from tests import closed_work
+
 REFUSAL = "tests may not run the system git binary; use pygit2 (tests/gitrepo.py) or poc.repo_git"
 
 _SHIM = f"""#!/bin/sh
@@ -61,6 +63,23 @@ def _is_git(args) -> bool:
 
 
 _saved: dict = {}
+
+
+def pytest_ignore_collect(collection_path, config):
+    """Closed work's tests rest while its files are unchanged (`tests/closed_work.py`)."""
+    if "closed" not in _saved:
+        named = {
+            str(Path(a.split("::")[0]).resolve().relative_to(closed_work.ROOT))
+            for a in config.args
+            if Path(a.split("::")[0]).resolve().is_file()
+        }
+        _saved["closed"] = closed_work.resting(closed_work.load(), named)
+    if collection_path.suffix != ".py":
+        return None
+    here = collection_path.resolve()
+    if closed_work.ROOT not in here.parents:
+        return None
+    return True if str(here.relative_to(closed_work.ROOT)) in _saved["closed"] else None
 
 
 def pytest_configure(config):

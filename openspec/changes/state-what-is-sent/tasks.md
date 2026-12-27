@@ -12,8 +12,8 @@
 
 ## 1. Set the old language aside
 
-- [ ] 1.1 Copy the evaluator to `poc/as_published/contracts.py`, hold it by hash, and point the seven closed tools at it. Verify: `dist/weave.json`, `dist/coverage.json` and `dist/contracts.json` are the same, byte for byte; no live contract is judged by it.
-- [ ] 1.2 The list of closed files and their tests, with hashes (D6). Verify: unchanged, the tests do not run; one byte changed in a listed file, they do.
+- [x] 1.1 Copy the evaluator to `poc/as_published/contracts.py`, hold it by hash, and point the seven closed tools at it. Verify: `dist/weave.json`, `dist/coverage.json` and `dist/contracts.json` are the same, byte for byte; no live contract is judged by it. *Done 27 December 2026.*
+- [x] 1.2 The list of closed files and their tests, with hashes (D6). Verify: unchanged, the tests do not run; one byte changed in a listed file, they do. *Done 27 December 2026: 16 test files of entries 02 to 04 rest. The tools that `measure-change-review` uses (`seeder`, `observe`, `withheld`, `coverage`) are not listed.*
 
 ## 2. The language
 

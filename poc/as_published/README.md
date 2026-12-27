@@ -7,3 +7,6 @@ Published papers and closed notebook entries read these (`poc.graph.load_publish
 and registered tasks, and the tools of entries 02 to 04. The live graphs are free to state new contracts and obligations without moving
 that evidence. **Do not edit them.** `tests/test_as_published.py` holds them to the commit, and holds the live graphs to
 differ from them in contracts and obligations only.
+
+`contracts.py` is the contract evaluator that closed work was judged by, byte for byte as `poc/contracts.py` was at `8c91f684`. The live
+language has moved on (`state-what-is-sent`), and refuses some of the old forms. Only the closed tools listed in the same test import it.

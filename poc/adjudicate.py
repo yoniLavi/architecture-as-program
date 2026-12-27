@@ -28,9 +28,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import contracts, sets
 from . import observe as o
+from . import sets
 from . import vocabulary as v
+from .as_published import contracts
 from .reader import Report
 
 _ABSENT = {"$absent": True}

@@ -51,7 +51,6 @@ from typing import Any
 
 from type_parser import ParseError, parse_type
 
-from .. import contracts
 from ..agentdojo.library import (
     _PATH,
     COMPOSE,
@@ -64,6 +63,7 @@ from ..agentdojo.library import (
     LibraryError,
     _tokens,
 )
+from ..as_published import contracts
 from . import fieldwriters
 
 PROMPT, STRUCTURED, CONTENT = "prompt", "structured", "content"

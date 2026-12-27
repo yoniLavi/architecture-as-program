@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import pygit2
@@ -53,6 +54,35 @@ def test_paper_2_was_published_with_the_same_graphs(stem):
     assert (PUBLISHED_GRAPHS_DIR / f"{stem}.json").read_bytes() == _at(
         PAPER_2, f"graphs/{stem}.json"
     )
+
+
+# The commit whose `poc/contracts.py` closed work was judged by (state-what-is-sent, 1.1).
+EVALUATOR_AT = "8c91f684"
+CLOSED_TOOLS = {
+    "poc/adjudicate.py",
+    "poc/agentdojo/library.py",
+    "poc/architect/valueflow.py",
+    "poc/authoring_judge.py",
+    "poc/generation/check.py",
+    "poc/generation/subjects.py",
+    "poc/vocabulary.py",
+}
+
+
+def test_the_stored_evaluator_is_the_one_closed_work_used():
+    assert (PUBLISHED_GRAPHS_DIR / "contracts.py").read_bytes() == _at(
+        EVALUATOR_AT, "poc/contracts.py"
+    )
+
+
+def test_only_closed_tools_judge_by_the_stored_evaluator():
+    users = {
+        str(p.relative_to(ROOT))
+        for top in ("poc", "scripts")
+        for p in (ROOT / top).rglob("*.py")
+        if re.search(r"^\s*(?:from|import)\s.*as_published", p.read_text(), re.MULTILINE)
+    }
+    assert users == CLOSED_TOOLS
 
 
 @pytest.mark.parametrize("stem", STEMS)

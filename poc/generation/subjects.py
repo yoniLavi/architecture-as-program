@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import contracts
+from ..as_published import contracts
 from ..demo import ADVERSARIAL, BENIGN, SANDBOXED_NODES, STORES
 from ..feed_values import (
     Category,

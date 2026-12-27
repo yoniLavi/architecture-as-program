@@ -61,11 +61,12 @@ from enum import Enum
 from types import SimpleNamespace
 from typing import Any
 
-from . import contracts, feed_values
+from . import feed_values
 from . import observe as o
 from . import values as support_values
 from .agentdojo.library import CATALOGUE, EXTRACT, READER, RESPOND, WRITER
 from .agentdojo.workspace_library import WORKSPACE_CATALOGUE
+from .as_published import contracts
 from .values import Untrusted
 
 MISSED, CAUGHT, STATABLE, NOT = (
