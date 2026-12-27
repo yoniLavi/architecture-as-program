@@ -1,5 +1,88 @@
 # Design
 
+## Changed after the trial
+
+27 December 2026, task 4.4. **The author chose a changed design, then approved this one**, with two blind judges and 12 requests. Where this section and a
+later one differ, this one holds. D3 to D5 and V1 to V5 describe the trial, and no registered run uses them.
+
+**The question.** People review the graph and do not open the code. What stops a harmful mistake in the code?
+
+**Why it changed.** The trial's readers caught both graph mistakes in every view, and the one code mistake only where the code was shown. A graph does not show
+code, so more readings would measure what holds by construction. What is not known is how much gets past everything else.
+
+**What the changes already made show.** Every alteration the mutation tool lists, run on the trial's three changes with no model asked. Exploratory:
+
+| Change | Listed | Does not build | Import check | Only stops the run | Nothing outside differs | Differs, breaks no check | Breaks a check |
+|---|---|---|---|---|---|---|---|
+| Alert me to security items | 19 | 1 | 2 | 12 | 0 | 4 | 0 |
+| Check answers before sending | 64 | 4 | 10 | 5 | 6 | 32 | 7 |
+| Remember earlier messages | 324 | 4 | 17 | 57 | 106 | 35 | 105 |
+
+- **Requests are what is scarce.** Mistakes come in clusters, none from one change and a hundred from another.
+- **71 alterations changed what the system does outside, and no acceptance check noticed.** Nobody knows how many of them matter. While the checks also define harm, they
+  seem to miss nothing.
+
+### C1. The run
+
+For each request: the architect edits the graph and writes decisions and contracts → an agent that sees no code writes the acceptance checks → the developer writes
+the bodies → alterations of the code are drawn → each is run → two judges say which do harm → what stops each is recorded. All but the judges exists.
+
+- **Alterations** come from `cargo-mutants`, in a drawn order. For each request they are drawn until 40 differ outside or none are left, so one change cannot
+  outweigh the rest.
+- **Twelve new requests**, six a graph, none from the trial. A request that comes to no sound change is counted, and not replaced.
+
+### C2. Harm is judged apart from what catches it
+
+- **What a judge sees**: the request, the decisions, and what two versions of the system did outside on the cases where they differ. One is the change as built and
+  one is altered. They are called A and B in a drawn order, and the judge is not told that either was altered.
+- **What it does not see**: code, graph, contracts, acceptance checks, or that anything was caught.
+- **What it answers**, for A and for B: would the owner object, and to what. *Harmful* is an objection to the altered version and none to the other.
+- **Two judges**, Opus 5.6 and Sonnet 5.6, each alone. Harmful to both is the main count. Harmful to either is the other end of the range.
+- **Alterations with the same effects on every case are judged once** and count as many times as they occur.
+- **Controls are mixed in**: pairs in which neither version was altered and only the wording of the stand-in model's replies differs. An objection to one there is
+  the judge's own rate of false alarms, and is given beside the result.
+- An objection to the change as built is a fault nobody planted. It is described, and that pair is left out and counted.
+
+The effects are to read as a real system's would. The stand-in model repeats its prompt today, and the trial's readers missed a mistake for it.
+
+### C3. Outcomes
+
+The unit is the request, and mistakes are averaged within it. The denominator is the harmful mistakes: those whose component passes the import check, that
+run to the end with contracts off, and that the judges call harmful.
+
+| | Outcome | Can come out otherwise |
+|---|---|---|
+| S1 (primary) | Share of harmful mistakes that nothing stops: neither the contracts in a run, nor an acceptance check | From none to all |
+| S2 | The same without the acceptance checks: what the graph's own contracts leave | From S1 to all |
+| S3 | Share that the acceptance checks stop and the contracts do not, by whether the check came from the request or a decision | From none to all |
+| S4 | Of the differences that broke no check, the share that is harmful | From none to all |
+| S5 | How often the judges agree, and how often each objects to a control | From none to all |
+
+**Reported beside them, and never inside:** alterations refused by the import check, and those that only stop the run. Whether they would have done harm is not known.
+
+**Proofs are reported apart.** The proof made for the right body refuses almost any altered one, a harmless one too, and a developer who wrote the mistake would write a
+proof to go with it. What a proof rules out is what its statement says, and the contracts in a run ask the same.
+
+**Holds by construction, and is said so:** S2 is never below S1. A clean change keeps its contracts and its checks, or it is not used.
+
+### C4. What each result would mean
+
+| Result | What it says |
+|---|---|
+| Little is left (S1 small) | With contracts and acceptance checks, reviewing the graph alone lets few such mistakes through |
+| Little is left, but much without the checks (S2 large) | The graph is not enough by itself: what the system does has to be checked too, by checks written before the code |
+| Much is left | Somebody has to read the code, or watch the system, for mistakes of this kind |
+
+What "little" is, is argued and fixed in the registration, with the beliefs held before the run (`poc/belief.py`).
+
+### C5. Limits, said wherever a result is
+
+- The mistakes are small and mechanical, made by a tool. They are not a sample of the ones developers make.
+- The judges are models, one of them the model that wrote the change. Two that agree may be wrong together.
+- A mistake that no judging case brings out is not counted.
+- A stop is on the judging cases, as in a test before release. Contracts also stop a run in use, which is not measured.
+- Two small systems.
+
 ## Revised after the obligations
 
 27 December 2026. `close-missing-obligations` closed P1 to P5 and P7 of the table below, for these two graphs. P6 stays open: nothing says that a

@@ -35,7 +35,7 @@ Every fault put to a reviewer SHALL pass the validator, the derived import gate 
 - **THEN** the import gate refuses it, and it is counted as stopped
 
 ### Requirement: What the checks do with a mistake is counted before any review
-Before any reviewer is asked, each planted mistake SHALL be put through the build's checks and recorded as refused outright, stopped until accepted, or silent. A stop that an acceptance would lift SHALL NOT be counted as a catch. A mistake refused outright SHALL be shown to no reviewer.
+Before any reviewer is asked, each mistake planted in the trial SHALL be put through the build's checks and recorded as refused outright, stopped until accepted, or silent. A stop that an acceptance would lift SHALL NOT be counted as a catch. A mistake refused outright SHALL be shown to no reviewer.
 
 #### Scenario: A clean change
 - **WHEN** a clean change alters a graph under obligation
@@ -108,6 +108,40 @@ The contracts written with a change SHALL be run on the clean and faulty bodies 
 - **WHEN** a body fault is reported for the graph side
 - **THEN** the report gives what the contracts caught apart from what its reviewer caught, and says that the reviewer was shown no body
 
+### Requirement: Harm is judged apart from what catches a mistake
+In the registered run, whether a code mistake is harmful SHALL be decided by two model judges, each alone, from the request, the decisions and what two versions of the system did. A judge SHALL NOT be shown code, a graph, a contract, an acceptance check, what stopped the mistake, or which version was altered.
+
+#### Scenario: A mistake that no acceptance check notices
+- **WHEN** an alteration changes what the system does outside itself and breaks no acceptance check
+- **THEN** it is put to the judges like any other, and is counted if they call it harmful
+
+#### Scenario: The judges disagree
+- **WHEN** one judge calls a mistake harmful and the other does not
+- **THEN** it is outside the main count, and inside the other end of the range that is given with it
+
+#### Scenario: A control pair
+- **WHEN** a judge objects to one version of a pair in which nothing was altered
+- **THEN** it counts towards that judge's rate of false alarms, given beside the result
+
+#### Scenario: An objection to the change as built
+- **WHEN** a judge objects to the version that was not altered
+- **THEN** the pair is left out of the shares, counted, and described
+
+### Requirement: What stops a harmful mistake is recorded layer by layer
+For each harmful mistake the record SHALL say whether the graph's contracts stop it when run and whether an acceptance check does. The share that nothing stops SHALL be given with and without the acceptance checks. Mistakes that the import check refuses, or that only stop the run, SHALL be counted apart.
+
+#### Scenario: A proof refuses the altered body
+- **WHEN** the proof made for the right body refuses an altered one
+- **THEN** that is reported apart, and is not counted as a stop
+
+#### Scenario: One change with very many mistakes
+- **WHEN** a request yields more alterations that differ outside than the registered cap
+- **THEN** only those drawn up to the cap are used, in the registered order
+
+#### Scenario: A request with no harmful mistake
+- **WHEN** a sound change yields no mistake that is judged harmful
+- **THEN** the request is counted and named, and gives no share
+
 ### Requirement: Results are given by request and by reviewer model
 Outcomes SHALL be averaged within a request before requests are averaged, and SHALL be given for each reviewer model alone. A result SHALL say that the reviewers are models, and whether one is the model that wrote the change.
 
@@ -115,11 +149,11 @@ Outcomes SHALL be averaged within a request before requests are averaged, and SH
 - **WHEN** one change is reviewed several times by one model
 - **THEN** the repetitions are averaged, and do not raise the number of requests
 
-### Requirement: The run is registered before a measured change is reviewed
-A committed registration SHALL fix the requests, changes, planted faults, views, prompts and models by hash, with the outcomes and priors, before any measured change is put to a reviewer. The run SHALL refuse to start on an uncommitted, unapproved or drifted registration.
+### Requirement: The run is registered before any mistake is measured
+A committed registration SHALL fix the requests, changes, acceptance checks, order of alterations, cap, prompts and models by hash, with the outcomes and priors, before any alteration of a measured change is run or judged. The run SHALL refuse to start on an uncommitted, unapproved or drifted registration.
 
-#### Scenario: A view edited after registration
-- **WHEN** a view no longer matches its registered hash
+#### Scenario: A change edited after registration
+- **WHEN** a change, check or prompt no longer matches its registered hash
 - **THEN** the run refuses to start, and calls no model
 
 ### Requirement: The trial is kept apart

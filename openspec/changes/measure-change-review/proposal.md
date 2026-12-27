@@ -1,5 +1,14 @@
 # Measure the review of a change
 
+**Changed 27 December 2026, after the trial, and approved by the author that day** (design, "Changed after the trial", which holds where the text below differs). The
+registered run asks one question: **if people review only the graph, what stops a harmful mistake in the code?**
+
+- 12 new requests on the same two systems, changed by an architect and a developer model as in the trial.
+- Mistakes are planted in code only. Two judges, who see what the system did and no code, say which are harmful.
+- The result is the share of harmful mistakes that neither the graph's contracts nor acceptance checks written before the code stop.
+- No reviewer is asked. The comparison of views below was run as the trial, and is reported as exploratory.
+- The run still needs an approval of its own (task 5.6).
+
 **Status: revised 27 December 2026 to stand on `close-missing-obligations` (archived that day), and approved by the author the same day.** What the revision
 changes, and the author's three answers, are in the design, "Revised after the obligations". The registered run needs an approval of its own (task 5.6).
 

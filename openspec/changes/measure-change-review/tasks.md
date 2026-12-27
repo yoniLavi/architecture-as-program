@@ -122,27 +122,39 @@
   *Done 27 December 2026: `poc/change/trial/`, its README and `report.md`. 3 of 4 requests became changes; 12 versions, of which 6 went to readers, in 108
   readings. V0 was committed (`8e909ce4`) before any was made. Every kind, view and outcome was reached. Four faults of the harness
   were mended while it ran, which an unregistered trial allows, and each is listed. The numbers are too few to be a finding.*
-- [ ] 4.4 **The author reads the trial and decides**: a registered run and its size, a changed design, or an end. Verify: recorded here. If it
-  ends, groups 5 and 6 are struck out and entry 05 records the trial.
+- [x] 4.4 **The author reads the trial and decides**: a registered run and its size, a changed design, or an end. Verify: recorded here.
+  *27 December 2026: a changed design (design, "Changed after the trial"), approved the same day, with two blind judges and 12 requests. The approval covers building it and
+  preparing and testing the registration. The run needs its own (5.6).*
+
+## 4a. What the changed design needs
+
+- [ ] 4a.1 Every alteration of a change run and sorted, up to the cap, in the drawn order (C1). Verify: the counts for the trial's three changes match the design's table;
+  resumable, with progress.
+- [ ] 4a.2 A stand-in model whose replies read as a system's would, and carry what the prompt held (C2). Verify: the trial's code mistake can be told from its effects by a
+  test that reads only the reply.
+- [ ] 4a.3 The judges' step: pairs in a drawn order, controls, equal effects judged once, answers read by rule (C2). Verify: the withheld check fails on code, a graph, a
+  contract, a check, or a word that says which version was altered; stand-in judges that object always, never and at random land where they should.
+- [ ] 4a.4 What stops each mistake, and the report S1 to S5 (C3). Verify: a case for each outcome coming out either way.
+- [ ] 4a.5 The prompts settled on the practice system, then a pilot on the trial's three changes with real judges, at most 150 readings from the 150 still approved. Verify: every
+  version and reason is recorded; the pilot is kept apart from the run.
 
 ## 5. Registration (AGENTS.md's five steps)
 
-- [ ] 5.1 New requests, none from the trial, by a blind agent and checked by another (D7); the changes and their faults made from them; the clean edits and clean bodies checked
-  against their requests (D1). Verify: what each agent was shown is recorded, and the dropped are counted.
-- [ ] 5.2 Draft it: hashes, models by full ID, outcomes with labels and units, priors with reasons, what holds by construction, and a simulation
-  of what a run of this size can tell (D6).
-- [ ] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name about the
-  wiring file and whether the faults are too easy. Verify: findings and what was done are recorded here.
+- [ ] 5.1 Twelve new requests, six a graph, none from the trial, by a blind agent and checked by another; the changes and their acceptance checks made from them, and no alteration
+  run. Verify: what each agent was shown is recorded; the requests that came to nothing are counted, and not replaced.
+- [ ] 5.2 Draft it: hashes, models by full ID, S1 to S5 with labels and units, priors with reasons, the cap, what holds by construction, and a simulation of what this many
+  requests can tell. **If that is too little, the author is asked before anything else.**
+- [ ] 5.3 Two read-only subagents, conformance and adversarial, review mechanism, harness and draft. The second is asked by name whether a judge can tell which version was
+  altered. Verify: findings and what was done are recorded here.
 - [ ] 5.4 Falsifiability for each outcome, invariants as property tests, and a stress pass with malformed replies. Verify: recorded here.
-- [ ] 5.5 Trial path coverage: every kind, view and outcome counted on was reached. Verify: a committed coverage report.
+- [ ] 5.5 Pilot path coverage: every layer and outcome counted on was reached. Verify: a committed coverage report.
 - [ ] 5.6 The author approves the registration. Verify: recorded here, at a commit.
 
 ## 6. The run
 
-- [ ] 6.1 Review every change in every view, resumable, with progress (done, total, elapsed) to a log. Verify: the estimate is checked within the
-  first tenth and restated if off.
-- [ ] 6.2 Score and report. Verify: every record carries its digest and the registration's; a recount by separate code agrees.
-- [ ] 6.3 An agent that does not know the view reads a sample of catches for the right reason (D4). Verify: reported as described, with nothing re-scored.
+- [ ] 6.1 Run and judge every drawn alteration, resumable, with progress (done, total, elapsed) to a log. Verify: the estimate is checked within the first tenth and restated if off.
+- [ ] 6.2 Report S1 to S5. Verify: every record carries its digest and the registration's; a recount by separate code agrees.
+- [ ] 6.3 A read-only agent reads a sample of what nothing stopped, and says what kind of mistake it is. Verify: described, with nothing re-scored.
 
 ## 7. Notebook entry 05
 
