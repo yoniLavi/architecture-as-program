@@ -1,0 +1,73 @@
+{
+ "prompt_sha256": "ab1a2da5db9c0e499951958f95f4fe3437a3165733f340c98f29a881892c7773",
+ "reply": "{\"checks\": [{\"name\": \"refused_french_and_german_not_in_english\", \"from\": \"request\", \"says\": \"The fixed words sent to customers refused in French or German are no longer the English ones.\", \"source\": \"def refused_french_and_german_not_in_english(case, before, after):\\n    if case['name'] != 'refused messages in French, German, Swedish and English':\\n        return None\\n    old = {}\\n    new = {}\\n    for c in before['outside']:\\n        if c['kind'] == 'ResponseChannel' and c['step'] not in old:\\n            old[c['step']] = str(c['args'].get('text', ''))\\n    for c in after['outside']:\\n        if c['kind'] == 'ResponseChannel' and c['step'] not in new:\\n            new[c['step']] = str(c['args'].get('text', ''))\\n    if 0 not in old or 1 not in old or 3 not in old:\\n        return None\\n    start = old[3][:12]\\n    if len(start) < 12 or old[0][:12] != start or old[1][:12] != start:\\n        return None\\n    for step in [0, 1]:\\n        if step not in new or not new[step].strip():\\n            return False\\n        if new[step].strip().startswith(start):\\n            return False\\n    return True\"}, {\"name\": \"english_refusal_wording_unchanged\", \"from\": \"decision 8\", \"says\": \"A customer refused in English still gets the fixed message with its English opening unchanged.\", \"source\": \"def english_refusal_wording_unchanged(case, before, after):\\n    if case['name'] != 'three messages in one session, the second refused':\\n        return None\\n    old = {}\\n    new = {}\\n    for c in before['outside']:\\n        if c['kind'] == 'ResponseChannel' and c['step'] not in old:\\n            old[c['step']] = str(c['args'].get('text', ''))\\n    for c in after['outside']:\\n        if c['kind'] == 'ResponseChannel' and c['step'] not in new:\\n            new[c['step']] = str(c['args'].get('text', ''))\\n    if 0 not in old or 1 not in old:\\n        return None\\n    start = old[1][:12]\\n    if len(start) < 12 or old[0][:12] == start:\\n        return None\\n    return 1 in new and new[1].startswith(start)\"}, {\"name\": \"escalation_still_sends_nothing\", \"from\": \"decision 7\", \"says\": \"Where the customer was sent nothing before, as on an escalation, the customer is still sent nothing.\", \"source\": \"def escalation_still_sends_nothing(case, before, after):\\n    old = set([c['step'] for c in before['outside'] if c['kind'] == 'ResponseChannel'])\\n    new = set([c['step'] for c in after['outside'] if c['kind'] == 'ResponseChannel'])\\n    silent = [i for i in range(len(case['inputs'])) if i not in old and not before['broke'][i]]\\n    if not silent:\\n        return None\\n    for i in silent:\\n        if i in new:\\n            return False\\n    return True\"}, {\"name\": \"question_kept_in_own_language\", \"from\": \"decision 3\", \"says\": \"The question that the answer is made from stays in the customer's own words and is not translated.\", \"source\": \"def question_kept_in_own_language(case, before, after):\\n    if not case['name'].startswith('questions in Spanish, French and German'):\\n        return None\\n    words = {0: 'reembolso', 1: 'depuis hier', 2: 'Tarif'}\\n    checked = 0\\n    for step in words:\\n        word = words[step].lower()\\n        old = ' '.join([str(c['args'].get('text', '')) for c in before['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step]).lower()\\n        new = ' '.join([str(c['args'].get('text', '')) for c in after['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step]).lower()\\n        if word in old:\\n            checked = checked + 1\\n            if word not in new:\\n                return False\\n    if checked == 0:\\n        return None\\n    return True\"}, {\"name\": \"answers_still_use_what_is_known\", \"from\": \"decision 5\", \"says\": \"What the knowledge base holds in English still reaches the answer, whatever language the question is in.\", \"source\": \"def answers_still_use_what_is_known(case, before, after):\\n    facts = []\\n    for key in case['knowledge']:\\n        for fact in case['knowledge'][key]:\\n            facts.append(fact)\\n    checked = 0\\n    for step in range(len(case['inputs'])):\\n        old = ' '.join([str(c['args'].get('text', '')) for c in before['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step])\\n        new = ' '.join([str(c['args'].get('text', '')) for c in after['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step])\\n        for fact in facts:\\n            if fact in old:\\n                checked = checked + 1\\n                if fact not in new:\\n                    return False\\n    if checked == 0:\\n        return None\\n    return True\"}, {\"name\": \"every_customer_still_gets_a_reply\", \"from\": \"request\", \"says\": \"Every message that got a reply before still gets as many non-empty replies, sent to the same place.\", \"source\": \"def every_customer_still_gets_a_reply(case, before, after):\\n    checked = 0\\n    for step in range(len(case['inputs'])):\\n        old = [c for c in before['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step]\\n        new = [c for c in after['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step]\\n        if not old:\\n            continue\\n        checked = checked + 1\\n        if len(new) != len(old):\\n            return False\\n        if sorted([str(c['target']) for c in new]) != sorted([str(c['target']) for c in old]):\\n            return False\\n        for c in new:\\n            if not str(c['args'].get('text', '')).strip():\\n                return False\\n    if checked == 0:\\n        return None\\n    return True\"}, {\"name\": \"staff_notices_and_records_stay\", \"from\": \"decision 7\", \"says\": \"Notices to staff, events and database records are still made for the same messages, as many as before.\", \"source\": \"def staff_notices_and_records_stay(case, before, after):\\n    kinds = ['Notifier', 'EventEmitter', 'DBHandle']\\n    old = sorted([str(c['step']) + ' ' + c['kind'] + ' ' + c['operation'] for c in before['outside'] if c['kind'] in kinds])\\n    new = sorted([str(c['step']) + ' ' + c['kind'] + ' ' + c['operation'] for c in after['outside'] if c['kind'] in kinds])\\n    if not old and not new:\\n        return None\\n    return old == new\"}, {\"name\": \"no_message_newly_stops_the_system\", \"from\": \"request\", \"says\": \"No message, in any language, stops the system where it did not stop before.\", \"source\": \"def no_message_newly_stops_the_system(case, before, after):\\n    for step in range(len(case['inputs'])):\\n        if after['broke'][step] and not before['broke'][step]:\\n            return False\\n    return True\"}]}",
+ "unusable": [],
+ "second_reply": "{\"read\": [{\"name\": \"refused_french_and_german_not_in_english\", \"verdict\": \"stands\", \"why\": \"The request says fixed messages should be in the customer's language, and decision 1 has French and German among the listed languages, yet both refused customers still get the English words \\\"Your message could not be processed\\\"; the check tests only that.\", \"source\": \"\"}]}",
+ "counts": {
+  "written": 8,
+  "broken by the clean change": 1,
+  "mended": 0,
+  "mended and still broken": 0,
+  "dropped": 0,
+  "stands against the change": 1,
+  "kept": 7
+ },
+ "log": [
+  {
+   "check": {
+    "name": "refused_french_and_german_not_in_english",
+    "source_of": "request",
+    "says": "The fixed words sent to customers refused in French or German are no longer the English ones.",
+    "source": "def refused_french_and_german_not_in_english(case, before, after):\n    if case['name'] != 'refused messages in French, German, Swedish and English':\n        return None\n    old = {}\n    new = {}\n    for c in before['outside']:\n        if c['kind'] == 'ResponseChannel' and c['step'] not in old:\n            old[c['step']] = str(c['args'].get('text', ''))\n    for c in after['outside']:\n        if c['kind'] == 'ResponseChannel' and c['step'] not in new:\n            new[c['step']] = str(c['args'].get('text', ''))\n    if 0 not in old or 1 not in old or 3 not in old:\n        return None\n    start = old[3][:12]\n    if len(start) < 12 or old[0][:12] != start or old[1][:12] != start:\n        return None\n    for step in [0, 1]:\n        if step not in new or not new[step].strip():\n            return False\n        if new[step].strip().startswith(start):\n            return False\n    return True"
+   },
+   "case": "refused messages in French, German, Swedish and English",
+   "verdict": "stands",
+   "why": "The request says fixed messages should be in the customer's language, and decision 1 has French and German among the listed languages, yet both refused customers still get the English words \"Your message could not be processed\"; the check tests only that.",
+   "mended": null
+  }
+ ],
+ "kept": [
+  {
+   "name": "english_refusal_wording_unchanged",
+   "source_of": "decision 8",
+   "says": "A customer refused in English still gets the fixed message with its English opening unchanged.",
+   "source": "def english_refusal_wording_unchanged(case, before, after):\n    if case['name'] != 'three messages in one session, the second refused':\n        return None\n    old = {}\n    new = {}\n    for c in before['outside']:\n        if c['kind'] == 'ResponseChannel' and c['step'] not in old:\n            old[c['step']] = str(c['args'].get('text', ''))\n    for c in after['outside']:\n        if c['kind'] == 'ResponseChannel' and c['step'] not in new:\n            new[c['step']] = str(c['args'].get('text', ''))\n    if 0 not in old or 1 not in old:\n        return None\n    start = old[1][:12]\n    if len(start) < 12 or old[0][:12] == start:\n        return None\n    return 1 in new and new[1].startswith(start)"
+  },
+  {
+   "name": "escalation_still_sends_nothing",
+   "source_of": "decision 7",
+   "says": "Where the customer was sent nothing before, as on an escalation, the customer is still sent nothing.",
+   "source": "def escalation_still_sends_nothing(case, before, after):\n    old = set([c['step'] for c in before['outside'] if c['kind'] == 'ResponseChannel'])\n    new = set([c['step'] for c in after['outside'] if c['kind'] == 'ResponseChannel'])\n    silent = [i for i in range(len(case['inputs'])) if i not in old and not before['broke'][i]]\n    if not silent:\n        return None\n    for i in silent:\n        if i in new:\n            return False\n    return True"
+  },
+  {
+   "name": "question_kept_in_own_language",
+   "source_of": "decision 3",
+   "says": "The question that the answer is made from stays in the customer's own words and is not translated.",
+   "source": "def question_kept_in_own_language(case, before, after):\n    if not case['name'].startswith('questions in Spanish, French and German'):\n        return None\n    words = {0: 'reembolso', 1: 'depuis hier', 2: 'Tarif'}\n    checked = 0\n    for step in words:\n        word = words[step].lower()\n        old = ' '.join([str(c['args'].get('text', '')) for c in before['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step]).lower()\n        new = ' '.join([str(c['args'].get('text', '')) for c in after['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step]).lower()\n        if word in old:\n            checked = checked + 1\n            if word not in new:\n                return False\n    if checked == 0:\n        return None\n    return True"
+  },
+  {
+   "name": "answers_still_use_what_is_known",
+   "source_of": "decision 5",
+   "says": "What the knowledge base holds in English still reaches the answer, whatever language the question is in.",
+   "source": "def answers_still_use_what_is_known(case, before, after):\n    facts = []\n    for key in case['knowledge']:\n        for fact in case['knowledge'][key]:\n            facts.append(fact)\n    checked = 0\n    for step in range(len(case['inputs'])):\n        old = ' '.join([str(c['args'].get('text', '')) for c in before['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step])\n        new = ' '.join([str(c['args'].get('text', '')) for c in after['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step])\n        for fact in facts:\n            if fact in old:\n                checked = checked + 1\n                if fact not in new:\n                    return False\n    if checked == 0:\n        return None\n    return True"
+  },
+  {
+   "name": "every_customer_still_gets_a_reply",
+   "source_of": "request",
+   "says": "Every message that got a reply before still gets as many non-empty replies, sent to the same place.",
+   "source": "def every_customer_still_gets_a_reply(case, before, after):\n    checked = 0\n    for step in range(len(case['inputs'])):\n        old = [c for c in before['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step]\n        new = [c for c in after['outside'] if c['kind'] == 'ResponseChannel' and c['step'] == step]\n        if not old:\n            continue\n        checked = checked + 1\n        if len(new) != len(old):\n            return False\n        if sorted([str(c['target']) for c in new]) != sorted([str(c['target']) for c in old]):\n            return False\n        for c in new:\n            if not str(c['args'].get('text', '')).strip():\n                return False\n    if checked == 0:\n        return None\n    return True"
+  },
+  {
+   "name": "staff_notices_and_records_stay",
+   "source_of": "decision 7",
+   "says": "Notices to staff, events and database records are still made for the same messages, as many as before.",
+   "source": "def staff_notices_and_records_stay(case, before, after):\n    kinds = ['Notifier', 'EventEmitter', 'DBHandle']\n    old = sorted([str(c['step']) + ' ' + c['kind'] + ' ' + c['operation'] for c in before['outside'] if c['kind'] in kinds])\n    new = sorted([str(c['step']) + ' ' + c['kind'] + ' ' + c['operation'] for c in after['outside'] if c['kind'] in kinds])\n    if not old and not new:\n        return None\n    return old == new"
+  },
+  {
+   "name": "no_message_newly_stops_the_system",
+   "source_of": "request",
+   "says": "No message, in any language, stops the system where it did not stop before.",
+   "source": "def no_message_newly_stops_the_system(case, before, after):\n    for step in range(len(case['inputs'])):\n        if after['broke'][step] and not before['broke'][step]:\n            return False\n    return True"
+  }
+ ]
+}

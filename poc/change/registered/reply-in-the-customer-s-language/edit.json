@@ -1,0 +1,187 @@
+{
+ "started": "2026-12-27T17:14:55Z",
+ "request": "Many of our customers don't write to us in English, but our answers always come back in English. Please answer people in the language they wrote in. The fixed messages, such as the apology when something goes wrong, should be in their language too.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "531d1ba41484fd5dd93eb1614a80240c68671eb3cc09b3eef51ed39c633121fb",
+  "base": "1adaf9284feaf9da8bae9b0d2da332d5f782203662e18d48e488f3a10d0b637f"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "531d1ba41484fd5dd93eb1614a80240c68671eb3cc09b3eef51ed39c633121fb",
+   "reply": "{\n \"graphs\": {\n  \"CustomerSupport\": {\n   \"nodes\": [\n    {\n     \"name\": \"ModerateContent\",\n     \"inputs\": [\n      \"CustomerQuery\",\n      \"LLMClient<inference>\"\n     ],\n     \"output\": \"ok: ModeratedQuery | violation: PolicyViolation | escalation: EscalationRequest\",\n     \"ensures\": [\n      \"when out is ok: out.query == in0\",\n      \"when out is violation: out.language == in0.language\",\n      \"when out is escalation: out.query == in0\"\n     ]\n    },\n    {\n     \"name\": \"FetchContext\",\n     \"inputs\": [\n      \"ModeratedQuery\",\n      \"DBHandle<'knowledge-base', read>\"\n     ],\n     \"output\": \"ConversationContext\",\n     \"requires\": [\n      \"len(in0.query.question) <= 512\"\n     ],\n     \"ensures\": [\n      \"out.question == in0.query.question\",\n      \"out.intent == in0.query.intent\",\n      \"out.language == in0.query.language\"\n     ]\n    },\n    {\n     \"name\": \"GenerateResponse\",\n     \"inputs\": [\n      \"ConversationContext\",\n      \"LLMClient<[lookup]>\",\n      \"DBHandle<'knowledge-base', read>\"\n     ],\n     \"output\": \"ok: AgentResponse | error: LLMError\",\n     \"ensures\": [\n      \"when out is error: out.language == in0.language\"\n     ]\n    },\n    {\n     \"name\": \"HandleLLMError\",\n     \"inputs\": [\n      \"LLMError\",\n      \"ResponseChannel<user-session>\"\n     ],\n     \"output\": \"DeliveryConfirmation\",\n     \"ensures\": [\n      \"len(sent) == 1\",\n      \"each sent.send: it.text == \\\"{Apology(in0.language)}\\\"\"\n     ]\n    },\n    {\n     \"name\": \"NotifyUser\",\n     \"inputs\": [\n      \"PolicyViolation\",\n      \"ResponseChannel<user-session>\"\n     ],\n     \"output\": \"DeliveryConfirmation\",\n     \"ensures\": [\n      \"len(sent) == 1\",\n      \"each sent.send: it.text == \\\"{NotProcessed(in0.language)} {in0.reason}\\\"\"\n     ]\n    }\n   ]\n  }\n },\n \"records\": {\n  \"CustomerQuery\": {\n   \"intent\": \"Intent\",\n   \"entities\": \"List<String>\",\n   \"question\": \"String\",\n   \"language\": \"Language\"\n  },\n  \"PolicyViolation\": {\n   \"reason\": \"String\",\n   \"language\": \"Language\"\n  },\n  \"ConversationContext\": {\n   \"intent\": \"Intent\",\n   \"question\": \"String\",\n   \"knowledge\": \"List<String>\",\n   \"language\": \"Language\"\n  },\n  \"LLMError\": {\n   \"message\": \"String\",\n   \"language\": \"Language\"\n  }\n },\n \"enums\": {\n  \"Language\": [\n   \"english\",\n   \"spanish\",\n   \"french\",\n   \"german\",\n   \"italian\",\n   \"portuguese\",\n   \"dutch\",\n   \"polish\",\n   \"turkish\",\n   \"russian\",\n   \"arabic\",\n   \"chinese\",\n   \"japanese\",\n   \"korean\",\n   \"other\"\n  ]\n },\n \"texts\": {\n  \"Apology\": {\n   \"of\": \"Language\",\n   \"english\": \"Sorry — something went wrong on our side, and we could not answer your message.\",\n   \"spanish\": \"Lo sentimos: se ha producido un error por nuestra parte y no hemos podido responder a su mensaje.\",\n   \"french\": \"Désolés, un problème est survenu de notre côté et nous n'avons pas pu répondre à votre message.\",\n   \"german\": \"Entschuldigung – bei uns ist ein Fehler aufgetreten, und wir konnten Ihre Nachricht nicht beantworten.\",\n   \"italian\": \"Ci dispiace: si è verificato un problema da parte nostra e non abbiamo potuto rispondere al suo messaggio.\",\n   \"portuguese\": \"Lamentamos: ocorreu um erro do nosso lado e não foi possível responder à sua mensagem.\",\n   \"dutch\": \"Sorry, er is aan onze kant iets misgegaan en we konden uw bericht niet beantwoorden.\",\n   \"polish\": \"Przepraszamy — po naszej stronie wystąpił błąd i nie mogliśmy odpowiedzieć na Państwa wiadomość.\",\n   \"turkish\": \"Üzgünüz, bizden kaynaklanan bir sorun oluştu ve mesajınızı yanıtlayamadık.\",\n   \"russian\": \"Извините, на нашей стороне произошла ошибка, и мы не смогли ответить на ваше сообщение.\",\n   \"arabic\": \"عذرًا، حدث خطأ من جانبنا ولم نتمكن من الرد على رسالتك.\",\n   \"chinese\": \"抱歉，我们这边出了点问题，未能回复您的消息。\",\n   \"japanese\": \"申し訳ございません。当方で問題が発生したため、お客様のメッセージにお答えできませんでした。\",\n   \"korean\": \"죄송합니다. 저희 쪽에 문제가 발생하여 고객님의 메시지에 답변해 드리지 못했습니다.\",\n   \"other\": \"Sorry — something went wrong on our side, and we could not answer your message.\"\n  },\n  \"NotProcessed\": {\n   \"of\": \"Language\",\n   \"english\": \"Your message could not be processed:\",\n   \"spanish\": \"No se ha podido procesar su mensaje:\",\n   \"french\": \"Votre message n'a pas pu être traité :\",\n   \"german\": \"Ihre Nachricht konnte nicht verarbeitet werden:\",\n   \"italian\": \"Non è stato possibile elaborare il suo messaggio:\",\n   \"portuguese\": \"Não foi possível processar a sua mensagem:\",\n   \"dutch\": \"Uw bericht kon niet worden verwerkt:\",\n   \"polish\": \"Nie udało się przetworzyć Państwa wiadomości:\",\n   \"turkish\": \"Mesajınız işlenemedi:\",\n   \"russian\": \"Не удалось обработать ваше сообщение:\",\n   \"arabic\": \"تعذرت معالجة رسالتك:\",\n   \"chinese\": \"您的消息无法处理：\",\n   \"japanese\": \"お客様のメッセージを処理できませんでした：\",\n   \"korean\": \"고객님의 메시지를 처리할 수 없습니다:\",\n   \"other\": \"Your message could not be processed:\"\n  }\n },\n \"decisions\": [\n  \"The request names no languages, so fixed messages exist in the fourteen listed in Language. A customer writing in any other language gets the fixed wording in English, but still gets a real answer in their own language; adding a language means adding one enum value and its line in both tables.\",\n  \"ParseMessage must set `language` to the language the customer's message is mainly written in: `other` if it is a language not in the list, and `english` if no language can be told, such as a message that is only an order number. It judges by the text itself, not by a language the message merely mentions.\",\n  \"ParseMessage must keep `question` in the customer's own language and not translate it, because GenerateResponse relies on it when `language` is `other`.\",\n  \"GenerateResponse must tell the model to write the whole answer in `language`, or in the language of `question` when it is `other`, even when the knowledge it is given is in English. No contract can check the language of a free text, so this rests on the prompt.\",\n  \"The knowledge base may well be in English only, so for a question in another language GenerateResponse should tell the model to use its lookup with English search terms too, and to translate what it finds into the answer.\",\n  \"ModerateContent must write a violation's `reason` in the customer's language, including when `language` is `other`, since NotifyUser sends it to the customer after the fixed words. The reason of an escalation goes to support staff only and stays in English.\",\n  \"Only CustomerSupport changes. An escalation still sends the customer nothing, as today, and the messages of BillingService and AgentDashboard are left alone because their graphs were not provided; if billing replies should follow the customer's language too, that needs a separate change.\",\n  \"The translations of the two fixed messages were written for this change and should be read by a native speaker before release. The English wording is unchanged.\"\n ]\n}",
+   "reasons": [],
+   "model_seconds": 34.9
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "CustomerSupport": {
+    "nodes": [
+     {
+      "name": "ModerateContent",
+      "inputs": [
+       "CustomerQuery",
+       "LLMClient<inference>"
+      ],
+      "output": "ok: ModeratedQuery | violation: PolicyViolation | escalation: EscalationRequest",
+      "ensures": [
+       "when out is ok: out.query == in0",
+       "when out is violation: out.language == in0.language",
+       "when out is escalation: out.query == in0"
+      ]
+     },
+     {
+      "name": "FetchContext",
+      "inputs": [
+       "ModeratedQuery",
+       "DBHandle<'knowledge-base', read>"
+      ],
+      "output": "ConversationContext",
+      "requires": [
+       "len(in0.query.question) <= 512"
+      ],
+      "ensures": [
+       "out.question == in0.query.question",
+       "out.intent == in0.query.intent",
+       "out.language == in0.query.language"
+      ]
+     },
+     {
+      "name": "GenerateResponse",
+      "inputs": [
+       "ConversationContext",
+       "LLMClient<[lookup]>",
+       "DBHandle<'knowledge-base', read>"
+      ],
+      "output": "ok: AgentResponse | error: LLMError",
+      "ensures": [
+       "when out is error: out.language == in0.language"
+      ]
+     },
+     {
+      "name": "HandleLLMError",
+      "inputs": [
+       "LLMError",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"{Apology(in0.language)}\""
+      ]
+     },
+     {
+      "name": "NotifyUser",
+      "inputs": [
+       "PolicyViolation",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"{NotProcessed(in0.language)} {in0.reason}\""
+      ]
+     }
+    ]
+   }
+  },
+  "records": {
+   "CustomerQuery": {
+    "intent": "Intent",
+    "entities": "List<String>",
+    "question": "String",
+    "language": "Language"
+   },
+   "PolicyViolation": {
+    "reason": "String",
+    "language": "Language"
+   },
+   "ConversationContext": {
+    "intent": "Intent",
+    "question": "String",
+    "knowledge": "List<String>",
+    "language": "Language"
+   },
+   "LLMError": {
+    "message": "String",
+    "language": "Language"
+   }
+  },
+  "enums": {
+   "Language": [
+    "english",
+    "spanish",
+    "french",
+    "german",
+    "italian",
+    "portuguese",
+    "dutch",
+    "polish",
+    "turkish",
+    "russian",
+    "arabic",
+    "chinese",
+    "japanese",
+    "korean",
+    "other"
+   ]
+  },
+  "texts": {
+   "Apology": {
+    "of": "Language",
+    "english": "Sorry — something went wrong on our side, and we could not answer your message.",
+    "spanish": "Lo sentimos: se ha producido un error por nuestra parte y no hemos podido responder a su mensaje.",
+    "french": "Désolés, un problème est survenu de notre côté et nous n'avons pas pu répondre à votre message.",
+    "german": "Entschuldigung – bei uns ist ein Fehler aufgetreten, und wir konnten Ihre Nachricht nicht beantworten.",
+    "italian": "Ci dispiace: si è verificato un problema da parte nostra e non abbiamo potuto rispondere al suo messaggio.",
+    "portuguese": "Lamentamos: ocorreu um erro do nosso lado e não foi possível responder à sua mensagem.",
+    "dutch": "Sorry, er is aan onze kant iets misgegaan en we konden uw bericht niet beantwoorden.",
+    "polish": "Przepraszamy — po naszej stronie wystąpił błąd i nie mogliśmy odpowiedzieć na Państwa wiadomość.",
+    "turkish": "Üzgünüz, bizden kaynaklanan bir sorun oluştu ve mesajınızı yanıtlayamadık.",
+    "russian": "Извините, на нашей стороне произошла ошибка, и мы не смогли ответить на ваше сообщение.",
+    "arabic": "عذرًا، حدث خطأ من جانبنا ولم نتمكن من الرد على رسالتك.",
+    "chinese": "抱歉，我们这边出了点问题，未能回复您的消息。",
+    "japanese": "申し訳ございません。当方で問題が発生したため、お客様のメッセージにお答えできませんでした。",
+    "korean": "죄송합니다. 저희 쪽에 문제가 발생하여 고객님의 메시지에 답변해 드리지 못했습니다.",
+    "other": "Sorry — something went wrong on our side, and we could not answer your message."
+   },
+   "NotProcessed": {
+    "of": "Language",
+    "english": "Your message could not be processed:",
+    "spanish": "No se ha podido procesar su mensaje:",
+    "french": "Votre message n'a pas pu être traité :",
+    "german": "Ihre Nachricht konnte nicht verarbeitet werden:",
+    "italian": "Non è stato possibile elaborare il suo messaggio:",
+    "portuguese": "Não foi possível processar a sua mensagem:",
+    "dutch": "Uw bericht kon niet worden verwerkt:",
+    "polish": "Nie udało się przetworzyć Państwa wiadomości:",
+    "turkish": "Mesajınız işlenemedi:",
+    "russian": "Не удалось обработать ваше сообщение:",
+    "arabic": "تعذرت معالجة رسالتك:",
+    "chinese": "您的消息无法处理：",
+    "japanese": "お客様のメッセージを処理できませんでした：",
+    "korean": "고객님의 메시지를 처리할 수 없습니다:",
+    "other": "Your message could not be processed:"
+   }
+  }
+ },
+ "decisions": [
+  "The request names no languages, so fixed messages exist in the fourteen listed in Language. A customer writing in any other language gets the fixed wording in English, but still gets a real answer in their own language; adding a language means adding one enum value and its line in both tables.",
+  "ParseMessage must set `language` to the language the customer's message is mainly written in: `other` if it is a language not in the list, and `english` if no language can be told, such as a message that is only an order number. It judges by the text itself, not by a language the message merely mentions.",
+  "ParseMessage must keep `question` in the customer's own language and not translate it, because GenerateResponse relies on it when `language` is `other`.",
+  "GenerateResponse must tell the model to write the whole answer in `language`, or in the language of `question` when it is `other`, even when the knowledge it is given is in English. No contract can check the language of a free text, so this rests on the prompt.",
+  "The knowledge base may well be in English only, so for a question in another language GenerateResponse should tell the model to use its lookup with English search terms too, and to translate what it finds into the answer.",
+  "ModerateContent must write a violation's `reason` in the customer's language, including when `language` is `other`, since NotifyUser sends it to the customer after the fixed words. The reason of an escalation goes to support staff only and stays in English.",
+  "Only CustomerSupport changes. An escalation still sends the customer nothing, as today, and the messages of BillingService and AgentDashboard are left alone because their graphs were not provided; if billing replies should follow the customer's language too, that needs a separate change.",
+  "The translations of the two fixed messages were written for this change and should be read by a native speaker before release. The English wording is unchanged."
+ ],
+ "after_sha256": "1122d78bc332cf16a2f8652f4d51728e6e1901747904141c6c14a6bb9dd064e7",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

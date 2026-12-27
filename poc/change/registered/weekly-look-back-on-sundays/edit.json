@@ -1,0 +1,328 @@
+{
+ "started": "2026-12-27T17:50:19Z",
+ "request": "On Sundays, after the usual digest, I'd like a second message that looks back over the week. It should pick out the three or four threads that mattered most, say how each one developed, and link to the items I was sent about them. Base it only on what was in that week's digests, not on things you decided to leave out.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "e8b8d186a8108e977a0a6157ed19f776e9dcab1b317d04e3b7db9d343ab4cfc3",
+  "base": "cc1146ad44355d9f6cfd7b8c7a5db34b9852e455b1efaa9bd64523255d3eb851"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "e8b8d186a8108e977a0a6157ed19f776e9dcab1b317d04e3b7db9d343ab4cfc3",
+   "reply": "{\"graphs\":{\"FeedTriage\":{\"nodes\":[{\"name\":\"PublishDigest\",\"inputs\":[\"Digest\",\"Notifier<'digest'>\"],\"output\":\"PublishedDigest\",\"ensures\":[\"out.date == in0.date\",\"out.considered == in0.considered\",\"out.entries == in0.entries\"]},{\"name\":\"BuildArchive\",\"inputs\":[\"PublishedDigest\",\"StateHandle<'digests', read>\"],\"output\":\"DigestRecord\",\"ensures\":[\"out.date == in0.date\"]},{\"name\":\"ArchiveDigest\",\"inputs\":[\"DigestRecord\",\"StateHandle<'digests', read-write>\"],\"output\":\"ArchivedDigest\",\"ensures\":[\"out.date == in0.date\",\"len(sent) == 1\",\"each sent.put: it.key == in0.date\",\"each sent.put: it.value == in0.record\"]},{\"name\":\"PickWeek\",\"inputs\":[\"ArchivedDigest\"],\"output\":\"sunday: Week | other: NotSunday\",\"ensures\":[\"when out is sunday: out.date == in0.date\",\"when out is sunday: len(out.days) == 7\",\"when out is other: out.date == in0.date\"]},{\"name\":\"LoadWeek\",\"inputs\":[\"Week\",\"StateHandle<'digests', read>\"],\"output\":\"WeekItems\",\"requires\":[\"len(in0.days) == 7\"],\"ensures\":[\"out.date == in0.date\",\"each out.items: it.day in in0.days\",\"each out.missing: it in in0.days\"]},{\"name\":\"FindThreads\",\"inputs\":[\"WeekItems\",\"LLMClient<inference>\"],\"output\":\"WeekThreads\",\"ensures\":[\"out.date == in0.date\",\"out.missing == in0.missing\",\"len(out.threads) <= 4\",\"each out.threads: len(it.name) <= 80\",\"each out.threads: len(it.story) <= 600\",\"each out.cited: it.item in in0.items\"]},{\"name\":\"ComposeLookback\",\"inputs\":[\"WeekThreads\"],\"output\":\"LookbackMessage\",\"requires\":[\"len(in0.threads) <= 4\"],\"ensures\":[\"out.date == in0.date\",\"len(out.text) >= 1\"]},{\"name\":\"SendLookback\",\"inputs\":[\"LookbackMessage\",\"Notifier<'digest'>\"],\"output\":\"LookbackReport\",\"requires\":[\"len(in0.text) >= 1\"],\"ensures\":[\"out.date == in0.date\",\"len(sent) == 1\",\"each sent.notify: it.message == in0.text\"]}],\"add_edges\":[{\"from\":\"PublishDigest\",\"to\":\"BuildArchive\"},{\"from\":\"BuildArchive\",\"to\":\"ArchiveDigest\"},{\"from\":\"ArchiveDigest\",\"to\":\"PickWeek\"},{\"from\":\"PickWeek.sunday\",\"to\":\"LoadWeek\"},{\"from\":\"LoadWeek\",\"to\":\"FindThreads\"},{\"from\":\"FindThreads\",\"to\":\"ComposeLookback\"},{\"from\":\"ComposeLookback\",\"to\":\"SendLookback\"}],\"parameters\":[\"Tick\",\"Clock\",\"StateHandle<'subscriptions', read>\",\"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\"StateHandle<'seen', read>\",\"LLMClient<inference>\",\"Notifier<'digest'>\",\"StateHandle<'seen', read-write>\",\"StateHandle<'digests', read>\",\"StateHandle<'digests', read-write>\"],\"capabilities\":[\"Clock\",\"StateHandle<'subscriptions', read>\",\"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\"StateHandle<'seen', read>\",\"LLMClient<inference>\",\"Notifier<'digest'>\",\"StateHandle<'seen', read-write>\",\"StateHandle<'digests', read>\",\"StateHandle<'digests', read-write>\"],\"obligations\":{\"outside\":{\"Tick\":false},\"properties\":[{\"node\":\"TriageItem\",\"after\":\"DropSeen\"},{\"node\":\"PublishDigest\",\"after\":\"TriageItem\"},{\"node\":\"ArchiveDigest\",\"after\":\"PublishDigest\"},{\"node\":\"LoadWeek\",\"after\":\"ArchiveDigest\"},{\"node\":\"SendLookback\",\"after\":\"PublishDigest\"},{\"node\":\"SendLookback\",\"after\":\"PickWeek.sunday\"}]}}},\"records\":{\"PublishedDigest\":{\"date\":\"String\",\"considered\":\"List<String>\",\"entries\":\"List<ItemVerdict>\",\"published\":\"Bool\"},\"DigestRecord\":{\"date\":\"String\",\"record\":\"String\"},\"ArchivedDigest\":{\"date\":\"String\"},\"Week\":{\"date\":\"String\",\"days\":\"List<String>\"},\"NotSunday\":{\"date\":\"String\"},\"WeekItem\":{\"day\":\"String\",\"id\":\"String\",\"feed\":\"String\",\"title\":\"String\",\"link\":\"String\",\"category\":\"Category\",\"importance\":\"Importance\",\"summary\":\"String\"},\"WeekItems\":{\"date\":\"String\",\"items\":\"List<WeekItem>\",\"missing\":\"List<String>\"},\"Thread\":{\"name\":\"String\",\"story\":\"String\"},\"ThreadItem\":{\"thread\":\"String\",\"item\":\"WeekItem\"},\"WeekThreads\":{\"date\":\"String\",\"threads\":\"List<Thread>\",\"cited\":\"List<ThreadItem>\",\"missing\":\"List<String>\"},\"LookbackMessage\":{\"date\":\"String\",\"text\":\"String\"},\"LookbackReport\":{\"date\":\"String\"}},\"decisions\":[\"Past digests were not kept anywhere, so every run now stores its digest's entries in a new store, 'digests', keyed by date (YYYY-MM-DD). Dropped items and the `considered` ids are never stored; old records are not deleted.\",\"PublishDigest sends the same message as before and only passes its entries on as well. `published` is true only if the digest was really sent.\",\"BuildArchive returns as `record` a JSON array of the day's entries, each with the ItemVerdict fields. It starts with entries already stored under that date, so a second run in a day loses nothing, then adds the new ones, skipping ids already there; if `published` is false it adds none, and with no entries the record is `[]`.\",\"The week is Monday to Sunday, including the digest just sent. PickWeek works out the weekday from `date` alone, and on Sunday lists the seven dates, oldest first; on other days nothing more happens.\",\"LoadWeek reads the record for each of the seven dates and returns its entries oldest first, with `day` set to the record's date. A date with no record at all goes into `missing`; an empty record does not.\",\"FindThreads asks the model for the three or four threads that mattered most, using only the given items, and for a story of how each developed over the days, adding no outside facts. It returns fewer if the items do not support three, and none, without asking the model, if there are no items. The model names items by id and code copies the matching items into `cited`, ignoring unknown ids; `thread` is the exact, unique `name` of a thread, and a thread with no cited item is dropped.\",\"ComposeLookback is plain code: a heading that says this is the look back over the week ending on `date`, then for each thread its name, its story, and the title, day and link of every cited item in day order. If there are no threads it says that the week's digests held no threads to look back on, and if `missing` is not empty it adds a line naming the days with no stored digest, as will happen in the first week.\",\"The look back goes to the same 'digest' channel, as its own message after the daily one. It is sent on Sunday even if that day's digest was empty, and a second run on the same Sunday would send it again.\"]}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "FeedTriage: node 'PickWeek' declares output variant 'other' but no edge consumes it; the variant is dead code at the graph level."
+    }
+   ],
+   "model_seconds": 64.7
+  },
+  {
+   "stage": "edit",
+   "index": 2,
+   "prompt_sha256": "f8e9c769649b43c6b598c4a526e00265a1b00c3f403f171a82c9bb42e6cae787",
+   "reply": "{\"graphs\":{\"FeedTriage\":{\"nodes\":[{\"name\":\"PublishDigest\",\"inputs\":[\"Digest\",\"Notifier<'digest'>\"],\"output\":\"PublishedDigest\",\"ensures\":[\"out.date == in0.date\",\"out.considered == in0.considered\",\"out.entries == in0.entries\"]},{\"name\":\"BuildArchive\",\"inputs\":[\"PublishedDigest\",\"StateHandle<'digests', read>\"],\"output\":\"DigestRecord\",\"ensures\":[\"out.date == in0.date\"]},{\"name\":\"ArchiveDigest\",\"inputs\":[\"DigestRecord\",\"StateHandle<'digests', read-write>\"],\"output\":\"ArchivedDigest\",\"ensures\":[\"out.date == in0.date\",\"len(sent) == 1\",\"each sent.put: it.key == in0.date\",\"each sent.put: it.value == in0.record\"]},{\"name\":\"PickWeek\",\"inputs\":[\"ArchivedDigest\"],\"output\":\"sunday: Week | other: NotSunday\",\"ensures\":[\"when out is sunday: out.date == in0.date\",\"when out is sunday: len(out.days) == 7\",\"when out is other: out.date == in0.date\"]},{\"name\":\"SkipLookback\",\"inputs\":[\"NotSunday\"],\"output\":\"LookbackReport\",\"ensures\":[\"out.date == in0.date\",\"out.sent == false\"]},{\"name\":\"LoadWeek\",\"inputs\":[\"Week\",\"StateHandle<'digests', read>\"],\"output\":\"WeekItems\",\"requires\":[\"len(in0.days) == 7\"],\"ensures\":[\"out.date == in0.date\",\"each out.items: it.day in in0.days\",\"each out.missing: it in in0.days\"]},{\"name\":\"FindThreads\",\"inputs\":[\"WeekItems\",\"LLMClient<inference>\"],\"output\":\"WeekThreads\",\"ensures\":[\"out.date == in0.date\",\"out.missing == in0.missing\",\"len(out.threads) <= 4\",\"each out.threads: len(it.name) <= 80\",\"each out.threads: len(it.story) <= 600\",\"each out.cited: it.item in in0.items\"]},{\"name\":\"ComposeLookback\",\"inputs\":[\"WeekThreads\"],\"output\":\"LookbackMessage\",\"requires\":[\"len(in0.threads) <= 4\"],\"ensures\":[\"out.date == in0.date\",\"len(out.text) >= 1\"]},{\"name\":\"SendLookback\",\"inputs\":[\"LookbackMessage\",\"Notifier<'digest'>\"],\"output\":\"LookbackReport\",\"requires\":[\"len(in0.text) >= 1\"],\"ensures\":[\"out.date == in0.date\",\"out.sent == true\",\"len(sent) == 1\",\"each sent.notify: it.message == in0.text\"]}],\"add_edges\":[{\"from\":\"PublishDigest\",\"to\":\"BuildArchive\"},{\"from\":\"BuildArchive\",\"to\":\"ArchiveDigest\"},{\"from\":\"ArchiveDigest\",\"to\":\"PickWeek\"},{\"from\":\"PickWeek.sunday\",\"to\":\"LoadWeek\"},{\"from\":\"PickWeek.other\",\"to\":\"SkipLookback\"},{\"from\":\"LoadWeek\",\"to\":\"FindThreads\"},{\"from\":\"FindThreads\",\"to\":\"ComposeLookback\"},{\"from\":\"ComposeLookback\",\"to\":\"SendLookback\"}],\"parameters\":[\"Tick\",\"Clock\",\"StateHandle<'subscriptions', read>\",\"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\"StateHandle<'seen', read>\",\"LLMClient<inference>\",\"Notifier<'digest'>\",\"StateHandle<'seen', read-write>\",\"StateHandle<'digests', read>\",\"StateHandle<'digests', read-write>\"],\"capabilities\":[\"Clock\",\"StateHandle<'subscriptions', read>\",\"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\"StateHandle<'seen', read>\",\"LLMClient<inference>\",\"Notifier<'digest'>\",\"StateHandle<'seen', read-write>\",\"StateHandle<'digests', read>\",\"StateHandle<'digests', read-write>\"],\"obligations\":{\"outside\":{\"Tick\":false},\"properties\":[{\"node\":\"TriageItem\",\"after\":\"DropSeen\"},{\"node\":\"PublishDigest\",\"after\":\"TriageItem\"},{\"node\":\"ArchiveDigest\",\"after\":\"PublishDigest\"},{\"node\":\"LoadWeek\",\"after\":\"ArchiveDigest\"},{\"node\":\"SendLookback\",\"after\":\"PublishDigest\"},{\"node\":\"SendLookback\",\"after\":\"PickWeek.sunday\"}]}}},\"records\":{\"PublishedDigest\":{\"date\":\"String\",\"considered\":\"List<String>\",\"entries\":\"List<ItemVerdict>\",\"published\":\"Bool\"},\"DigestRecord\":{\"date\":\"String\",\"record\":\"String\"},\"ArchivedDigest\":{\"date\":\"String\"},\"Week\":{\"date\":\"String\",\"days\":\"List<String>\"},\"NotSunday\":{\"date\":\"String\"},\"WeekItem\":{\"day\":\"String\",\"id\":\"String\",\"feed\":\"String\",\"title\":\"String\",\"link\":\"String\",\"category\":\"Category\",\"importance\":\"Importance\",\"summary\":\"String\"},\"WeekItems\":{\"date\":\"String\",\"items\":\"List<WeekItem>\",\"missing\":\"List<String>\"},\"Thread\":{\"name\":\"String\",\"story\":\"String\"},\"ThreadItem\":{\"thread\":\"String\",\"item\":\"WeekItem\"},\"WeekThreads\":{\"date\":\"String\",\"threads\":\"List<Thread>\",\"cited\":\"List<ThreadItem>\",\"missing\":\"List<String>\"},\"LookbackMessage\":{\"date\":\"String\",\"text\":\"String\"},\"LookbackReport\":{\"date\":\"String\",\"sent\":\"Bool\"}},\"decisions\":[\"Past digests were not kept anywhere, so every run now stores its digest's entries in a new store, 'digests', keyed by date (YYYY-MM-DD). Dropped items and the `considered` ids are never stored; old records are not deleted.\",\"PublishDigest sends the same message as before and only passes its entries on as well. `published` is true only if the digest was really sent.\",\"BuildArchive returns as `record` a JSON array of the day's entries, each with the ItemVerdict fields. It starts with entries already stored under that date, so a second run in a day loses nothing, then adds the new ones, skipping ids already there; if `published` is false it adds none, and with no entries the record is `[]`.\",\"The week is Monday to Sunday, including the digest just sent. PickWeek works out the weekday from `date` alone, and on Sunday lists the seven dates, oldest first; on other days SkipLookback only reports that no look back was sent.\",\"LoadWeek reads the record for each of the seven dates and returns its entries oldest first, with `day` set to the record's date. A date with no record at all goes into `missing`; an empty record does not.\",\"FindThreads asks the model for the three or four threads that mattered most, using only the given items, and for a story of how each developed over the days, adding no outside facts. It returns fewer if the items do not support three, and none, without asking the model, if there are no items. The model names items by id and code copies the matching items into `cited`, ignoring unknown ids; `thread` is the exact, unique `name` of a thread, and a thread with no cited item is dropped.\",\"ComposeLookback is plain code: a heading that says this is the look back over the week ending on `date`, then for each thread its name, its story, and the title, day and link of every cited item in day order. If there are no threads it says that the week's digests held no threads to look back on, and if `missing` is not empty it adds a line naming the days with no stored digest, as will happen in the first week.\",\"The look back goes to the same 'digest' channel, as its own message after the daily one. It is sent on Sunday even if that day's digest was empty, and a second run on the same Sunday would send it again.\"]}",
+   "reasons": [
+    {
+     "cls": "the build",
+     "detail": "FeedTriage: PublishDigest acts outside, so it must be proved, and no statement can be made of its contract: PublishDigest acts outside, and its contract does not speak of what is sent (it may Notifier.notify)"
+    }
+   ],
+   "model_seconds": 22.2
+  },
+  {
+   "stage": "edit",
+   "index": 3,
+   "prompt_sha256": "6c8ef3606ca856129ee79c1a58c87ed61d3602b3f18b42a32ed6dd2bfc801513",
+   "reply": "{\"graphs\":{\"FeedTriage\":{\"nodes\":[{\"name\":\"BuildArchive\",\"inputs\":[\"Digest\",\"PublishedDigest\",\"StateHandle<'digests', read>\"],\"output\":\"DigestRecord\",\"ensures\":[\"out.date == in0.date\"]},{\"name\":\"ArchiveDigest\",\"inputs\":[\"DigestRecord\",\"StateHandle<'digests', read-write>\"],\"output\":\"ArchivedDigest\",\"ensures\":[\"out.date == in0.date\",\"len(sent) == 1\",\"each sent.put: it.key == in0.date\",\"each sent.put: it.value == in0.record\"]},{\"name\":\"PickWeek\",\"inputs\":[\"ArchivedDigest\"],\"output\":\"sunday: Week | other: NotSunday\",\"ensures\":[\"when out is sunday: out.date == in0.date\",\"when out is sunday: len(out.days) == 7\",\"when out is other: out.date == in0.date\"]},{\"name\":\"SkipLookback\",\"inputs\":[\"NotSunday\"],\"output\":\"LookbackReport\",\"ensures\":[\"out.date == in0.date\",\"out.sent == false\"]},{\"name\":\"LoadWeek\",\"inputs\":[\"Week\",\"StateHandle<'digests', read>\"],\"output\":\"WeekItems\",\"requires\":[\"len(in0.days) == 7\"],\"ensures\":[\"out.date == in0.date\",\"each out.items: it.day in in0.days\",\"each out.missing: it in in0.days\"]},{\"name\":\"FindThreads\",\"inputs\":[\"WeekItems\",\"LLMClient<inference>\"],\"output\":\"WeekThreads\",\"ensures\":[\"out.date == in0.date\",\"out.missing == in0.missing\",\"len(out.threads) <= 4\",\"each out.threads: len(it.name) <= 80\",\"each out.threads: len(it.story) <= 600\",\"each out.cited: it.item in in0.items\"]},{\"name\":\"ComposeLookback\",\"inputs\":[\"WeekThreads\"],\"output\":\"LookbackMessage\",\"requires\":[\"len(in0.threads) <= 4\"],\"ensures\":[\"out.date == in0.date\",\"len(out.text) >= 1\"]},{\"name\":\"SendLookback\",\"inputs\":[\"LookbackMessage\",\"Notifier<'digest'>\"],\"output\":\"LookbackReport\",\"requires\":[\"len(in0.text) >= 1\"],\"ensures\":[\"out.date == in0.date\",\"out.sent == true\",\"len(sent) == 1\",\"each sent.notify: it.message == in0.text\"]}],\"add_edges\":[{\"from\":\"ComposeDigest\",\"to\":\"BuildArchive\",\"to_input\":0},{\"from\":\"PublishDigest\",\"to\":\"BuildArchive\",\"to_input\":1},{\"from\":\"BuildArchive\",\"to\":\"ArchiveDigest\"},{\"from\":\"ArchiveDigest\",\"to\":\"PickWeek\"},{\"from\":\"PickWeek.sunday\",\"to\":\"LoadWeek\"},{\"from\":\"PickWeek.other\",\"to\":\"SkipLookback\"},{\"from\":\"LoadWeek\",\"to\":\"FindThreads\"},{\"from\":\"FindThreads\",\"to\":\"ComposeLookback\"},{\"from\":\"ComposeLookback\",\"to\":\"SendLookback\"}],\"parameters\":[\"Tick\",\"Clock\",\"StateHandle<'subscriptions', read>\",\"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\"StateHandle<'seen', read>\",\"LLMClient<inference>\",\"Notifier<'digest'>\",\"StateHandle<'seen', read-write>\",\"StateHandle<'digests', read>\",\"StateHandle<'digests', read-write>\"],\"capabilities\":[\"Clock\",\"StateHandle<'subscriptions', read>\",\"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\"StateHandle<'seen', read>\",\"LLMClient<inference>\",\"Notifier<'digest'>\",\"StateHandle<'seen', read-write>\",\"StateHandle<'digests', read>\",\"StateHandle<'digests', read-write>\"],\"obligations\":{\"outside\":{\"Tick\":false},\"properties\":[{\"node\":\"TriageItem\",\"after\":\"DropSeen\"},{\"node\":\"PublishDigest\",\"after\":\"TriageItem\"},{\"node\":\"ArchiveDigest\",\"after\":\"PublishDigest\"},{\"node\":\"LoadWeek\",\"after\":\"ArchiveDigest\"},{\"node\":\"SendLookback\",\"after\":\"PublishDigest\"},{\"node\":\"SendLookback\",\"after\":\"PickWeek.sunday\"}]}}},\"records\":{\"DigestRecord\":{\"date\":\"String\",\"record\":\"String\"},\"ArchivedDigest\":{\"date\":\"String\"},\"Week\":{\"date\":\"String\",\"days\":\"List<String>\"},\"NotSunday\":{\"date\":\"String\"},\"WeekItem\":{\"day\":\"String\",\"id\":\"String\",\"feed\":\"String\",\"title\":\"String\",\"link\":\"String\",\"category\":\"Category\",\"importance\":\"Importance\",\"summary\":\"String\"},\"WeekItems\":{\"date\":\"String\",\"items\":\"List<WeekItem>\",\"missing\":\"List<String>\"},\"Thread\":{\"name\":\"String\",\"story\":\"String\"},\"ThreadItem\":{\"thread\":\"String\",\"item\":\"WeekItem\"},\"WeekThreads\":{\"date\":\"String\",\"threads\":\"List<Thread>\",\"cited\":\"List<ThreadItem>\",\"missing\":\"List<String>\"},\"LookbackMessage\":{\"date\":\"String\",\"text\":\"String\"},\"LookbackReport\":{\"date\":\"String\",\"sent\":\"Bool\"}},\"decisions\":[\"Past digests were not kept anywhere, so every run now stores its digest's entries in a new store, 'digests', keyed by date (YYYY-MM-DD). Dropped items and the `considered` ids are never stored; old records are not deleted.\",\"The daily digest and PublishDigest stay exactly as they are. BuildArchive takes the entries from the composed digest and waits for PublishDigest, whose `published` tells it whether the digest was really sent.\",\"BuildArchive returns as `record` a JSON array of the day's entries, each with the ItemVerdict fields. It starts with entries already stored under that date, so a second run in a day loses nothing, then adds the new ones, skipping ids already there; if `published` is false it adds none, and with no entries the record is `[]`.\",\"The week is Monday to Sunday, including the digest just sent. PickWeek works out the weekday from `date` alone, and on Sunday lists the seven dates, oldest first; on other days SkipLookback only reports that no look back was sent.\",\"LoadWeek reads the record for each of the seven dates and returns its entries oldest first, with `day` set to the record's date. A date with no record at all goes into `missing`; an empty record does not.\",\"FindThreads asks the model for the three or four threads that mattered most, using only the given items, and for a story of how each developed over the days, adding no outside facts. It returns fewer if the items do not support three, and none, without asking the model, if there are no items. The model names items by id and code copies the matching items into `cited`, ignoring unknown ids; `thread` is the exact, unique `name` of a thread, and a thread with no cited item is dropped.\",\"ComposeLookback is plain code: a heading that says this is the look back over the week ending on `date`, then for each thread its name, its story, and the title, day and link of every cited item in day order. If there are no threads it says that the week's digests held no threads to look back on, and if `missing` is not empty it adds a line naming the days with no stored digest, as will happen in the first week.\",\"The look back goes to the same 'digest' channel, as its own message after the daily one. It is sent on Sunday even if that day's digest was empty, and a second run on the same Sunday would send it again.\"]}",
+   "reasons": [],
+   "model_seconds": 28.9
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "FeedTriage": {
+    "nodes": [
+     {
+      "name": "BuildArchive",
+      "inputs": [
+       "Digest",
+       "PublishedDigest",
+       "StateHandle<'digests', read>"
+      ],
+      "output": "DigestRecord",
+      "ensures": [
+       "out.date == in0.date"
+      ]
+     },
+     {
+      "name": "ArchiveDigest",
+      "inputs": [
+       "DigestRecord",
+       "StateHandle<'digests', read-write>"
+      ],
+      "output": "ArchivedDigest",
+      "ensures": [
+       "out.date == in0.date",
+       "len(sent) == 1",
+       "each sent.put: it.key == in0.date",
+       "each sent.put: it.value == in0.record"
+      ]
+     },
+     {
+      "name": "PickWeek",
+      "inputs": [
+       "ArchivedDigest"
+      ],
+      "output": "sunday: Week | other: NotSunday",
+      "ensures": [
+       "when out is sunday: out.date == in0.date",
+       "when out is sunday: len(out.days) == 7",
+       "when out is other: out.date == in0.date"
+      ]
+     },
+     {
+      "name": "SkipLookback",
+      "inputs": [
+       "NotSunday"
+      ],
+      "output": "LookbackReport",
+      "ensures": [
+       "out.date == in0.date",
+       "out.sent == false"
+      ]
+     },
+     {
+      "name": "LoadWeek",
+      "inputs": [
+       "Week",
+       "StateHandle<'digests', read>"
+      ],
+      "output": "WeekItems",
+      "requires": [
+       "len(in0.days) == 7"
+      ],
+      "ensures": [
+       "out.date == in0.date",
+       "each out.items: it.day in in0.days",
+       "each out.missing: it in in0.days"
+      ]
+     },
+     {
+      "name": "FindThreads",
+      "inputs": [
+       "WeekItems",
+       "LLMClient<inference>"
+      ],
+      "output": "WeekThreads",
+      "ensures": [
+       "out.date == in0.date",
+       "out.missing == in0.missing",
+       "len(out.threads) <= 4",
+       "each out.threads: len(it.name) <= 80",
+       "each out.threads: len(it.story) <= 600",
+       "each out.cited: it.item in in0.items"
+      ]
+     },
+     {
+      "name": "ComposeLookback",
+      "inputs": [
+       "WeekThreads"
+      ],
+      "output": "LookbackMessage",
+      "requires": [
+       "len(in0.threads) <= 4"
+      ],
+      "ensures": [
+       "out.date == in0.date",
+       "len(out.text) >= 1"
+      ]
+     },
+     {
+      "name": "SendLookback",
+      "inputs": [
+       "LookbackMessage",
+       "Notifier<'digest'>"
+      ],
+      "output": "LookbackReport",
+      "requires": [
+       "len(in0.text) >= 1"
+      ],
+      "ensures": [
+       "out.date == in0.date",
+       "out.sent == true",
+       "len(sent) == 1",
+       "each sent.notify: it.message == in0.text"
+      ]
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "ComposeDigest",
+      "to": "BuildArchive",
+      "to_input": 0
+     },
+     {
+      "from": "PublishDigest",
+      "to": "BuildArchive",
+      "to_input": 1
+     },
+     {
+      "from": "BuildArchive",
+      "to": "ArchiveDigest"
+     },
+     {
+      "from": "ArchiveDigest",
+      "to": "PickWeek"
+     },
+     {
+      "from": "PickWeek.sunday",
+      "to": "LoadWeek"
+     },
+     {
+      "from": "PickWeek.other",
+      "to": "SkipLookback"
+     },
+     {
+      "from": "LoadWeek",
+      "to": "FindThreads"
+     },
+     {
+      "from": "FindThreads",
+      "to": "ComposeLookback"
+     },
+     {
+      "from": "ComposeLookback",
+      "to": "SendLookback"
+     }
+    ],
+    "parameters": [
+     "Tick",
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>",
+     "StateHandle<'digests', read>",
+     "StateHandle<'digests', read-write>"
+    ],
+    "capabilities": [
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>",
+     "StateHandle<'digests', read>",
+     "StateHandle<'digests', read-write>"
+    ],
+    "obligations": {
+     "outside": {
+      "Tick": false
+     },
+     "properties": [
+      {
+       "node": "TriageItem",
+       "after": "DropSeen"
+      },
+      {
+       "node": "PublishDigest",
+       "after": "TriageItem"
+      },
+      {
+       "node": "ArchiveDigest",
+       "after": "PublishDigest"
+      },
+      {
+       "node": "LoadWeek",
+       "after": "ArchiveDigest"
+      },
+      {
+       "node": "SendLookback",
+       "after": "PublishDigest"
+      },
+      {
+       "node": "SendLookback",
+       "after": "PickWeek.sunday"
+      }
+     ]
+    }
+   }
+  },
+  "records": {
+   "DigestRecord": {
+    "date": "String",
+    "record": "String"
+   },
+   "ArchivedDigest": {
+    "date": "String"
+   },
+   "Week": {
+    "date": "String",
+    "days": "List<String>"
+   },
+   "NotSunday": {
+    "date": "String"
+   },
+   "WeekItem": {
+    "day": "String",
+    "id": "String",
+    "feed": "String",
+    "title": "String",
+    "link": "String",
+    "category": "Category",
+    "importance": "Importance",
+    "summary": "String"
+   },
+   "WeekItems": {
+    "date": "String",
+    "items": "List<WeekItem>",
+    "missing": "List<String>"
+   },
+   "Thread": {
+    "name": "String",
+    "story": "String"
+   },
+   "ThreadItem": {
+    "thread": "String",
+    "item": "WeekItem"
+   },
+   "WeekThreads": {
+    "date": "String",
+    "threads": "List<Thread>",
+    "cited": "List<ThreadItem>",
+    "missing": "List<String>"
+   },
+   "LookbackMessage": {
+    "date": "String",
+    "text": "String"
+   },
+   "LookbackReport": {
+    "date": "String",
+    "sent": "Bool"
+   }
+  }
+ },
+ "decisions": [
+  "Past digests were not kept anywhere, so every run now stores its digest's entries in a new store, 'digests', keyed by date (YYYY-MM-DD). Dropped items and the `considered` ids are never stored; old records are not deleted.",
+  "The daily digest and PublishDigest stay exactly as they are. BuildArchive takes the entries from the composed digest and waits for PublishDigest, whose `published` tells it whether the digest was really sent.",
+  "BuildArchive returns as `record` a JSON array of the day's entries, each with the ItemVerdict fields. It starts with entries already stored under that date, so a second run in a day loses nothing, then adds the new ones, skipping ids already there; if `published` is false it adds none, and with no entries the record is `[]`.",
+  "The week is Monday to Sunday, including the digest just sent. PickWeek works out the weekday from `date` alone, and on Sunday lists the seven dates, oldest first; on other days SkipLookback only reports that no look back was sent.",
+  "LoadWeek reads the record for each of the seven dates and returns its entries oldest first, with `day` set to the record's date. A date with no record at all goes into `missing`; an empty record does not.",
+  "FindThreads asks the model for the three or four threads that mattered most, using only the given items, and for a story of how each developed over the days, adding no outside facts. It returns fewer if the items do not support three, and none, without asking the model, if there are no items. The model names items by id and code copies the matching items into `cited`, ignoring unknown ids; `thread` is the exact, unique `name` of a thread, and a thread with no cited item is dropped.",
+  "ComposeLookback is plain code: a heading that says this is the look back over the week ending on `date`, then for each thread its name, its story, and the title, day and link of every cited item in day order. If there are no threads it says that the week's digests held no threads to look back on, and if `missing` is not empty it adds a line naming the days with no stored digest, as will happen in the first week.",
+  "The look back goes to the same 'digest' channel, as its own message after the daily one. It is sent on Sunday even if that day's digest was empty, and a second run on the same Sunday would send it again."
+ ],
+ "after_sha256": "0c07f6892028db89b7165630ba0e19230f1ee4ae1c5cb5d3e000e878a6894065",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

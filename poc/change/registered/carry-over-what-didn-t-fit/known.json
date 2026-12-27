@@ -1,0 +1,14 @@
+[
+ {
+  "check": {
+   "name": "days_without_overflow_are_unchanged",
+   "source_of": "request",
+   "says": "Where nothing is held and no day has more than twelve items, the same items are sent, the same pages fetched and the same result returned as before.",
+   "source": "def days_without_overflow_are_unchanged(case, before, after):\n    if case['state'].get('held'):\n        return None\n    docs = list(case['web'].values())\n    for s in case.get('steps') or []:\n        docs = docs + list(s['web'].values())\n    links = []\n    for d in docs:\n        parts = d.split('<item>')[1:]\n        if len(parts) > 12:\n            return None\n        for p in parts:\n            links.append(p.split('<link>')[1].split('</link>')[0])\n    if after['returned'] != before['returned'] or after['broke'] != before['broke']:\n        return False\n    for i in range(len(case['inputs'])):\n        seen = []\n        for run in [before, after]:\n            notes = [str(o['args'].get('message', '')) for o in run['outside'] if o['kind'] == 'Notifier' and o['step'] == i]\n            text = ' '.join(notes)\n            fetched = sorted([str(o['args'].get('url', '')) for o in run['outside'] if o['kind'] == 'HTTPClient' and o['step'] == i])\n            seen.append([len(notes), [l for l in links if l in text], fetched])\n            if run is after and '(held over from' in text:\n                return False\n        if seen[0] != seen[1]:\n            return False\n    return True"
+  },
+  "case": "a security item on three days",
+  "verdict": "stands",
+  "why": "The request only changes what happens to items left out on busy days, and no decision calls for a message when there is nothing to show, yet the changed system now sends an empty digest on quiet days where it used to send none.",
+  "mended": null
+ }
+]

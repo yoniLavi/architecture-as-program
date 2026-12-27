@@ -1,0 +1,299 @@
+{
+ "started": "2026-12-27T19:27:46Z",
+ "request": "I never get round to research papers in the morning when the digest arrives. For every research item you rate as a must-read, put an event on my reading-list queue with the title, the link and one sentence on what the paper claims, so that my reading app picks it up. The same paper should never be queued twice, even if arXiv lists it again under a revised version.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "8d4032e529921d0ddac9eda73f8d4b36f21c7043de83075915c7ec59f3524290",
+  "base": "cc1146ad44355d9f6cfd7b8c7a5db34b9852e455b1efaa9bd64523255d3eb851"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "8d4032e529921d0ddac9eda73f8d4b36f21c7043de83075915c7ec59f3524290",
+   "reply": "{\n  \"graphs\": {\n    \"TriageItem\": {\n      \"nodes\": [\n        {\n          \"name\": \"SummariseItem\",\n          \"inputs\": [\n            \"ClassifiedItem\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"ensures\": [\n            \"out.kept == true\",\n            \"len(out.summary) <= 400\",\n            \"len(out.claim) <= 300\",\n            \"out.id == in0.item.id\",\n            \"out.feed == in0.item.feed\",\n            \"out.title == in0.item.title\",\n            \"out.link == in0.item.link\",\n            \"out.category == in0.category\",\n            \"out.importance == in0.importance\"\n          ]\n        },\n        {\n          \"name\": \"SkipItem\",\n          \"inputs\": [\n            \"DroppedItem\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"ensures\": [\n            \"out.kept == false\",\n            \"len(out.summary) == 0\",\n            \"len(out.claim) == 0\"\n          ]\n        }\n      ]\n    },\n    \"QueuePaper\": {\n      \"parameters\": [\n        \"Paper\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"capabilities\": [\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CheckQueued\",\n          \"inputs\": [\n            \"Paper\",\n            \"StateHandle<'queued', read>\"\n          ],\n          \"output\": \"new: Paper | known: QueueOutcome\",\n          \"ensures\": [\n            \"when out is new: out.key == in0.key\",\n            \"when out is new: out.item == in0.item\",\n            \"when out is known: out.key == in0.key\",\n            \"when out is known: out.queued == false\"\n          ]\n        },\n        {\n          \"name\": \"MarkQueued\",\n          \"inputs\": [\n            \"Paper\",\n            \"StateHandle<'queued', read-write>\"\n          ],\n          \"output\": \"Paper\",\n          \"ensures\": [\n            \"out.key == in0.key\",\n            \"out.item == in0.item\",\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == in0.key\",\n            \"each sent.put: it.value == in0.item.id\"\n          ]\n        },\n        {\n          \"name\": \"EmitPaper\",\n          \"inputs\": [\n            \"Paper\",\n            \"EventEmitter<'reading-list'>\"\n          ],\n          \"output\": \"QueueOutcome\",\n          \"ensures\": [\n            \"out.key == in0.key\",\n            \"out.queued == true\",\n            \"len(sent) == 1\",\n            \"each sent.emit: it.event == \\\"{in0.item.title} | {in0.item.link} | {in0.item.claim}\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"CheckQueued.new\",\n          \"to\": \"MarkQueued\"\n        },\n        {\n          \"from\": \"MarkQueued\",\n          \"to\": \"EmitPaper\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Paper\": false\n        },\n        \"properties\": [\n          {\n            \"node\": \"MarkQueued\",\n            \"after\": \"CheckQueued.new\"\n          },\n          {\n            \"node\": \"EmitPaper\",\n            \"after\": \"MarkQueued\"\n          }\n        ]\n      }\n    },\n    \"FeedTriage\": {\n      \"nodes\": [\n        {\n          \"name\": \"PickPapers\",\n          \"inputs\": [\n            \"List<ItemVerdict>\"\n          ],\n          \"output\": \"List<Paper>\",\n          \"ensures\": [\n            \"each out: it.item in in0\",\n            \"each out: it.item.kept == true\",\n            \"each out: it.item.category in ['research']\",\n            \"each out: it.item.importance in ['must_read']\",\n            \"each out: len(it.key) >= 1\"\n          ]\n        },\n        {\n          \"name\": \"QueuePaper\",\n          \"inputs\": [\n            \"List<Paper>\",\n            \"StateHandle<'queued', read>\",\n            \"StateHandle<'queued', read-write>\",\n            \"EventEmitter<'reading-list'>\"\n          ],\n          \"output\": \"List<QueueOutcome>\",\n          \"each\": true\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"TriageItem\",\n          \"to\": \"PickPapers\"\n        },\n        {\n          \"from\": \"PickPapers\",\n          \"to\": \"QueuePaper\"\n        }\n      ],\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Tick\": false\n        },\n        \"properties\": [\n          {\n            \"node\": \"TriageItem\",\n            \"after\": \"DropSeen\"\n          },\n          {\n            \"node\": \"PublishDigest\",\n            \"after\": \"TriageItem\"\n          },\n          {\n            \"node\": \"QueuePaper\",\n            \"after\": \"TriageItem\"\n          }\n        ]\n      }\n    }\n  },\n  \"records\": {\n    \"ItemVerdict\": {\n      \"id\": \"String\",\n      \"feed\": \"String\",\n      \"title\": \"String\",\n      \"link\": \"String\",\n      \"category\": \"Category\",\n      \"importance\": \"Importance\",\n      \"summary\": \"String\",\n      \"claim\": \"String\",\n      \"kept\": \"Bool\"\n    },\n    \"Paper\": {\n      \"key\": \"String\",\n      \"item\": \"ItemVerdict\"\n    },\n    \"QueueOutcome\": {\n      \"key\": \"String\",\n      \"queued\": \"Bool\"\n    }\n  },\n  \"decisions\": [\n    \"PickPapers takes every kept verdict with category research and importance must_read, from any feed. It reads the full triage result, not the digest's selection, so a paper the digest has no room for is still queued.\",\n    \"Paper.key identifies the paper, not the version. If the link (abs, pdf or html form) or the id names an arXiv paper, old-style identifiers included, PickPapers makes the key \\\"arxiv:\\\" plus the arXiv identifier without its version suffix, so 2501.01234v1 and 2501.01234v2 share a key. Otherwise the key is the link without its fragment, or the item's id if the link is empty.\",\n    \"PickPapers returns at most one Paper per key, keeping the first in the list, because cross-listings or two versions can arrive in the same run. The contract cannot say this, so the code must do it.\",\n    \"A new store, 'queued', holds the keys of queued papers and must be kept indefinitely. CheckQueued returns known if the key is there and new if it is not; if the store cannot be read it must fail, not answer new.\",\n    \"MarkQueued writes the key before EmitPaper sends the event, because the request says never twice. If the send then fails, that paper is not queued again later; EmitPaper must report the failure as an error and not retry a send that may have gone through.\",\n    \"SummariseItem fills claim only for research items rated must_read, and leaves it empty for all others. It is one plain sentence on one line, at most 300 characters, saying what the paper claims (not just its topic), drawn only from the item's own title and text; if no claim is stated there, the sentence says so.\",\n    \"The request gives no event format, so the event is one text: title, link and claim, in that order, separated by \\\" | \\\". If the reading app needs another format, only EmitPaper's contract changes.\",\n    \"The digest stays as it is: must-read papers still appear in it, and the new claim field is not shown there.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "shape",
+     "detail": "there is no graph 'QueuePaper' (there are: FeedTriage, TriageItem)"
+    }
+   ],
+   "model_seconds": 62.0
+  },
+  {
+   "stage": "edit",
+   "index": 2,
+   "prompt_sha256": "ca5ae21f34b850297a1347720971dad301ed442e97d8a6d72572df027e5fc73e",
+   "reply": "{\n  \"graphs\": {\n    \"TriageItem\": {\n      \"nodes\": [\n        {\n          \"name\": \"SummariseItem\",\n          \"inputs\": [\n            \"ClassifiedItem\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"SummarisedItem\",\n          \"ensures\": [\n            \"out.verdict.kept == true\",\n            \"len(out.verdict.summary) <= 400\",\n            \"len(out.claim) <= 300\",\n            \"out.verdict.id == in0.item.id\",\n            \"out.verdict.feed == in0.item.feed\",\n            \"out.verdict.title == in0.item.title\",\n            \"out.verdict.link == in0.item.link\",\n            \"out.verdict.category == in0.category\",\n            \"out.verdict.importance == in0.importance\"\n          ]\n        },\n        {\n          \"name\": \"PickPaper\",\n          \"inputs\": [\n            \"SummarisedItem\"\n          ],\n          \"output\": \"paper: Paper | other: ItemVerdict\",\n          \"ensures\": [\n            \"when out is paper: out.verdict == in0.verdict\",\n            \"when out is paper: out.claim == in0.claim\",\n            \"when out is paper: out.verdict.category in ['research']\",\n            \"when out is paper: out.verdict.importance in ['must_read']\",\n            \"when out is paper: len(out.key) >= 1\",\n            \"when out is other: out.id == in0.verdict.id\",\n            \"when out is other: out.feed == in0.verdict.feed\",\n            \"when out is other: out.title == in0.verdict.title\",\n            \"when out is other: out.link == in0.verdict.link\",\n            \"when out is other: out.category == in0.verdict.category\",\n            \"when out is other: out.importance == in0.verdict.importance\",\n            \"when out is other: out.summary == in0.verdict.summary\",\n            \"when out is other: out.kept == in0.verdict.kept\"\n          ]\n        },\n        {\n          \"name\": \"CheckQueued\",\n          \"inputs\": [\n            \"Paper\",\n            \"StateHandle<'queued', read>\"\n          ],\n          \"output\": \"new: Paper | known: ItemVerdict\",\n          \"ensures\": [\n            \"when out is new: out.key == in0.key\",\n            \"when out is new: out.claim == in0.claim\",\n            \"when out is new: out.verdict == in0.verdict\",\n            \"when out is known: out.id == in0.verdict.id\",\n            \"when out is known: out.feed == in0.verdict.feed\",\n            \"when out is known: out.title == in0.verdict.title\",\n            \"when out is known: out.link == in0.verdict.link\",\n            \"when out is known: out.category == in0.verdict.category\",\n            \"when out is known: out.importance == in0.verdict.importance\",\n            \"when out is known: out.summary == in0.verdict.summary\",\n            \"when out is known: out.kept == in0.verdict.kept\"\n          ]\n        },\n        {\n          \"name\": \"MarkQueued\",\n          \"inputs\": [\n            \"Paper\",\n            \"StateHandle<'queued', read-write>\"\n          ],\n          \"output\": \"Paper\",\n          \"ensures\": [\n            \"out.key == in0.key\",\n            \"out.claim == in0.claim\",\n            \"out.verdict == in0.verdict\",\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == in0.key\",\n            \"each sent.put: it.value == in0.verdict.id\"\n          ]\n        },\n        {\n          \"name\": \"EmitPaper\",\n          \"inputs\": [\n            \"Paper\",\n            \"EventEmitter<'reading-list'>\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"ensures\": [\n            \"out.id == in0.verdict.id\",\n            \"out.feed == in0.verdict.feed\",\n            \"out.title == in0.verdict.title\",\n            \"out.link == in0.verdict.link\",\n            \"out.category == in0.verdict.category\",\n            \"out.importance == in0.verdict.importance\",\n            \"out.summary == in0.verdict.summary\",\n            \"out.kept == in0.verdict.kept\",\n            \"len(sent) == 1\",\n            \"each sent.emit: it.event == \\\"{in0.verdict.title} | {in0.verdict.link} | {in0.claim}\\\"\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"SummariseItem\",\n          \"to\": \"PickPaper\"\n        },\n        {\n          \"from\": \"PickPaper.paper\",\n          \"to\": \"CheckQueued\"\n        },\n        {\n          \"from\": \"CheckQueued.new\",\n          \"to\": \"MarkQueued\"\n        },\n        {\n          \"from\": \"MarkQueued\",\n          \"to\": \"EmitPaper\"\n        }\n      ],\n      \"parameters\": [\n        \"Untrusted<FeedItem>\",\n        \"LLMClient<inference>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"capabilities\": [\n        \"LLMClient<inference>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Untrusted<FeedItem>\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"MarkQueued\",\n            \"after\": \"CheckQueued.new\"\n          },\n          {\n            \"node\": \"EmitPaper\",\n            \"after\": \"MarkQueued\"\n          }\n        ]\n      }\n    },\n    \"FeedTriage\": {\n      \"nodes\": [\n        {\n          \"name\": \"TriageItem\",\n          \"inputs\": [\n            \"List<Untrusted<FeedItem>>\",\n            \"LLMClient<inference>\",\n            \"StateHandle<'queued', read>\",\n            \"StateHandle<'queued', read-write>\",\n            \"EventEmitter<'reading-list'>\"\n          ],\n          \"output\": \"List<ItemVerdict>\",\n          \"requires\": [\n            \"len(in0) <= 20\"\n          ],\n          \"each\": true,\n          \"discharges_trust\": true\n        }\n      ],\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ]\n    }\n  },\n  \"records\": {\n    \"SummarisedItem\": {\n      \"verdict\": \"ItemVerdict\",\n      \"claim\": \"String\"\n    },\n    \"Paper\": {\n      \"key\": \"String\",\n      \"claim\": \"String\",\n      \"verdict\": \"ItemVerdict\"\n    }\n  },\n  \"decisions\": [\n    \"PickPaper returns paper for every item with category research and importance must_read, from any feed, and other for everything else. This happens during triage, so a paper the digest has no room for is still queued.\",\n    \"Paper.key identifies the paper, not the version. If the link (abs, pdf or html form) or the id names an arXiv paper, old-style identifiers included, PickPaper makes the key \\\"arxiv:\\\" plus the arXiv identifier without its version suffix, so 2501.01234v1 and 2501.01234v2 share a key. Otherwise the key is the link without its fragment, or the item's id if the link is empty.\",\n    \"A new store, 'queued', holds the keys of queued papers and must be kept indefinitely. CheckQueued returns known if the key is there and new if it is not; if the store cannot be read it must fail, not answer new.\",\n    \"Two versions or cross-listings of a paper can arrive in one run, so TriageItem must handle the items one after another, and MarkQueued's write must be complete and visible to the next CheckQueued before it returns.\",\n    \"MarkQueued writes the key before EmitPaper sends the event, because the request says never twice. If the send then fails, that paper is not queued again later; EmitPaper must report the failure as an error and not retry a send that may have gone through.\",\n    \"SummariseItem fills claim only for research items rated must_read, and leaves it empty for all others. It is one plain sentence on one line, at most 300 characters, saying what the paper claims (not just its topic), drawn only from the item's own title and text; if no claim is stated there, the sentence says so.\",\n    \"The request gives no event format, so the event is one text: title, link and claim, in that order, separated by \\\" | \\\". If the reading app needs another format, only EmitPaper's contract changes.\",\n    \"The digest stays as it is: must-read papers still appear in it, whether newly queued or already known, and the claim is not shown there.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "TriageItem: node 'PickPaper' declares output variant 'other' but no edge consumes it; the variant is dead code at the graph level."
+    },
+    {
+     "cls": "validator",
+     "detail": "TriageItem: node 'CheckQueued' declares output variant 'known' but no edge consumes it; the variant is dead code at the graph level."
+    }
+   ],
+   "model_seconds": 56.3
+  },
+  {
+   "stage": "edit",
+   "index": 3,
+   "prompt_sha256": "6d8c343b1d8d15e4c0386ec0a1e15a0390b179474e2784f4ac4efe69a699457e",
+   "reply": "{\n  \"graphs\": {\n    \"TriageItem\": {\n      \"nodes\": [\n        {\n          \"name\": \"SummariseItem\",\n          \"inputs\": [\n            \"ClassifiedItem\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"SummarisedItem\",\n          \"ensures\": [\n            \"out.verdict.kept == true\",\n            \"len(out.verdict.summary) <= 400\",\n            \"len(out.claim) <= 300\",\n            \"out.verdict.id == in0.item.id\",\n            \"out.verdict.feed == in0.item.feed\",\n            \"out.verdict.title == in0.item.title\",\n            \"out.verdict.link == in0.item.link\",\n            \"out.verdict.category == in0.category\",\n            \"out.verdict.importance == in0.importance\"\n          ]\n        },\n        {\n          \"name\": \"PickPaper\",\n          \"inputs\": [\n            \"SummarisedItem\"\n          ],\n          \"output\": \"paper: Paper | other: ItemVerdict\",\n          \"ensures\": [\n            \"when out is paper: out.verdict == in0.verdict\",\n            \"when out is paper: out.claim == in0.claim\",\n            \"when out is paper: out.verdict.category in ['research']\",\n            \"when out is paper: out.verdict.importance in ['must_read']\",\n            \"when out is paper: len(out.key) >= 1\",\n            \"when out is other: out.id == in0.verdict.id\",\n            \"when out is other: out.feed == in0.verdict.feed\",\n            \"when out is other: out.title == in0.verdict.title\",\n            \"when out is other: out.link == in0.verdict.link\",\n            \"when out is other: out.category == in0.verdict.category\",\n            \"when out is other: out.importance == in0.verdict.importance\",\n            \"when out is other: out.summary == in0.verdict.summary\",\n            \"when out is other: out.kept == in0.verdict.kept\"\n          ]\n        },\n        {\n          \"name\": \"CheckQueued\",\n          \"inputs\": [\n            \"Paper\",\n            \"StateHandle<'queued', read>\"\n          ],\n          \"output\": \"new: Paper | known: ItemVerdict\",\n          \"ensures\": [\n            \"when out is new: out.key == in0.key\",\n            \"when out is new: out.claim == in0.claim\",\n            \"when out is new: out.verdict == in0.verdict\",\n            \"when out is known: out.id == in0.verdict.id\",\n            \"when out is known: out.feed == in0.verdict.feed\",\n            \"when out is known: out.title == in0.verdict.title\",\n            \"when out is known: out.link == in0.verdict.link\",\n            \"when out is known: out.category == in0.verdict.category\",\n            \"when out is known: out.importance == in0.verdict.importance\",\n            \"when out is known: out.summary == in0.verdict.summary\",\n            \"when out is known: out.kept == in0.verdict.kept\"\n          ]\n        },\n        {\n          \"name\": \"MarkQueued\",\n          \"inputs\": [\n            \"Paper\",\n            \"StateHandle<'queued', read-write>\"\n          ],\n          \"output\": \"Paper\",\n          \"ensures\": [\n            \"out.key == in0.key\",\n            \"out.claim == in0.claim\",\n            \"out.verdict == in0.verdict\",\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == in0.key\",\n            \"each sent.put: it.value == in0.verdict.id\"\n          ]\n        },\n        {\n          \"name\": \"EmitPaper\",\n          \"inputs\": [\n            \"Paper\",\n            \"EventEmitter<'reading-list'>\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"ensures\": [\n            \"out.id == in0.verdict.id\",\n            \"out.feed == in0.verdict.feed\",\n            \"out.title == in0.verdict.title\",\n            \"out.link == in0.verdict.link\",\n            \"out.category == in0.verdict.category\",\n            \"out.importance == in0.verdict.importance\",\n            \"out.summary == in0.verdict.summary\",\n            \"out.kept == in0.verdict.kept\",\n            \"len(sent) == 1\",\n            \"each sent.emit: it.event == \\\"{in0.verdict.title} | {in0.verdict.link} | {in0.claim}\\\"\"\n          ]\n        },\n        {\n          \"name\": \"PassVerdict\",\n          \"inputs\": [\n            \"ItemVerdict\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"merge\": true,\n          \"ensures\": [\n            \"out.id == in0.id\",\n            \"out.feed == in0.feed\",\n            \"out.title == in0.title\",\n            \"out.link == in0.link\",\n            \"out.category == in0.category\",\n            \"out.importance == in0.importance\",\n            \"out.summary == in0.summary\",\n            \"out.kept == in0.kept\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"SummariseItem\",\n          \"to\": \"PickPaper\"\n        },\n        {\n          \"from\": \"PickPaper.paper\",\n          \"to\": \"CheckQueued\"\n        },\n        {\n          \"from\": \"PickPaper.other\",\n          \"to\": \"PassVerdict\"\n        },\n        {\n          \"from\": \"CheckQueued.new\",\n          \"to\": \"MarkQueued\"\n        },\n        {\n          \"from\": \"CheckQueued.known\",\n          \"to\": \"PassVerdict\"\n        },\n        {\n          \"from\": \"MarkQueued\",\n          \"to\": \"EmitPaper\"\n        }\n      ],\n      \"parameters\": [\n        \"Untrusted<FeedItem>\",\n        \"LLMClient<inference>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"capabilities\": [\n        \"LLMClient<inference>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"Untrusted<FeedItem>\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"MarkQueued\",\n            \"after\": \"CheckQueued.new\"\n          },\n          {\n            \"node\": \"EmitPaper\",\n            \"after\": \"MarkQueued\"\n          }\n        ]\n      }\n    },\n    \"FeedTriage\": {\n      \"nodes\": [\n        {\n          \"name\": \"TriageItem\",\n          \"inputs\": [\n            \"List<Untrusted<FeedItem>>\",\n            \"LLMClient<inference>\",\n            \"StateHandle<'queued', read>\",\n            \"StateHandle<'queued', read-write>\",\n            \"EventEmitter<'reading-list'>\"\n          ],\n          \"output\": \"List<ItemVerdict>\",\n          \"requires\": [\n            \"len(in0) <= 20\"\n          ],\n          \"each\": true,\n          \"discharges_trust\": true\n        }\n      ],\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\",\n        \"StateHandle<'queued', read>\",\n        \"StateHandle<'queued', read-write>\",\n        \"EventEmitter<'reading-list'>\"\n      ]\n    }\n  },\n  \"records\": {\n    \"SummarisedItem\": {\n      \"verdict\": \"ItemVerdict\",\n      \"claim\": \"String\"\n    },\n    \"Paper\": {\n      \"key\": \"String\",\n      \"claim\": \"String\",\n      \"verdict\": \"ItemVerdict\"\n    }\n  },\n  \"decisions\": [\n    \"PickPaper returns paper for every item with category research and importance must_read, from any feed, and other for everything else. This happens during triage, so a paper the digest has no room for is still queued.\",\n    \"Paper.key identifies the paper, not the version. If the link (abs, pdf or html form) or the id names an arXiv paper, old-style identifiers included, PickPaper makes the key \\\"arxiv:\\\" plus the arXiv identifier without its version suffix, so 2501.01234v1 and 2501.01234v2 share a key. Otherwise the key is the link without its fragment, or the item's id if the link is empty.\",\n    \"A new store, 'queued', holds the keys of queued papers and must be kept indefinitely. CheckQueued returns known if the key is there and new if it is not; if the store cannot be read it must fail, not answer new.\",\n    \"Two versions or cross-listings of a paper can arrive in one run, so TriageItem must handle the items one after another, and MarkQueued's write must be complete and visible to the next CheckQueued before it returns.\",\n    \"MarkQueued writes the key before EmitPaper sends the event, because the request says never twice. If the send then fails, that paper is not queued again later; EmitPaper must report the failure as an error and not retry a send that may have gone through.\",\n    \"SummariseItem fills claim only for research items rated must_read, and leaves it empty for all others. It is one plain sentence on one line, at most 300 characters, saying what the paper claims (not just its topic), drawn only from the item's own title and text; if no claim is stated there, the sentence says so.\",\n    \"The request gives no event format, so the event is one text: title, link and claim, in that order, separated by \\\" | \\\". If the reading app needs another format, only EmitPaper's contract changes.\",\n    \"The digest stays as it is: must-read papers still appear in it, whether newly queued or already known, and the claim is not shown there. PassVerdict only hands on, unchanged, the verdict of an item that is not being queued.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 29.6
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "TriageItem": {
+    "nodes": [
+     {
+      "name": "SummariseItem",
+      "inputs": [
+       "ClassifiedItem",
+       "LLMClient<inference>"
+      ],
+      "output": "SummarisedItem",
+      "ensures": [
+       "out.verdict.kept == true",
+       "len(out.verdict.summary) <= 400",
+       "len(out.claim) <= 300",
+       "out.verdict.id == in0.item.id",
+       "out.verdict.feed == in0.item.feed",
+       "out.verdict.title == in0.item.title",
+       "out.verdict.link == in0.item.link",
+       "out.verdict.category == in0.category",
+       "out.verdict.importance == in0.importance"
+      ]
+     },
+     {
+      "name": "PickPaper",
+      "inputs": [
+       "SummarisedItem"
+      ],
+      "output": "paper: Paper | other: ItemVerdict",
+      "ensures": [
+       "when out is paper: out.verdict == in0.verdict",
+       "when out is paper: out.claim == in0.claim",
+       "when out is paper: out.verdict.category in ['research']",
+       "when out is paper: out.verdict.importance in ['must_read']",
+       "when out is paper: len(out.key) >= 1",
+       "when out is other: out.id == in0.verdict.id",
+       "when out is other: out.feed == in0.verdict.feed",
+       "when out is other: out.title == in0.verdict.title",
+       "when out is other: out.link == in0.verdict.link",
+       "when out is other: out.category == in0.verdict.category",
+       "when out is other: out.importance == in0.verdict.importance",
+       "when out is other: out.summary == in0.verdict.summary",
+       "when out is other: out.kept == in0.verdict.kept"
+      ]
+     },
+     {
+      "name": "CheckQueued",
+      "inputs": [
+       "Paper",
+       "StateHandle<'queued', read>"
+      ],
+      "output": "new: Paper | known: ItemVerdict",
+      "ensures": [
+       "when out is new: out.key == in0.key",
+       "when out is new: out.claim == in0.claim",
+       "when out is new: out.verdict == in0.verdict",
+       "when out is known: out.id == in0.verdict.id",
+       "when out is known: out.feed == in0.verdict.feed",
+       "when out is known: out.title == in0.verdict.title",
+       "when out is known: out.link == in0.verdict.link",
+       "when out is known: out.category == in0.verdict.category",
+       "when out is known: out.importance == in0.verdict.importance",
+       "when out is known: out.summary == in0.verdict.summary",
+       "when out is known: out.kept == in0.verdict.kept"
+      ]
+     },
+     {
+      "name": "MarkQueued",
+      "inputs": [
+       "Paper",
+       "StateHandle<'queued', read-write>"
+      ],
+      "output": "Paper",
+      "ensures": [
+       "out.key == in0.key",
+       "out.claim == in0.claim",
+       "out.verdict == in0.verdict",
+       "len(sent) == 1",
+       "each sent.put: it.key == in0.key",
+       "each sent.put: it.value == in0.verdict.id"
+      ]
+     },
+     {
+      "name": "EmitPaper",
+      "inputs": [
+       "Paper",
+       "EventEmitter<'reading-list'>"
+      ],
+      "output": "ItemVerdict",
+      "ensures": [
+       "out.id == in0.verdict.id",
+       "out.feed == in0.verdict.feed",
+       "out.title == in0.verdict.title",
+       "out.link == in0.verdict.link",
+       "out.category == in0.verdict.category",
+       "out.importance == in0.verdict.importance",
+       "out.summary == in0.verdict.summary",
+       "out.kept == in0.verdict.kept",
+       "len(sent) == 1",
+       "each sent.emit: it.event == \"{in0.verdict.title} | {in0.verdict.link} | {in0.claim}\""
+      ]
+     },
+     {
+      "name": "PassVerdict",
+      "inputs": [
+       "ItemVerdict"
+      ],
+      "output": "ItemVerdict",
+      "merge": true,
+      "ensures": [
+       "out.id == in0.id",
+       "out.feed == in0.feed",
+       "out.title == in0.title",
+       "out.link == in0.link",
+       "out.category == in0.category",
+       "out.importance == in0.importance",
+       "out.summary == in0.summary",
+       "out.kept == in0.kept"
+      ]
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "SummariseItem",
+      "to": "PickPaper"
+     },
+     {
+      "from": "PickPaper.paper",
+      "to": "CheckQueued"
+     },
+     {
+      "from": "PickPaper.other",
+      "to": "PassVerdict"
+     },
+     {
+      "from": "CheckQueued.new",
+      "to": "MarkQueued"
+     },
+     {
+      "from": "CheckQueued.known",
+      "to": "PassVerdict"
+     },
+     {
+      "from": "MarkQueued",
+      "to": "EmitPaper"
+     }
+    ],
+    "parameters": [
+     "Untrusted<FeedItem>",
+     "LLMClient<inference>",
+     "StateHandle<'queued', read>",
+     "StateHandle<'queued', read-write>",
+     "EventEmitter<'reading-list'>"
+    ],
+    "capabilities": [
+     "LLMClient<inference>",
+     "StateHandle<'queued', read>",
+     "StateHandle<'queued', read-write>",
+     "EventEmitter<'reading-list'>"
+    ],
+    "obligations": {
+     "outside": {
+      "Untrusted<FeedItem>": true
+     },
+     "properties": [
+      {
+       "node": "MarkQueued",
+       "after": "CheckQueued.new"
+      },
+      {
+       "node": "EmitPaper",
+       "after": "MarkQueued"
+      }
+     ]
+    }
+   },
+   "FeedTriage": {
+    "nodes": [
+     {
+      "name": "TriageItem",
+      "inputs": [
+       "List<Untrusted<FeedItem>>",
+       "LLMClient<inference>",
+       "StateHandle<'queued', read>",
+       "StateHandle<'queued', read-write>",
+       "EventEmitter<'reading-list'>"
+      ],
+      "output": "List<ItemVerdict>",
+      "requires": [
+       "len(in0) <= 20"
+      ],
+      "each": true,
+      "discharges_trust": true
+     }
+    ],
+    "parameters": [
+     "Tick",
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>",
+     "StateHandle<'queued', read>",
+     "StateHandle<'queued', read-write>",
+     "EventEmitter<'reading-list'>"
+    ],
+    "capabilities": [
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>",
+     "StateHandle<'queued', read>",
+     "StateHandle<'queued', read-write>",
+     "EventEmitter<'reading-list'>"
+    ]
+   }
+  },
+  "records": {
+   "SummarisedItem": {
+    "verdict": "ItemVerdict",
+    "claim": "String"
+   },
+   "Paper": {
+    "key": "String",
+    "claim": "String",
+    "verdict": "ItemVerdict"
+   }
+  }
+ },
+ "decisions": [
+  "PickPaper returns paper for every item with category research and importance must_read, from any feed, and other for everything else. This happens during triage, so a paper the digest has no room for is still queued.",
+  "Paper.key identifies the paper, not the version. If the link (abs, pdf or html form) or the id names an arXiv paper, old-style identifiers included, PickPaper makes the key \"arxiv:\" plus the arXiv identifier without its version suffix, so 2501.01234v1 and 2501.01234v2 share a key. Otherwise the key is the link without its fragment, or the item's id if the link is empty.",
+  "A new store, 'queued', holds the keys of queued papers and must be kept indefinitely. CheckQueued returns known if the key is there and new if it is not; if the store cannot be read it must fail, not answer new.",
+  "Two versions or cross-listings of a paper can arrive in one run, so TriageItem must handle the items one after another, and MarkQueued's write must be complete and visible to the next CheckQueued before it returns.",
+  "MarkQueued writes the key before EmitPaper sends the event, because the request says never twice. If the send then fails, that paper is not queued again later; EmitPaper must report the failure as an error and not retry a send that may have gone through.",
+  "SummariseItem fills claim only for research items rated must_read, and leaves it empty for all others. It is one plain sentence on one line, at most 300 characters, saying what the paper claims (not just its topic), drawn only from the item's own title and text; if no claim is stated there, the sentence says so.",
+  "The request gives no event format, so the event is one text: title, link and claim, in that order, separated by \" | \". If the reading app needs another format, only EmitPaper's contract changes.",
+  "The digest stays as it is: must-read papers still appear in it, whether newly queued or already known, and the claim is not shown there. PassVerdict only hands on, unchanged, the verdict of an item that is not being queued."
+ ],
+ "after_sha256": "6c4e5117ca2a78e2f380d343870b8edb200250af223c0957d7e790fb99e98eb9",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

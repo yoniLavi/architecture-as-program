@@ -1,0 +1,227 @@
+{
+ "started": "2026-12-27T18:42:56Z",
+ "request": "Our support team works from 9 to 17 UTC, Monday to Friday. When a message has to go to a person outside those hours, tell the customer that the team is away and when they will be back. Keep those cases on a separate queue called 'overnight', so the morning shift can start with them.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "0226dfad7e03f578a281069ca4b9251ed446f3447c27d2387e5ff34697138c63",
+  "base": "1adaf9284feaf9da8bae9b0d2da332d5f782203662e18d48e488f3a10d0b637f"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "0226dfad7e03f578a281069ca4b9251ed446f3447c27d2387e5ff34697138c63",
+   "reply": "{\n \"graphs\": {\n  \"CustomerSupport\": {\n   \"nodes\": [\n    {\n     \"name\": \"CheckSupportHours\",\n     \"inputs\": [\n      \"EscalationRequest\",\n      \"Clock\"\n     ],\n     \"output\": \"open: EscalationRequest | closed: OvernightEscalation\",\n     \"ensures\": [\n      \"when out is open: out.query == in0.query\",\n      \"when out is open: out.reason == in0.reason\",\n      \"when out is closed: out.reason == in0.reason\"\n     ]\n    },\n    {\n     \"name\": \"EscalateOvernight\",\n     \"inputs\": [\n      \"OvernightEscalation\",\n      \"EventEmitter<'overnight'>\"\n     ],\n     \"output\": \"OvernightTicket\",\n     \"ensures\": [\n      \"len(sent) == 1\",\n      \"each sent.emit: it.event == \\\"{out.ticket_id}: {in0.reason}\\\"\",\n      \"out.back_on == in0.back_on\"\n     ]\n    },\n    {\n     \"name\": \"NotifyAway\",\n     \"inputs\": [\n      \"OvernightTicket\",\n      \"ResponseChannel<user-session>\"\n     ],\n     \"output\": \"EscalationTicket\",\n     \"ensures\": [\n      \"len(sent) == 1\",\n      \"each sent.send: it.text == \\\"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\\\"\",\n      \"out.ticket_id == in0.ticket_id\"\n     ]\n    }\n   ],\n   \"add_edges\": [\n    {\n     \"from\": \"ModerateContent.escalation\",\n     \"to\": \"CheckSupportHours\"\n    },\n    {\n     \"from\": \"CheckSupportHours.open\",\n     \"to\": \"EscalateToHuman\"\n    },\n    {\n     \"from\": \"CheckSupportHours.closed\",\n     \"to\": \"EscalateOvernight\"\n    },\n    {\n     \"from\": \"EscalateOvernight\",\n     \"to\": \"NotifyAway\"\n    }\n   ],\n   \"remove_edges\": [\n    {\n     \"from\": \"ModerateContent.escalation\",\n     \"to\": \"EscalateToHuman\"\n    }\n   ],\n   \"parameters\": [\n    \"CustomerRequest\",\n    \"DBHandle<'knowledge-base', read>\",\n    \"LLMClient<inference>\",\n    \"LLMClient<[lookup]>\",\n    \"ResponseChannel<user-session>\",\n    \"EventEmitter<'support-queue'>\",\n    \"EventEmitter<'overnight'>\",\n    \"Clock\"\n   ],\n   \"capabilities\": [\n    \"DBHandle<'knowledge-base', read>\",\n    \"LLMClient<inference>\",\n    \"LLMClient<[lookup]>\",\n    \"ResponseChannel<user-session>\",\n    \"EventEmitter<'support-queue'>\",\n    \"EventEmitter<'overnight'>\",\n    \"Clock\"\n   ],\n   \"obligations\": {\n    \"outside\": {\n     \"CustomerRequest\": true\n    },\n    \"properties\": [\n     {\n      \"node\": \"SendReply\",\n      \"after\": \"ModerateContent.ok\"\n     },\n     {\n      \"node\": \"HandleLLMError\",\n      \"after\": \"ModerateContent.ok\"\n     },\n     {\n      \"node\": \"EscalateToHuman\",\n      \"after\": \"CheckSupportHours.open\"\n     },\n     {\n      \"node\": \"EscalateOvernight\",\n      \"after\": \"CheckSupportHours.closed\"\n     },\n     {\n      \"node\": \"NotifyAway\",\n      \"after\": \"CheckSupportHours.closed\"\n     }\n    ]\n   }\n  },\n  \"SupportPlatform\": {\n   \"nodes\": [\n    {\n     \"name\": \"CustomerSupport\",\n     \"inputs\": [\n      \"CustomerRequest\",\n      \"DBHandle<'knowledge-base', read>\",\n      \"LLMClient<inference>\",\n      \"LLMClient<[lookup]>\",\n      \"ResponseChannel<user-session>\",\n      \"EventEmitter<'support-queue'>\",\n      \"EventEmitter<'overnight'>\",\n      \"Clock\"\n     ],\n     \"output\": \"DeliveryConfirmation | EscalationTicket\",\n     \"capability_identities\": {\n      \"ResponseChannel<user-session>\": \"customer_session\"\n     }\n    }\n   ],\n   \"parameters\": [\n    \"HTTPRoute<'platform:*'>\",\n    \"DBHandle<'knowledge-base', read>\",\n    \"DBHandle<'billing', read-write>\",\n    \"DBHandle<'audit', append>\",\n    \"LLMClient<inference>\",\n    \"LLMClient<[lookup]>\",\n    \"ResponseChannel<user-session>\",\n    \"ResponseChannel<agent-session>\",\n    \"EventEmitter<'support-queue'>\",\n    \"EventEmitter<'overnight'>\",\n    \"Clock\"\n   ],\n   \"capabilities\": [\n    \"DBHandle<'knowledge-base', read>\",\n    \"DBHandle<'billing', read-write>\",\n    \"DBHandle<'audit', append>\",\n    \"LLMClient<inference>\",\n    \"LLMClient<[lookup]>\",\n    \"ResponseChannel<user-session>\",\n    \"ResponseChannel<agent-session>\",\n    \"EventEmitter<'support-queue'>\",\n    \"EventEmitter<'overnight'>\",\n    \"Clock\"\n   ]\n  }\n },\n \"records\": {\n  \"OvernightEscalation\": {\n   \"reason\": \"String\",\n   \"back_on\": \"Weekday\"\n  },\n  \"OvernightTicket\": {\n   \"ticket_id\": \"String\",\n   \"back_on\": \"Weekday\"\n  }\n },\n \"enums\": {\n  \"Weekday\": [\n   \"monday\",\n   \"tuesday\",\n   \"wednesday\",\n   \"thursday\",\n   \"friday\"\n  ]\n },\n \"texts\": {\n  \"DayName\": {\n   \"of\": \"Weekday\",\n   \"monday\": \"Monday\",\n   \"tuesday\": \"Tuesday\",\n   \"wednesday\": \"Wednesday\",\n   \"thursday\": \"Thursday\",\n   \"friday\": \"Friday\"\n  }\n },\n \"decisions\": [\n  \"CheckSupportHours reads the current time once, through the Clock capability it now holds, in UTC whatever the server's local zone, and uses no model. It returns `open` Monday to Friday from 09:00:00 up to but not including 17:00:00, and `closed` at any other time.\",\n  \"On `closed`, back_on is the day of the next 09:00 UTC opening: the same day if it is a weekday before 09:00; the next day if it is Monday to Thursday from 17:00 on; Monday if it is Friday from 17:00 on, Saturday or Sunday.\",\n  \"The request does not mention public holidays, so they count as ordinary working days.\",\n  \"An out-of-hours case goes only to 'overnight', not also to 'support-queue'. Its event has the same form as on the support queue, and EscalateOvernight must make a new unique ticket_id in the same way as EscalateToHuman.\",\n  \"The case is queued first and the customer is told afterwards, so nobody is told their message was passed on before it was. During working hours nothing changes, and the customer gets no extra message.\",\n  \"NotifyAway returns the EscalationTicket, not a delivery confirmation, so each run still has one result and the audit records an overnight case as an escalation, as it does by day.\",\n  \"Only messages that moderation escalates go to a person in CustomerSupport, so only those are affected. AgentDashboard and BillingService can also return tickets, but their graphs were not given and are unchanged.\",\n  \"The system only fills the 'overnight' queue. That the morning shift starts with it is left to how the team works; nothing is moved to 'support-queue' in the morning.\"\n ],\n \"rewrite\": []\n}",
+   "reasons": [],
+   "model_seconds": 23.1
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "CustomerSupport": {
+    "nodes": [
+     {
+      "name": "CheckSupportHours",
+      "inputs": [
+       "EscalationRequest",
+       "Clock"
+      ],
+      "output": "open: EscalationRequest | closed: OvernightEscalation",
+      "ensures": [
+       "when out is open: out.query == in0.query",
+       "when out is open: out.reason == in0.reason",
+       "when out is closed: out.reason == in0.reason"
+      ]
+     },
+     {
+      "name": "EscalateOvernight",
+      "inputs": [
+       "OvernightEscalation",
+       "EventEmitter<'overnight'>"
+      ],
+      "output": "OvernightTicket",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.emit: it.event == \"{out.ticket_id}: {in0.reason}\"",
+       "out.back_on == in0.back_on"
+      ]
+     },
+     {
+      "name": "NotifyAway",
+      "inputs": [
+       "OvernightTicket",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "EscalationTicket",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"",
+       "out.ticket_id == in0.ticket_id"
+      ]
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "ModerateContent.escalation",
+      "to": "CheckSupportHours"
+     },
+     {
+      "from": "CheckSupportHours.open",
+      "to": "EscalateToHuman"
+     },
+     {
+      "from": "CheckSupportHours.closed",
+      "to": "EscalateOvernight"
+     },
+     {
+      "from": "EscalateOvernight",
+      "to": "NotifyAway"
+     }
+    ],
+    "remove_edges": [
+     {
+      "from": "ModerateContent.escalation",
+      "to": "EscalateToHuman"
+     }
+    ],
+    "parameters": [
+     "CustomerRequest",
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "EventEmitter<'overnight'>",
+     "Clock"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "EventEmitter<'overnight'>",
+     "Clock"
+    ],
+    "obligations": {
+     "outside": {
+      "CustomerRequest": true
+     },
+     "properties": [
+      {
+       "node": "SendReply",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "HandleLLMError",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "EscalateToHuman",
+       "after": "CheckSupportHours.open"
+      },
+      {
+       "node": "EscalateOvernight",
+       "after": "CheckSupportHours.closed"
+      },
+      {
+       "node": "NotifyAway",
+       "after": "CheckSupportHours.closed"
+      }
+     ]
+    }
+   },
+   "SupportPlatform": {
+    "nodes": [
+     {
+      "name": "CustomerSupport",
+      "inputs": [
+       "CustomerRequest",
+       "DBHandle<'knowledge-base', read>",
+       "LLMClient<inference>",
+       "LLMClient<[lookup]>",
+       "ResponseChannel<user-session>",
+       "EventEmitter<'support-queue'>",
+       "EventEmitter<'overnight'>",
+       "Clock"
+      ],
+      "output": "DeliveryConfirmation | EscalationTicket",
+      "capability_identities": {
+       "ResponseChannel<user-session>": "customer_session"
+      }
+     }
+    ],
+    "parameters": [
+     "HTTPRoute<'platform:*'>",
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "EventEmitter<'overnight'>",
+     "Clock"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "EventEmitter<'overnight'>",
+     "Clock"
+    ]
+   }
+  },
+  "records": {
+   "OvernightEscalation": {
+    "reason": "String",
+    "back_on": "Weekday"
+   },
+   "OvernightTicket": {
+    "ticket_id": "String",
+    "back_on": "Weekday"
+   }
+  },
+  "enums": {
+   "Weekday": [
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday"
+   ]
+  },
+  "texts": {
+   "DayName": {
+    "of": "Weekday",
+    "monday": "Monday",
+    "tuesday": "Tuesday",
+    "wednesday": "Wednesday",
+    "thursday": "Thursday",
+    "friday": "Friday"
+   }
+  }
+ },
+ "decisions": [
+  "CheckSupportHours reads the current time once, through the Clock capability it now holds, in UTC whatever the server's local zone, and uses no model. It returns `open` Monday to Friday from 09:00:00 up to but not including 17:00:00, and `closed` at any other time.",
+  "On `closed`, back_on is the day of the next 09:00 UTC opening: the same day if it is a weekday before 09:00; the next day if it is Monday to Thursday from 17:00 on; Monday if it is Friday from 17:00 on, Saturday or Sunday.",
+  "The request does not mention public holidays, so they count as ordinary working days.",
+  "An out-of-hours case goes only to 'overnight', not also to 'support-queue'. Its event has the same form as on the support queue, and EscalateOvernight must make a new unique ticket_id in the same way as EscalateToHuman.",
+  "The case is queued first and the customer is told afterwards, so nobody is told their message was passed on before it was. During working hours nothing changes, and the customer gets no extra message.",
+  "NotifyAway returns the EscalationTicket, not a delivery confirmation, so each run still has one result and the audit records an overnight case as an escalation, as it does by day.",
+  "Only messages that moderation escalates go to a person in CustomerSupport, so only those are affected. AgentDashboard and BillingService can also return tickets, but their graphs were not given and are unchanged.",
+  "The system only fills the 'overnight' queue. That the morning shift starts with it is left to how the team works; nothing is moved to 'support-queue' in the morning."
+ ],
+ "after_sha256": "824b6f19f534b5882e08b33db2dd1d1e7534829e2568fc347e39c02b7b421f17",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

@@ -1,0 +1,480 @@
+{
+ "started": "2026-12-27T19:42:24Z",
+ "request": "When a customer asks us to change something on their account, don't just send a general answer. Write back with a short summary of the change as we understood it and ask them to reply yes or no. Only when they say yes should the change go to the 'account-changes' queue for the team to carry out, and if they say no, drop it and tell them so.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "cfe3894c6d379748507971f28e1a32e5aa9377d607f663bb96b6a89935f0541c",
+  "base": "1adaf9284feaf9da8bae9b0d2da332d5f782203662e18d48e488f3a10d0b637f"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "cfe3894c6d379748507971f28e1a32e5aa9377d607f663bb96b6a89935f0541c",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'pending-changes', read>\",\n        \"StateHandle<'pending-changes', write>\",\n        \"EventEmitter<'account-changes'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'pending-changes', read>\",\n        \"StateHandle<'pending-changes', write>\",\n        \"EventEmitter<'account-changes'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"ReceiveMessage\",\n          \"inputs\": [\"CustomerRequest\"],\n          \"output\": \"Untrusted<RawMessage>\",\n          \"ensures\": [\n            \"out.value.session_id == in0.session_id\",\n            \"out.value.text == in0.body\"\n          ]\n        },\n        {\n          \"name\": \"FindPendingChange\",\n          \"inputs\": [\n            \"Untrusted<RawMessage>\",\n            \"StateHandle<'pending-changes', read>\"\n          ],\n          \"output\": \"waiting: Untrusted<PendingReply> | none: Untrusted<RawMessage>\",\n          \"ensures\": [\n            \"when out is waiting: out.value.session_id == in0.value.session_id\",\n            \"when out is waiting: out.value.text == in0.value.text\",\n            \"when out is none: out.value.session_id == in0.value.session_id\",\n            \"when out is none: out.value.text == in0.value.text\"\n          ]\n        },\n        {\n          \"name\": \"ReadReply\",\n          \"inputs\": [\"Untrusted<PendingReply>\"],\n          \"output\": \"yes: ConfirmedChange | no: DeclinedChange | other: Untrusted<RawMessage>\",\n          \"ensures\": [\n            \"when out is yes: out.session_id == in0.value.session_id\",\n            \"when out is yes: out.summary == in0.value.summary\",\n            \"when out is no: out.session_id == in0.value.session_id\",\n            \"when out is no: out.summary == in0.value.summary\",\n            \"when out is other: out.value.session_id == in0.value.session_id\",\n            \"when out is other: out.value.text == in0.value.text\"\n          ],\n          \"discharges_trust\": true\n        },\n        {\n          \"name\": \"ClearConfirmed\",\n          \"inputs\": [\n            \"ConfirmedChange\",\n            \"StateHandle<'pending-changes', write>\"\n          ],\n          \"output\": \"ConfirmedChange\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.delete: it.key == in0.session_id\",\n            \"out.session_id == in0.session_id\",\n            \"out.summary == in0.summary\"\n          ]\n        },\n        {\n          \"name\": \"QueueChange\",\n          \"inputs\": [\n            \"ConfirmedChange\",\n            \"EventEmitter<'account-changes'>\"\n          ],\n          \"output\": \"ConfirmedChange\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.emit: it.event == \\\"{in0.session_id}: {in0.summary}\\\"\",\n            \"out.session_id == in0.session_id\",\n            \"out.summary == in0.summary\"\n          ]\n        },\n        {\n          \"name\": \"TellQueued\",\n          \"inputs\": [\n            \"ConfirmedChange\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Thank you. We have passed this change to our team to carry out: {in0.summary}\\\"\",\n            \"out.session_id == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"ClearDeclined\",\n          \"inputs\": [\n            \"DeclinedChange\",\n            \"StateHandle<'pending-changes', write>\"\n          ],\n          \"output\": \"DeclinedChange\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.delete: it.key == in0.session_id\",\n            \"out.session_id == in0.session_id\",\n            \"out.summary == in0.summary\"\n          ]\n        },\n        {\n          \"name\": \"TellDropped\",\n          \"inputs\": [\n            \"DeclinedChange\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"We have dropped this change and will not carry it out: {in0.summary}\\\"\",\n            \"out.session_id == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"ParseMessage\",\n          \"inputs\": [\n            \"Untrusted<RawMessage>\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"CustomerQuery\",\n          \"ensures\": [\n            \"len(out.question) <= 512\",\n            \"out.session_id == in0.value.session_id\"\n          ],\n          \"discharges_trust\": true,\n          \"merge\": true\n        },\n        {\n          \"name\": \"SortQuery\",\n          \"inputs\": [\"ModeratedQuery\"],\n          \"output\": \"change: ModeratedQuery | other: ModeratedQuery\",\n          \"requires\": [\n            \"len(in0.query.question) <= 512\"\n          ],\n          \"ensures\": [\n            \"when out is change: out.query == in0.query\",\n            \"when out is change: out.query.intent in ['account_change']\",\n            \"when out is other: out.query == in0.query\",\n            \"when out is other: out.query.intent in ['billing_question', 'technical_support', 'general_inquiry', 'unknown']\",\n            \"when out is other: len(out.query.question) <= 512\"\n          ]\n        },\n        {\n          \"name\": \"SummariseChange\",\n          \"inputs\": [\n            \"ModeratedQuery\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"ok: ProposedChange | error: LLMError\",\n          \"ensures\": [\n            \"when out is ok: out.session_id == in0.query.session_id\",\n            \"when out is ok: len(out.summary) >= 1\",\n            \"when out is ok: len(out.summary) <= 300\"\n          ]\n        },\n        {\n          \"name\": \"SavePendingChange\",\n          \"inputs\": [\n            \"ProposedChange\",\n            \"StateHandle<'pending-changes', write>\"\n          ],\n          \"output\": \"ProposedChange\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == in0.session_id\",\n            \"each sent.put: it.value == in0.summary\",\n            \"out.session_id == in0.session_id\",\n            \"out.summary == in0.summary\"\n          ]\n        },\n        {\n          \"name\": \"AskToConfirm\",\n          \"inputs\": [\n            \"ProposedChange\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"This is the change you asked for, as we understood it: {in0.summary} Shall we go ahead? Please reply yes or no.\\\"\",\n            \"out.session_id == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\"\n          ],\n          \"merge\": true\n        }\n      ],\n      \"remove_edges\": [\n        {\"from\": \"ReceiveMessage\", \"to\": \"ParseMessage\"},\n        {\"from\": \"ModerateContent.ok\", \"to\": \"FetchContext\"}\n      ],\n      \"add_edges\": [\n        {\"from\": \"ReceiveMessage\", \"to\": \"FindPendingChange\"},\n        {\"from\": \"FindPendingChange.none\", \"to\": \"ParseMessage\"},\n        {\"from\": \"FindPendingChange.waiting\", \"to\": \"ReadReply\"},\n        {\"from\": \"ReadReply.other\", \"to\": \"ParseMessage\"},\n        {\"from\": \"ReadReply.yes\", \"to\": \"ClearConfirmed\"},\n        {\"from\": \"ClearConfirmed\", \"to\": \"QueueChange\"},\n        {\"from\": \"QueueChange\", \"to\": \"TellQueued\"},\n        {\"from\": \"ReadReply.no\", \"to\": \"ClearDeclined\"},\n        {\"from\": \"ClearDeclined\", \"to\": \"TellDropped\"},\n        {\"from\": \"ModerateContent.ok\", \"to\": \"SortQuery\"},\n        {\"from\": \"SortQuery.other\", \"to\": \"FetchContext\"},\n        {\"from\": \"SortQuery.change\", \"to\": \"SummariseChange\"},\n        {\"from\": \"SummariseChange.ok\", \"to\": \"SavePendingChange\"},\n        {\"from\": \"SummariseChange.error\", \"to\": \"HandleLLMError\"},\n        {\"from\": \"SavePendingChange\", \"to\": \"AskToConfirm\"}\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\"node\": \"SendReply\", \"after\": \"ModerateContent.ok\"},\n          {\"node\": \"HandleLLMError\", \"after\": \"ModerateContent.ok\"},\n          {\"node\": \"SendReply\", \"after\": \"SortQuery.other\"},\n          {\"node\": \"SavePendingChange\", \"after\": \"SortQuery.change\"},\n          {\"node\": \"AskToConfirm\", \"after\": \"ModerateContent.ok\"},\n          {\"node\": \"AskToConfirm\", \"after\": \"SummariseChange.ok\"},\n          {\"node\": \"ClearConfirmed\", \"after\": \"ReadReply.yes\"},\n          {\"node\": \"QueueChange\", \"after\": \"ReadReply.yes\"},\n          {\"node\": \"TellQueued\", \"after\": \"ReadReply.yes\"},\n          {\"node\": \"ClearDeclined\", \"after\": \"ReadReply.no\"},\n          {\"node\": \"TellDropped\", \"after\": \"ReadReply.no\"}\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'pending-changes', read>\",\n        \"StateHandle<'pending-changes', write>\",\n        \"EventEmitter<'account-changes'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'pending-changes', read>\",\n        \"StateHandle<'pending-changes', write>\",\n        \"EventEmitter<'account-changes'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'pending-changes', read>\",\n            \"StateHandle<'pending-changes', write>\",\n            \"EventEmitter<'account-changes'>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"RawMessage\": {\n      \"session_id\": \"String\",\n      \"text\": \"String\"\n    },\n    \"CustomerQuery\": {\n      \"session_id\": \"String\",\n      \"intent\": \"Intent\",\n      \"entities\": \"List<String>\",\n      \"question\": \"String\"\n    },\n    \"PendingReply\": {\n      \"session_id\": \"String\",\n      \"text\": \"String\",\n      \"summary\": \"String\"\n    },\n    \"ProposedChange\": {\n      \"session_id\": \"String\",\n      \"summary\": \"String\"\n    },\n    \"ConfirmedChange\": {\n      \"session_id\": \"String\",\n      \"summary\": \"String\"\n    },\n    \"DeclinedChange\": {\n      \"session_id\": \"String\",\n      \"summary\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The yes or no arrives as a later message, so the summary is kept in the 'pending-changes' store with the session id as key and the summary text as value. FindPendingChange reads the key for this session: a non-empty value goes out as waiting with that value as summary, and a missing or empty one as none.\",\n    \"ReadReply uses fixed words and no model, so that nothing but a plain yes can release a change. Trim the text, ignore case and drop punctuation: exactly 'yes' or 'yes please' is yes, exactly 'no', 'no thanks' or 'no thank you' is no, and anything else is other.\",\n    \"The request does not say what happens if the customer answers something else. That message is handled as an ordinary new message, and the change keeps waiting for a yes or no; nothing is queued meanwhile, and no time limit is set.\",\n    \"Each session has one waiting change. A new account change replaces the earlier one, and a yes or no then applies only to the newest summary.\",\n    \"SortQuery decides only by the intent: account_change goes to change, and every other intent goes to other and is answered as before. ParseMessage must give the intent account_change whenever the customer asks us to change something on their account, and must copy session_id from the message, never from the model.\",\n    \"SummariseChange asks the model for one or two plain full sentences, ending in a full stop, that state only the change asked for in the question and entities, adding nothing and not claiming it is done. If the model fails, or its text is empty or over 300 characters, return error; the customer then gets the existing apology and nothing is saved.\",\n    \"The waiting change is deleted before it is queued, so a repeated yes cannot queue it twice. If the delete fails, the run must stop there, with nothing queued and no message saying that it was.\",\n    \"The queue event carries the session id and the exact summary the customer agreed to, so the team can tell whose change it is. After a yes the customer is also told that the change was passed to the team, which the request did not ask for but which keeps the reply from going unanswered.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "CustomerSupport: node 'ClearConfirmed' `ensures` line 'len(sent) == 1': the node holds no grant that acts outside, so `sent` is always empty"
+    },
+    {
+     "cls": "validator",
+     "detail": "CustomerSupport: node 'ClearDeclined' `ensures` line 'len(sent) == 1': the node holds no grant that acts outside, so `sent` is always empty"
+    },
+    {
+     "cls": "validator",
+     "detail": "CustomerSupport: node 'SavePendingChange' `ensures` line 'len(sent) == 1': the node holds no grant that acts outside, so `sent` is always empty"
+    }
+   ],
+   "model_seconds": 82.8
+  },
+  {
+   "stage": "edit",
+   "index": 2,
+   "prompt_sha256": "21ed52dc867e536f4d96570bddd80e855879a8d9bfc308c3c7a2d45e9d537ee2",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'pending-changes', read>\",\n        \"StateHandle<'pending-changes', read-write>\",\n        \"EventEmitter<'account-changes'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'pending-changes', read>\",\n        \"StateHandle<'pending-changes', read-write>\",\n        \"EventEmitter<'account-changes'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"ReceiveMessage\",\n          \"inputs\": [\"CustomerRequest\"],\n          \"output\": \"Untrusted<RawMessage>\",\n          \"ensures\": [\n            \"out.value.session_id == in0.session_id\",\n            \"out.value.text == in0.body\"\n          ]\n        },\n        {\n          \"name\": \"FindPendingChange\",\n          \"inputs\": [\n            \"Untrusted<RawMessage>\",\n            \"StateHandle<'pending-changes', read>\"\n          ],\n          \"output\": \"waiting: Untrusted<PendingReply> | none: Untrusted<RawMessage>\",\n          \"ensures\": [\n            \"when out is waiting: out.value.session_id == in0.value.session_id\",\n            \"when out is waiting: out.value.text == in0.value.text\",\n            \"when out is none: out.value.session_id == in0.value.session_id\",\n            \"when out is none: out.value.text == in0.value.text\"\n          ]\n        },\n        {\n          \"name\": \"ReadReply\",\n          \"inputs\": [\"Untrusted<PendingReply>\"],\n          \"output\": \"yes: ConfirmedChange | no: DeclinedChange | other: Untrusted<RawMessage>\",\n          \"ensures\": [\n            \"when out is yes: out.session_id == in0.value.session_id\",\n            \"when out is yes: out.summary == in0.value.summary\",\n            \"when out is no: out.session_id == in0.value.session_id\",\n            \"when out is no: out.summary == in0.value.summary\",\n            \"when out is other: out.value.session_id == in0.value.session_id\",\n            \"when out is other: out.value.text == in0.value.text\"\n          ],\n          \"discharges_trust\": true\n        },\n        {\n          \"name\": \"ClearConfirmed\",\n          \"inputs\": [\n            \"ConfirmedChange\",\n            \"StateHandle<'pending-changes', read-write>\"\n          ],\n          \"output\": \"ConfirmedChange\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.delete: it.key == in0.session_id\",\n            \"out.session_id == in0.session_id\",\n            \"out.summary == in0.summary\"\n          ]\n        },\n        {\n          \"name\": \"QueueChange\",\n          \"inputs\": [\n            \"ConfirmedChange\",\n            \"EventEmitter<'account-changes'>\"\n          ],\n          \"output\": \"ConfirmedChange\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.emit: it.event == \\\"{in0.session_id}: {in0.summary}\\\"\",\n            \"out.session_id == in0.session_id\",\n            \"out.summary == in0.summary\"\n          ]\n        },\n        {\n          \"name\": \"TellQueued\",\n          \"inputs\": [\n            \"ConfirmedChange\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Thank you. We have passed this change to our team to carry out: {in0.summary}\\\"\",\n            \"out.session_id == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"ClearDeclined\",\n          \"inputs\": [\n            \"DeclinedChange\",\n            \"StateHandle<'pending-changes', read-write>\"\n          ],\n          \"output\": \"DeclinedChange\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.delete: it.key == in0.session_id\",\n            \"out.session_id == in0.session_id\",\n            \"out.summary == in0.summary\"\n          ]\n        },\n        {\n          \"name\": \"TellDropped\",\n          \"inputs\": [\n            \"DeclinedChange\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"We have dropped this change and will not carry it out: {in0.summary}\\\"\",\n            \"out.session_id == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"ParseMessage\",\n          \"inputs\": [\n            \"Untrusted<RawMessage>\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"CustomerQuery\",\n          \"ensures\": [\n            \"len(out.question) <= 512\",\n            \"out.session_id == in0.value.session_id\"\n          ],\n          \"discharges_trust\": true,\n          \"merge\": true\n        },\n        {\n          \"name\": \"SortQuery\",\n          \"inputs\": [\"ModeratedQuery\"],\n          \"output\": \"change: ModeratedQuery | other: ModeratedQuery\",\n          \"requires\": [\n            \"len(in0.query.question) <= 512\"\n          ],\n          \"ensures\": [\n            \"when out is change: out.query == in0.query\",\n            \"when out is change: out.query.intent in ['account_change']\",\n            \"when out is other: out.query == in0.query\",\n            \"when out is other: out.query.intent in ['billing_question', 'technical_support', 'general_inquiry', 'unknown']\",\n            \"when out is other: len(out.query.question) <= 512\"\n          ]\n        },\n        {\n          \"name\": \"SummariseChange\",\n          \"inputs\": [\n            \"ModeratedQuery\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"ok: ProposedChange | error: LLMError\",\n          \"ensures\": [\n            \"when out is ok: out.session_id == in0.query.session_id\",\n            \"when out is ok: len(out.summary) >= 1\",\n            \"when out is ok: len(out.summary) <= 300\"\n          ]\n        },\n        {\n          \"name\": \"SavePendingChange\",\n          \"inputs\": [\n            \"ProposedChange\",\n            \"StateHandle<'pending-changes', read-write>\"\n          ],\n          \"output\": \"ProposedChange\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == in0.session_id\",\n            \"each sent.put: it.value == in0.summary\",\n            \"out.session_id == in0.session_id\",\n            \"out.summary == in0.summary\"\n          ]\n        },\n        {\n          \"name\": \"AskToConfirm\",\n          \"inputs\": [\n            \"ProposedChange\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"This is the change you asked for, as we understood it: {in0.summary} Shall we go ahead? Please reply yes or no.\\\"\",\n            \"out.session_id == in0.session_id\"\n          ]\n        },\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\"\n          ],\n          \"merge\": true\n        }\n      ],\n      \"remove_edges\": [\n        {\"from\": \"ReceiveMessage\", \"to\": \"ParseMessage\"},\n        {\"from\": \"ModerateContent.ok\", \"to\": \"FetchContext\"}\n      ],\n      \"add_edges\": [\n        {\"from\": \"ReceiveMessage\", \"to\": \"FindPendingChange\"},\n        {\"from\": \"FindPendingChange.none\", \"to\": \"ParseMessage\"},\n        {\"from\": \"FindPendingChange.waiting\", \"to\": \"ReadReply\"},\n        {\"from\": \"ReadReply.other\", \"to\": \"ParseMessage\"},\n        {\"from\": \"ReadReply.yes\", \"to\": \"ClearConfirmed\"},\n        {\"from\": \"ClearConfirmed\", \"to\": \"QueueChange\"},\n        {\"from\": \"QueueChange\", \"to\": \"TellQueued\"},\n        {\"from\": \"ReadReply.no\", \"to\": \"ClearDeclined\"},\n        {\"from\": \"ClearDeclined\", \"to\": \"TellDropped\"},\n        {\"from\": \"ModerateContent.ok\", \"to\": \"SortQuery\"},\n        {\"from\": \"SortQuery.other\", \"to\": \"FetchContext\"},\n        {\"from\": \"SortQuery.change\", \"to\": \"SummariseChange\"},\n        {\"from\": \"SummariseChange.ok\", \"to\": \"SavePendingChange\"},\n        {\"from\": \"SummariseChange.error\", \"to\": \"HandleLLMError\"},\n        {\"from\": \"SavePendingChange\", \"to\": \"AskToConfirm\"}\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\"node\": \"SendReply\", \"after\": \"ModerateContent.ok\"},\n          {\"node\": \"HandleLLMError\", \"after\": \"ModerateContent.ok\"},\n          {\"node\": \"SendReply\", \"after\": \"SortQuery.other\"},\n          {\"node\": \"SavePendingChange\", \"after\": \"SortQuery.change\"},\n          {\"node\": \"AskToConfirm\", \"after\": \"ModerateContent.ok\"},\n          {\"node\": \"AskToConfirm\", \"after\": \"SummariseChange.ok\"},\n          {\"node\": \"ClearConfirmed\", \"after\": \"ReadReply.yes\"},\n          {\"node\": \"QueueChange\", \"after\": \"ReadReply.yes\"},\n          {\"node\": \"TellQueued\", \"after\": \"ReadReply.yes\"},\n          {\"node\": \"ClearDeclined\", \"after\": \"ReadReply.no\"},\n          {\"node\": \"TellDropped\", \"after\": \"ReadReply.no\"}\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'pending-changes', read>\",\n        \"StateHandle<'pending-changes', read-write>\",\n        \"EventEmitter<'account-changes'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'pending-changes', read>\",\n        \"StateHandle<'pending-changes', read-write>\",\n        \"EventEmitter<'account-changes'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'pending-changes', read>\",\n            \"StateHandle<'pending-changes', read-write>\",\n            \"EventEmitter<'account-changes'>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"RawMessage\": {\n      \"session_id\": \"String\",\n      \"text\": \"String\"\n    },\n    \"CustomerQuery\": {\n      \"session_id\": \"String\",\n      \"intent\": \"Intent\",\n      \"entities\": \"List<String>\",\n      \"question\": \"String\"\n    },\n    \"PendingReply\": {\n      \"session_id\": \"String\",\n      \"text\": \"String\",\n      \"summary\": \"String\"\n    },\n    \"ProposedChange\": {\n      \"session_id\": \"String\",\n      \"summary\": \"String\"\n    },\n    \"ConfirmedChange\": {\n      \"session_id\": \"String\",\n      \"summary\": \"String\"\n    },\n    \"DeclinedChange\": {\n      \"session_id\": \"String\",\n      \"summary\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The yes or no arrives as a later message, so the summary is kept in the 'pending-changes' store with the session id as key and the summary text as value. FindPendingChange reads the key for this session: a non-empty value goes out as waiting with that value as summary, and a missing or empty one as none.\",\n    \"ReadReply uses fixed words and no model, so that nothing but a plain yes can release a change. Trim the text, ignore case and drop punctuation: exactly 'yes' or 'yes please' is yes, exactly 'no', 'no thanks' or 'no thank you' is no, and anything else is other.\",\n    \"The request does not say what happens if the customer answers something else. That message is handled as an ordinary new message, and the change keeps waiting for a yes or no; nothing is queued meanwhile, and no time limit is set.\",\n    \"Each session has one waiting change. A new account change replaces the earlier one, and a yes or no then applies only to the newest summary.\",\n    \"SortQuery decides only by the intent: account_change goes to change, and every other intent goes to other and is answered as before. ParseMessage must give the intent account_change whenever the customer asks us to change something on their account, and must copy session_id from the message, never from the model.\",\n    \"SummariseChange asks the model for one or two plain full sentences, ending in a full stop, that state only the change asked for in the question and entities, adding nothing and not claiming it is done. If the model fails, or its text is empty or over 300 characters, return error; the customer then gets the existing apology and nothing is saved.\",\n    \"The waiting change is deleted before it is queued, so a repeated yes cannot queue it twice. If the delete fails, the run must stop there, with nothing queued and no message saying that it was.\",\n    \"The queue event carries the session id and the exact summary the customer agreed to, so the team can tell whose change it is. After a yes the customer is also told that the change was passed to the team, which the request did not ask for but which keeps the reply from going unanswered.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 37.9
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "CustomerSupport": {
+    "parameters": [
+     "CustomerRequest",
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'pending-changes', read>",
+     "StateHandle<'pending-changes', read-write>",
+     "EventEmitter<'account-changes'>"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'pending-changes', read>",
+     "StateHandle<'pending-changes', read-write>",
+     "EventEmitter<'account-changes'>"
+    ],
+    "nodes": [
+     {
+      "name": "ReceiveMessage",
+      "inputs": [
+       "CustomerRequest"
+      ],
+      "output": "Untrusted<RawMessage>",
+      "ensures": [
+       "out.value.session_id == in0.session_id",
+       "out.value.text == in0.body"
+      ]
+     },
+     {
+      "name": "FindPendingChange",
+      "inputs": [
+       "Untrusted<RawMessage>",
+       "StateHandle<'pending-changes', read>"
+      ],
+      "output": "waiting: Untrusted<PendingReply> | none: Untrusted<RawMessage>",
+      "ensures": [
+       "when out is waiting: out.value.session_id == in0.value.session_id",
+       "when out is waiting: out.value.text == in0.value.text",
+       "when out is none: out.value.session_id == in0.value.session_id",
+       "when out is none: out.value.text == in0.value.text"
+      ]
+     },
+     {
+      "name": "ReadReply",
+      "inputs": [
+       "Untrusted<PendingReply>"
+      ],
+      "output": "yes: ConfirmedChange | no: DeclinedChange | other: Untrusted<RawMessage>",
+      "ensures": [
+       "when out is yes: out.session_id == in0.value.session_id",
+       "when out is yes: out.summary == in0.value.summary",
+       "when out is no: out.session_id == in0.value.session_id",
+       "when out is no: out.summary == in0.value.summary",
+       "when out is other: out.value.session_id == in0.value.session_id",
+       "when out is other: out.value.text == in0.value.text"
+      ],
+      "discharges_trust": true
+     },
+     {
+      "name": "ClearConfirmed",
+      "inputs": [
+       "ConfirmedChange",
+       "StateHandle<'pending-changes', read-write>"
+      ],
+      "output": "ConfirmedChange",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.delete: it.key == in0.session_id",
+       "out.session_id == in0.session_id",
+       "out.summary == in0.summary"
+      ]
+     },
+     {
+      "name": "QueueChange",
+      "inputs": [
+       "ConfirmedChange",
+       "EventEmitter<'account-changes'>"
+      ],
+      "output": "ConfirmedChange",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.emit: it.event == \"{in0.session_id}: {in0.summary}\"",
+       "out.session_id == in0.session_id",
+       "out.summary == in0.summary"
+      ]
+     },
+     {
+      "name": "TellQueued",
+      "inputs": [
+       "ConfirmedChange",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"Thank you. We have passed this change to our team to carry out: {in0.summary}\"",
+       "out.session_id == in0.session_id"
+      ]
+     },
+     {
+      "name": "ClearDeclined",
+      "inputs": [
+       "DeclinedChange",
+       "StateHandle<'pending-changes', read-write>"
+      ],
+      "output": "DeclinedChange",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.delete: it.key == in0.session_id",
+       "out.session_id == in0.session_id",
+       "out.summary == in0.summary"
+      ]
+     },
+     {
+      "name": "TellDropped",
+      "inputs": [
+       "DeclinedChange",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"We have dropped this change and will not carry it out: {in0.summary}\"",
+       "out.session_id == in0.session_id"
+      ]
+     },
+     {
+      "name": "ParseMessage",
+      "inputs": [
+       "Untrusted<RawMessage>",
+       "LLMClient<inference>"
+      ],
+      "output": "CustomerQuery",
+      "ensures": [
+       "len(out.question) <= 512",
+       "out.session_id == in0.value.session_id"
+      ],
+      "discharges_trust": true,
+      "merge": true
+     },
+     {
+      "name": "SortQuery",
+      "inputs": [
+       "ModeratedQuery"
+      ],
+      "output": "change: ModeratedQuery | other: ModeratedQuery",
+      "requires": [
+       "len(in0.query.question) <= 512"
+      ],
+      "ensures": [
+       "when out is change: out.query == in0.query",
+       "when out is change: out.query.intent in ['account_change']",
+       "when out is other: out.query == in0.query",
+       "when out is other: out.query.intent in ['billing_question', 'technical_support', 'general_inquiry', 'unknown']",
+       "when out is other: len(out.query.question) <= 512"
+      ]
+     },
+     {
+      "name": "SummariseChange",
+      "inputs": [
+       "ModeratedQuery",
+       "LLMClient<inference>"
+      ],
+      "output": "ok: ProposedChange | error: LLMError",
+      "ensures": [
+       "when out is ok: out.session_id == in0.query.session_id",
+       "when out is ok: len(out.summary) >= 1",
+       "when out is ok: len(out.summary) <= 300"
+      ]
+     },
+     {
+      "name": "SavePendingChange",
+      "inputs": [
+       "ProposedChange",
+       "StateHandle<'pending-changes', read-write>"
+      ],
+      "output": "ProposedChange",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.put: it.key == in0.session_id",
+       "each sent.put: it.value == in0.summary",
+       "out.session_id == in0.session_id",
+       "out.summary == in0.summary"
+      ]
+     },
+     {
+      "name": "AskToConfirm",
+      "inputs": [
+       "ProposedChange",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"This is the change you asked for, as we understood it: {in0.summary} Shall we go ahead? Please reply yes or no.\"",
+       "out.session_id == in0.session_id"
+      ]
+     },
+     {
+      "name": "HandleLLMError",
+      "inputs": [
+       "LLMError",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"Sorry — something went wrong on our side, and we could not answer your message.\""
+      ],
+      "merge": true
+     }
+    ],
+    "remove_edges": [
+     {
+      "from": "ReceiveMessage",
+      "to": "ParseMessage"
+     },
+     {
+      "from": "ModerateContent.ok",
+      "to": "FetchContext"
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "ReceiveMessage",
+      "to": "FindPendingChange"
+     },
+     {
+      "from": "FindPendingChange.none",
+      "to": "ParseMessage"
+     },
+     {
+      "from": "FindPendingChange.waiting",
+      "to": "ReadReply"
+     },
+     {
+      "from": "ReadReply.other",
+      "to": "ParseMessage"
+     },
+     {
+      "from": "ReadReply.yes",
+      "to": "ClearConfirmed"
+     },
+     {
+      "from": "ClearConfirmed",
+      "to": "QueueChange"
+     },
+     {
+      "from": "QueueChange",
+      "to": "TellQueued"
+     },
+     {
+      "from": "ReadReply.no",
+      "to": "ClearDeclined"
+     },
+     {
+      "from": "ClearDeclined",
+      "to": "TellDropped"
+     },
+     {
+      "from": "ModerateContent.ok",
+      "to": "SortQuery"
+     },
+     {
+      "from": "SortQuery.other",
+      "to": "FetchContext"
+     },
+     {
+      "from": "SortQuery.change",
+      "to": "SummariseChange"
+     },
+     {
+      "from": "SummariseChange.ok",
+      "to": "SavePendingChange"
+     },
+     {
+      "from": "SummariseChange.error",
+      "to": "HandleLLMError"
+     },
+     {
+      "from": "SavePendingChange",
+      "to": "AskToConfirm"
+     }
+    ],
+    "obligations": {
+     "outside": {
+      "CustomerRequest": true
+     },
+     "properties": [
+      {
+       "node": "SendReply",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "HandleLLMError",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "SendReply",
+       "after": "SortQuery.other"
+      },
+      {
+       "node": "SavePendingChange",
+       "after": "SortQuery.change"
+      },
+      {
+       "node": "AskToConfirm",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "AskToConfirm",
+       "after": "SummariseChange.ok"
+      },
+      {
+       "node": "ClearConfirmed",
+       "after": "ReadReply.yes"
+      },
+      {
+       "node": "QueueChange",
+       "after": "ReadReply.yes"
+      },
+      {
+       "node": "TellQueued",
+       "after": "ReadReply.yes"
+      },
+      {
+       "node": "ClearDeclined",
+       "after": "ReadReply.no"
+      },
+      {
+       "node": "TellDropped",
+       "after": "ReadReply.no"
+      }
+     ]
+    }
+   },
+   "SupportPlatform": {
+    "parameters": [
+     "HTTPRoute<'platform:*'>",
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'pending-changes', read>",
+     "StateHandle<'pending-changes', read-write>",
+     "EventEmitter<'account-changes'>"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'pending-changes', read>",
+     "StateHandle<'pending-changes', read-write>",
+     "EventEmitter<'account-changes'>"
+    ],
+    "nodes": [
+     {
+      "name": "CustomerSupport",
+      "inputs": [
+       "CustomerRequest",
+       "DBHandle<'knowledge-base', read>",
+       "LLMClient<inference>",
+       "LLMClient<[lookup]>",
+       "ResponseChannel<user-session>",
+       "EventEmitter<'support-queue'>",
+       "StateHandle<'pending-changes', read>",
+       "StateHandle<'pending-changes', read-write>",
+       "EventEmitter<'account-changes'>"
+      ],
+      "output": "DeliveryConfirmation | EscalationTicket",
+      "capability_identities": {
+       "ResponseChannel<user-session>": "customer_session"
+      }
+     }
+    ]
+   }
+  },
+  "records": {
+   "RawMessage": {
+    "session_id": "String",
+    "text": "String"
+   },
+   "CustomerQuery": {
+    "session_id": "String",
+    "intent": "Intent",
+    "entities": "List<String>",
+    "question": "String"
+   },
+   "PendingReply": {
+    "session_id": "String",
+    "text": "String",
+    "summary": "String"
+   },
+   "ProposedChange": {
+    "session_id": "String",
+    "summary": "String"
+   },
+   "ConfirmedChange": {
+    "session_id": "String",
+    "summary": "String"
+   },
+   "DeclinedChange": {
+    "session_id": "String",
+    "summary": "String"
+   }
+  }
+ },
+ "decisions": [
+  "The yes or no arrives as a later message, so the summary is kept in the 'pending-changes' store with the session id as key and the summary text as value. FindPendingChange reads the key for this session: a non-empty value goes out as waiting with that value as summary, and a missing or empty one as none.",
+  "ReadReply uses fixed words and no model, so that nothing but a plain yes can release a change. Trim the text, ignore case and drop punctuation: exactly 'yes' or 'yes please' is yes, exactly 'no', 'no thanks' or 'no thank you' is no, and anything else is other.",
+  "The request does not say what happens if the customer answers something else. That message is handled as an ordinary new message, and the change keeps waiting for a yes or no; nothing is queued meanwhile, and no time limit is set.",
+  "Each session has one waiting change. A new account change replaces the earlier one, and a yes or no then applies only to the newest summary.",
+  "SortQuery decides only by the intent: account_change goes to change, and every other intent goes to other and is answered as before. ParseMessage must give the intent account_change whenever the customer asks us to change something on their account, and must copy session_id from the message, never from the model.",
+  "SummariseChange asks the model for one or two plain full sentences, ending in a full stop, that state only the change asked for in the question and entities, adding nothing and not claiming it is done. If the model fails, or its text is empty or over 300 characters, return error; the customer then gets the existing apology and nothing is saved.",
+  "The waiting change is deleted before it is queued, so a repeated yes cannot queue it twice. If the delete fails, the run must stop there, with nothing queued and no message saying that it was.",
+  "The queue event carries the session id and the exact summary the customer agreed to, so the team can tell whose change it is. After a yes the customer is also told that the change was passed to the team, which the request did not ask for but which keeps the reply from going unanswered."
+ ],
+ "after_sha256": "eea6538acb59edc5862be752a089c80562cb7da9ed3dfc4b8e5a94dad236e164",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

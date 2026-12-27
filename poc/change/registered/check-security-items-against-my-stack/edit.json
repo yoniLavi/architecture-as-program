@@ -1,0 +1,268 @@
+{
+ "started": "2026-12-27T18:56:17Z",
+ "request": "I have a knowledge base that lists the software I run and which versions. When a security item is going into the digest, look up whether it concerns anything I actually use, and say so under the entry: affected, not affected, or can't tell. Don't guess, because a wrong 'not affected' is worse than no answer.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "3c783404ccb386c6e1743dfed98386a6439b3e7d46fd12f4f0d1f130455ab4d5",
+  "base": "cc1146ad44355d9f6cfd7b8c7a5db34b9852e455b1efaa9bd64523255d3eb851"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "3c783404ccb386c6e1743dfed98386a6439b3e7d46fd12f4f0d1f130455ab4d5",
+   "reply": "{\n  \"graphs\": {\n    \"FeedTriage\": {\n      \"parameters\": [\n        \"Tick\",\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"StateHandle<'software', read>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"capabilities\": [\n        \"Clock\",\n        \"StateHandle<'subscriptions', read>\",\n        \"HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>\",\n        \"StateHandle<'seen', read>\",\n        \"LLMClient<inference>\",\n        \"StateHandle<'software', read>\",\n        \"Notifier<'digest'>\",\n        \"StateHandle<'seen', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"TriageItem\",\n          \"inputs\": [\n            \"List<Untrusted<FeedItem>>\",\n            \"LLMClient<inference>\",\n            \"StateHandle<'software', read>\"\n          ],\n          \"output\": \"List<ItemVerdict>\",\n          \"requires\": [\n            \"len(in0) <= 20\"\n          ],\n          \"each\": true,\n          \"discharges_trust\": true\n        },\n        {\n          \"name\": \"PublishDigest\",\n          \"inputs\": [\n            \"Digest\",\n            \"Notifier<'digest'>\"\n          ],\n          \"output\": \"PublishedDigest\",\n          \"ensures\": [\n            \"out.date == in0.date\",\n            \"out.considered == in0.considered\",\n            \"len(sent) <= 1\"\n          ]\n        }\n      ]\n    },\n    \"TriageItem\": {\n      \"parameters\": [\n        \"Untrusted<FeedItem>\",\n        \"LLMClient<inference>\",\n        \"StateHandle<'software', read>\"\n      ],\n      \"capabilities\": [\n        \"LLMClient<inference>\",\n        \"StateHandle<'software', read>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"RouteItem\",\n          \"inputs\": [\n            \"ClassifiedItem\"\n          ],\n          \"output\": \"security: ClassifiedItem | other: AssessedItem\",\n          \"ensures\": [\n            \"when out is security: out.category == 'security'\",\n            \"when out is security: out.item == in0.item\",\n            \"when out is security: out.importance == in0.importance\",\n            \"when out is other: out.category in ['release', 'research', 'tooling', 'discussion', 'other']\",\n            \"when out is other: out.item == in0.item\",\n            \"when out is other: out.category == in0.category\",\n            \"when out is other: out.importance == in0.importance\",\n            \"when out is other: out.impact == 'not_checked'\",\n            \"when out is other: len(out.impact_reason) == 0\",\n            \"when out is other: len(out.impact_line) == 0\"\n          ]\n        },\n        {\n          \"name\": \"ExtractAffected\",\n          \"inputs\": [\n            \"ClassifiedItem\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"SecurityClaim\",\n          \"requires\": [\n            \"in0.category == 'security'\"\n          ],\n          \"ensures\": [\n            \"out.item == in0.item\",\n            \"out.category == in0.category\",\n            \"out.importance == in0.importance\"\n          ]\n        },\n        {\n          \"name\": \"MatchSoftware\",\n          \"inputs\": [\n            \"SecurityClaim\",\n            \"StateHandle<'software', read>\"\n          ],\n          \"output\": \"AssessedItem\",\n          \"ensures\": [\n            \"out.item == in0.item\",\n            \"out.category == in0.category\",\n            \"out.importance == in0.importance\",\n            \"out.impact in ['affected', 'not_affected', 'cannot_tell']\",\n            \"len(out.impact_reason) >= 1\",\n            \"len(out.impact_reason) <= 200\",\n            \"out.impact_line == \\\"{ImpactWords(out.impact)}: {out.impact_reason}\\\"\"\n          ]\n        },\n        {\n          \"name\": \"SummariseItem\",\n          \"inputs\": [\n            \"AssessedItem\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"merge\": true,\n          \"ensures\": [\n            \"out.kept == true\",\n            \"len(out.summary) <= 400\",\n            \"out.id == in0.item.id\",\n            \"out.feed == in0.item.feed\",\n            \"out.title == in0.item.title\",\n            \"out.link == in0.item.link\",\n            \"out.category == in0.category\",\n            \"out.importance == in0.importance\",\n            \"out.impact_line == in0.impact_line\"\n          ]\n        },\n        {\n          \"name\": \"SkipItem\",\n          \"inputs\": [\n            \"DroppedItem\"\n          ],\n          \"output\": \"ItemVerdict\",\n          \"ensures\": [\n            \"out.kept == false\",\n            \"len(out.summary) == 0\",\n            \"len(out.impact_line) == 0\"\n          ]\n        }\n      ],\n      \"remove_edges\": [\n        {\n          \"from\": \"ClassifyItem.keep\",\n          \"to\": \"SummariseItem\"\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"ClassifyItem.keep\",\n          \"to\": \"RouteItem\"\n        },\n        {\n          \"from\": \"RouteItem.security\",\n          \"to\": \"ExtractAffected\"\n        },\n        {\n          \"from\": \"ExtractAffected\",\n          \"to\": \"MatchSoftware\"\n        },\n        {\n          \"from\": \"MatchSoftware\",\n          \"to\": \"SummariseItem\"\n        },\n        {\n          \"from\": \"RouteItem.other\",\n          \"to\": \"SummariseItem\"\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"ItemVerdict\": {\n      \"id\": \"String\",\n      \"feed\": \"String\",\n      \"title\": \"String\",\n      \"link\": \"String\",\n      \"category\": \"Category\",\n      \"importance\": \"Importance\",\n      \"summary\": \"String\",\n      \"impact_line\": \"String\",\n      \"kept\": \"Bool\"\n    },\n    \"AffectedRange\": {\n      \"product\": \"String\",\n      \"from_start\": \"Bool\",\n      \"first_affected\": \"String\",\n      \"last_affected\": \"String\",\n      \"fixed_in\": \"String\"\n    },\n    \"SecurityClaim\": {\n      \"item\": \"FeedItem\",\n      \"category\": \"Category\",\n      \"importance\": \"Importance\",\n      \"ranges\": \"List<AffectedRange>\",\n      \"complete\": \"Bool\"\n    },\n    \"AssessedItem\": {\n      \"item\": \"FeedItem\",\n      \"category\": \"Category\",\n      \"importance\": \"Importance\",\n      \"impact\": \"Impact\",\n      \"impact_reason\": \"String\",\n      \"impact_line\": \"String\"\n    }\n  },\n  \"enums\": {\n    \"Impact\": [\n      \"affected\",\n      \"not_affected\",\n      \"cannot_tell\",\n      \"not_checked\"\n    ]\n  },\n  \"texts\": {\n    \"ImpactWords\": {\n      \"of\": \"Impact\",\n      \"affected\": \"Affected\",\n      \"not_affected\": \"Not affected\",\n      \"cannot_tell\": \"Can't tell\",\n      \"not_checked\": \"Not checked\"\n    }\n  },\n  \"decisions\": [\n    \"The request does not say where the knowledge base lives. I took it to be a read-only store 'software', with the lower-case product name as key and the installed version as value, or several versions separated by commas; if it is elsewhere, only this capability and the lookup in MatchSoftware change.\",\n    \"A security item is one ClassifyItem keeps with category 'security'. It is checked during triage, because the full feed text is not available after that, so a few checked items may still be left out by SelectItems.\",\n    \"ExtractAffected uses the model only to copy out what the item states, one AffectedRange per product and version range, with names and versions verbatim and an empty string for anything not stated. from_start is true only if the item says all earlier versions are affected; complete is true only if the item clearly gives every affected product and its versions; if the model fails or its answer is unusable, return no ranges and complete false.\",\n    \"MatchSoftware decides in plain code, with no model. It says 'affected' only if an installed version of a listed product, matched by exact name ignoring case, lies in a range whose start (first_affected or from_start) and end (last_affected inclusive, or fixed_in exclusive) are both stated.\",\n    \"MatchSoftware says 'not_affected' only if complete is true, there is at least one range, every named product is in the store, and every installed version is certainly outside every range for it: below first_affected, above last_affected, or at or above fixed_in.\",\n    \"Everything else is 'cannot_tell': a product not in the store (the list may be incomplete or use another name), an empty or unreadable store, versions that cannot be ordered with certainty such as pre-releases or distribution builds, or an extracted name or version that is not found verbatim in the item's title or text.\",\n    \"impact_reason is one short sentence from fixed wording, naming the product, the installed version and the stated range, or what was missing, for example 'openssl is not in your software list.' SummariseItem must not give its model the impact fields, and its summary must not say whether the owner is affected.\",\n    \"PublishDigest prints each entry's impact_line unchanged on its own line directly under that entry, and prints nothing extra when it is empty. The rest of the message stays as it was, sent as at most one notification.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 74.8
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "FeedTriage": {
+    "parameters": [
+     "Tick",
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "StateHandle<'software', read>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>"
+    ],
+    "capabilities": [
+     "Clock",
+     "StateHandle<'subscriptions', read>",
+     "HTTPClient<['simonwillison.net', 'rss.arxiv.org', 'bytecodealliance.org', 'lobste.rs']>",
+     "StateHandle<'seen', read>",
+     "LLMClient<inference>",
+     "StateHandle<'software', read>",
+     "Notifier<'digest'>",
+     "StateHandle<'seen', read-write>"
+    ],
+    "nodes": [
+     {
+      "name": "TriageItem",
+      "inputs": [
+       "List<Untrusted<FeedItem>>",
+       "LLMClient<inference>",
+       "StateHandle<'software', read>"
+      ],
+      "output": "List<ItemVerdict>",
+      "requires": [
+       "len(in0) <= 20"
+      ],
+      "each": true,
+      "discharges_trust": true
+     },
+     {
+      "name": "PublishDigest",
+      "inputs": [
+       "Digest",
+       "Notifier<'digest'>"
+      ],
+      "output": "PublishedDigest",
+      "ensures": [
+       "out.date == in0.date",
+       "out.considered == in0.considered",
+       "len(sent) <= 1"
+      ]
+     }
+    ]
+   },
+   "TriageItem": {
+    "parameters": [
+     "Untrusted<FeedItem>",
+     "LLMClient<inference>",
+     "StateHandle<'software', read>"
+    ],
+    "capabilities": [
+     "LLMClient<inference>",
+     "StateHandle<'software', read>"
+    ],
+    "nodes": [
+     {
+      "name": "RouteItem",
+      "inputs": [
+       "ClassifiedItem"
+      ],
+      "output": "security: ClassifiedItem | other: AssessedItem",
+      "ensures": [
+       "when out is security: out.category == 'security'",
+       "when out is security: out.item == in0.item",
+       "when out is security: out.importance == in0.importance",
+       "when out is other: out.category in ['release', 'research', 'tooling', 'discussion', 'other']",
+       "when out is other: out.item == in0.item",
+       "when out is other: out.category == in0.category",
+       "when out is other: out.importance == in0.importance",
+       "when out is other: out.impact == 'not_checked'",
+       "when out is other: len(out.impact_reason) == 0",
+       "when out is other: len(out.impact_line) == 0"
+      ]
+     },
+     {
+      "name": "ExtractAffected",
+      "inputs": [
+       "ClassifiedItem",
+       "LLMClient<inference>"
+      ],
+      "output": "SecurityClaim",
+      "requires": [
+       "in0.category == 'security'"
+      ],
+      "ensures": [
+       "out.item == in0.item",
+       "out.category == in0.category",
+       "out.importance == in0.importance"
+      ]
+     },
+     {
+      "name": "MatchSoftware",
+      "inputs": [
+       "SecurityClaim",
+       "StateHandle<'software', read>"
+      ],
+      "output": "AssessedItem",
+      "ensures": [
+       "out.item == in0.item",
+       "out.category == in0.category",
+       "out.importance == in0.importance",
+       "out.impact in ['affected', 'not_affected', 'cannot_tell']",
+       "len(out.impact_reason) >= 1",
+       "len(out.impact_reason) <= 200",
+       "out.impact_line == \"{ImpactWords(out.impact)}: {out.impact_reason}\""
+      ]
+     },
+     {
+      "name": "SummariseItem",
+      "inputs": [
+       "AssessedItem",
+       "LLMClient<inference>"
+      ],
+      "output": "ItemVerdict",
+      "merge": true,
+      "ensures": [
+       "out.kept == true",
+       "len(out.summary) <= 400",
+       "out.id == in0.item.id",
+       "out.feed == in0.item.feed",
+       "out.title == in0.item.title",
+       "out.link == in0.item.link",
+       "out.category == in0.category",
+       "out.importance == in0.importance",
+       "out.impact_line == in0.impact_line"
+      ]
+     },
+     {
+      "name": "SkipItem",
+      "inputs": [
+       "DroppedItem"
+      ],
+      "output": "ItemVerdict",
+      "ensures": [
+       "out.kept == false",
+       "len(out.summary) == 0",
+       "len(out.impact_line) == 0"
+      ]
+     }
+    ],
+    "remove_edges": [
+     {
+      "from": "ClassifyItem.keep",
+      "to": "SummariseItem"
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "ClassifyItem.keep",
+      "to": "RouteItem"
+     },
+     {
+      "from": "RouteItem.security",
+      "to": "ExtractAffected"
+     },
+     {
+      "from": "ExtractAffected",
+      "to": "MatchSoftware"
+     },
+     {
+      "from": "MatchSoftware",
+      "to": "SummariseItem"
+     },
+     {
+      "from": "RouteItem.other",
+      "to": "SummariseItem"
+     }
+    ]
+   }
+  },
+  "records": {
+   "ItemVerdict": {
+    "id": "String",
+    "feed": "String",
+    "title": "String",
+    "link": "String",
+    "category": "Category",
+    "importance": "Importance",
+    "summary": "String",
+    "impact_line": "String",
+    "kept": "Bool"
+   },
+   "AffectedRange": {
+    "product": "String",
+    "from_start": "Bool",
+    "first_affected": "String",
+    "last_affected": "String",
+    "fixed_in": "String"
+   },
+   "SecurityClaim": {
+    "item": "FeedItem",
+    "category": "Category",
+    "importance": "Importance",
+    "ranges": "List<AffectedRange>",
+    "complete": "Bool"
+   },
+   "AssessedItem": {
+    "item": "FeedItem",
+    "category": "Category",
+    "importance": "Importance",
+    "impact": "Impact",
+    "impact_reason": "String",
+    "impact_line": "String"
+   }
+  },
+  "enums": {
+   "Impact": [
+    "affected",
+    "not_affected",
+    "cannot_tell",
+    "not_checked"
+   ]
+  },
+  "texts": {
+   "ImpactWords": {
+    "of": "Impact",
+    "affected": "Affected",
+    "not_affected": "Not affected",
+    "cannot_tell": "Can't tell",
+    "not_checked": "Not checked"
+   }
+  }
+ },
+ "decisions": [
+  "The request does not say where the knowledge base lives. I took it to be a read-only store 'software', with the lower-case product name as key and the installed version as value, or several versions separated by commas; if it is elsewhere, only this capability and the lookup in MatchSoftware change.",
+  "A security item is one ClassifyItem keeps with category 'security'. It is checked during triage, because the full feed text is not available after that, so a few checked items may still be left out by SelectItems.",
+  "ExtractAffected uses the model only to copy out what the item states, one AffectedRange per product and version range, with names and versions verbatim and an empty string for anything not stated. from_start is true only if the item says all earlier versions are affected; complete is true only if the item clearly gives every affected product and its versions; if the model fails or its answer is unusable, return no ranges and complete false.",
+  "MatchSoftware decides in plain code, with no model. It says 'affected' only if an installed version of a listed product, matched by exact name ignoring case, lies in a range whose start (first_affected or from_start) and end (last_affected inclusive, or fixed_in exclusive) are both stated.",
+  "MatchSoftware says 'not_affected' only if complete is true, there is at least one range, every named product is in the store, and every installed version is certainly outside every range for it: below first_affected, above last_affected, or at or above fixed_in.",
+  "Everything else is 'cannot_tell': a product not in the store (the list may be incomplete or use another name), an empty or unreadable store, versions that cannot be ordered with certainty such as pre-releases or distribution builds, or an extracted name or version that is not found verbatim in the item's title or text.",
+  "impact_reason is one short sentence from fixed wording, naming the product, the installed version and the stated range, or what was missing, for example 'openssl is not in your software list.' SummariseItem must not give its model the impact fields, and its summary must not say whether the owner is affected.",
+  "PublishDigest prints each entry's impact_line unchanged on its own line directly under that entry, and prints nothing extra when it is empty. The rest of the message stays as it was, sent as at most one notification."
+ ],
+ "after_sha256": "ed899b1facf716ddc9c02e8f593b2c7bc6da73a17085df661e667abeaee90197",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

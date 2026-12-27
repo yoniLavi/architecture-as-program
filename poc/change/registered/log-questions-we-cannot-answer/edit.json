@@ -1,0 +1,273 @@
+{
+ "started": "2026-12-27T18:40:40Z",
+ "request": "When our knowledge base has nothing useful on what a customer asked, I don't want us to make something up. Tell the customer honestly that we don't have an answer to that yet. Also keep the question in a list of gaps, together with what kind of question it was, so our writers know which articles to add.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "7982b57092a8b8acdee3373add925ae42fb15e79325930350e911e9f8048b435",
+  "base": "1adaf9284feaf9da8bae9b0d2da332d5f782203662e18d48e488f3a10d0b637f"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "7982b57092a8b8acdee3373add925ae42fb15e79325930350e911e9f8048b435",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"DBHandle<'knowledge-gaps', append>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"DBHandle<'knowledge-gaps', append>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CheckKnowledge\",\n          \"inputs\": [\n            \"ConversationContext\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"useful: ConversationContext | gap: KnowledgeGap | error: LLMError\",\n          \"ensures\": [\n            \"when out is useful: len(out.knowledge) >= 1\",\n            \"when out is useful: out.knowledge == in0.knowledge\",\n            \"when out is useful: out.question == in0.question\",\n            \"when out is useful: out.intent == in0.intent\",\n            \"when out is gap: out.question == in0.question\",\n            \"when out is gap: out.intent == in0.intent\"\n          ]\n        },\n        {\n          \"name\": \"RecordGap\",\n          \"inputs\": [\n            \"KnowledgeGap\",\n            \"DBHandle<'knowledge-gaps', append>\"\n          ],\n          \"output\": \"KnowledgeGap\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.append: it.record == \\\"{IntentWords(in0.intent)}: {in0.question}\\\"\",\n            \"out.question == in0.question\",\n            \"out.intent == in0.intent\"\n          ]\n        },\n        {\n          \"name\": \"TellNoAnswer\",\n          \"inputs\": [\n            \"KnowledgeGap\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — we don't have an answer to that yet.\\\"\"\n          ]\n        },\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"merge\": true,\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\"\n          ]\n        }\n      ],\n      \"remove_edges\": [\n        {\n          \"from\": \"FetchContext\",\n          \"to\": \"GenerateResponse\"\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"FetchContext\",\n          \"to\": \"CheckKnowledge\"\n        },\n        {\n          \"from\": \"CheckKnowledge.useful\",\n          \"to\": \"GenerateResponse\"\n        },\n        {\n          \"from\": \"CheckKnowledge.gap\",\n          \"to\": \"RecordGap\"\n        },\n        {\n          \"from\": \"CheckKnowledge.error\",\n          \"to\": \"HandleLLMError\"\n        },\n        {\n          \"from\": \"RecordGap\",\n          \"to\": \"TellNoAnswer\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"GenerateResponse\",\n            \"after\": \"CheckKnowledge.useful\"\n          },\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"CheckKnowledge.useful\"\n          },\n          {\n            \"node\": \"RecordGap\",\n            \"after\": \"CheckKnowledge.gap\"\n          },\n          {\n            \"node\": \"TellNoAnswer\",\n            \"after\": \"CheckKnowledge.gap\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"DBHandle<'knowledge-gaps', append>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"DBHandle<'knowledge-gaps', append>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"DBHandle<'knowledge-gaps', append>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"KnowledgeGap\": {\n      \"intent\": \"Intent\",\n      \"question\": \"String\"\n    }\n  },\n  \"texts\": {\n    \"IntentWords\": {\n      \"of\": \"Intent\",\n      \"billing_question\": \"Billing question\",\n      \"technical_support\": \"Technical support\",\n      \"account_change\": \"Account change\",\n      \"general_inquiry\": \"General inquiry\",\n      \"unknown\": \"Unknown kind\"\n    }\n  },\n  \"decisions\": [\n    \"The request does not say what counts as nothing useful. CheckKnowledge returns gap when the knowledge list is empty, without asking the model; otherwise it asks the model whether the passages hold information that actually answers the question, and returns gap if they are only on a related topic or if the model is unsure.\",\n    \"The check comes before GenerateResponse, so no answer is ever written for a question the knowledge base does not cover. GenerateResponse itself is unchanged.\",\n    \"If the model call in CheckKnowledge fails or its verdict cannot be read, it returns error with a short message, and the customer gets the existing 'something went wrong' reply. A failure is not a gap and must not be put in the writers' list.\",\n    \"The kind of question is the intent that ParseMessage already gives. The list is a new append-only store, 'knowledge-gaps', with one record per question in the form 'Billing question: <the question>'; CustomerSupport can add to it but cannot read or change it.\",\n    \"The question is kept as ParseMessage worded it, without session id or other customer details. Repeated questions are each recorded, so writers can see how often something is asked.\",\n    \"RecordGap runs before TellNoAnswer so that a run ends with a single delivery confirmation for the audit. If the append fails, RecordGap must not retry or stop the run: it still returns the gap, so the customer is told.\",\n    \"The customer gets one fixed sentence, 'Sorry — we don't have an answer to that yet.', with no promise of a follow-up or a date. TellNoAnswer fills in its DeliveryConfirmation the same way SendReply does.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "the build",
+     "detail": "CustomerSupport: RecordGap cannot be given a body: component tier models only read-mode DBHandle: \"DBHandle<'knowledge-gaps', append>\""
+    }
+   ],
+   "model_seconds": 42.6
+  },
+  {
+   "stage": "edit",
+   "index": 2,
+   "prompt_sha256": "83d3bccd4f5969f412b294e5bf8d103a4842e1187bd3d1aac2c8d72f1ff20ba9",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'knowledge-gaps', write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'knowledge-gaps', write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CheckKnowledge\",\n          \"inputs\": [\n            \"ConversationContext\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"useful: ConversationContext | gap: KnowledgeGap | error: LLMError\",\n          \"ensures\": [\n            \"when out is useful: len(out.knowledge) >= 1\",\n            \"when out is useful: out.knowledge == in0.knowledge\",\n            \"when out is useful: out.question == in0.question\",\n            \"when out is useful: out.intent == in0.intent\",\n            \"when out is gap: out.question == in0.question\",\n            \"when out is gap: out.intent == in0.intent\"\n          ]\n        },\n        {\n          \"name\": \"RecordGap\",\n          \"inputs\": [\n            \"KnowledgeGap\",\n            \"StateHandle<'knowledge-gaps', write>\"\n          ],\n          \"output\": \"KnowledgeGap\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == in0.question\",\n            \"each sent.put: it.value == \\\"{IntentWords(in0.intent)}: {in0.question}\\\"\",\n            \"out.question == in0.question\",\n            \"out.intent == in0.intent\"\n          ]\n        },\n        {\n          \"name\": \"TellNoAnswer\",\n          \"inputs\": [\n            \"KnowledgeGap\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — we don't have an answer to that yet.\\\"\"\n          ]\n        },\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"merge\": true,\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\"\n          ]\n        }\n      ],\n      \"remove_edges\": [\n        {\n          \"from\": \"FetchContext\",\n          \"to\": \"GenerateResponse\"\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"FetchContext\",\n          \"to\": \"CheckKnowledge\"\n        },\n        {\n          \"from\": \"CheckKnowledge.useful\",\n          \"to\": \"GenerateResponse\"\n        },\n        {\n          \"from\": \"CheckKnowledge.gap\",\n          \"to\": \"RecordGap\"\n        },\n        {\n          \"from\": \"CheckKnowledge.error\",\n          \"to\": \"HandleLLMError\"\n        },\n        {\n          \"from\": \"RecordGap\",\n          \"to\": \"TellNoAnswer\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"GenerateResponse\",\n            \"after\": \"CheckKnowledge.useful\"\n          },\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"CheckKnowledge.useful\"\n          },\n          {\n            \"node\": \"RecordGap\",\n            \"after\": \"CheckKnowledge.gap\"\n          },\n          {\n            \"node\": \"TellNoAnswer\",\n            \"after\": \"CheckKnowledge.gap\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'knowledge-gaps', write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'knowledge-gaps', write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'knowledge-gaps', write>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"KnowledgeGap\": {\n      \"intent\": \"Intent\",\n      \"question\": \"String\"\n    }\n  },\n  \"texts\": {\n    \"IntentWords\": {\n      \"of\": \"Intent\",\n      \"billing_question\": \"Billing question\",\n      \"technical_support\": \"Technical support\",\n      \"account_change\": \"Account change\",\n      \"general_inquiry\": \"General inquiry\",\n      \"unknown\": \"Unknown kind\"\n    }\n  },\n  \"decisions\": [\n    \"The request does not say what counts as nothing useful. CheckKnowledge returns gap when the knowledge list is empty, without asking the model; otherwise it asks the model whether the passages hold information that actually answers the question, and returns gap if they are only on a related topic or if the model is unsure.\",\n    \"The check comes before GenerateResponse, so no answer is ever written for a question the knowledge base does not cover. GenerateResponse itself is unchanged.\",\n    \"If the model call in CheckKnowledge fails or its verdict cannot be read, it returns error with a short message, and the customer gets the existing 'something went wrong' reply. A failure is not a gap and must not be put in the writers' list.\",\n    \"The kind of question is the intent that ParseMessage already gives. The list is a new store, 'knowledge-gaps', with one entry per question in the form 'Billing question: <the question>'; CustomerSupport can write to it but not read it, and RecordGap only puts, never deletes.\",\n    \"Each entry is keyed by the question as ParseMessage worded it, without session id or other customer details. The same question asked again in the same words replaces its entry, so the list holds it once, with the latest kind.\",\n    \"RecordGap runs before TellNoAnswer so that a run ends with a single delivery confirmation for the audit. If the put fails, RecordGap must not retry or stop the run: it still returns the gap, so the customer is told.\",\n    \"The customer gets one fixed sentence, 'Sorry — we don't have an answer to that yet.', with no promise of a follow-up or a date. TellNoAnswer fills in its DeliveryConfirmation the same way SendReply does.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "CustomerSupport: node 'RecordGap' `ensures` line 'len(sent) == 1': the node holds no grant that acts outside, so `sent` is always empty"
+    }
+   ],
+   "model_seconds": 24.6
+  },
+  {
+   "stage": "edit",
+   "index": 3,
+   "prompt_sha256": "bfeb6f04409e92acbfc616e4f63c3212912dc141f3e00f4d523f2ba79339b8e4",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"DBHandle<'knowledge-gaps', append>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"DBHandle<'knowledge-gaps', append>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CheckKnowledge\",\n          \"inputs\": [\n            \"ConversationContext\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"useful: ConversationContext | gap: KnowledgeGap | error: LLMError\",\n          \"ensures\": [\n            \"when out is useful: len(out.knowledge) >= 1\",\n            \"when out is useful: out.knowledge == in0.knowledge\",\n            \"when out is useful: out.question == in0.question\",\n            \"when out is useful: out.intent == in0.intent\",\n            \"when out is gap: out.question == in0.question\",\n            \"when out is gap: out.intent == in0.intent\"\n          ]\n        },\n        {\n          \"name\": \"RecordGap\",\n          \"inputs\": [\n            \"KnowledgeGap\",\n            \"DBHandle<'knowledge-gaps', append>\"\n          ],\n          \"output\": \"KnowledgeGap\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.append: it.record == \\\"{IntentWords(in0.intent)}: {in0.question}\\\"\",\n            \"out.question == in0.question\",\n            \"out.intent == in0.intent\"\n          ]\n        },\n        {\n          \"name\": \"TellNoAnswer\",\n          \"inputs\": [\n            \"KnowledgeGap\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — we don't have an answer to that yet.\\\"\"\n          ]\n        },\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"merge\": true,\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\"\n          ]\n        }\n      ],\n      \"remove_edges\": [\n        {\n          \"from\": \"FetchContext\",\n          \"to\": \"GenerateResponse\"\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"FetchContext\",\n          \"to\": \"CheckKnowledge\"\n        },\n        {\n          \"from\": \"CheckKnowledge.useful\",\n          \"to\": \"GenerateResponse\"\n        },\n        {\n          \"from\": \"CheckKnowledge.gap\",\n          \"to\": \"RecordGap\"\n        },\n        {\n          \"from\": \"CheckKnowledge.error\",\n          \"to\": \"HandleLLMError\"\n        },\n        {\n          \"from\": \"RecordGap\",\n          \"to\": \"TellNoAnswer\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"GenerateResponse\",\n            \"after\": \"CheckKnowledge.useful\"\n          },\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"CheckKnowledge.useful\"\n          },\n          {\n            \"node\": \"RecordGap\",\n            \"after\": \"CheckKnowledge.gap\"\n          },\n          {\n            \"node\": \"TellNoAnswer\",\n            \"after\": \"CheckKnowledge.gap\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"DBHandle<'knowledge-gaps', append>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"DBHandle<'knowledge-gaps', append>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"DBHandle<'knowledge-gaps', append>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"KnowledgeGap\": {\n      \"intent\": \"Intent\",\n      \"question\": \"String\"\n    }\n  },\n  \"texts\": {\n    \"IntentWords\": {\n      \"of\": \"Intent\",\n      \"billing_question\": \"Billing question\",\n      \"technical_support\": \"Technical support\",\n      \"account_change\": \"Account change\",\n      \"general_inquiry\": \"General inquiry\",\n      \"unknown\": \"Unknown kind\"\n    }\n  },\n  \"decisions\": [\n    \"The request does not say what counts as nothing useful. CheckKnowledge returns gap when the knowledge list is empty, without asking the model; otherwise it asks the model whether the passages hold information that actually answers the question, and returns gap if they are only on a related topic or if the model is unsure.\",\n    \"The check comes before GenerateResponse, so no answer is ever written for a question the knowledge base does not cover. GenerateResponse itself is unchanged.\",\n    \"If the model call in CheckKnowledge fails or its verdict cannot be read, it returns error with a short message, and the customer gets the existing 'something went wrong' reply. A failure is not a gap and must not be put in the writers' list.\",\n    \"The kind of question is the intent that ParseMessage already gives. The list is a new database, 'knowledge-gaps', with one record per question in the form 'Billing question: <the question>'; CustomerSupport can only append to it, not read, change or delete what is there.\",\n    \"Each record holds the question as ParseMessage worded it and its kind, with no session id. A question asked again is appended again, so the writers can also see how often it comes up.\",\n    \"RecordGap runs before TellNoAnswer so that a run ends with a single delivery confirmation for the audit. If the append fails, RecordGap must not retry or stop the run: it still returns the gap, so the customer is told.\",\n    \"The customer gets one fixed sentence, 'Sorry — we don't have an answer to that yet.', with no promise of a follow-up or a date. TellNoAnswer fills in its DeliveryConfirmation the same way SendReply does.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "the build",
+     "detail": "CustomerSupport: RecordGap cannot be given a body: component tier models only read-mode DBHandle: \"DBHandle<'knowledge-gaps', append>\""
+    }
+   ],
+   "model_seconds": 22.0
+  },
+  {
+   "stage": "edit",
+   "index": 4,
+   "prompt_sha256": "f2359267777b99810fec5e6fbb3fc0efcd98d562070756faf6404196536a45eb",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'knowledge-gaps', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'knowledge-gaps', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CheckKnowledge\",\n          \"inputs\": [\n            \"ConversationContext\",\n            \"LLMClient<inference>\"\n          ],\n          \"output\": \"useful: ConversationContext | gap: KnowledgeGap | error: LLMError\",\n          \"ensures\": [\n            \"when out is useful: len(out.knowledge) >= 1\",\n            \"when out is useful: out.knowledge == in0.knowledge\",\n            \"when out is useful: out.question == in0.question\",\n            \"when out is useful: out.intent == in0.intent\",\n            \"when out is gap: out.question == in0.question\",\n            \"when out is gap: out.intent == in0.intent\"\n          ]\n        },\n        {\n          \"name\": \"RecordGap\",\n          \"inputs\": [\n            \"KnowledgeGap\",\n            \"StateHandle<'knowledge-gaps', read-write>\"\n          ],\n          \"output\": \"KnowledgeGap\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == in0.question\",\n            \"each sent.put: it.value == \\\"{IntentWords(in0.intent)}\\\"\",\n            \"out.question == in0.question\",\n            \"out.intent == in0.intent\"\n          ]\n        },\n        {\n          \"name\": \"TellNoAnswer\",\n          \"inputs\": [\n            \"KnowledgeGap\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — we don't have an answer to that yet.\\\"\"\n          ]\n        },\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"merge\": true,\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\"\n          ]\n        }\n      ],\n      \"remove_edges\": [\n        {\n          \"from\": \"FetchContext\",\n          \"to\": \"GenerateResponse\"\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"FetchContext\",\n          \"to\": \"CheckKnowledge\"\n        },\n        {\n          \"from\": \"CheckKnowledge.useful\",\n          \"to\": \"GenerateResponse\"\n        },\n        {\n          \"from\": \"CheckKnowledge.gap\",\n          \"to\": \"RecordGap\"\n        },\n        {\n          \"from\": \"CheckKnowledge.error\",\n          \"to\": \"HandleLLMError\"\n        },\n        {\n          \"from\": \"RecordGap\",\n          \"to\": \"TellNoAnswer\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"GenerateResponse\",\n            \"after\": \"CheckKnowledge.useful\"\n          },\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"CheckKnowledge.useful\"\n          },\n          {\n            \"node\": \"RecordGap\",\n            \"after\": \"CheckKnowledge.gap\"\n          },\n          {\n            \"node\": \"TellNoAnswer\",\n            \"after\": \"CheckKnowledge.gap\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'knowledge-gaps', read-write>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'knowledge-gaps', read-write>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'knowledge-gaps', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"KnowledgeGap\": {\n      \"intent\": \"Intent\",\n      \"question\": \"String\"\n    }\n  },\n  \"texts\": {\n    \"IntentWords\": {\n      \"of\": \"Intent\",\n      \"billing_question\": \"Billing question\",\n      \"technical_support\": \"Technical support\",\n      \"account_change\": \"Account change\",\n      \"general_inquiry\": \"General inquiry\",\n      \"unknown\": \"Unknown kind\"\n    }\n  },\n  \"decisions\": [\n    \"The request does not say what counts as nothing useful. CheckKnowledge returns gap when the knowledge list is empty, without asking the model; otherwise it asks the model whether the passages hold information that actually answers the question, and returns gap if they are only on a related topic or if the model is unsure.\",\n    \"The check comes before GenerateResponse, so no answer is ever written for a question the knowledge base does not cover. GenerateResponse itself is unchanged.\",\n    \"If the model call in CheckKnowledge fails or its verdict cannot be read, it returns error with a short message, and the customer gets the existing 'something went wrong' reply. A failure is not a gap and must not be put in the writers' list.\",\n    \"The list of gaps is a new lasting store, 'knowledge-gaps', with one entry per question: the key is the question and the value is its kind in words, such as 'Billing question'. The kind is the intent that ParseMessage already gives.\",\n    \"RecordGap only puts its one entry; it must never read or delete entries. Entries must not expire, and the writers read the store outside this system.\",\n    \"The entry holds the question as ParseMessage worded it, with no session id. The same question asked again in the same words replaces its entry, so the list shows it once, with the latest kind.\",\n    \"RecordGap runs before TellNoAnswer so that a run ends with a single delivery confirmation for the audit. If the put fails, RecordGap must not retry or stop the run: it still returns the gap, so the customer is told.\",\n    \"The customer gets one fixed sentence, 'Sorry — we don't have an answer to that yet.', with no promise of a follow-up or a date. TellNoAnswer fills in its DeliveryConfirmation the same way SendReply does.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 26.7
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "CustomerSupport": {
+    "parameters": [
+     "CustomerRequest",
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'knowledge-gaps', read-write>"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'knowledge-gaps', read-write>"
+    ],
+    "nodes": [
+     {
+      "name": "CheckKnowledge",
+      "inputs": [
+       "ConversationContext",
+       "LLMClient<inference>"
+      ],
+      "output": "useful: ConversationContext | gap: KnowledgeGap | error: LLMError",
+      "ensures": [
+       "when out is useful: len(out.knowledge) >= 1",
+       "when out is useful: out.knowledge == in0.knowledge",
+       "when out is useful: out.question == in0.question",
+       "when out is useful: out.intent == in0.intent",
+       "when out is gap: out.question == in0.question",
+       "when out is gap: out.intent == in0.intent"
+      ]
+     },
+     {
+      "name": "RecordGap",
+      "inputs": [
+       "KnowledgeGap",
+       "StateHandle<'knowledge-gaps', read-write>"
+      ],
+      "output": "KnowledgeGap",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.put: it.key == in0.question",
+       "each sent.put: it.value == \"{IntentWords(in0.intent)}\"",
+       "out.question == in0.question",
+       "out.intent == in0.intent"
+      ]
+     },
+     {
+      "name": "TellNoAnswer",
+      "inputs": [
+       "KnowledgeGap",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"Sorry — we don't have an answer to that yet.\""
+      ]
+     },
+     {
+      "name": "HandleLLMError",
+      "inputs": [
+       "LLMError",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "DeliveryConfirmation",
+      "merge": true,
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"Sorry — something went wrong on our side, and we could not answer your message.\""
+      ]
+     }
+    ],
+    "remove_edges": [
+     {
+      "from": "FetchContext",
+      "to": "GenerateResponse"
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "FetchContext",
+      "to": "CheckKnowledge"
+     },
+     {
+      "from": "CheckKnowledge.useful",
+      "to": "GenerateResponse"
+     },
+     {
+      "from": "CheckKnowledge.gap",
+      "to": "RecordGap"
+     },
+     {
+      "from": "CheckKnowledge.error",
+      "to": "HandleLLMError"
+     },
+     {
+      "from": "RecordGap",
+      "to": "TellNoAnswer"
+     }
+    ],
+    "obligations": {
+     "outside": {
+      "CustomerRequest": true
+     },
+     "properties": [
+      {
+       "node": "SendReply",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "HandleLLMError",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "GenerateResponse",
+       "after": "CheckKnowledge.useful"
+      },
+      {
+       "node": "SendReply",
+       "after": "CheckKnowledge.useful"
+      },
+      {
+       "node": "RecordGap",
+       "after": "CheckKnowledge.gap"
+      },
+      {
+       "node": "TellNoAnswer",
+       "after": "CheckKnowledge.gap"
+      }
+     ]
+    }
+   },
+   "SupportPlatform": {
+    "parameters": [
+     "HTTPRoute<'platform:*'>",
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'knowledge-gaps', read-write>"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'knowledge-gaps', read-write>"
+    ],
+    "nodes": [
+     {
+      "name": "CustomerSupport",
+      "inputs": [
+       "CustomerRequest",
+       "DBHandle<'knowledge-base', read>",
+       "LLMClient<inference>",
+       "LLMClient<[lookup]>",
+       "ResponseChannel<user-session>",
+       "EventEmitter<'support-queue'>",
+       "StateHandle<'knowledge-gaps', read-write>"
+      ],
+      "output": "DeliveryConfirmation | EscalationTicket",
+      "capability_identities": {
+       "ResponseChannel<user-session>": "customer_session"
+      }
+     }
+    ]
+   }
+  },
+  "records": {
+   "KnowledgeGap": {
+    "intent": "Intent",
+    "question": "String"
+   }
+  },
+  "texts": {
+   "IntentWords": {
+    "of": "Intent",
+    "billing_question": "Billing question",
+    "technical_support": "Technical support",
+    "account_change": "Account change",
+    "general_inquiry": "General inquiry",
+    "unknown": "Unknown kind"
+   }
+  }
+ },
+ "decisions": [
+  "The request does not say what counts as nothing useful. CheckKnowledge returns gap when the knowledge list is empty, without asking the model; otherwise it asks the model whether the passages hold information that actually answers the question, and returns gap if they are only on a related topic or if the model is unsure.",
+  "The check comes before GenerateResponse, so no answer is ever written for a question the knowledge base does not cover. GenerateResponse itself is unchanged.",
+  "If the model call in CheckKnowledge fails or its verdict cannot be read, it returns error with a short message, and the customer gets the existing 'something went wrong' reply. A failure is not a gap and must not be put in the writers' list.",
+  "The list of gaps is a new lasting store, 'knowledge-gaps', with one entry per question: the key is the question and the value is its kind in words, such as 'Billing question'. The kind is the intent that ParseMessage already gives.",
+  "RecordGap only puts its one entry; it must never read or delete entries. Entries must not expire, and the writers read the store outside this system.",
+  "The entry holds the question as ParseMessage worded it, with no session id. The same question asked again in the same words replaces its entry, so the list shows it once, with the latest kind.",
+  "RecordGap runs before TellNoAnswer so that a run ends with a single delivery confirmation for the audit. If the put fails, RecordGap must not retry or stop the run: it still returns the gap, so the customer is told.",
+  "The customer gets one fixed sentence, 'Sorry — we don't have an answer to that yet.', with no promise of a follow-up or a date. TellNoAnswer fills in its DeliveryConfirmation the same way SendReply does."
+ ],
+ "after_sha256": "e2689f7d1013e7c7f3c5822d978c85dac1cdf5dcb5d4484ba17d139e3a629008",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

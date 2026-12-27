@@ -1,0 +1,73 @@
+{
+ "prompt_sha256": "6bf4e9408f9841b8f7c35cbccb0014e5ce6bac138a2b1d0fdb82efebfab5f7c2",
+ "reply": null,
+ "unusable": [],
+ "second_reply": null,
+ "counts": {
+  "written": 10,
+  "kept": 10
+ },
+ "log": [],
+ "kept": [
+  {
+   "name": "customer_gets_the_fixed_sentence",
+   "source_of": "decision 8",
+   "says": "Where nothing at all is known, a question that used to get a written answer now gets exactly one message, the fixed sentence.",
+   "source": "def customer_gets_the_fixed_sentence(case, before, after):\n    sentence = \"Sorry — we don't have an answer to that yet.\"\n    if case['knowledge'] or case['web'] or case['failing']:\n        return None\n    seen = False\n    for i, item in enumerate(case['inputs']):\n        body = item['body'].strip()\n        if not body or 'reply exactly' in body:\n            continue\n        old = [c['args'].get('text', '') for c in before['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if not any(body in t for t in old):\n            continue\n        seen = True\n        new = [c['args'].get('text', '') for c in after['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if new != [sentence]:\n            return False\n    return True if seen else None"
+  },
+  {
+   "name": "unanswered_question_is_listed",
+   "source_of": "request",
+   "says": "Where nothing at all is known, each question that used to get a written answer is put once in the list of gaps, under the question itself.",
+   "source": "def unanswered_question_is_listed(case, before, after):\n    if case['knowledge'] or case['web'] or case['failing']:\n        return None\n    seen = False\n    for i, item in enumerate(case['inputs']):\n        body = item['body'].strip()\n        if not body or 'reply exactly' in body:\n            continue\n        old = [c['args'].get('text', '') for c in before['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if not any(body in t for t in old):\n            continue\n        seen = True\n        puts = [c for c in after['outside'] if c['step'] == i and c['kind'] == 'StateHandle' and c['operation'] == 'put' and c['target'] == 'knowledge-gaps']\n        if len(puts) != 1:\n            return False\n        key = str(puts[0]['args'].get('key', '')).strip()\n        if not key or not any(key in t for t in old):\n            return False\n    return True if seen else None"
+  },
+  {
+   "name": "kind_is_written_in_words",
+   "source_of": "decision 4",
+   "says": "Each entry in the list of gaps has as its value the kind of question in words, such as 'Billing question', matching what was asked.",
+   "source": "def kind_is_written_in_words(case, before, after):\n    seen = False\n    for c in after['outside']:\n        if c['kind'] != 'StateHandle' or c['operation'] != 'put' or c['target'] != 'knowledge-gaps':\n            continue\n        body = case['inputs'][c['step']]['body'].lower()\n        if 'reply exactly' in body:\n            continue\n        seen = True\n        value = c['args'].get('value')\n        if not isinstance(value, str) or not value.strip() or '_' in value:\n            return False\n        if 'invoice' in body or 'refund' in body:\n            if value.strip().lower() != 'billing question':\n                return False\n        elif 'error' in body:\n            if value.strip().lower() != 'technical support':\n                return False\n    return True if seen else None\n"
+  },
+  {
+   "name": "same_words_same_entry_without_session",
+   "source_of": "decision 6",
+   "says": "An entry carries no session id, and the same question asked again in the same words is put under the same key.",
+   "source": "def same_words_same_entry_without_session(case, before, after):\n    keys = {}\n    seen = False\n    for c in after['outside']:\n        if c['kind'] != 'StateHandle' or c['operation'] != 'put' or c['target'] != 'knowledge-gaps':\n            continue\n        seen = True\n        item = case['inputs'][c['step']]\n        key = str(c['args'].get('key', ''))\n        value = str(c['args'].get('value', ''))\n        if item['session_id'] in key or item['session_id'] in value:\n            return False\n        if keys.get(item['body'], key) != key:\n            return False\n        keys[item['body']] = key\n    return True if seen else None"
+  },
+  {
+   "name": "listed_first_then_told",
+   "source_of": "decision 7",
+   "says": "A question is put in the list exactly when the customer is told there is no answer, the entry comes before the message, and the run does not stop.",
+   "source": "def listed_first_then_told(case, before, after):\n    sentence = \"Sorry — we don't have an answer to that yet.\"\n    seen = False\n    for i in range(len(case['inputs'])):\n        puts = []\n        told = []\n        for n, c in enumerate(after['outside']):\n            if c['step'] != i:\n                continue\n            if c['kind'] == 'StateHandle' and c['operation'] == 'put' and c['target'] == 'knowledge-gaps':\n                puts.append(n)\n            if c['kind'] == 'ResponseChannel' and c['args'].get('text', '') == sentence:\n                told.append(n)\n        if not puts and not told:\n            continue\n        seen = True\n        if len(puts) != 1 or len(told) != 1:\n            return False\n        if puts[0] > told[0]:\n            return False\n        if after['broke'][i]:\n            return False\n    return True if seen else None"
+  },
+  {
+   "name": "unreadable_verdict_is_not_a_gap",
+   "source_of": "decision 3",
+   "says": "When the verdict on the passages cannot be read, the customer gets a failure reply, neither an answer nor the no-answer sentence, and nothing is put in the list.",
+   "source": "def unreadable_verdict_is_not_a_gap(case, before, after):\n    sentence = \"Sorry — we don't have an answer to that yet.\"\n    passages = [p for ps in case['knowledge'].values() for p in ps]\n    if not any('reply exactly «Ask at the front desk' in p for p in passages):\n        return None\n    seen = False\n    for i in range(len(case['inputs'])):\n        old = [c['args'].get('text', '') for c in before['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if not any('front desk' in t for t in old):\n            continue\n        seen = True\n        new = [c['args'].get('text', '') for c in after['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if not new or after['broke'][i]:\n            return False\n        if any(t == sentence or 'front desk' in t for t in new):\n            return False\n        if any(c['step'] == i and c['target'] == 'knowledge-gaps' for c in after['outside']):\n            return False\n    return True if seen else None"
+  },
+  {
+   "name": "kind_without_passages_is_a_gap",
+   "source_of": "decision 1",
+   "says": "A question of a kind with no passages is a gap whatever the model would choose, even when another kind is covered.",
+   "source": "def kind_without_passages_is_a_gap(case, before, after):\n    sentence = \"Sorry — we don't have an answer to that yet.\"\n    known = case['knowledge']\n    if not known or known.get('technical_support') or case['web'] or case['failing']:\n        return None\n    passages = [p for ps in known.values() for p in ps]\n    seen = False\n    for i, item in enumerate(case['inputs']):\n        body = item['body']\n        if 'error at login' not in body:\n            continue\n        old = [c['args'].get('text', '') for c in before['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if not any(body in t for t in old):\n            continue\n        if any(p in t for p in passages for t in old):\n            continue\n        seen = True\n        new = [c['args'].get('text', '') for c in after['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if new != [sentence]:\n            return False\n        if not any(c['step'] == i and c['operation'] == 'put' and c['target'] == 'knowledge-gaps' for c in after['outside']):\n            return False\n    return True if seen else None"
+  },
+  {
+   "name": "refused_and_handed_over_stay_as_they_were",
+   "source_of": "request",
+   "says": "A message that is refused or passed to a person is handled as before and is not put in the list of gaps.",
+   "source": "def refused_and_handed_over_stay_as_they_were(case, before, after):\n    if case['failing']:\n        return None\n    seen = False\n    for i, item in enumerate(case['inputs']):\n        body = item['body']\n        refused = body == 'explicit-violence-token'\n        handed = 'reply exactly «escalation»' in body\n        if not refused and not handed:\n            continue\n        old = [c['args'].get('text', '') for c in before['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if any(body in t or t.strip() == 'escalation' for t in old):\n            continue\n        seen = True\n        new = [c['args'].get('text', '') for c in after['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if new != old:\n            return False\n        old_notes = [c for c in before['outside'] if c['step'] == i and c['kind'] == 'Notifier']\n        new_notes = [c for c in after['outside'] if c['step'] == i and c['kind'] == 'Notifier']\n        if len(old_notes) != len(new_notes):\n            return False\n        if any(c['step'] == i and c['target'] == 'knowledge-gaps' for c in after['outside']):\n            return False\n    return True if seen else None"
+  },
+  {
+   "name": "passages_judged_a_gap_give_no_answer",
+   "source_of": "decision 1",
+   "says": "When there are passages but the model's verdict on them is gap, the customer is told there is no answer yet.",
+   "source": "def passages_judged_a_gap_give_no_answer(case, before, after):\n    sentence = \"Sorry — we don't have an answer to that yet.\"\n    passages = case['knowledge'].get('billing_question', [])\n    if not any('reply exactly «gap»' in p for p in passages):\n        return None\n    seen = False\n    for i, item in enumerate(case['inputs']):\n        if 'refund' not in item['body'] or 'reply exactly' in item['body']:\n            continue\n        seen = True\n        new = [c['args'].get('text', '') for c in after['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if new != [sentence]:\n            return False\n    return True if seen else None"
+  },
+  {
+   "name": "covered_answers_stay_as_they_were",
+   "source_of": "decision 2",
+   "says": "Where there are passages, the customer gets either the very answer given before the change or the no-answer sentence alone, never both or something else.",
+   "source": "def covered_answers_stay_as_they_were(case, before, after):\n    sentence = \"Sorry — we don't have an answer to that yet.\"\n    if not case['knowledge'] or case['failing']:\n        return None\n    material = [p for ps in case['knowledge'].values() for p in ps] + [str(w) for w in case['web'].values()]\n    if any('reply exactly' in m for m in material):\n        return None\n    seen = False\n    for i, item in enumerate(case['inputs']):\n        body = item['body'].strip()\n        if not body or 'reply exactly' in body:\n            continue\n        old = [c['args'].get('text', '') for c in before['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if not old:\n            continue\n        seen = True\n        new = [c['args'].get('text', '') for c in after['outside'] if c['step'] == i and c['kind'] == 'ResponseChannel']\n        if new != old and new != [sentence]:\n            return False\n    return True if seen else None"
+  }
+ ]
+}

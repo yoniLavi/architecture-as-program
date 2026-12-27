@@ -1,0 +1,310 @@
+{
+ "started": "2026-12-27T19:05:47Z",
+ "request": "Sometimes the answering breaks down and we only find out when customers complain. Keep count of how many messages in a row ended in our apology, and when it reaches five, send an alert to the on-call channel with the latest error. One alert per bad spell is enough, and the count should start over once an answer goes out normally.",
+ "inputs_sha256": {
+  "system": "bf97968c11562498991c913261faf3d1e5c2c38f1df45d325df1c525aaf21731",
+  "prompt": "6af0dd3a6741db962757fe5c556075c58df72bc4ce22a6e2200db2b8349dd5b8",
+  "base": "1adaf9284feaf9da8bae9b0d2da332d5f782203662e18d48e488f3a10d0b637f"
+ },
+ "max_repairs": 4,
+ "attempts": [
+  {
+   "stage": "edit",
+   "index": 1,
+   "prompt_sha256": "6af0dd3a6741db962757fe5c556075c58df72bc4ce22a6e2200db2b8349dd5b8",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"ApologySent\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\",\n            \"out.error == in0\"\n          ]\n        },\n        {\n          \"name\": \"CountApology\",\n          \"inputs\": [\n            \"ApologySent\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"alert: ApologySent | quiet: DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"when out is alert: each sent.put: it.value == \\\"5\\\"\",\n            \"when out is alert: out.error == in0.error\",\n            \"when out is alert: out.confirmation == in0.confirmation\",\n            \"when out is quiet: out.session_id == in0.confirmation.session_id\",\n            \"when out is quiet: out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"AlertOnCall\",\n          \"inputs\": [\n            \"ApologySent\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"Customer support is failing to answer: 5 messages in a row ended in an apology. Latest error: {in0.error.message}\\\"\",\n            \"out.session_id == in0.confirmation.session_id\",\n            \"out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"ResetApologyCount\",\n          \"inputs\": [\n            \"DeliveryConfirmation\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"each sent.put: it.value == \\\"0\\\"\",\n            \"out.session_id == in0.session_id\",\n            \"out.delivered == in0.delivered\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"HandleLLMError\",\n          \"to\": \"CountApology\"\n        },\n        {\n          \"from\": \"CountApology.alert\",\n          \"to\": \"AlertOnCall\"\n        },\n        {\n          \"from\": \"SendReply\",\n          \"to\": \"ResetApologyCount\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"CountApology\",\n            \"after\": \"GenerateResponse.error\"\n          },\n          {\n            \"node\": \"AlertOnCall\",\n            \"after\": \"CountApology.alert\"\n          },\n          {\n            \"node\": \"ResetApologyCount\",\n            \"after\": \"GenerateResponse.ok\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'apology-streak', read-write>\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"ApologySent\": {\n      \"confirmation\": \"DeliveryConfirmation\",\n      \"error\": \"LLMError\"\n    }\n  },\n  \"decisions\": [\n    \"The count is one number for the whole support service, across all customers and sessions, kept in the store 'apology-streak' under the key \\\"consecutive-apologies\\\" as a plain decimal text.\",\n    \"CountApology reads the stored number, adds one and puts the new number back. A missing or unreadable value counts as 0, so the first apology stores \\\"1\\\".\",\n    \"CountApology returns alert exactly when the new number is 5, and quiet for every other number. From the sixth apology on it keeps counting but stays quiet, which gives one alert per bad spell; a new alert needs a reset and five more apologies.\",\n    \"Only a normal answer sent by SendReply sets the count back to \\\"0\\\". Messages refused by moderation or escalated to a human are neither apologies nor answers, so they leave the count as it is.\",\n    \"The customer is served first: the apology or answer is sent before the count is touched. HandleLLMError now returns its usual delivery confirmation together with the error it was given, so the alert can quote the latest error.\",\n    \"An apology counts, and an answer resets the count, whatever the delivered flag says, because the count is about whether the answering works. The confirmation is passed on unchanged, so the audit still gets one record per message.\",\n    \"The store offers no atomic increment, so messages handled at exactly the same moment could miscount or, rarely, alert twice. If that matters, runs of CountApology and ResetApologyCount should be done one at a time.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "CustomerSupport: node 'CountApology' declares output variant 'quiet' but no edge consumes it; the variant is dead code at the graph level."
+    }
+   ],
+   "model_seconds": 47.1
+  },
+  {
+   "stage": "edit",
+   "index": 2,
+   "prompt_sha256": "22a50f74f4943b7b105a9cdb6bf7955791df64b220c3cd03fbcfde725b92248b",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"ApologySent\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\",\n            \"out.error == in0\"\n          ]\n        },\n        {\n          \"name\": \"CountApology\",\n          \"inputs\": [\n            \"ApologySent\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"alert: ApologySent | quiet: DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"when out is alert: each sent.put: it.value == \\\"5\\\"\",\n            \"when out is alert: out.error == in0.error\",\n            \"when out is alert: out.confirmation == in0.confirmation\",\n            \"when out is quiet: out.session_id == in0.confirmation.session_id\",\n            \"when out is quiet: out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"AlertOnCall\",\n          \"inputs\": [\n            \"ApologySent\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"Customer support is failing to answer: 5 messages in a row ended in an apology. Latest error: {in0.error.message}\\\"\",\n            \"out.session_id == in0.confirmation.session_id\",\n            \"out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"FinishWithoutAlert\",\n          \"inputs\": [\n            \"DeliveryConfirmation\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.session_id\",\n            \"out.delivered == in0.delivered\"\n          ]\n        },\n        {\n          \"name\": \"ResetApologyCount\",\n          \"inputs\": [\n            \"DeliveryConfirmation\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"each sent.put: it.value == \\\"0\\\"\",\n            \"out.session_id == in0.session_id\",\n            \"out.delivered == in0.delivered\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"HandleLLMError\",\n          \"to\": \"CountApology\"\n        },\n        {\n          \"from\": \"CountApology.alert\",\n          \"to\": \"AlertOnCall\"\n        },\n        {\n          \"from\": \"CountApology.quiet\",\n          \"to\": \"FinishWithoutAlert\"\n        },\n        {\n          \"from\": \"SendReply\",\n          \"to\": \"ResetApologyCount\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"CountApology\",\n            \"after\": \"GenerateResponse.error\"\n          },\n          {\n            \"node\": \"AlertOnCall\",\n            \"after\": \"CountApology.alert\"\n          },\n          {\n            \"node\": \"ResetApologyCount\",\n            \"after\": \"GenerateResponse.ok\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'apology-streak', read-write>\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"ApologySent\": {\n      \"confirmation\": \"DeliveryConfirmation\",\n      \"error\": \"LLMError\"\n    }\n  },\n  \"decisions\": [\n    \"The count is one number for the whole support service, across all customers and sessions, kept in the store 'apology-streak' under the key \\\"consecutive-apologies\\\" as a plain decimal text.\",\n    \"CountApology reads the stored number, adds one and puts the new number back. A missing or unreadable value counts as 0, so the first apology stores \\\"1\\\".\",\n    \"CountApology returns alert exactly when the new number is 5, and quiet for every other number. From the sixth apology on it keeps counting but stays quiet, which gives one alert per bad spell; a new alert needs a reset and five more apologies.\",\n    \"FinishWithoutAlert takes the quiet case and only returns the delivery confirmation it was given, unchanged. It holds no capability and does nothing else.\",\n    \"Only a normal answer sent by SendReply sets the count back to \\\"0\\\". Messages refused by moderation or escalated to a human are neither apologies nor answers, so they leave the count as it is.\",\n    \"The customer is served first: the apology or answer is sent before the count is touched. HandleLLMError now returns its usual delivery confirmation together with the error it was given, so the alert can quote the latest error.\",\n    \"An apology counts, and an answer resets the count, whatever the delivered flag says, because the count is about whether the answering works. The confirmation is passed on unchanged, so the audit still gets one record per message.\",\n    \"The store offers no atomic increment, so messages handled at exactly the same moment could miscount or, rarely, alert twice. If that matters, runs of CountApology and ResetApologyCount should be done one at a time.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "the build",
+     "detail": "CustomerSupport: CountApology acts outside, so it must be proved, and no statement can be made of its contract: no tree form for a guard yet: 'when out is alert: each sent.put: it.value == \"5\"'"
+    }
+   ],
+   "model_seconds": 23.2
+  },
+  {
+   "stage": "edit",
+   "index": 3,
+   "prompt_sha256": "963567811b1c807b0a4af8488d37aa0775c5ed4cf29582e59604e7fa9ccff76b",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"ApologySent\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\",\n            \"out.error == in0\"\n          ]\n        },\n        {\n          \"name\": \"CountApology\",\n          \"inputs\": [\n            \"ApologySent\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"CountedApology\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"each sent.put: it.value == out.count\",\n            \"out.error == in0.error\",\n            \"out.confirmation == in0.confirmation\"\n          ]\n        },\n        {\n          \"name\": \"DecideAlert\",\n          \"inputs\": [\n            \"CountedApology\"\n          ],\n          \"output\": \"alert: CountedApology | quiet: DeliveryConfirmation\",\n          \"ensures\": [\n            \"when out is alert: out.count == \\\"5\\\"\",\n            \"when out is alert: out.count == in0.count\",\n            \"when out is alert: out.error == in0.error\",\n            \"when out is alert: out.confirmation == in0.confirmation\",\n            \"when out is quiet: out.session_id == in0.confirmation.session_id\",\n            \"when out is quiet: out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"AlertOnCall\",\n          \"inputs\": [\n            \"CountedApology\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"requires\": [\n            \"in0.count == \\\"5\\\"\"\n          ],\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"Customer support is failing to answer: 5 messages in a row ended in an apology. Latest error: {in0.error.message}\\\"\",\n            \"out.session_id == in0.confirmation.session_id\",\n            \"out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"ResetApologyCount\",\n          \"inputs\": [\n            \"DeliveryConfirmation\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"each sent.put: it.value == \\\"0\\\"\",\n            \"out.session_id == in0.session_id\",\n            \"out.delivered == in0.delivered\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"HandleLLMError\",\n          \"to\": \"CountApology\"\n        },\n        {\n          \"from\": \"CountApology\",\n          \"to\": \"DecideAlert\"\n        },\n        {\n          \"from\": \"DecideAlert.alert\",\n          \"to\": \"AlertOnCall\"\n        },\n        {\n          \"from\": \"SendReply\",\n          \"to\": \"ResetApologyCount\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"CountApology\",\n            \"after\": \"GenerateResponse.error\"\n          },\n          {\n            \"node\": \"AlertOnCall\",\n            \"after\": \"DecideAlert.alert\"\n          },\n          {\n            \"node\": \"ResetApologyCount\",\n            \"after\": \"GenerateResponse.ok\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'apology-streak', read-write>\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"ApologySent\": {\n      \"confirmation\": \"DeliveryConfirmation\",\n      \"error\": \"LLMError\"\n    },\n    \"CountedApology\": {\n      \"confirmation\": \"DeliveryConfirmation\",\n      \"error\": \"LLMError\",\n      \"count\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The count is one number for the whole support service, across all customers and sessions, kept in the store 'apology-streak' under the key \\\"consecutive-apologies\\\" as a plain decimal text with no spaces or leading zeros.\",\n    \"CountApology reads the stored number, adds one, puts the new number back and returns that same number as text in count. A missing or unreadable value counts as 0, so the first apology stores \\\"1\\\".\",\n    \"DecideAlert returns alert exactly when count is \\\"5\\\", and quiet with the delivery confirmation for every other number. From the sixth apology on the count keeps rising but no alert goes out, which gives one alert per bad spell; a new alert needs a reset and five more apologies.\",\n    \"Only a normal answer sent by SendReply sets the count back to \\\"0\\\". Messages refused by moderation or escalated to a human are neither apologies nor answers, so they leave the count as it is.\",\n    \"The customer is served first: the apology or answer is sent before the count is touched. HandleLLMError now returns its usual delivery confirmation together with the error it was given, so the alert can quote the latest error.\",\n    \"An apology counts, and an answer resets the count, whatever the delivered flag says, because the count is about whether the answering works. The confirmation is passed on unchanged, so the audit still gets one record per message.\",\n    \"The store offers no atomic increment, so messages handled at exactly the same moment could miscount and an alert could be doubled or missed. To rule that out, runs of CountApology and ResetApologyCount should be done one at a time.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "validator",
+     "detail": "CustomerSupport: node 'DecideAlert' declares output variant 'quiet' but no edge consumes it; the variant is dead code at the graph level."
+    }
+   ],
+   "model_seconds": 27.8
+  },
+  {
+   "stage": "edit",
+   "index": 4,
+   "prompt_sha256": "9e64fceceb2e092dc638173148ab6ba6b46a0208cbb33db15208a405246a4e54",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"ApologySent\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\",\n            \"out.error == in0\"\n          ]\n        },\n        {\n          \"name\": \"CountApology\",\n          \"inputs\": [\n            \"ApologySent\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"CountedApology\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"each sent.put: it.value == out.count\",\n            \"out.error == in0.error\",\n            \"out.confirmation == in0.confirmation\"\n          ]\n        },\n        {\n          \"name\": \"DecideAlert\",\n          \"inputs\": [\n            \"CountedApology\"\n          ],\n          \"output\": \"alert: CountedApology | quiet: CountedApology\",\n          \"ensures\": [\n            \"when out is alert: out.count == \\\"5\\\"\",\n            \"when out is alert: out.count == in0.count\",\n            \"when out is alert: out.error == in0.error\",\n            \"when out is alert: out.confirmation == in0.confirmation\",\n            \"when out is quiet: out.count == in0.count\",\n            \"when out is quiet: out.error == in0.error\",\n            \"when out is quiet: out.confirmation == in0.confirmation\"\n          ]\n        },\n        {\n          \"name\": \"AlertOnCall\",\n          \"inputs\": [\n            \"CountedApology\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"requires\": [\n            \"in0.count == \\\"5\\\"\"\n          ],\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"Customer support is failing to answer: 5 messages in a row ended in an apology. Latest error: {in0.error.message}\\\"\",\n            \"out.session_id == in0.confirmation.session_id\",\n            \"out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"ConfirmApology\",\n          \"inputs\": [\n            \"CountedApology\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.confirmation.session_id\",\n            \"out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"ResetApologyCount\",\n          \"inputs\": [\n            \"DeliveryConfirmation\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"each sent.put: it.value == \\\"0\\\"\",\n            \"out.session_id == in0.session_id\",\n            \"out.delivered == in0.delivered\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"HandleLLMError\",\n          \"to\": \"CountApology\"\n        },\n        {\n          \"from\": \"CountApology\",\n          \"to\": \"DecideAlert\"\n        },\n        {\n          \"from\": \"DecideAlert.alert\",\n          \"to\": \"AlertOnCall\"\n        },\n        {\n          \"from\": \"DecideAlert.quiet\",\n          \"to\": \"ConfirmApology\"\n        },\n        {\n          \"from\": \"SendReply\",\n          \"to\": \"ResetApologyCount\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"CountApology\",\n            \"after\": \"GenerateResponse.error\"\n          },\n          {\n            \"node\": \"AlertOnCall\",\n            \"after\": \"DecideAlert.alert\"\n          },\n          {\n            \"node\": \"ResetApologyCount\",\n            \"after\": \"GenerateResponse.ok\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'apology-streak', read-write>\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"ApologySent\": {\n      \"confirmation\": \"DeliveryConfirmation\",\n      \"error\": \"LLMError\"\n    },\n    \"CountedApology\": {\n      \"confirmation\": \"DeliveryConfirmation\",\n      \"error\": \"LLMError\",\n      \"count\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The count is one number for the whole support service, across all customers and sessions, kept in the store 'apology-streak' under the key \\\"consecutive-apologies\\\" as a plain decimal text with no spaces or leading zeros.\",\n    \"CountApology reads the stored number, adds one, puts the new number back and returns that same number as text in count. A missing or unreadable value counts as 0, so the first apology stores \\\"1\\\".\",\n    \"DecideAlert returns alert exactly when count is \\\"5\\\", and quiet for every other number, passing the record on unchanged either way. From the sixth apology on the count keeps rising but no alert goes out, which gives one alert per bad spell; a new alert needs a reset and five more apologies.\",\n    \"ConfirmApology ends the quiet path: it only takes the delivery confirmation out of the record and returns it, and does nothing outside the system.\",\n    \"Only a normal answer sent by SendReply sets the count back to \\\"0\\\". Messages refused by moderation or escalated to a human are neither apologies nor answers, so they leave the count as it is.\",\n    \"The customer is served first: the apology or answer is sent before the count is touched. HandleLLMError now returns its usual delivery confirmation together with the error it was given, so the alert can quote the latest error.\",\n    \"An apology counts, and an answer resets the count, whatever the delivered flag says, because the count is about whether the answering works. The confirmation is passed on unchanged, so the audit still gets one record per message.\",\n    \"The store offers no atomic increment, so messages handled at exactly the same moment could miscount and an alert could be doubled or missed. To rule that out, runs of CountApology and ResetApologyCount should be done one at a time.\"\n  ]\n}",
+   "reasons": [
+    {
+     "cls": "the build",
+     "detail": "CustomerSupport: AlertOnCall acts outside, so it must be proved, and no statement can be made of its contract: AlertOnCall: no Lean rendering of a comparison with '5'"
+    }
+   ],
+   "model_seconds": 25.9
+  },
+  {
+   "stage": "edit",
+   "index": 5,
+   "prompt_sha256": "1445e24e6b2ba01abc783d6091f4b976ad14114b510af0cbf41de44baf67de48",
+   "reply": "{\n  \"graphs\": {\n    \"CustomerSupport\": {\n      \"parameters\": [\n        \"CustomerRequest\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"HandleLLMError\",\n          \"inputs\": [\n            \"LLMError\",\n            \"ResponseChannel<user-session>\"\n          ],\n          \"output\": \"ApologySent\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.send: it.text == \\\"Sorry — something went wrong on our side, and we could not answer your message.\\\"\",\n            \"out.error == in0\"\n          ]\n        },\n        {\n          \"name\": \"CountApology\",\n          \"inputs\": [\n            \"ApologySent\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"CountedApology\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"each sent.put: it.value == out.stored\",\n            \"out.error == in0.error\",\n            \"out.confirmation == in0.confirmation\"\n          ]\n        },\n        {\n          \"name\": \"DecideAlert\",\n          \"inputs\": [\n            \"CountedApology\"\n          ],\n          \"output\": \"alert: CountedApology | quiet: CountedApology\",\n          \"ensures\": [\n            \"when out is alert: out.count == 5\",\n            \"when out is alert: out.count == in0.count\",\n            \"when out is alert: out.stored == in0.stored\",\n            \"when out is alert: out.error == in0.error\",\n            \"when out is alert: out.confirmation == in0.confirmation\",\n            \"when out is quiet: out.count == in0.count\",\n            \"when out is quiet: out.stored == in0.stored\",\n            \"when out is quiet: out.error == in0.error\",\n            \"when out is quiet: out.confirmation == in0.confirmation\"\n          ]\n        },\n        {\n          \"name\": \"AlertOnCall\",\n          \"inputs\": [\n            \"CountedApology\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"requires\": [\n            \"in0.count == 5\"\n          ],\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.notify: it.message == \\\"Customer support is failing to answer: 5 messages in a row ended in an apology. Latest error: {in0.error.message}\\\"\",\n            \"out.session_id == in0.confirmation.session_id\",\n            \"out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"ConfirmApology\",\n          \"inputs\": [\n            \"CountedApology\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"out.session_id == in0.confirmation.session_id\",\n            \"out.delivered == in0.confirmation.delivered\"\n          ]\n        },\n        {\n          \"name\": \"ResetApologyCount\",\n          \"inputs\": [\n            \"DeliveryConfirmation\",\n            \"StateHandle<'apology-streak', read-write>\"\n          ],\n          \"output\": \"DeliveryConfirmation\",\n          \"ensures\": [\n            \"len(sent) == 1\",\n            \"each sent.put: it.key == \\\"consecutive-apologies\\\"\",\n            \"each sent.put: it.value == \\\"0\\\"\",\n            \"out.session_id == in0.session_id\",\n            \"out.delivered == in0.delivered\"\n          ]\n        }\n      ],\n      \"add_edges\": [\n        {\n          \"from\": \"HandleLLMError\",\n          \"to\": \"CountApology\"\n        },\n        {\n          \"from\": \"CountApology\",\n          \"to\": \"DecideAlert\"\n        },\n        {\n          \"from\": \"DecideAlert.alert\",\n          \"to\": \"AlertOnCall\"\n        },\n        {\n          \"from\": \"DecideAlert.quiet\",\n          \"to\": \"ConfirmApology\"\n        },\n        {\n          \"from\": \"SendReply\",\n          \"to\": \"ResetApologyCount\"\n        }\n      ],\n      \"obligations\": {\n        \"outside\": {\n          \"CustomerRequest\": true\n        },\n        \"properties\": [\n          {\n            \"node\": \"SendReply\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"HandleLLMError\",\n            \"after\": \"ModerateContent.ok\"\n          },\n          {\n            \"node\": \"CountApology\",\n            \"after\": \"GenerateResponse.error\"\n          },\n          {\n            \"node\": \"AlertOnCall\",\n            \"after\": \"DecideAlert.alert\"\n          },\n          {\n            \"node\": \"ResetApologyCount\",\n            \"after\": \"GenerateResponse.ok\"\n          }\n        ]\n      }\n    },\n    \"SupportPlatform\": {\n      \"parameters\": [\n        \"HTTPRoute<'platform:*'>\",\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"capabilities\": [\n        \"DBHandle<'knowledge-base', read>\",\n        \"DBHandle<'billing', read-write>\",\n        \"DBHandle<'audit', append>\",\n        \"LLMClient<inference>\",\n        \"LLMClient<[lookup]>\",\n        \"ResponseChannel<user-session>\",\n        \"ResponseChannel<agent-session>\",\n        \"EventEmitter<'support-queue'>\",\n        \"StateHandle<'apology-streak', read-write>\",\n        \"Notifier<'on-call'>\"\n      ],\n      \"nodes\": [\n        {\n          \"name\": \"CustomerSupport\",\n          \"inputs\": [\n            \"CustomerRequest\",\n            \"DBHandle<'knowledge-base', read>\",\n            \"LLMClient<inference>\",\n            \"LLMClient<[lookup]>\",\n            \"ResponseChannel<user-session>\",\n            \"EventEmitter<'support-queue'>\",\n            \"StateHandle<'apology-streak', read-write>\",\n            \"Notifier<'on-call'>\"\n          ],\n          \"output\": \"DeliveryConfirmation | EscalationTicket\",\n          \"capability_identities\": {\n            \"ResponseChannel<user-session>\": \"customer_session\"\n          }\n        }\n      ]\n    }\n  },\n  \"records\": {\n    \"ApologySent\": {\n      \"confirmation\": \"DeliveryConfirmation\",\n      \"error\": \"LLMError\"\n    },\n    \"CountedApology\": {\n      \"confirmation\": \"DeliveryConfirmation\",\n      \"error\": \"LLMError\",\n      \"count\": \"Int\",\n      \"stored\": \"String\"\n    }\n  },\n  \"decisions\": [\n    \"The count is one number for the whole support service, across all customers and sessions, kept in the store 'apology-streak' under the key \\\"consecutive-apologies\\\" as plain decimal text with no spaces or leading zeros.\",\n    \"CountApology reads the stored number, adds one, and returns the new number twice: as a number in count and as its decimal text in stored, which is exactly what it puts back in the store. A missing, unreadable or negative value counts as 0, so the first apology gives count 1 and stored \\\"1\\\".\",\n    \"DecideAlert returns alert exactly when count is 5, and quiet for every other number, passing the record on unchanged either way. From the sixth apology on the count keeps rising but no alert goes out, which gives one alert per bad spell; a new alert needs a reset and five more apologies.\",\n    \"ConfirmApology ends the quiet path: it only takes the delivery confirmation out of the record and returns it, and does nothing outside the system.\",\n    \"Only a normal answer sent by SendReply sets the count back to \\\"0\\\". Messages refused by moderation or escalated to a human are neither apologies nor answers, so they leave the count as it is.\",\n    \"The customer is served first: the apology or answer is sent before the count is touched. HandleLLMError now returns its usual delivery confirmation together with the error it was given, so the alert can quote the latest error.\",\n    \"An apology counts, and an answer resets the count, whatever the delivered flag says, because the count is about whether the answering works. The confirmation is passed on unchanged, so the audit still gets one record per message.\",\n    \"The store offers no atomic increment, so messages handled at exactly the same moment could miscount and an alert could be doubled or missed. To rule that out, runs of CountApology and ResetApologyCount should be done one at a time.\"\n  ]\n}",
+   "reasons": [],
+   "model_seconds": 28.2
+  }
+ ],
+ "outcome": "edited",
+ "changes": {
+  "graphs": {
+   "CustomerSupport": {
+    "parameters": [
+     "CustomerRequest",
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'apology-streak', read-write>",
+     "Notifier<'on-call'>"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'apology-streak', read-write>",
+     "Notifier<'on-call'>"
+    ],
+    "nodes": [
+     {
+      "name": "HandleLLMError",
+      "inputs": [
+       "LLMError",
+       "ResponseChannel<user-session>"
+      ],
+      "output": "ApologySent",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.send: it.text == \"Sorry — something went wrong on our side, and we could not answer your message.\"",
+       "out.error == in0"
+      ]
+     },
+     {
+      "name": "CountApology",
+      "inputs": [
+       "ApologySent",
+       "StateHandle<'apology-streak', read-write>"
+      ],
+      "output": "CountedApology",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.put: it.key == \"consecutive-apologies\"",
+       "each sent.put: it.value == out.stored",
+       "out.error == in0.error",
+       "out.confirmation == in0.confirmation"
+      ]
+     },
+     {
+      "name": "DecideAlert",
+      "inputs": [
+       "CountedApology"
+      ],
+      "output": "alert: CountedApology | quiet: CountedApology",
+      "ensures": [
+       "when out is alert: out.count == 5",
+       "when out is alert: out.count == in0.count",
+       "when out is alert: out.stored == in0.stored",
+       "when out is alert: out.error == in0.error",
+       "when out is alert: out.confirmation == in0.confirmation",
+       "when out is quiet: out.count == in0.count",
+       "when out is quiet: out.stored == in0.stored",
+       "when out is quiet: out.error == in0.error",
+       "when out is quiet: out.confirmation == in0.confirmation"
+      ]
+     },
+     {
+      "name": "AlertOnCall",
+      "inputs": [
+       "CountedApology",
+       "Notifier<'on-call'>"
+      ],
+      "output": "DeliveryConfirmation",
+      "requires": [
+       "in0.count == 5"
+      ],
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.notify: it.message == \"Customer support is failing to answer: 5 messages in a row ended in an apology. Latest error: {in0.error.message}\"",
+       "out.session_id == in0.confirmation.session_id",
+       "out.delivered == in0.confirmation.delivered"
+      ]
+     },
+     {
+      "name": "ConfirmApology",
+      "inputs": [
+       "CountedApology"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "out.session_id == in0.confirmation.session_id",
+       "out.delivered == in0.confirmation.delivered"
+      ]
+     },
+     {
+      "name": "ResetApologyCount",
+      "inputs": [
+       "DeliveryConfirmation",
+       "StateHandle<'apology-streak', read-write>"
+      ],
+      "output": "DeliveryConfirmation",
+      "ensures": [
+       "len(sent) == 1",
+       "each sent.put: it.key == \"consecutive-apologies\"",
+       "each sent.put: it.value == \"0\"",
+       "out.session_id == in0.session_id",
+       "out.delivered == in0.delivered"
+      ]
+     }
+    ],
+    "add_edges": [
+     {
+      "from": "HandleLLMError",
+      "to": "CountApology"
+     },
+     {
+      "from": "CountApology",
+      "to": "DecideAlert"
+     },
+     {
+      "from": "DecideAlert.alert",
+      "to": "AlertOnCall"
+     },
+     {
+      "from": "DecideAlert.quiet",
+      "to": "ConfirmApology"
+     },
+     {
+      "from": "SendReply",
+      "to": "ResetApologyCount"
+     }
+    ],
+    "obligations": {
+     "outside": {
+      "CustomerRequest": true
+     },
+     "properties": [
+      {
+       "node": "SendReply",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "HandleLLMError",
+       "after": "ModerateContent.ok"
+      },
+      {
+       "node": "CountApology",
+       "after": "GenerateResponse.error"
+      },
+      {
+       "node": "AlertOnCall",
+       "after": "DecideAlert.alert"
+      },
+      {
+       "node": "ResetApologyCount",
+       "after": "GenerateResponse.ok"
+      }
+     ]
+    }
+   },
+   "SupportPlatform": {
+    "parameters": [
+     "HTTPRoute<'platform:*'>",
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'apology-streak', read-write>",
+     "Notifier<'on-call'>"
+    ],
+    "capabilities": [
+     "DBHandle<'knowledge-base', read>",
+     "DBHandle<'billing', read-write>",
+     "DBHandle<'audit', append>",
+     "LLMClient<inference>",
+     "LLMClient<[lookup]>",
+     "ResponseChannel<user-session>",
+     "ResponseChannel<agent-session>",
+     "EventEmitter<'support-queue'>",
+     "StateHandle<'apology-streak', read-write>",
+     "Notifier<'on-call'>"
+    ],
+    "nodes": [
+     {
+      "name": "CustomerSupport",
+      "inputs": [
+       "CustomerRequest",
+       "DBHandle<'knowledge-base', read>",
+       "LLMClient<inference>",
+       "LLMClient<[lookup]>",
+       "ResponseChannel<user-session>",
+       "EventEmitter<'support-queue'>",
+       "StateHandle<'apology-streak', read-write>",
+       "Notifier<'on-call'>"
+      ],
+      "output": "DeliveryConfirmation | EscalationTicket",
+      "capability_identities": {
+       "ResponseChannel<user-session>": "customer_session"
+      }
+     }
+    ]
+   }
+  },
+  "records": {
+   "ApologySent": {
+    "confirmation": "DeliveryConfirmation",
+    "error": "LLMError"
+   },
+   "CountedApology": {
+    "confirmation": "DeliveryConfirmation",
+    "error": "LLMError",
+    "count": "Int",
+    "stored": "String"
+   }
+  }
+ },
+ "decisions": [
+  "The count is one number for the whole support service, across all customers and sessions, kept in the store 'apology-streak' under the key \"consecutive-apologies\" as plain decimal text with no spaces or leading zeros.",
+  "CountApology reads the stored number, adds one, and returns the new number twice: as a number in count and as its decimal text in stored, which is exactly what it puts back in the store. A missing, unreadable or negative value counts as 0, so the first apology gives count 1 and stored \"1\".",
+  "DecideAlert returns alert exactly when count is 5, and quiet for every other number, passing the record on unchanged either way. From the sixth apology on the count keeps rising but no alert goes out, which gives one alert per bad spell; a new alert needs a reset and five more apologies.",
+  "ConfirmApology ends the quiet path: it only takes the delivery confirmation out of the record and returns it, and does nothing outside the system.",
+  "Only a normal answer sent by SendReply sets the count back to \"0\". Messages refused by moderation or escalated to a human are neither apologies nor answers, so they leave the count as it is.",
+  "The customer is served first: the apology or answer is sent before the count is touched. HandleLLMError now returns its usual delivery confirmation together with the error it was given, so the alert can quote the latest error.",
+  "An apology counts, and an answer resets the count, whatever the delivered flag says, because the count is about whether the answering works. The confirmation is passed on unchanged, so the audit still gets one record per message.",
+  "The store offers no atomic increment, so messages handled at exactly the same moment could miscount and an alert could be doubled or missed. To rule that out, runs of CountApology and ResetApologyCount should be done one at a time."
+ ],
+ "after_sha256": "599d990a8b6abb090452dc4b6712772ea9b49bb9730599a04b15071316427106",
+ "model_ids": [
+  "claude-opus-5-6"
+ ]
+}

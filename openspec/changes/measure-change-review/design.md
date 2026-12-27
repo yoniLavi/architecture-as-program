@@ -179,6 +179,13 @@ instructions and up to three samples of what came with it, and not the request, 
 first bodies stayed. "Log questions" had been condemned, sent back, and stood; it now stands at first, on its first bodies, because the refusal was our stand-in's doing. The instructions
 were mended for length: they ask for plain rules, a function may be written for each question, and each may have 8,000 characters. Before that, none was usable for the weekly look-back and for "check security items".
 
+**What became of the twelve.** Ten are in the run. Eight stood at first, and two after being sent back: "out of hours notice" (no code was accepted, for want of a clock) and "carry over what
+didn't fit" (a check). "Lobsters discussion" never came to a valid edit, and "limit messages per session" failed a check and was used in the pilot. This is after the repairs above: some that
+stood at first had failed before, for faults of ours.
+
+**What ten can tell** (simulated, `registered/worth.json`). The 90% interval is 15 to 28 points wide. A true share near 10% is called little, and one near 80% much, in at least 85 of 100 runs;
+between 25% and 40% the answer mostly stays open. The interval holds the truth in 79 to 90 of 100 runs, and in 68 to 79 where the changes with fewer mistakes let more of them past.
+
 **What it does not show.** The answers are rules by word, and often poor: asked whether "Refunds take 5 working days" answers "When does my refund arrive?", one says no. A mistake that only a good
 model's answer would bring out stays unseen. The pilots and the trial ran without this step, and none of their figures is used with the run's.
 
