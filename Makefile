@@ -122,7 +122,7 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot belief-pilot experiment-rehearsal experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs check-proofs check-obligations obligations
+.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot belief-pilot experiment-rehearsal experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs change-proof check-proofs check-obligations obligations
 
 build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs check-obligations obligations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
@@ -584,6 +584,11 @@ proofs:
 		|| { echo "node_$$m.wasm is not the build of its core: run make wasm-proved"; exit 1; }; done
 	nice -n 19 proofs/gate/check.sh proofs/lean proofs/statements.sha256 Aeneas Proofs $(PROVED)
 	uv run python -m poc.proved record
+
+# The gate that measure-change-review holds a changed node to (its task 2.2a), whole, on the
+# change made by hand: a right core is accepted, a second message refused. Two Lean builds.
+change-proof:
+	nice -n 19 uv run --group poc python -m tests.change_proof_check
 
 # The planted mutations behind strand 5's "caught" claims (weave 5.9): each must fail
 # its differential or shell test, the one equivalent mutant must survive. Needs cargo;

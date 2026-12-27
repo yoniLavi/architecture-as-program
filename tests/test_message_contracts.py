@@ -40,7 +40,7 @@ def shapes(rows: dict = TOPICS, of: str = "Intent") -> go.Shapes:
 def topics(monkeypatch):
     found = shapes()
     monkeypatch.setattr(go, "load_shapes", lambda *_: found)
-    monkeypatch.setattr(contracts, "_texts", lambda: found.texts)
+    monkeypatch.setattr(contracts, "texts", lambda: found.texts)
 
 
 def graph(*ensures: str, grants=(CHANNEL,), output: str = "DeliveryConfirmation") -> dict:

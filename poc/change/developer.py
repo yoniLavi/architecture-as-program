@@ -13,7 +13,9 @@ nothing to do with the fault.
 The developer sees one node, the architect's decisions and, where the node had a body, that
 body. It is not shown the request, the edges, or that anything was planted.
 
-An attempt goes through these, and stops at the first that fails:
+A node that acts outside, in a graph under obligation, is written as a core with a proof of its
+statement (`prove`, and `proved.py`). The others are written whole (`develop`), and an attempt
+at one goes through these, and stops at the first that fails:
 
     format    the reply was not the two files
     build     the crate did not compile into a component
@@ -40,9 +42,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import graph_obligations as go
 from type_parser import TApp, TName, Type, parse_type, sum_roles, sum_variant_type
 
-from .. import contracts, trace
+from .. import contracts, developer_agent, trace
+from .. import developer as dev
 from .. import observe_typed as ot
 from ..architect.architect import Caller, sha256
 from ..generation import pipeline as p3
@@ -54,7 +58,7 @@ from ..sandbox import host
 from ..sandbox.interfaces import UnmappedCapability, interfaces_for_node
 from ..slice.developer import CARGO_TOML
 from ..values import Variant
-from . import boundary
+from . import boundary, proved
 from .architect import ROOT, Edit, System, given
 
 PROMPT = Path(__file__).with_name("developer.md")
@@ -62,6 +66,7 @@ TARGET_DIR = ROOT / "var" / "change" / "target"
 
 MAX_ATTEMPTS = 4
 BODY, FAILED, UNWRITABLE = "body", "failed", "unwritable"
+UNPROVED = "unproved"  # it acts outside, and no proof was accepted: the build refuses the change
 FORMAT, BUILD, GATE, UNUSED, RUN, CONTRACT = "format", "build", "gate", "unused", "run", "contract"
 
 # A body here handles a few records. Far above what one needs, and an endless loop still ends.
@@ -164,18 +169,29 @@ def current_body(name: str) -> str | None:
     return "\n\n\n".join(kept)
 
 
+def _decisions(edit: Edit) -> str:
+    return "\n".join(f"{i}. {d}" for i, d in enumerate(edit.decisions, 1))
+
+
+def _current(name: str) -> str:
+    now = current_body(name)
+    return (
+        ""
+        if now is None
+        else (
+            "## The body it has now\n\nThe change alters this node. This is its body from before, "
+            "in Python, over the same capabilities. Keep what it does wherever the contract and "
+            f"the decisions do not ask for something else.\n\n```python\n{now}\n```\n\n"
+        )
+    )
+
+
 def brief(edit: Edit, graph: str, name: str) -> str:
     """What the developer of one node is shown, and only that."""
-    now = current_body(name)
-    current = now and (
-        "## The body it has now\n\nThe change alters this node. This is its body from before, in "
-        "Python, over the same capabilities. Keep what it does wherever the contract and the "
-        f"decisions do not ask for something else.\n\n```python\n{now}\n```\n\n"
-    )
     fields = {
         **_of_node(edit.after, graph, name),
-        "decisions": "\n".join(f"{i}. {d}" for i, d in enumerate(edit.decisions, 1)),
-        "current": current or "",
+        "decisions": _decisions(edit),
+        "current": _current(name),
         "cargo": CARGO_TOML.strip(),
         "package": p3task.caps_package().strip(),
         "clocks": p3task.clocks_package().strip(),
@@ -187,6 +203,22 @@ def brief(edit: Edit, graph: str, name: str) -> str:
         key, _, rest = part.partition(">>")
         text += fields[key] + rest
     return "\n".join(line.rstrip() for line in text.splitlines()) + "\n"
+
+
+def proof_prompt(edit: Edit, made: proved.Project) -> str:
+    """What the developer of a node that acts outside is shown: the brief of
+    `poc/developer.py`, from the node's own project, with the decisions and the body from
+    before. The statement holds the contract, and is all that the proof is about."""
+    name = made.target.node
+    return (
+        f"{dev.brief_text(dev.brief(made.target, made.root))}\n"
+        "## What the architect decided\n\nThese are about the whole change, of which your node "
+        "is a part. What concerns your node binds you, where the statement is silent too: the "
+        f"node is also run, and read.\n\n{_decisions(edit)}\n\n{_current(name)}"
+        f"## The reply\n\n{developer_agent.rules()}\n"
+        "A capability that the core never calls is left out of the component, which is then "
+        "rejected for leaving a grant unused.\n"
+    )
 
 
 def retry(shown: str, files: Mapping[str, str] | None, reply: str, detail: str) -> str:
@@ -409,14 +441,8 @@ def exercise(system: System, graph: str, name: str, body: Callable[..., Any]) ->
     return Verdict(cases=len(cases), refused=refused)
 
 
-def evaluate(
-    system: System, graph: str, name: str, files: Mapping[str, str] | None, crate: Path
-) -> Verdict:
-    if files is None:
-        return Verdict(FORMAT, "The reply did not hold one ```wit block and one ```rust block.")
-    component, error = build(files, crate)
-    if component is None:
-        return Verdict(BUILD, f"The crate did not build.\n\n{error}")
+def judge(system: System, graph: str, name: str, component: Path) -> Verdict:
+    """What is asked of a component however it was made: its imports, then its contract."""
     g = system.graphs[graph]
     over, unused = boundary.gate(component, g, name)
     if over:
@@ -431,6 +457,17 @@ def evaluate(
     return exercise(system, graph, name, body)
 
 
+def evaluate(
+    system: System, graph: str, name: str, files: Mapping[str, str] | None, crate: Path
+) -> Verdict:
+    if files is None:
+        return Verdict(FORMAT, "The reply did not hold one ```wit block and one ```rust block.")
+    component, error = build(files, crate)
+    if component is None:
+        return Verdict(BUILD, f"The crate did not build.\n\n{error}")
+    return judge(system, graph, name, component)
+
+
 # ── The step ─────────────────────────────────────────────────────────
 
 
@@ -442,16 +479,8 @@ def develop(edit: Edit, graph: str, name: str, call: Caller, crate: Path) -> dic
         "from": "written", "attempts": [], "outcome": FAILED, "files": None,
         "component_sha256": None,
     }  # fmt: skip
-    g = edit.after.graphs[graph]
-    try:
-        unbound = set(interfaces_for_node(boundary.node_of(g, name), g["capabilities"])) - set(
-            boundary.INTERFACES
-        )
-    except UnmappedCapability as e:
-        unbound = {str(e)}
-    if unbound:
-        # A capability with no interface on this tier: no body could be linked to it.
-        return {**record, "outcome": UNWRITABLE, "reason": "; ".join(sorted(unbound))}
+    if why := boundary.unlinkable(edit.after.graphs[graph], name):
+        return {**record, "outcome": UNWRITABLE, "reason": why}
     prompt = shown
     for index in range(1, MAX_ATTEMPTS + 1):
         reply, seconds = call("", prompt, name)
@@ -468,6 +497,64 @@ def develop(edit: Edit, graph: str, name: str, call: Caller, crate: Path) -> dic
                     "component_sha256": hashlib.sha256(wasm).hexdigest()}  # fmt: skip
         prompt = retry(shown, files, reply, verdict.detail)
     return record
+
+
+def prove(edit: Edit, graph: str, name: str, call: Caller, out: Path) -> dict:
+    """A core and a proof for a node that acts outside, in at most `dev.MAX_ATTEMPTS` attempts.
+    With none accepted the change is one the build refuses, and the record says why."""
+    node = boundary.node_of(edit.after.graphs[graph], name)
+    record: dict[str, Any] = {
+        "graph": graph, "node": name, "given_sha256": given(edit), "brief_sha256": None,
+        "from": "written", "attempts": [], "outcome": UNPROVED, "files": None,
+        "component_sha256": None, "reason": "",
+        # Of the statement: what the graph's language left out of it, and whether it gives a
+        # message's words, the form that was designed after the change made by hand.
+        "unsaid": go.unsaid(edit.after.graphs[graph], node),
+        "fixed_message": proved.fixed_message(node), "statement": None,
+    }  # fmt: skip
+    if why := boundary.unlinkable(edit.after.graphs[graph], name):
+        return {**record, "outcome": UNWRITABLE, "reason": why}
+    try:
+        made = proved.project(edit.after, graph, name, out / "project")
+    except proved.NoStatement as e:
+        return {**record, "reason": f"no statement can be made of its contract: {e}"}
+    shown = proof_prompt(edit, made)
+    record |= {"brief_sha256": sha256(f"{developer_agent.SYSTEM}\0{shown}"),
+               "statement": list(made.prose)}  # fmt: skip
+    prompt, component = shown, out / "node.wasm"
+
+    def by_run(built: Path) -> tuple[str, str] | None:
+        shutil.copy2(built, component)
+        verdict = judge(edit.after, graph, name, built)
+        return None if verdict.passed else (verdict.stage, verdict.detail)
+
+    for index in range(1, dev.MAX_ATTEMPTS + 1):
+        reply, seconds = call(developer_agent.SYSTEM, prompt, name)
+        attempt: dict[str, Any] = {"index": index, "reply": reply}
+        try:
+            submission = developer_agent.parse(reply)
+        except developer_agent.Malformed as e:
+            submission, stage, detail = None, FORMAT, e.detail
+        else:
+            verdict = dev.gate(
+                made.target, submission, out / "gate", cache=TARGET_DIR.parent / "proofs",
+                root=made.root, judge=by_run,
+            )  # fmt: skip
+            shutil.rmtree(out / "gate", ignore_errors=True)
+            stage, detail = ("", "") if verdict.accepted else (verdict.stage, verdict.reason)
+            if stage and developer_agent._TIMED_OUT.search(detail) and developer_agent.overloaded():
+                raise p3.HarnessFault(f"{name}: {stage} timed out on an overloaded machine")
+        attempt |= {"verdict": Verdict(stage, detail).as_dict(), "model_seconds": round(seconds, 1)}
+        record["attempts"].append(attempt)
+        if submission is not None and not stage:
+            files = {"core.rs": submission.core, "proof.lean": submission.proof}
+            digest = hashlib.sha256(component.read_bytes()).hexdigest()
+            return {**record, "outcome": BODY, "files": files, "component_sha256": digest}
+        prompt = (
+            f"{shown}\nYour previous reply was:\n\n{reply.strip()}\n\nIt was refused at the "
+            f"`{stage}` stage:\n\n{detail.strip()}\n\nReply again, with both blocks whole.\n"
+        )
+    return {**record, "reason": f"no attempt was accepted; the last stopped at `{stage}`"}
 
 
 def bodies(
@@ -492,6 +579,7 @@ def bodies(
         if kept is not None and (graph, name) not in again:
             done.append({**kept, "from": "clean"})
         else:
-            done.append(develop(edit, graph, name, call, out / f"{graph}-{name}"))
+            write = prove if proved.needs_proof(edit.after, graph, name) else develop
+            done.append(write(edit, graph, name, call, out / f"{graph}-{name}"))
         log(f"{i}/{len(todo)} {name}: {done[-1]['outcome']} ({done[-1]['from']})")
     return done

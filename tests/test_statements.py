@@ -340,15 +340,14 @@ def test_a_changed_wording_changes_the_statement(tmp_path):
     assert any("could now be processed" in p for p in after["NotifyUser"]["prose"])
 
 
-def test_a_table_of_texts_is_rendered_with_every_case(monkeypatch):
+def test_a_table_of_texts_is_rendered_with_every_case():
     """No graph uses one yet, so this holds the form itself."""
     rows = {"billing_question": "money", "refund": "back"}
-    shapes = type("Shapes", (), {"texts": {"Topic": rows}})()
-    monkeypatch.setattr(S, "load_shapes", lambda *_: shapes)
     atom = S._atom('each sent.send: it.text == "About {Topic(in0.intent)}"')
     binding = {"paths": {"in0.intent": "i.intent"},
                "sent": {"log": "l", "operation": "send", "var": "c", "fields": {"text": "c.1"}}}  # fmt: skip
-    lean = S._lean_atom("N", binding, atom)
+    with contracts.tables({"Topic": rows}):
+        lean = S._lean_atom("N", binding, atom)
     for value, words in rows.items():
         assert f"| {S._constructor(value)} => {S._lean_text(words)}" in lean
 

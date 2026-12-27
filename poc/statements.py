@@ -49,7 +49,8 @@ from pathlib import Path
 
 import contract_language as cl
 import outward_calls
-from graph_obligations import load_shapes
+
+from . import contracts
 
 ROOT = Path(__file__).resolve().parents[1]
 OVERLAY = ROOT / "proofs" / "overlay.json"
@@ -486,7 +487,7 @@ def _lean_value(name: str, binding: dict, value: str | tuple) -> str:
         elif part[0] == "fixed":
             joined.append(_lean_text(part[1]))
         else:
-            rows = load_shapes().texts.get(part[1])
+            rows = contracts.texts().get(part[1])
             if rows is None:
                 raise StatementError(f"{name}: there is no table of texts {part[1]!r}")
             of = _path(name, binding, part[2])

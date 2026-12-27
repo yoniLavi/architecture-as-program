@@ -210,6 +210,24 @@ INTERFACES = (
 )  # fmt: skip
 
 
+def unlinkable(graph: Mapping[str, Any], name: str) -> str:
+    """Why no component could be linked to a node's grants, or nothing. An interface has no
+    names in it, so two grants of one (two stores, two channels) would be one to a body."""
+    node, caps = node_of(graph, name), graph["capabilities"]
+    seen: dict[str, str] = {}
+    for grant in (i for i in node["inputs"] if i in caps):
+        try:
+            interface = wit.interface_for(grant)
+        except wit.UnmappedCapability as e:
+            return str(e)
+        if interface not in INTERFACES:
+            return f"no body here can be given {interface}"
+        if interface in seen:
+            return f"{seen[interface]} and {grant} are one interface, {interface}"
+        seen[interface] = grant
+    return ""
+
+
 def node_of(graph: Mapping[str, Any], name: str) -> dict:
     return next(n for n in graph["nodes"] if n["name"] == name)
 
@@ -225,7 +243,12 @@ def gate(component: Path, graph: Mapping[str, Any], name: str) -> tuple[list[str
 def body(
     records: Records, graph: Mapping[str, Any], name: str, component: Path
 ) -> Callable[..., Any]:
-    """The confined body of a node: a component, linked to what its clause grants and no more."""
+    """The confined body of a node: a component, linked to what its clause grants and no more.
+
+    The host keeps compiled components by path, and each attempt at a node is built to the same
+    one, so this one is compiled afresh: a second attempt was once judged as the first."""
+    host._COMPONENT_CACHE.pop(str(component), None)
+    host._compiled(component)
     node, caps = node_of(graph, name), graph["capabilities"]
     data = [parse_type(i) for i in node["inputs"] if i not in caps]
     held = [wit.interfaces_for_node({"inputs": [i]}, caps) for i in node["inputs"] if i in caps]

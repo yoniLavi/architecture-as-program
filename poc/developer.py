@@ -631,12 +631,16 @@ def gate(
     root: Path = REPO,
     graph: dict | None = None,
     until: str | None = None,
+    judge: Callable[[Path], tuple[str, str] | None] | None = None,
 ) -> Verdict:
     """Run one submission through every stage; the first refusal is the verdict.
 
     `until` stops after the named stage (`shell`, `derivation`, `contract`,
     `translate`), for tests of the early stages: the verdict is then `unfinished`,
-    never accepted."""
+    never accepted.
+
+    `judge` takes the place of stages 3 and 4, for a node that `poc.generation.check` does not
+    know: given the component, it answers the stage that refuses it and why, or None."""
     if until is not None and until not in STAGES:
         raise ValueError(f"no stage {until!r}")
     # Every build, translation and proof check below inherits the lowest CPU priority.
@@ -706,61 +710,67 @@ def gate(
     if halt := stopped("shell"):
         return halt
 
-    # 3. derivation
     from .sandbox import host
-    from .sandbox.interfaces import expected_imports, interface_for
 
-    g: dict | None = None
-    if target.graph is not None:
-        g = (
-            graph
-            if graph is not None
-            else json.loads((root / "graphs" / f"{target.graph}.json").read_text())
-        )
-        expected = set(expected_imports(g, target.node))
-        source = f"{target.node}'s `with` clause"
+    if judge is not None:
+        actual = set(host.imports_of(component))
+        if (no := judge(component)) is not None:
+            return refused(no[0], scrub(no[1], work), sorted(actual))
     else:
-        # A library component imports its one interface and no type package.
-        expected = {interface_for(target.clause or "")}
-        source = f"the clause {target.clause!r}"
-    actual = set(host.imports_of(component))
-    if actual != expected:
-        over, under = sorted(actual - expected), sorted(expected - actual)
-        return refused(
-            "derivation",
-            f"the component's imports differ from those {source} derives: imported but "
-            f"not granted {over}; granted but not imported {under}",
-            sorted(actual),
-        )
+        # 3. derivation
+        from .sandbox.interfaces import expected_imports, interface_for
 
-    if halt := stopped("derivation"):
-        return halt
+        g: dict | None = None
+        if target.graph is not None:
+            g = (
+                graph
+                if graph is not None
+                else json.loads((root / "graphs" / f"{target.graph}.json").read_text())
+            )
+            expected = set(expected_imports(g, target.node))
+            source = f"{target.node}'s `with` clause"
+        else:
+            # A library component imports its one interface and no type package.
+            expected = {interface_for(target.clause or "")}
+            source = f"the clause {target.clause!r}"
+        actual = set(host.imports_of(component))
+        if actual != expected:
+            over, under = sorted(actual - expected), sorted(expected - actual)
+            return refused(
+                "derivation",
+                f"the component's imports differ from those {source} derives: imported but "
+                f"not granted {over}; granted but not imported {under}",
+                sorted(actual),
+            )
 
-    # 4. contract and budget
-    checker = "poc.generation.check" if g is not None else "poc.developer_inputs"
-    cmd = [sys.executable, "-m", checker, target.node, str(component)]
-    if budget is None and g is not None:
-        budget = next((n.get("budget") for n in g["nodes"] if n["name"] == target.node), None)
-    if budget:
-        cmd += ["--budget", json.dumps(budget)]
-    env = dict(os.environ)
-    env["PYTHONPATH"] = os.pathsep.join([str(root / "scripts"), str(root)])
-    done = _run(cmd, root, CHECK_TIMEOUT_S, env)
-    if done is None:
-        return refused(
-            "contract",
-            f"the body did not terminate: still running after {CHECK_TIMEOUT_S}s on its "
-            f"contract's inputs",
-            sorted(actual),
-        )
-    outcome = _outcome(done.stdout, done.stderr)
-    # The fixed input set reports one verdict; the generation check, contract and run.
-    contract = outcome["contract"] if g is not None else outcome
-    if not contract["ok"]:
-        stage = "budget" if contract.get("class") == "budget" else "contract"
-        return refused(stage, scrub(contract["detail"], work), sorted(actual))
-    if g is not None and outcome["run"].get("ok") is False:
-        return refused("contract", scrub(outcome["run"]["detail"], work), sorted(actual))
+        if halt := stopped("derivation"):
+            return halt
+
+        # 4. contract and budget
+        checker = "poc.generation.check" if g is not None else "poc.developer_inputs"
+        cmd = [sys.executable, "-m", checker, target.node, str(component)]
+        if budget is None and g is not None:
+            budget = next((n.get("budget") for n in g["nodes"] if n["name"] == target.node), None)
+        if budget:
+            cmd += ["--budget", json.dumps(budget)]
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join([str(root / "scripts"), str(root)])
+        done = _run(cmd, root, CHECK_TIMEOUT_S, env)
+        if done is None:
+            return refused(
+                "contract",
+                f"the body did not terminate: still running after {CHECK_TIMEOUT_S}s on its "
+                f"contract's inputs",
+                sorted(actual),
+            )
+        outcome = _outcome(done.stdout, done.stderr)
+        # The fixed input set reports one verdict; the generation check, contract and run.
+        contract = outcome["contract"] if g is not None else outcome
+        if not contract["ok"]:
+            stage = "budget" if contract.get("class") == "budget" else "contract"
+            return refused(stage, scrub(contract["detail"], work), sorted(actual))
+        if g is not None and outcome["run"].get("ok") is False:
+            return refused("contract", scrub(outcome["run"]["detail"], work), sorted(actual))
 
     if halt := stopped("contract"):
         return halt

@@ -116,7 +116,7 @@ def test_a_text_with_holes(line, out, true):
 
 
 def test_a_table_gives_a_text_for_each_value_of_an_enum(monkeypatch):
-    monkeypatch.setattr(contracts, "_texts", lambda: {"Topic": {"refund": "money", "other": "it"}})
+    monkeypatch.setattr(contracts, "texts", lambda: {"Topic": {"refund": "money", "other": "it"}})
     line = 'out.t == "About {Topic(in0.intent)}."'
     assert holds(line, {"t": "About money."}, [{"intent": "refund"}])
     assert not holds(line, {"t": "About it."}, [{"intent": "refund"}])

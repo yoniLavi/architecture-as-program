@@ -26,6 +26,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
+import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -353,7 +354,9 @@ def _authoring_views() -> list[View]:
 
 def _change_views() -> list[View]:
     """The architect of measure-change-review: no body, no kind of mistake, no earlier case."""
-    from .change import architect
+    from . import developer as dev
+    from . import developer_agent
+    from .change import architect, developer, proved
 
     # An archived change moves under `archive/`, with a date before its name.
     changes = REPO / "openspec" / "changes"
@@ -390,7 +393,6 @@ def _change_views() -> list[View]:
     def developer_view(name: str) -> View:
         """Every node of a system as if it had changed: what its developer is shown is held to
         no request, no kind of mistake, no shipped component's source."""
-        from .change import developer
         from .generation import task
 
         base = architect.load(name)
@@ -425,9 +427,59 @@ def _change_views() -> list[View]:
 
         return View(f"change-developer:{name}", shown, given, allowed)
 
+    def proof_view(name: str) -> View:
+        """What the developer of a node that acts outside is shown: the shipped proofs and
+        cores are answers to it, as they are to the shipped nodes' developers."""
+        base = architect.load(name)
+        edit = architect.Edit({}, ("A decision.",), base)
+        lib = (REPO / "proofs" / "cores" / "src" / "lib.rs").read_text()
+        lean = REPO / "proofs" / "lean"
+
+        def made() -> list[tuple[proved.Project, str, dev.Brief]]:
+            out = []
+            with tempfile.TemporaryDirectory() as work:
+                for g, graph in base.graphs.items():
+                    for n in graph["nodes"]:
+                        if n["name"] in base.graphs or not proved.needs_proof(base, g, n["name"]):
+                            continue
+                        try:
+                            p = proved.project(base, g, n["name"], Path(work) / n["name"])
+                        except proved.NoStatement:
+                            continue  # nothing is shown for it
+                        out.append(
+                            (p, developer.proof_prompt(edit, p), dev.brief(p.target, p.root))
+                        )
+            return out
+
+        def shown() -> str:
+            return "\n".join([developer_agent.SYSTEM, *(text for _, text, _ in made())])
+
+        def given() -> dict[str, str]:
+            out = {}
+            for target in dev.TARGETS.values():
+                a, b = dev.section_span(lib, target.section)
+                out[f"core of {target.node}"] = lib[a:b]
+                out[f"proof of {target.node}"] = (lean / target.proof).read_text()
+            return out
+
+        def allowed() -> list[str]:
+            # A type, a signature and a shared lemma are any core's, as in `_developer_views`.
+            stubs = [
+                dev.stub(lib[slice(*dev.section_span(lib, t.section))], t.entry) + "// //"
+                for t in dev.TARGETS.values()
+            ]
+            parts = []
+            for _, _, b in made():
+                parts += [b.cores_rs, b.statement_lean, b.hosts_lean, *b.proofs.values()]
+            now = [developer.current_body(p.target.node) or "" for p, _, _ in made()]
+            return [*stubs, *parts, *now]
+
+        return View(f"change-proof:{name}", shown, given, allowed)
+
     return [
         *(view(name) for name in architect.SYSTEMS),
         *(developer_view(name) for name in architect.SYSTEMS),
+        *(proof_view(name) for name in architect.SYSTEMS),
     ]
 
 
@@ -491,6 +543,7 @@ BUILDERS: dict[str, str] = {
     "poc/change/architect.py:system": "view change-architect:",
     "poc/change/architect.py:prompt": "view change-architect:",
     "poc/change/developer.py:brief": "view change-developer:",
+    "poc/change/developer.py:proof_prompt": "view change-proof:",
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
     ),

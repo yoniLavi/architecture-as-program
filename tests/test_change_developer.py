@@ -82,22 +82,34 @@ def test_a_mark_inside_a_decision_is_not_filled_in():
 
 @pytest.fixture
 def passing(monkeypatch):
-    """Every reply passes; its component is the reply itself."""
+    """Every reply passes, by either route; its component is the reply itself."""
 
     def evaluate(system, graph, name, files, crate):
         crate.mkdir(parents=True, exist_ok=True)
         (crate / "node.wasm").write_text(files["lib.rs"])
         return d.Verdict(cases=1)
 
+    def gate(target, submission, work, *, judge, **_):
+        work.mkdir(parents=True, exist_ok=True)
+        (work / "built.wasm").write_text(submission.core)
+        assert judge(work / "built.wasm") is None
+        return d.dev.Verdict(True, "accepted", "", 0.0)
+
     monkeypatch.setattr(d, "evaluate", evaluate)
+    monkeypatch.setattr(d.dev, "gate", gate)
+    monkeypatch.setattr(d, "judge", lambda *_: d.Verdict(cases=1))
 
 
 def answer(rust: str, world: str = "package gen:node; world node {}") -> str:
     return f"```wit\n{world}\n```\n\n```rust\n{rust}\n```\n"
 
 
+def proof(rust: str) -> str:
+    return f"```rust\n{rust}\n```\n\n```lean\n-- a proof\n```\n"
+
+
 def test_only_a_node_whose_brief_a_fault_changes_is_written_again(passing, tmp_path):
-    model = Scripted(answer("// one"), answer("// two"))
+    model = Scripted(proof("// one"), proof("// two"))
     clean = d.bodies(BASE, EDIT, model, tmp_path / "clean")
     assert [(r["node"], r["outcome"], r["from"]) for r in clean] == [
         (CHANGED, d.BODY, "written"), (NEW, d.BODY, "written"),
@@ -108,16 +120,16 @@ def test_only_a_node_whose_brief_a_fault_changes_is_written_again(passing, tmp_p
         node = boundary.node_of(after.graphs[G], NEW)
         node["ensures"].remove("len(sent) == 1")
 
-    fault, model = faulted(drop_the_count), Scripted(answer("// three"))
+    fault, model = faulted(drop_the_count), Scripted(proof("// three"))
     got = d.bodies(BASE, fault, model, tmp_path / "fault", clean=(EDIT, clean))
     assert got[0] == {**clean[0], "from": "clean"}  # byte for byte
-    assert got[1]["files"]["lib.rs"] == "// three\n"
+    assert got[1]["files"]["core.rs"] == "// three\n"
     assert got[1]["given_sha256"] == a.given(fault) != a.given(EDIT)
     assert len(model.sent) == 1
 
 
 def test_a_fault_in_the_wiring_writes_no_body(passing, tmp_path):
-    clean = d.bodies(BASE, EDIT, Scripted(answer("// 1"), answer("// 2")), tmp_path / "clean")
+    clean = d.bodies(BASE, EDIT, Scripted(proof("// 1"), proof("// 2")), tmp_path / "clean")
 
     def unwire(after):
         after.graphs[G]["data_edges"] = [e for e in after.graphs[G]["data_edges"] if e["to"] != NEW]
@@ -127,13 +139,13 @@ def test_a_fault_in_the_wiring_writes_no_body(passing, tmp_path):
 
 
 def test_a_fault_that_widens_an_old_nodes_grant_asks_for_that_node(passing, tmp_path):
-    clean = d.bodies(BASE, EDIT, Scripted(answer("// 1"), answer("// 2")), tmp_path / "clean")
+    clean = d.bodies(BASE, EDIT, Scripted(proof("// 1"), proof("// 2")), tmp_path / "clean")
 
     def widen(after):
         node = boundary.node_of(after.graphs[G], "SendReply")
         node["inputs"].append("EventEmitter<'support-queue'>")
 
-    model = Scripted(answer("// 3"))
+    model = Scripted(proof("// 3"))
     got = d.bodies(BASE, faulted(widen), model, tmp_path / "f", clean=(EDIT, clean))
     assert {r["node"]: r["from"] for r in got} == {
         "SendReply": "written", CHANGED: "clean", NEW: "clean",
@@ -181,6 +193,17 @@ def test_a_value_off_its_shape_is_refused(wrong):
         RECORDS.from_json(wrong, parse_type("EscalationTicket"))
     with pytest.raises(boundary.BoundaryError):
         RECORDS.from_json(True, parse_type("Int"))
+
+
+def test_a_body_is_the_component_that_is_at_its_path_now(tmp_path):
+    """Each attempt at a node is built to one path, and the host keeps components by path."""
+    at, seen = tmp_path / "node.wasm", []
+    for artifact in ("node_heartbeat", "node_send_reply"):
+        shutil.copy2(d.host.wasm_path(artifact), at)
+        boundary.body(RECORDS, EDIT.after.graphs[G], NEW, at)
+        engine, component = d.host._compiled(at)
+        seen.append(sorted(component.type.imports(engine)))
+    assert seen[0] != seen[1]
 
 
 def test_every_function_of_every_interface_is_bound():

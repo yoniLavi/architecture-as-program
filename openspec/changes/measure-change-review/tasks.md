@@ -38,9 +38,22 @@
   the copy's own tables of words (`contracts.tables`). Two limits: on this boundary a value off its shape is refused by a check and
   not by a type, and a capability with no interface here (`DBHandle` to append, or to write) makes a node `unwritable`, which is
   counted. No model has been called.*
-- [ ] 2.2a The developer model's proof of a new node that acts outside (R3). Verify: a body with no accepted proof is refused and counted; a statement
+- [x] 2.2a The developer model's proof of a new node that acts outside (R3). Verify: a body with no accepted proof is refused and counted; a statement
   weaker than the architect's contracts and decisions is found by a planted case. What is sent is stated by the architect in the graph (`sent`, and tables of words), and
   the statement is made from that; what the language leaves unsaid is listed with the change, and nodes with a fixed message are reported apart.
+  *`poc/change/proved.py`, `developer.prove`. Code makes a project of one node from the copy: the core's types, its host trait, its shell (so no
+  model can swap two names in it), and its statement, by the shipped renderer from the contract's lines and nothing added by hand. The model
+  writes the core and the proof, in at most four attempts, at the shipped gate (`poc/developer.py`), and the component is also run against the contract.
+  On the change made by hand, `make change-proof`: the right core is accepted, and a core that sends twice is refused by Lean
+  (27 December 2026). It is a command and not a test, because Lake calls `git`. The suite covers the rest, real shells built and run included.
+  A statement without a line of the contract is found for each line of that node's contract. A contract silent on a message's words
+  is listed in `unsaid`. What a decision asks and no contract line says is not compared by any check: only `unsaid` points at it.
+  Every outcome `unproved` has its reason, and one where no statement could be made (no attempt, no model asked) is not one where a proof was
+  refused: 2.6 and the report keep them apart. No statement can be made of: a contract that does not speak of what is sent (the shipped
+  rule; so a change that alters `FetchFeeds` or `PublishDigest` must say it); lines about calls to two operations, `len(sent)` included, which counts all of
+  them, so an outward grant added beside such a line ends here; and guards. An operation granted and not spoken of reaches the developer, marked as
+  unstated, and is listed. Found on the way, in 2.2: a second attempt at a node was judged as its first, because the host keeps
+  components by path. Mended, with a test; no model had been called. A node with two grants of one interface is now `unwritable`.*
 - [ ] 2.3 The faults, chosen by an agent that has not seen the checks (R4), and their planting, by rule (D2). Verify: a property test over every graph and kind: a planted fault validates or is
   recorded as stopped, and changes exactly the place recorded.
 - [ ] 2.4 What the system did outside itself, by node, from `poc/effects.py`; and the shown and judging cases (D2, D3). Verify: the two sets share no

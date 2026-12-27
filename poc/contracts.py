@@ -197,16 +197,16 @@ def _committed_texts() -> dict[str, dict[str, str]]:
 _TABLES: ContextVar[dict[str, dict[str, str]] | None] = ContextVar("contract_texts", default=None)
 
 
-def _texts() -> dict[str, dict[str, str]]:
+def texts() -> dict[str, dict[str, str]]:
     given = _TABLES.get()
     return _committed_texts() if given is None else given
 
 
 @contextmanager
-def tables(texts: dict[str, dict[str, str]]) -> Iterator[None]:
+def tables(rows: dict[str, dict[str, str]]) -> Iterator[None]:
     """Contracts read inside use these tables of words: a changed copy of the graphs has its
     own records, and its lines are about those."""
-    token = _TABLES.set(texts)
+    token = _TABLES.set(rows)
     try:
         yield
     finally:
@@ -219,7 +219,7 @@ def _filled(sides: Sides, text: cl.Text, it: object) -> object:
     for part in text.parts:
         if isinstance(part, cl.Lookup):
             key = _at(sides, part.path, it)
-            part = _texts().get(part.table, {}).get(key) if isinstance(key, str) else None
+            part = texts().get(part.table, {}).get(key) if isinstance(key, str) else None
         elif isinstance(part, cl.Path):
             part = _raw(_root(sides, part, it), part)
         if not isinstance(part, str) or isinstance(part, Enum):
