@@ -13,7 +13,7 @@ from poc.records import digest
 
 # Of everything the entry is typeset from. A figure that moves fails here, whichever it is; after a
 # meant change, look at what differs in `dist/change-review.json` and pin it again.
-PINNED = "cab3e01e023c51b9"
+PINNED = "8a2dab912736a07d"
 
 
 @pytest.fixture(scope="module")

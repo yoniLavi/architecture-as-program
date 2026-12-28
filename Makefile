@@ -257,7 +257,7 @@ $(DIST)/contracts.json: poc/authoring_render.py poc/records.py poc/authoring-run
 	$(PY) -m poc.authoring_render
 
 # Notebook entry 05's evidence (measure-change-review), likewise from committed records.
-$(DIST)/change-review.json: poc/change/render.py poc/change/registration.json poc/change/past-kinds.json poc/change/posthoc.json poc/change/pilot/report.json poc/change/runs/report.json poc/change/runs/readings.jsonl $(wildcard poc/change/runs/*/alterations.jsonl) | $(DIST)
+$(DIST)/change-review.json: poc/change/render.py poc/change/registration.json poc/change/past-kinds.json poc/change/posthoc.json poc/change/pilot/report.json poc/change/runs/report.json poc/change/runs/readings.jsonl poc/change/runs/pages.tar.xz $(wildcard poc/change/runs/*/alterations.jsonl) | $(DIST)
 	$(PY) -m poc.change.render
 
 # Each of the two artifacts above writes its .json in the same recipe as its .md;

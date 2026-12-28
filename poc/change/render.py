@@ -9,8 +9,10 @@ on are made again here from the raw lines, and one that differs from the report 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
+import tarfile
 from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime
@@ -129,6 +131,21 @@ def told(rows: list[dict[str, Any]], size: int) -> dict[str, Any]:
     }
 
 
+def pages(readings: list[dict[str, Any]]) -> dict[tuple[str, str], str]:
+    """What the judges were shown, each page held to the hash that its readings recorded. They are
+    kept whole: those of customer support hold a number that no second run gives again."""
+    out = {}
+    with tarfile.open(HERE / "runs" / "pages.tar.xz") as kept:
+        for r in readings:
+            at = (r["request"], r["key"])
+            if at not in out:
+                file = kept.extractfile(f"{at[0]}/pages/{at[1]}.md")
+                out[at] = file.read().decode() if file else ""
+            if hashlib.sha256(out[at].encode()).hexdigest() != r["inputs_sha256"]["page"]:
+                raise ValueError(f"{at}: this is not the page that was read")
+    return out
+
+
 def ways(found: Mapping[str, Request]) -> dict[str, list[list[int]]]:
     """What S1's belief is worked out from, counted in two other ways."""
     each = {n: (r.harmful("both"), r.past("both")) for n, r in found.items()}
@@ -179,6 +196,7 @@ def kinds(found: Mapping[str, Request]) -> list[dict[str, Any]]:
 def rendered() -> dict[str, Any]:
     report, found, readings = read_runs()
     fixed = json.loads((HERE / "registration.json").read_text())
+    shown = pages(readings)
     pilot = json.loads((HERE / "pilot" / "report.json").read_text())["over requests"]["both"]
     after = json.loads((HERE / POSTHOC).read_text())
     if {k: x["counts"] for k, x in after.items()} != ways(found):
@@ -289,6 +307,11 @@ def rendered() -> dict[str, Any]:
             "stopped_by_checks": pct(mean([
                 sum(bool(r.rows[i]["checks"]) for i in r.harmful("both"))
                 / len(r.harmful("both")) for r in found.values()])),
+            "pages_with_an_audit_id": {
+                kind: sum("AUD-" in shown[p] for p in {(r["request"], r["key"]) for r in readings
+                                                       if r["control"] == control})
+                for kind, control in (("real", False), ("controls", True))
+            },
             "harmless_to_both": len(agreed_harmless),
             "harmless_nodes": sorted({k[2] for k in agreed_harmless}),
             "unjudged": pct(mean([

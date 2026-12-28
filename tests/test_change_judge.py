@@ -260,3 +260,33 @@ def test_a_request_of_which_nothing_could_be_counted_is_not_one_without_harm():
     got = mistakes.over_requests({"past": past, "none": none})["both"]
     assert got["no harmful mistake"] == ["none"]
     assert got["nothing that could be counted"] == ["past"]
+
+
+def test_the_side_that_is_scored_is_the_side_that_was_altered():
+    """The page and `fate` read the side apart, and a swap in one would turn every answer round."""
+    seen = set()
+    for i in range(12):
+        p = pair(f"Altered {i}.", name=f"r{i}")
+        shown, other = judge.prompt(REQUEST, DECISIONS, CASES, p), "AB"[p.side == "A"]
+        assert f"- {p.side} only" in shown.split(f"Altered {i}.")[0].splitlines()[-1]
+        assert f"- {other} only" in shown.split("Your ticket is 17.")[0].splitlines()[-1]
+        assert judge.fate(record(p, True, False), p) == mistakes.HARMFUL
+        seen.add(p.side)
+    assert seen == {"A", "B"}
+
+
+def test_a_case_that_the_clean_change_stops_too_is_not_a_stop_of_the_alteration():
+    ok, stop = done(CASES[0], "x"), replace(done(CASES[0], "x"), broke=("it stopped",))
+    assert defects.stopped(SimpleNamespace(clean=[ok]), [stop]) == [CASES[0].name]
+    assert defects.stopped(SimpleNamespace(clean=[stop]), [stop]) == []
+
+
+def test_a_check_broken_only_where_the_run_stops_is_not_a_break(monkeypatch):
+    ok, stop = done(CASES[0], "x"), replace(done(CASES[0], "x"), broke=("it stopped",))
+    fine = done(CASES[1], "x")
+    held = SimpleNamespace(clean=[ok, fine], cases=CASES[:2], before=None, checks=CHECKS[:1])
+    monkeypatch.setattr(accept, "outcomes", lambda check, cases, before, after: after)
+    monkeypatch.setattr(accept, "broken", lambda after: [
+        d.case for d in after if d is not ok and d is not fine])  # fmt: skip
+    assert defects.breaks(held, [stop, fine]) == {}
+    assert defects.breaks(held, [stop, done(CASES[1], "y")]) == {"a": [CASES[1].name]}

@@ -232,5 +232,19 @@
 ## 8. Close
 
 - [ ] 8.1 `docs/ROADMAP.md` and AGENTS.md say what was found, and the author decides on Paper 5.
+  *What was found is said in both (28 December 2026). The decision on Paper 5 is open.*
 - [ ] 8.2 `make build` and `make spec-check` pass; two read-only subagents verify the change; the author gives the go; the entry is closed and the
   change archived, with the new spec's Purpose in the archive commit.
+
+  *Two read-only subagents verified the change on 28 December 2026. Neither found anything that alters S1 to S5: all 350 readings of alterations give the fate on
+  record, the 37 contract stops come out again from the built components, and a belief worked out another way agrees within 0.01. Each finding was checked first.*
+
+  | Found | Done |
+  |---|---|
+  | **Customer support's audit number changes with each start of the program** (`hash()` in `poc/nodes.py`), so all 80 real pages of its four requests show a difference that no alteration made, and no control does | Told in the entry. The pages cannot be made again to the letter, so they are now committed (`runs/pages.tar.xz`), each held to its hash. **Not mended**: `poc/nodes.py` is shared with closed work. The cost is one line there and a recheck of that work, or a fixed `PYTHONHASHSEED` for any later run |
+  | One of the 8 pairs called harmless has a garbled reference, not "other digits"; the alteration left out of "Carry over" was a judge's mistake and not a real fault; "with no contract in the graph" said more than was run | Mended in the entry |
+  | No test held the page's side to the side that is scored, the spread between requests, the bounds of "little" and "much", or a stop that the clean change shares | Tests added |
+  | Requirements that speak of the trial alone, or leave out the one return, read as lasting ones | Scoped and mended in the spec; the proposal's line on the capability too |
+  | The roadmap gave the 16% without its limits | Added |
+  | Bodies kept when a change was sent back hold the hash of the first edit. In "Carry over" one decision was reworded for a body that was kept | Said in the spec. No fault was found in that body |
+  | 6.1 asks that the estimate be restated within the first tenth if it is off, and no record shows that it was. D1's reading of each clean change against its request is recorded for the trial only | **Not done.** The estimate cost nothing. Without the reading, that a change was right rests on its own checks, which the entry says is not the same |

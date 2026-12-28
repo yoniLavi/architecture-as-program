@@ -144,7 +144,9 @@ on it, and is then revised to ask what review adds to what is already refused.
 reviewed.** `measure-change-review` was changed after its small trial to ask this, and ran
 once as registered (notebook entry 05, `notebook/05-change-review/`). Over eight requests, 16%
 of the harmful mistakes got past everything. Acceptance checks, written from the request and
-the decisions by a model that had not seen the code, stopped all the rest. The contracts
+the decisions by a model that had not seen the code, stopped all the rest. Harm was decided by
+two model judges. The checks' author had seen the cases on which harm was looked for, and the
+figure is of this way of working after its repairs, so more would get past in use. The contracts
 stopped 18%, and nothing that a check had not. Whether the share is under a quarter for requests
 like these is likely and not settled (83% as registered, 64% with each effect counted once).
 Two cheap steps follow from what got past, and neither is tried: a least length in contracts

@@ -85,8 +85,8 @@ These are for a registered run. The trial supports none of them.
 
 ### New Capabilities
 
-- `change-review`: how changes to a graph and its code are made, faulted, shown to reviewers in
-  matched views, scored and reported.
+- `change-review`: how changes to a graph and its code are made and altered, how harm is judged, what
+  stops a harmful mistake, and how the earlier trial of reviewers was kept apart.
 
 ### Modified Capabilities
 

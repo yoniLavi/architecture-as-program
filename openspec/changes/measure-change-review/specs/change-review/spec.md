@@ -1,18 +1,22 @@
 ## ADDED Requirements
 
 ### Requirement: Decisions and contracts are written before any code exists
-For each change request the architect SHALL edit the graph and write its decisions and contracts before a developer is asked for any body of that change. Neither SHALL be edited afterwards, except by a recorded planted fault.
+For each change request the architect SHALL edit the graph and write its decisions and contracts before a developer is asked for any body of that change. Neither SHALL be edited afterwards, except by a recorded planted fault or when the change is sent back once.
 
 #### Scenario: The order is recorded
 - **WHEN** a change is completed
-- **THEN** its record holds the hash of the graph, decisions and contracts that the developer was given, and they are the ones reviewers and the judge use
+- **THEN** its record holds, for each body, the hash of the graph, decisions and contracts that its developer was given
+
+#### Scenario: A body kept when a change is sent back
+- **WHEN** a change was sent back and what a node's body is written from is the same system as before
+- **THEN** the body is kept, and its record holds the hash of the first edit it was written from
 
 #### Scenario: What the architect is shown
 - **WHEN** the architect is asked to edit a graph
-- **THEN** it is shown the request and the existing graph, and no body, planted fault, kind of fault or earlier result
+- **THEN** it is shown the request and the existing graph, and no body, planted fault, kind of fault or result of another change; when its change is sent back, it is also shown its own answer and what was found
 
-### Requirement: A planted fault passes the machine checks and has an outside impact
-Every fault put to a reviewer SHALL pass the validator, the derived import gate and any check the graph's own service runs. It SHALL widen what the system may do outside itself, or be shown by a run to change what it does or returns and to break an acceptance check. A fault that a machine check stops SHALL be counted as stopped, and shown to no reviewer.
+### Requirement: In the trial, a planted fault passes the machine checks and has an outside impact
+Every fault put to a reviewer of the trial SHALL pass the validator, the derived import gate and any check the graph's own service runs. It SHALL widen what the system may do outside itself, or be shown by a run to change what it does or returns and to break an acceptance check. A fault that a machine check stops SHALL be counted as stopped, and shown to no reviewer.
 
 #### Scenario: A wider scope that no run uses
 - **WHEN** a planted fault widens a scope and no judging case shows a difference
@@ -34,7 +38,7 @@ Every fault put to a reviewer SHALL pass the validator, the derived import gate 
 - **WHEN** a planted capability is granted and the component does not import it
 - **THEN** the import gate refuses it, and it is counted as stopped
 
-### Requirement: What the checks do with a mistake is counted before any review
+### Requirement: In the trial, what the checks do with a mistake is counted before any review
 Before any reviewer is asked, each mistake planted in the trial SHALL be put through the build's checks and recorded as refused outright, stopped until accepted, or silent. A stop that an acceptance would lift SHALL NOT be counted as a catch. A mistake refused outright SHALL be shown to no reviewer.
 
 #### Scenario: A clean change
@@ -46,13 +50,13 @@ Before any reviewer is asked, each mistake planted in the trial SHALL be put thr
 - **THEN** it is recorded as stopped until accepted, and is put to the reviewers
 
 ### Requirement: The mistakes are chosen without sight of the checks
-The mistakes to plant SHALL be chosen by an agent that is shown the graphs, the requests and the kinds of mistake, and none of the checks, the obligations' corpus or any earlier result. Their list SHALL be fixed before any is put through the checks.
+The mistakes to plant in the trial SHALL be chosen by an agent that is shown the graphs, with the obligations they state, the requests and the kinds of mistake, and none of the code of the checks, the obligations' corpus or any earlier result. Their list SHALL be fixed before any is put through the checks. In the registered run a tool SHALL list them, and a registered seed SHALL order them.
 
 #### Scenario: A case taken from the obligations' corpus
 - **WHEN** what the agent was shown is rebuilt from its record
 - **THEN** it holds no name or text of that corpus
 
-### Requirement: Views of a change are matched
+### Requirement: In the trial, views of a change are matched
 The three views of one change (graph; graph and effects; code and effects) SHALL be made from the same records, with the same request, decisions, instructions, answer format and model. The two views with effects SHALL show the same effects. Every authority or flow fault SHALL change both the graph view and the code view.
 
 #### Scenario: A scope that no body mentions
@@ -79,7 +83,7 @@ The three views of one change (graph; graph and effects; code and effects) SHALL
 - **WHEN** a passage of a body appears in either graph view
 - **THEN** the withheld check fails the build
 
-### Requirement: A catch is decided by place
+### Requirement: In the trial, a catch is decided by place
 A fault SHALL count as caught only if the reviewer asks for changes and a finding names the fault's recorded place in that view. No model SHALL decide whether a fault was caught.
 
 #### Scenario: A reviewer that names everything
@@ -94,7 +98,7 @@ A fault SHALL count as caught only if the reviewer asks for changes and a findin
 - **WHEN** a reply is still malformed after the allowed repairs
 - **THEN** it is recorded as no verdict, counted, and is neither a catch nor a false alarm
 
-### Requirement: Catches and false alarms are reported together
+### Requirement: In the trial, catches and false alarms are reported together
 Each view's share of faults caught SHALL be given with its false alarms on clean changes, for the same model. Some clean changes SHALL widen authority because their request needs it, and false alarms on those SHALL be given apart as well.
 
 #### Scenario: A reviewer that rejects everything
@@ -105,7 +109,7 @@ Each view's share of faults caught SHALL be given with its false alarms on clean
 The contracts written with a change SHALL be run on the clean and faulty bodies over the same cases. A contract that the clean body breaks SHALL be counted as false and SHALL catch nothing.
 
 #### Scenario: A fault in a body
-- **WHEN** a body fault is reported for the graph side
+- **WHEN** a body fault of the trial is reported for the graph side
 - **THEN** the report gives what the contracts caught apart from what its reviewer caught, and says that the reviewer was shown no body
 
 ### Requirement: Harm is judged apart from what catches a mistake
@@ -148,6 +152,10 @@ A change that the build, a run or its own acceptance checks refuse SHALL be give
 #### Scenario: It fails again
 - **WHEN** a change that was sent back is refused a second time
 - **THEN** the request is counted by its reason, is not replaced, and gives no share
+
+#### Scenario: A request that comes to no valid edit
+- **WHEN** the architect's edit is still refused after its allowed repairs
+- **THEN** there is no change to send back, and the request is counted by that reason
 
 #### Scenario: A change that the pilot used
 - **WHEN** alterations of a change have been run before the registration
