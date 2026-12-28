@@ -21,7 +21,8 @@
 
 *Tasks 2.4 to 2.6 were added, and approved by the author, on 28 December 2026 (design D10 and D11): remaining types as recommended, on copies and only for graphs that ask; one proved limit, exploratory, at most 20 calls on the subscription.*
 
-- [ ] 2.4 Work out a node's remaining type from its contract, with the rules of `rules.md`. Verify: a test for each row; for all ten systems the counts of D10 are given again by reviewed code.
+- [x] 2.4 Work out a node's remaining type from its contract, with the rules of `rules.md`. Verify: a test for each row; for all ten systems the counts of D10 are given again by reviewed code.
+  *Done 28 December 2026. `scripts/remaining_type.py`, stdlib-only. A test for each row on fields, variants and calls; the rows on going back along the graph belong to 3.1. The fields came out as in the scratch count, node by node. The calls did not: eight contracts leave a second operation of a store open (design D10), and the table is corrected.*
 - [ ] 2.5 Run a graph that asks for it: the runtime fills in fields, makes calls, and runs a node with nothing left. Verify: on copies of the ten systems, what reaches every destination is what it was; a component that returns or imports more than its remaining type is refused before the run; nothing published moves.
 - [ ] 2.6 One proved limit, `ParseMessage`'s, with the code and the proof written by a model on the subscription, at most 20 calls. Exploratory. Verify: the gate accepts it, and what it took is recorded.
 

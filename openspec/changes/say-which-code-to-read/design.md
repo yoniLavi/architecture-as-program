@@ -58,13 +58,17 @@ A contract that says `out.query == in0.query` leaves the code nothing to say of 
 - *What it does not cover*: a node that needs what its call returns; two calls whose order matters; a count that is not exact. Such a node keeps its handle and the check of D5, or is split.
 - *Opt-in, by graph.* A graph that does not ask for it runs as now, so nothing published moves.
 
-Measured on the ten systems, with the scratch code (68 distinct nodes that have code; not reviewed):
+Measured on the ten systems by `scripts/remaining_type.py` (74 distinct nodes that have code; held by `tests/test_remaining_type.py`):
 
-| | Now | With remaining types |
-|---|---|---|
-| Output fields that code supplies | 299 | 90 |
-| Nodes with code | 68 | 51, of which 37 return less than now |
-| Nodes that hold a channel or a store to write to | 27 | 4 |
+| | Now | With remaining types | And eight contracts mended |
+|---|---|---|---|
+| Output fields that code supplies | 333 | 103 | 103 |
+| Nodes with code | 74 | 64 | 57 |
+| Nodes that act and hold the handle for it | 29 | 14 | 6 |
+
+*Corrected on 28 December 2026, after the approval.* The table put to the author came from scratch code, and said 299 and 90 fields, 68 and 51 nodes, 27 and 4 handles. It counted some nodes with different contracts as one, and it had missed what follows.
+
+**A gap in contracts that had been reviewed.** Eight nodes that write to a store, in five of the eight changes, state `len(sent) == 1` and what every `put` holds, and nothing of `delete` (or the other way round). Their code could delete another customer's entry instead, and keep every promise; the contract checker that runs says so of the four that were tried. A line for the other operation, `len(sent.delete) == 0`, closes it, which is the third column. The checker of task 3.1 lists such a node until then.
 
 It does not shorten a list by itself: the same nodes decide the same things. It makes each listed node smaller, says in its type what it decides, and takes away what the others could have tried.
 
