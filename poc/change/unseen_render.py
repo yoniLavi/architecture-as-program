@@ -1,0 +1,171 @@
+"""Notebook entry 06's figures, from committed records (check-on-unseen-cases 5.3).
+
+    python -m poc.change.unseen_render     # dist/unseen-cases.json; no model, no component is run
+
+`registered` is the run's own report, put into words. `post_hoc` was worked out afterwards."""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from collections.abc import Mapping
+from typing import Any
+
+from . import second
+from .architect import ROOT
+from .measured import JUDGES, _lines
+from .mistakes import BEFORE, HARMFUL, UNREADABLE, together
+from .render import believed, chance, pct
+
+HERE = ROOT / "poc" / "change"
+RUNS = HERE / "unseen-runs"
+OUT = ROOT / "dist" / "unseen-cases.json"
+ONCE, EVERY = "each effect once", "every alteration"
+SHARES = ("T1", "T2", "T3")
+SHORT = {"claude-opus-5-6": "Opus 5.6", "claude-sonnet-5-6": "Sonnet 5.6"}
+NAMES = {
+    "out-of-hours-notice-for-handovers": "Out of hours notice",
+    "log-questions-we-cannot-answer": "Log questions",
+    "warn-us-when-answers-keep-failing": "Warn us",
+    "confirm-account-changes-before-acting": "Confirm account changes",
+    "carry-over-what-didn-t-fit": "Carry over",
+    "weekly-look-back-on-sundays": "Weekly look back",
+    "check-security-items-against-my-stack": "Check security items",
+    "queue-must-read-papers-for-later": "Queue must-read papers",
+}
+
+
+class Request:
+    """A request's alterations on both sets of cases, and what the judges said."""
+
+    def __init__(self, name: str, readings: list[dict[str, Any]]) -> None:
+        first = _lines(HERE / "runs" / name / "alterations.jsonl")
+        new = _lines(RUNS / name / "alterations.jsonl")
+        self.pairs = {n["index"]: (f, n) for f, n in second.paired(first, new)}
+        said: dict[int, list[str]] = {}
+        for r in readings:
+            if r["request"] == name and not r["control"]:
+                for i in r["stands_for"]:
+                    said.setdefault(i, []).append(r["fate"])
+        self.fate = {i: together(x) for i, x in said.items()}
+
+    def effects(self, fates: set[str]) -> dict[str, list[int]]:
+        out: dict[str, list[int]] = {}
+        for i, x in self.fate.items():
+            if x in fates:
+                out.setdefault(second.effect(*self.pairs[i]), []).append(i)
+        return out
+
+    def past(self, fates: set[str]) -> list[list[int]]:
+        """The effects that nothing stopped before release, each with its alterations."""
+        return [of for of in self.effects(fates).values() if not second.told(self.pairs[of[0]][0])]
+
+
+def share(x: Mapping[str, Any]) -> dict[str, Any]:
+    return {k: {"share": pct(x[k]["mean"]), "requests": x[k]["requests"],
+                "of": x[k]["in all"][0], "past": x[k]["in all"][1]} for k in SHARES}  # fmt: skip
+
+
+def kinds(found: Mapping[str, Request]) -> list[dict[str, Any]]:
+    """The reading of what got past. It must speak of each effect once, and of nothing else."""
+    read = json.loads((HERE / "unseen-kinds.json").read_text())["kinds"]
+    left = {(n, i): of for n, r in found.items() for of in r.past({HARMFUL}) for i in of}
+    out = []
+    for k in read:
+        never = checks = 0
+        for n, of in k["of"].items():
+            for i in of:
+                same = left[n, i]
+                for j in same:
+                    del left[n, j]
+                first, new = found[n].pairs[i]
+                never += first["why"] == "nothing outside differs"
+                checks += bool(new["checks"])
+        out.append({**{w: k[w] for w in ("kind", "example", "why")},
+                    "effects": sum(map(len, k["of"].values())), "never_shown": never,
+                    "a_check_speaks_now": checks})  # fmt: skip
+    if left:
+        raise ValueError(f"the reading leaves out {sorted(left)}")
+    return out
+
+
+def rendered() -> dict[str, Any]:
+    report = json.loads((RUNS / "report.json").read_text())
+    fixed = json.loads((HERE / "unseen-registration.json").read_text())
+    readings = _lines(RUNS / "readings.jsonl")
+    found = {n: Request(n, readings) for n in report["by request"]}
+    rows = []
+    for n, f in report["by request"].items():
+        x, was = f["both"][ONCE], fixed["changes"][n]
+        rows.append({
+            "name": NAMES[n], "run": f["run again"], "judged": sum(f["judged"].values()),
+            "harmful": x["harmful"], "past": x["counts"]["T1"][1], "T1": pct(x["T1"]),
+            "T1_every": pct(f["both"][EVERY]["T1"]), "T1_either": pct(f["either"][ONCE]["T1"]),
+            "used": x["counts"]["T2"][1], "never": x["counts"]["T3"][1],
+            "left_out": sum(f["left out"].values()),
+            "left_out_untold": f["left out"].get("not told of", 0),
+            "stops_in_some_case": f["stops the run in some new case"],
+            "cases": was["written"] - was["set aside"],
+            "asked_for_in": was["does what was asked in"],
+            "again": "yes" if was["written again"] else "no",
+        })  # fmt: skip
+    # Were every pair that was left out harmful after all.
+    any_of = {HARMFUL, BEFORE, UNREADABLE}
+    worst = [len(r.past(any_of)) / len(r.effects(any_of)) for r in found.values()]
+    beside, shown = report["beside"], report["beside"]["shown by which cases"]
+    why = Counter(w for f in report["by request"].values() for w, n in f["on the new cases"].items()
+                  for _ in range(n))  # fmt: skip
+    j = report["judges"]
+    main = report["by request"].values()
+    return {
+        "registration_commit": report["registration_commit"],
+        "registered": {
+            "fixed": {k: fixed[k] for k in ("limits", "by_construction", "claims", "approval")},
+            "alterations": fixed["alterations"], "readings": len(readings),
+            "most": fixed["most_readings"], "requests": rows,
+            "over": {h: {"once": share(x[ONCE]), "every": share(x[EVERY])}
+                     for h, x in report["over requests"].items()},
+            "a_first_check_speaks": report["over requests"]["both"][ONCE][
+                "of T1, a first check speaks on a new case"],
+            "late": report["over requests"]["both"][ONCE]["of T2, the wrong call was made first"],
+            "stopped_by": dict(sum((Counter(f["both"][ONCE]["stopped before release by"])
+                                    for f in main), Counter())),
+            "beliefs": {
+                h: {w: {p: {"before": believed(x[q]["before"]), "after": believed(x[q]["after"]),
+                            "little": chance(x[q]["after"]["little"]),
+                            "much": chance(x[q]["after"]["much"])}
+                        for p, q in (("wide", "wide"), ("entry_05", "from entry 05"))}
+                    | {"agree": x["the priors agree"]}
+                    for w, x in (("once", report["beliefs"][f"T1, harmful to {h}, {ONCE}"]),
+                                 ("every", report["beliefs"][f"T1, harmful to {h}, {EVERY}"]))}
+                for h in ("both", "either")
+            },
+            "without_the_faulty": share(beside["without out-of-hours-notice-for-handovers"]),
+            "without_the_word": share(beside["without the tool's word"]),
+            "alone": [{"name": SHORT[m],
+                       "T1": pct(beside["each judge alone"][m]["T1"]["mean"]),
+                       "controls": j[m]["controls"], "objected": j[m]["objected to one"]}
+                      for m in JUDGES],
+            "agree": j["agree"], "pairs": j["pairs"],
+            "shown": {k.replace(" ", "_"): v for k, v in shown.items()},
+            "why": {k.replace(" ", "_"): v for k, v in why.items()},
+            "stops_in_some_case": sum(r["stops_in_some_case"] for r in rows),
+            "entry_05": {"once": pct(report["entry 05"][ONCE]),
+                         "every": pct(report["entry 05"][EVERY])},
+        },
+        "post_hoc": {
+            "with_all_left_out_harmful": pct(sum(worst) / len(worst)),
+            "in_one_heap": pct(sum(r["past"] for r in rows) / sum(r["harmful"] for r in rows)),
+            "kinds": kinds(found),
+        },
+    }  # fmt: skip
+
+
+def main() -> int:
+    OUT.parent.mkdir(exist_ok=True)
+    OUT.write_text(json.dumps(rendered(), indent=1, ensure_ascii=False) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

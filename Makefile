@@ -260,6 +260,10 @@ $(DIST)/contracts.json: poc/authoring_render.py poc/records.py poc/authoring-run
 $(DIST)/change-review.json: poc/change/render.py poc/change/registration.json poc/change/past-kinds.json poc/change/posthoc.json poc/change/pilot/report.json poc/change/runs/report.json poc/change/runs/readings.jsonl poc/change/runs/pages.tar.xz $(wildcard poc/change/runs/*/alterations.jsonl) | $(DIST)
 	$(PY) -m poc.change.render
 
+# Notebook entry 06's evidence (check-on-unseen-cases), likewise from committed records.
+$(DIST)/unseen-cases.json: poc/change/unseen_render.py poc/change/render.py poc/change/second.py poc/change/unseen-registration.json poc/change/unseen-kinds.json poc/change/unseen-runs/report.json poc/change/unseen-runs/readings.jsonl $(wildcard poc/change/runs/*/alterations.jsonl) $(wildcard poc/change/unseen-runs/*/alterations.jsonl) | $(DIST)
+	$(PY) -m poc.change.unseen_render
+
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
 $(DIST)/generation.json: $(DIST)/generation.md
