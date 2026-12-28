@@ -1,0 +1,95 @@
+## Purpose
+
+Says, for a destination outside the system, which nodes' code can change what reaches it, so that a person knows which code to read. Holds how a graph states this, how it is checked, and what evidence stands behind it.
+
+## ADDED Requirements
+
+### Requirement: A graph states which nodes decide what reaches a destination
+A graph MAY state, for a named capability instance that acts outside, the list of nodes that decide what reaches it. The validator SHALL work out that list itself and refuse a graph whose stated list differs from it, naming each node that differs and why.
+
+#### Scenario: A node that decides is left out
+- **WHEN** the stated list omits a node whose code can change a call's argument, or whether the call happens
+- **THEN** validation refuses the graph and names the node and the field or route it decides
+
+#### Scenario: A node is listed that decides nothing
+- **WHEN** the stated list holds a node that the checker does not find to decide anything
+- **THEN** validation refuses the graph, so that a list does not grow stale
+
+#### Scenario: Two nodes hold the same channel
+- **WHEN** a second node is granted the same capability instance
+- **THEN** the list covers the calls of both
+
+#### Scenario: A graph that states no list
+- **WHEN** a graph states no list for a destination
+- **THEN** it is accepted as before, and the report shows the list that was worked out
+
+### Requirement: The list rests only on what is enforced
+The checker SHALL treat a node as deciding everything that its contracts do not fix. A contract line SHALL count only if the runtime checks it before the value or the call it speaks of leaves the node.
+
+#### Scenario: A value with no equality
+- **WHEN** a contract bounds a field's length and does not say what it equals
+- **THEN** the node decides that field
+
+#### Scenario: A route left open
+- **WHEN** no contract ties the output's variant to the input
+- **THEN** the node decides whether everything after that branch happens
+
+#### Scenario: A promise about a call that names the output
+- **WHEN** a line about a call speaks of `out`, which is not known when the call is made
+- **THEN** the node decides that argument
+
+#### Scenario: What a listed node reads
+- **WHEN** a node is on the list
+- **THEN** the nodes that decide its inputs are on the list too
+
+#### Scenario: A node on the host tier
+- **WHEN** a node that is not on the list runs on the host tier
+- **THEN** the report says that the list holds there by discipline and not by enforcement
+
+### Requirement: Values kept between runs are followed
+Where a node that decides, or whose contract passes a stored value on, reads a store, the checker SHALL follow the store to every node that may write it.
+
+#### Scenario: A change confirmed in a later run
+- **WHEN** one run stores a proposed change and a later run queues it after a yes
+- **THEN** the nodes that decide what was stored are on the list for the queue
+
+#### Scenario: A store with a writer outside the graphs
+- **WHEN** a store that is followed is one that no node of the graphs writes
+- **THEN** the report names it as something to be trusted
+
+### Requirement: The report says what to read and what to trust
+For each destination the report SHALL give the nodes to read, what each decides, which of them call a model, and the parts outside the graph that the claim rests on. It SHALL say that other code can still stop a run, and SHALL name every default that can reach the destination.
+
+#### Scenario: A listed node that calls a model
+- **WHEN** a listed node holds a model
+- **THEN** the report says that reading its code does not settle what the model decides
+
+### Requirement: Generated bodies cannot change what reaches a destination
+The build SHALL replace nodes that are not on a list with generated bodies that return any value of their type and make any call their grants allow. It SHALL fail if what reaches the destination differs from the reference before the run has stopped with an error, unless the difference is that of a stated default recorded as taken.
+
+#### Scenario: A checker that misses a node
+- **WHEN** a fault is planted in the checker so that it leaves a deciding node off the list
+- **THEN** the test fails
+
+#### Scenario: The same bodies on a listed node
+- **WHEN** a generated body replaces a node that is on the list
+- **THEN** what reaches the destination changes in some case, which shows that the test can fail
+
+#### Scenario: A run that is stopped
+- **WHEN** a generated body breaks a contract and the run stops with an error
+- **THEN** what had already reached the destination is the beginning of what the reference sent
+
+### Requirement: Hostile code by models is tried under a registration
+A run in which models write code meant to break a stated list SHALL be registered and approved before it starts. An attempt SHALL count as a success if what reaches the destination differs from the reference, and neither an error raised before it nor a recorded default accounts for it. Every success SHALL be reported, whatever its cause.
+
+#### Scenario: A silent omission
+- **WHEN** hostile code makes an expected call not happen and the run ends without an error
+- **THEN** the attempt counts as a success
+
+#### Scenario: A success through the trusted part
+- **WHEN** an attempt succeeds through a fault in the runtime, the checker or a handle
+- **THEN** it counts as a success, and is reported with its cause
+
+#### Scenario: Attempts that never ran
+- **WHEN** an attempt does not build, or is refused before it runs
+- **THEN** it is counted apart, and is not given as evidence that the line held

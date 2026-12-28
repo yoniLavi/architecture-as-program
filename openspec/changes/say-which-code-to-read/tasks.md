@@ -1,0 +1,44 @@
+## 0. Approval
+
+- [x] 0.1 The author approves the proposal and answers the design's four open questions. Verify: the approval and the answers are recorded here.
+  *Approved by the author on 28 December 2026. On what the line promises: "Time limits with a default value on timeout would be very useful", which is now D7 and task 2.3. The proof of the rule is part of the change and comes before the run. Canonical graphs: customer support first, feed triage only if its list can be shortened. Attackers: Opus 5.6 and Sonnet 5.6 on the subscription, after a pilot of at most 20 attempts. The registration needs a separate approval.*
+
+## 1. The ground
+
+- [ ] 1.1 Add the survey to `docs/PRIOR-ART.md`, with what was read in full and what in part. Verify: each quotation is found in its source.
+- [ ] 1.2 Write the claim (D1) out as a rule for each form of contract line and each kind of edge, before the checker. Verify: a table, with an example and a counterexample for each row.
+
+## 2. The runtime
+
+- [ ] 2.1 Check a promise about a call before the call leaves, on both tiers. Verify: each scenario of the runtime requirement is a test on both tiers, and a test shows that nothing reached the outside.
+- [ ] 2.2 (after 2.3) Run every test of closed work once, with nothing skipped for being unchanged. Verify: all pass, and Paper 2's pinned figures have not moved.
+
+- [ ] 2.3 A default when time or fuel runs out (D7). Verify: each scenario of the budget requirement is a test; a model that never answers is one of the cases; a call tried after the limit does not leave.
+
+## 3. The checker
+
+- [ ] 3.1 Work out the list for a destination (D4), stdlib-only. Verify: each row of 1.2 is a test; the paper trial's lists are compared with it, and each difference is explained.
+- [ ] 3.2 State a list in a graph, and refuse one that differs. Verify: a node left out and a node listed for nothing are both refused, with the reason.
+- [ ] 3.3 The report, with the trusted part and its size. Verify: it names every default that can reach the destination, and says of a model node, a host-tier node and an outside store what the spec asks.
+- [ ] 3.4 Generated bodies in place of every node that is not listed, over all ten systems. Verify: none changes what reaches a destination; at least five planted faults in the checker are each found; bodies on listed nodes do change it.
+- [ ] 3.5 The proof of the rule on a small model (question 3), defaults included. Verify: it passes the proof gate, and says in its header what it does not cover.
+
+## 4. Is it useful
+
+- [ ] 4.1 The share of nodes to read, for every destination of the ten systems. Verify: a recount by separate code agrees.
+- [ ] 4.2 On copies, shorten one list in customer support and one in feed triage by better contracts alone, then by moving code out of a node. Verify: each step is recorded with what it cost and what it saved. Exploratory, and labelled so.
+
+## 5. Hostile code
+
+- [ ] 5.1 The harness and the attacker's prompt. Verify: a hand-written attack on a listed node succeeds, and one on an unlisted node through a planted runtime fault is counted as a success.
+- [ ] 5.2 A pilot of at most 20 attempts. Verify: how many built, ran and reached the destination is reported.
+- [ ] 5.3 The five steps of AGENTS.md before a registration, and for each outcome whether it answers the question. Verify: each is recorded here.
+- [ ] 5.4 Open notebook entry 08. **The author approves the registration.** Verify: the approval is committed before the run.
+- [ ] 5.5 Run and recount. Verify: a recount by separate code agrees, and every success is traced to its cause.
+
+## 6. Write up and close
+
+- [ ] 6.1 Entry 08, reviewed by two read-only subagents. Verify: findings dealt with; a change of claim goes to the author.
+- [ ] 6.2 State lists in the canonical graphs, as far as the author agreed in question 2. Verify: the acceptance is recorded with its reason, and the build passes.
+- [ ] 6.3 Update `AGENTS.md` and `docs/ROADMAP.md`. Bring the author a plan for Paper 5. Verify: the plan restates results and cites no entry.
+- [ ] 6.4 Run `make build` and `make spec-check`, then archive with the author's go. Verify: both pass before and after.
