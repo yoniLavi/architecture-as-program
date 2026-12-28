@@ -22,3 +22,30 @@ Where an `ensures` line speaks of a call's arguments and of the node's inputs on
 #### Scenario: A line that speaks of the output
 - **WHEN** a line about a call names `out`, or is guarded by the output's variant
 - **THEN** it is checked when the node returns, as before
+
+### Requirement: A node's code supplies only what its contract leaves open
+Where a graph asks for it, the runtime SHALL fill in every field and make every call that a node's contract fixes, and the node's component SHALL have an interface that holds only what is left. A component that returns or imports more SHALL be refused before the run.
+
+#### Scenario: A field that is passed on
+- **WHEN** a contract states that a field equals one of the input
+- **THEN** the code is not asked for it, and the output carries the input's value
+
+#### Scenario: A node with nothing left
+- **WHEN** a contract fixes the whole output and every call
+- **THEN** the node runs with no code of its own
+
+#### Scenario: A call that the contract states in full
+- **WHEN** a contract fixes a call's arguments and that it is made once
+- **THEN** the runtime makes it after the code has returned and its promises were checked, and the component does not import the capability
+
+#### Scenario: A call that depends on the output
+- **WHEN** a stated text has a hole for a field that the code supplies
+- **THEN** the text is filled in with that field, and the code cannot send another
+
+#### Scenario: A call that the contract leaves partly open
+- **WHEN** a contract does not say how often a call is made, or leaves an argument open
+- **THEN** the code keeps its handle, and each call is checked before it leaves
+
+#### Scenario: A graph that does not ask
+- **WHEN** a graph does not ask for this
+- **THEN** its nodes run as before

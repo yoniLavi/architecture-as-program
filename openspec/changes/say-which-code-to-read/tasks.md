@@ -15,9 +15,15 @@
 - [x] 2.1 Check a promise about a call before the call leaves, on both tiers. Verify: each scenario of the runtime requirement is a test on both tiers, and a test shows that nothing reached the outside.
   *Done 28 December 2026. The check sits in the recording handle, which every call on either tier goes through, after the call is logged and before it is passed on. `tests/test_poc_call_guard.py` looks at what reached the bank. Both tiers: a wrong payee, a wrong amount, one call too many, too few calls, and a line that names the output. Host tier only: no call at all, a refusal that the body hides, a call from a model's tool, an input changed in place, and a call after the node has returned, for which there is no component yet; the generated bodies of 3.4 are to cover them confined.*
   *A node's handles are now closed once it returns, whether or not it states anything of its calls. `ContractViolation` was a frozen dataclass, which Python cannot pass through a context manager; it no longer is. One older test names another line: with a wrong payee first, the payee is refused and there is no second call to count.*
-- [ ] 2.2 (after 2.3) Run every test of closed work once, with nothing skipped for being unchanged. Verify: all pass, and Paper 2's pinned figures have not moved.
+- [ ] 2.2 (last of this group) Run every test of closed work once, with nothing skipped for being unchanged. Verify: all pass, and Paper 2's pinned figures have not moved.
 
 - [ ] 2.3 A default when time or fuel runs out (D7). Verify: each scenario of the budget requirement is a test; a model that never answers is one of the cases; a call tried after the limit does not leave.
+
+*Tasks 2.4 to 2.6 were added, and approved by the author, on 28 December 2026 (design D10 and D11): remaining types as recommended, on copies and only for graphs that ask; one proved limit, exploratory, at most 20 calls on the subscription.*
+
+- [ ] 2.4 Work out a node's remaining type from its contract, with the rules of `rules.md`. Verify: a test for each row; for all ten systems the counts of D10 are given again by reviewed code.
+- [ ] 2.5 Run a graph that asks for it: the runtime fills in fields, makes calls, and runs a node with nothing left. Verify: on copies of the ten systems, what reaches every destination is what it was; a component that returns or imports more than its remaining type is refused before the run; nothing published moves.
+- [ ] 2.6 One proved limit, `ParseMessage`'s, with the code and the proof written by a model on the subscription, at most 20 calls. Exploratory. Verify: the gate accepts it, and what it took is recorded.
 
 ## 3. The checker
 

@@ -1,4 +1,4 @@
-**Status: proposed, and approved by the author on 28 December 2026**, with one addition of theirs: a time limit with a default value. The run against hostile code needs a separate approval of its registration.
+**Status: proposed, and approved by the author on 28 December 2026**, with two additions of theirs: a time limit with a default value, and code that returns only what its contract leaves open. The run against hostile code needs a separate approval of its registration.
 
 ## Why
 
@@ -30,6 +30,7 @@ So the line looks as if it can be drawn, it needs one change to the runtime, and
 
 - **A promise about a call is checked before the call leaves**, on both tiers. A call that breaks it is refused and the run stops.
 - **A time limit may state a default value.** When a confined node runs out of time, the value that the graph states goes on in place of its output, and the trace says so. Without one, running out stops the run, as it does now.
+- **The code returns only what it decides** (added and approved on 28 December 2026). Where a contract fixes a field or a call, the runtime fills it in or makes it, and the code's interface holds only what is left. A node with nothing left has no code.
 - A graph may state, for a destination, the nodes that decide what reaches it. A checker works out the list, following contracts field by field and stores from one run to the next, and refuses a graph that states another.
 - A report for each destination: the nodes to read, why each is on the list, which of them call a model, and what else has to be trusted, and which defaults can be taken.
 - **Tests that call no model**: generated bodies that do whatever a node's grants and types allow, put in place of every node that is not on a list.

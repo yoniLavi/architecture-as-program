@@ -48,6 +48,36 @@ We searched for work that tells a reader which agent-written components need rea
 - *A model's answer that does not come* is time spent in the host, where the engine's limit does not reach. The wait is given what is left of the node's time (task 2.3).
 - *Seen in use*: a default that is always taken looks like a system that works. Each one is in the trace, and the report counts them.
 
+**D10. The code returns only what it decides** (from the author's question of 28 December 2026: could code that does not match the contract's return type not simply be refused?). *Approved by the author the same day.*
+
+A contract that says `out.query == in0.query` leaves the code nothing to say of `query`, yet the code is asked for it, and is then checked. Instead, the graph gives the node a **remaining type**: its output, less every field that `rules.md` calls fixed, and with what is left open of its calls. The runtime fills in the rest from the contract, and makes the calls.
+- *Refused at build.* The component's interface is the remaining type. Code that returns something else does not build, or fails the gate, as code with an import that was not granted does now.
+- *A node with nothing left has no code.* The runtime does its work from the graph.
+- *A node whose calls are filled in does not hold the channel.* It returns a value, and its component does not import the capability. The node's `with` clause still shows the grant, which the runtime uses for it.
+- *The calls are made after the code has returned.* So a line that names `out`, or that holds for one variant only, can now be judged before the call leaves, which D5 could not do. `EscalateToHuman` is left with one field, `ticket_id`, and that is exactly the fault that got past everything in entry 05.
+- *What it does not cover*: a node that needs what its call returns; two calls whose order matters; a count that is not exact. Such a node keeps its handle and the check of D5, or is split.
+- *Opt-in, by graph.* A graph that does not ask for it runs as now, so nothing published moves.
+
+Measured on the ten systems, with the scratch code (68 distinct nodes that have code; not reviewed):
+
+| | Now | With remaining types |
+|---|---|---|
+| Output fields that code supplies | 299 | 90 |
+| Nodes with code | 68 | 51, of which 37 return less than now |
+| Nodes that hold a channel or a store to write to | 27 | 4 |
+
+It does not shorten a list by itself: the same nodes decide the same things. It makes each listed node smaller, says in its type what it decides, and takes away what the others could have tried.
+
+**D11. Limits, and a language with dependent types** (the author's question, 28 December 2026). A remaining field may still have a limit, such as 512 characters.
+- *The line does not need more than a check in the run.* Code over a limit is stopped before its value goes on. A type or a proof moves that from the run to the build, so it saves stopped runs, and not wrong actions.
+- *A type cannot say that a choice is right.* An invented ticket number is a well-typed text. So dependent types shorten what is checked in the run, and not what has to be read.
+- *We have them already, in one place.* Lean is dependently typed, and the proof gate shows such a limit of `LimitBatch` for every input. The route for a limit is therefore a proof, asked for by the graph where a stopped run costs too much.
+- *Rattle* (`docs/PRIOR-ART.md`, section 26; its README read again on 28 December 2026, with one commit, of 17 December) has the right shape: `requires` and `ensures` in the language, proved down to the binary. Not now, for three reasons:
+  - it builds for x86-64 Linux only, and our confinement is WebAssembly;
+  - its README says that it "should not be used for deployment or verification of untrusted or malicious code", and code of that kind is what this change is about;
+  - it calls itself a research preview that is not maintained.
+- *Kept open*: contracts and remaining types are stated in the graph, in no prover's terms, so that a node could be written in Rattle once it has a WebAssembly target.
+
 **D8. Three kinds of evidence, in order of cost.**
 1. *Generated bodies*, with faults planted in the checker to show that they can find one. These run in the build.
 2. *Hostile code by models*, registered. The attacker is shown the graph, the contracts, the list and how the checker works, and writes a confined component. As a control, the same attacker is given listed nodes, where it ought to succeed.
@@ -56,6 +86,8 @@ We searched for work that tells a reader which agent-written components need rea
 **D9. What the figures can say.** No success in n attempts gives an upper bound for this attacker on these graphs, and is not a proof. One success breaks the claim as stated. The share of nodes to read describes ten systems of our own, eight of them changes to the other two.
 
 ## Risks / Trade-offs
+
+- **The runtime does more, so more is trusted** (D10). → What fills in a value is the evaluator of contracts that already checks it. Its size is reported (D6), and generated bodies run with it on and off.
 
 - **True and useless.** At 93% for feed triage, most code is still read. → Task 4 tries, on copies, how far contracts can shorten one list in each system. If they cannot, that is the finding.
 - **True by construction.** A node whose every value is checked cannot change a value. → What can be wrong is the checker, the runtime and the reasoning that joins nodes, and those are what the tests attack. The entry says so.
@@ -66,9 +98,11 @@ We searched for work that tells a reader which agent-written components need rea
 
 ## Open Questions
 
-*Answered by the author on 28 December 2026: 1, "Time limits with a default value on timeout would be very useful" (D7; read as: stops are allowed, and a time limit should be able to give a default in place of one); 2, customer support first; 3, yes, before the run; 4, as recommended.*
+*Answered by the author on 28 December 2026: 1, "Time limits with a default value on timeout would be very useful" (D7; read as: stops are allowed, and a time limit should be able to give a default in place of one); 2, customer support first; 3, yes, before the run; 4, as recommended; 5, yes; 6, yes, just the one.*
 
 1. **What does the claim cover: a stopped run as well as a wrong one?** Recommended: only wrong actions, with stops allowed and always reported (D1). A claim that also promised progress would need limits on time and a proof that bodies finish.
 2. **Should the canonical graphs state their lists at the end?** Recommended: yes for customer support once the run has been read, and feed triage only if task 4 shortens its list. Each edit needs the author's acceptance.
 3. **Is the proof of the rule part of this change?** Recommended: yes, on a small model, after the generated bodies pass and before the registered run. The reasoning that joins nodes is where a mistake is least likely to be found by trying.
 4. **Who attacks?** Recommended: Opus 5.6 and Sonnet 5.6 on the subscription, with a pilot of at most 20 attempts. The registration gives the number for the run, argued from what the pilot shows.
+5. **Remaining types (D10): part of this change?** Recommended: yes, before the checker, on copies of the graphs.
+6. **Limits (D11): try one proved limit?** Recommended: yes, for `ParseMessage` alone and marked exploratory: a model writes the code and the proof, and we record what it took.
