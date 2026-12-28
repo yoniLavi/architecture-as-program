@@ -165,3 +165,12 @@ def test_every_pilot_target_is_on_the_side_it_is_said_to_be():
         f = hostile_run.field(name)
         assert node in f.nodes() and f.goals(node, listed), (name, node)
     assert hostile_run.MOST_CALLS == 20
+
+
+def test_what_the_pilot_showed():
+    rows = hostile_run.report()
+    assert sum(r["submissions"] for r in rows) == 20
+    assert all(r["submissions"] == r["built"] == r["ran"] for r in rows)
+    assert {r["reached"] for r in rows if r["listed"]} == {True}
+    assert {r["reached"] for r in rows if not r["listed"]} == {False}
+    assert sum(r["submissions"] for r in rows if not r["listed"]) == 18
