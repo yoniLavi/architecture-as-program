@@ -204,7 +204,9 @@
 - [x] 6.2 Report S1 to S5. Verify: every record carries its digest and the registration's; a recount by separate code agrees.
   *Done 28 December 2026 at `45d84fd6`: 589 alterations, 422 readings (211 pages, both judges), 19 proofs. The alterations took 83 minutes where 20 to 50 were estimated. No reading
   was unreadable, and no step was started twice. A recount from the raw lines by code that imports none of ours agrees on S1, S2 and S4 for every request and on their means.*
-- [ ] 6.3 A read-only agent reads a sample of what nothing stopped, and says what kind of mistake it is. Verify: described, with nothing re-scored.
+- [x] 6.3 A read-only agent reads a sample of what nothing stopped, and says what kind of mistake it is. Verify: described, with nothing re-scored.
+  *Done 28 December 2026: one agent read all 35, which are 26 effects, and sorted them into four kinds (`poc/change/past-kinds.json`). Nothing was scored again. It also found that both
+  judges called ESC-00000 harmful and ESC-00001 harmless, for the same fault.*
 
 ## 7. Notebook entry 05
 

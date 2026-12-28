@@ -256,6 +256,10 @@ $(DIST)/coverage-banking.json: $(DIST)/coverage.json ;
 $(DIST)/contracts.json: poc/authoring_render.py poc/records.py poc/authoring-runs/report.json poc/authoring-followup-runs/report.json poc/authoring-followup-registration.json poc/authoring/posthoc.json poc/authoring/false-readings.json | $(DIST)
 	$(PY) -m poc.authoring_render
 
+# Notebook entry 05's evidence (measure-change-review), likewise from committed records.
+$(DIST)/change-review.json: poc/change/render.py poc/change/registration.json poc/change/past-kinds.json poc/change/runs/report.json poc/change/runs/readings.jsonl $(wildcard poc/change/runs/*/alterations.jsonl) | $(DIST)
+	$(PY) -m poc.change.render
+
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
 $(DIST)/generation.json: $(DIST)/generation.md
