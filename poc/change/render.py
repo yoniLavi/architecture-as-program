@@ -1,5 +1,6 @@
 """Notebook entry 05's data (measure-change-review 7.1).
 
+    uv run --group poc python -m poc.change.render posthoc   # the beliefs worked out afterwards
     python -m poc.change.render      # dist/change-review.json, from committed records alone
 
 `registered` holds what the run's own report says, put into words and rounded. `post_hoc` holds
@@ -9,8 +10,10 @@ on are made again here from the raw lines, and one that differs from the report 
 from __future__ import annotations
 
 import json
+import sys
 from collections import Counter
 from collections.abc import Mapping
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +31,10 @@ NAMES = {
     "queue-must-read-papers-for-later": "Queue must-read papers",
 }
 FEW = "out-of-hours-notice-for-handovers"  # its judges objected to the change as built
+POSTHOC = "posthoc.json"
+# Of the nodes whose contracts stopped a mistake, those that call outside themselves. What a node
+# returned or sent is looked at when its body is done, so there the call had been made.
+ACTS = {"RecordGap", "EmitPaper", "CountApology"}
 HARMFUL, SHARES = "harmful", ("S1", "S2", "S4")
 OUT_OF_THE_COUNT = {"the change as built", "unreadable"}
 
@@ -89,6 +96,16 @@ def chance(x: float) -> str:
     return "under 1%" if x < 0.01 else "over 99%" if x > 0.99 else pct(x)
 
 
+def became(report: Mapping[str, Any], name: str) -> dict[str, Any]:
+    x = report["requests"][name]
+    return {
+        "at_first": x["at first"], "kept": x["checks"]["kept"],
+        "broken": x["checks"].get("broken by the clean change", 0),
+        "mended": x["checks"].get("mended", 0),
+        "own": x["its own cases"], "own_aside": x["of them set aside"], "shown_in": x["shown in"],
+    }  # fmt: skip
+
+
 def told(rows: list[dict[str, Any]], size: int) -> dict[str, Any]:
     """What a run of this size was simulated to tell, as ranges over the two spreads."""
     mine = [r for r in rows if r["requests"] == size]
@@ -110,6 +127,32 @@ def told(rows: list[dict[str, Any]], size: int) -> dict[str, Any]:
         "much_at_60": between(at(0.6), "much, at 0.8 or more"),
         "much_at_60_tied": between(at(0.6, tied), "much, at 0.8 or more"),
     }
+
+
+def ways(found: Mapping[str, Request]) -> dict[str, list[list[int]]]:
+    """What S1's belief is worked out from, counted in two other ways."""
+    each = {n: (r.harmful("both"), r.past("both")) for n, r in found.items()}
+    return {
+        "each effect once": [[found[n].effects(a), found[n].effects(b)]
+                             for n, (a, b) in each.items()],
+        "without the request that rests on one mistake": [
+            [len(a), len(b)] for n, (a, b) in each.items() if n != FEW],
+    }  # fmt: skip
+
+
+def read_runs() -> tuple[dict[str, Any], dict[str, Request], list[dict[str, Any]]]:
+    report = json.loads((HERE / "runs" / "report.json").read_text())
+    readings = lines(HERE / "runs" / "readings.jsonl")
+    return report, {n: Request(n, readings) for n in report["by request"]}, readings
+
+
+def posthoc() -> dict[str, Any]:
+    from . import belief
+    from .registration import PRIORS
+
+    return {k: {"counts": counts, **{name: belief.said(belief.after(
+                [(a, b) for a, b in counts], prior=p)) for name, p in PRIORS.items()}}
+            for k, counts in ways(read_runs()[1]).items()}  # fmt: skip
 
 
 def kinds(found: Mapping[str, Request]) -> list[dict[str, Any]]:
@@ -134,10 +177,12 @@ def kinds(found: Mapping[str, Request]) -> list[dict[str, Any]]:
 
 
 def rendered() -> dict[str, Any]:
-    report = json.loads((HERE / "runs" / "report.json").read_text())
+    report, found, readings = read_runs()
     fixed = json.loads((HERE / "registration.json").read_text())
-    readings = lines(HERE / "runs" / "readings.jsonl")
-    found = {n: Request(n, readings) for n in report["by request"]}
+    pilot = json.loads((HERE / "pilot" / "report.json").read_text())["over requests"]["both"]
+    after = json.loads((HERE / POSTHOC).read_text())
+    if {k: x["counts"] for k, x in after.items()} != ways(found):
+        raise ValueError(f"{POSTHOC} is not worked out from these records")
     for n, r in found.items():
         for to in ("both", "either"):
             if r.counts(to) != report["by request"][n][to]["counts"]:
@@ -148,6 +193,12 @@ def rendered() -> dict[str, Any]:
     proofs = [(n, p) for n, ps in report["proofs"].items() for p in ps]
     why = Counter(x["why"] for r in found.values() for x in r.rows.values())
     names = list(fixed["models"])
+    began = sorted(datetime.fromisoformat(r["started"]) for r in readings)
+    contracts = [(r.rows[i]["node"], r.rows[i]["checks"])
+                 for r in found.values() for i in r.harmful("both")
+                 if r.rows[i]["contracts"]]  # fmt: skip
+    agreed_harmless = {(n, r.page[i], r.rows[i]["node"]) for n, r in found.items()
+                       for i in r.scored if set(r.said[i]) == {"harmless"}}  # fmt: skip
     return {
         "registration_commit": report["registration_commit"],
         "registered": {
@@ -160,6 +211,7 @@ def rendered() -> dict[str, Any]:
                     f["stops the run in some case"] for f in report["by request"].values()),
                 "readings": len(readings), "most": fixed["most_readings"],
                 "pages": len(readings) // len(names), "cap": fixed["cap"],
+                "minutes": round((began[-1] - began[0]).total_seconds() / 60),
                 "repaired": sum(len(r["attempts"]) > 1 for r in readings),
             },
             "requests": [
@@ -167,7 +219,12 @@ def rendered() -> dict[str, Any]:
                  "left_out": sum(f["judged"].get(k, 0) for k in OUT_OF_THE_COUNT),
                  "both": f["both"]["harmful"], "either": f["either"]["harmful"],
                  **{k: pct(f["both"][k]) for k in ("S1", "S2", "S3", "S4")},
-                 "past": s1[n][1]}
+                 "S3_request": pct(f["both"]["S3 by the request"]),
+                 "S3_decision": pct(f["both"]["S3 by the decision"]),
+                 "S1_either": pct(f["either"]["S1"]), "S2_either": pct(f["either"]["S2"]),
+                 "S4_either": pct(f["either"]["S4"]),
+                 "past": s1[n][1], "refused": f["why"].get("refused at the import gate", 0),
+                 "stops": f["why"].get("it only stops the run", 0), **became(report, n)}
                 for n, f in report["by request"].items()
             ],
             "over": {
@@ -180,7 +237,9 @@ def rendered() -> dict[str, Any]:
                 to: {
                     k: {"before": believed(b["stated"]["before"]),
                         "after": believed(b["stated"]["after"]),
+                        "other_before": believed(b["other"]["before"]),
                         "other": believed(b["other"]["after"]),
+                        "other_little": chance(b["other"]["after"]["little"]),
                         "little": chance(b["stated"]["after"]["little"]),
                         "much": chance(b["stated"]["after"]["much"]),
                         "agree": b["the priors agree"]}
@@ -189,9 +248,9 @@ def rendered() -> dict[str, Any]:
                 for to in ("both", "either")
             },
             "judges": {
-                "pairs": judges["pairs"], "agree": judges["agree"],
+                "read_by_both": judges["pairs"], "agree": judges["agree"],
                 "each": [
-                    {"name": m, "controls": judges[m]["controls"],
+                    {"name": m.split("-")[1].capitalize(), "controls": judges[m]["controls"],
                      "objected": judges[m]["objected to one"],
                      "harmful": judges[m]["of the pairs"].get(HARMFUL, 0),
                      "harmless": judges[m]["of the pairs"].get("harmless", 0),
@@ -205,7 +264,7 @@ def rendered() -> dict[str, Any]:
             },
             "proofs": {"tried": len(proofs), "refused": sum(p["refused"] for _, p in proofs)},
             "fixed": {k: fixed[k] for k in ("limits", "by_construction", "before this", "rule",
-                                            "claims", "outcomes")},
+                                            "claims", "only_stand_ins_reached")},
             "told": told(fixed["what a run of this size can tell"], len(found)),
         },
         "post_hoc": {
@@ -217,6 +276,27 @@ def rendered() -> dict[str, Any]:
             "by_effect": pct(mean([r.effects(r.past("both")) / r.effects(r.harmful("both"))
                                    for r in found.values()])),
             "kinds": kinds(found),
+            "beliefs": {
+                k.replace(" ", "_"): {"after": believed(x["stated"]),
+                                      "little": chance(x["stated"]["little"]),
+                                      "other_little": chance(x["other"]["little"])}
+                for k, x in after.items()
+            },
+            "contracts": {
+                "stopped": len(contracts), "and_no_check": sum(not c for _, c in contracts),
+                "after_a_call": sum(n in ACTS for n, _ in contracts),
+            },
+            "stopped_by_checks": pct(mean([
+                sum(bool(r.rows[i]["checks"]) for i in r.harmful("both"))
+                / len(r.harmful("both")) for r in found.values()])),
+            "harmless_to_both": len(agreed_harmless),
+            "harmless_nodes": sorted({k[2] for k in agreed_harmless}),
+            "unjudged": pct(mean([
+                sum(not r.rows[i]["checks"] and not r.rows[i]["contracts"] for i in r.scored)
+                / len(r.scored) for r in found.values()])),
+            "mended": sum(r["mended"] for r in (became(report, n) for n in found)),
+            "pilot": {k: {"share": pct(pilot[k]["mean"]), "requests": pilot[k]["requests"]}
+                      for k in SHARES},
             "proofs_of_past": {
                 "tried": sum(p["index"] in found[n].past("both") for n, p in proofs),
                 "refused": sum(p["index"] in found[n].past("both") and p["refused"]
@@ -233,6 +313,9 @@ def rendered() -> dict[str, Any]:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["posthoc"]:
+        (HERE / POSTHOC).write_text(json.dumps(posthoc(), indent=1) + "\n")
+        return 0
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps(rendered(), indent=1, ensure_ascii=False, sort_keys=True) + "\n")
     return 0

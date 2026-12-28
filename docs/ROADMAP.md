@@ -140,6 +140,16 @@ the seven nodes that act outside are proved, and a change to those graphs stops 
 unless it is known to be harmless or is accepted with a reason. `measure-change-review` waits
 on it, and is then revised to ask what review adds to what is already refused.
 
+**28 December 2026: what stops a harmful mistake in the code when only the graph is
+reviewed.** `measure-change-review` was changed after its small trial to ask this, and ran
+once as registered (notebook entry 05, `notebook/05-change-review/`). Over eight requests, 16%
+of the harmful mistakes got past everything. Acceptance checks, written from the request and
+the decisions by a model that had not seen the code, stopped all the rest. The contracts
+stopped 18%, and nothing that a check had not. Whether the share is under a quarter for requests
+like these is likely and not settled (83% as registered, 64% with each effect counted once).
+Two cheap steps follow from what got past, and neither is tried: a least length in contracts
+on texts, and a report of the cases in which each check had anything to say.
+
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
 assumed the earlier papers, and a body that read as a record of runs. Its last text is at the

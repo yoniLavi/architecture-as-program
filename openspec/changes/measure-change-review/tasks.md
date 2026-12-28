@@ -210,8 +210,24 @@
 
 ## 7. Notebook entry 05
 
-- [ ] 7.1 Write it by the `notebook` skill, every figure interpolated. Verify: `scripts/check-notebook.py` passes.
-- [ ] 7.2 Two read-only subagents review it. Verify: findings dealt with; a change of claim goes to the author.
+- [x] 7.1 Write it by the `notebook` skill, every figure interpolated. Verify: `scripts/check-notebook.py` passes.
+- [x] 7.2 Two read-only subagents review it. Verify: findings dealt with; a change of claim goes to the author.
+  *Done 28 December 2026. Both counted the figures again from the raw lines and agree with them. Each finding below was checked against the records before it was acted on.*
+
+  | Found | Done |
+  |---|---|
+  | **Every mistake that a contract stopped also broke an acceptance check** (37 of 37). The draft read as if the two added up | Said in the result: checks alone stop the same 84% |
+  | **The draft said that other ways to count change nothing.** With each effect counted once the belief is 23% (14% to 36%), and the chance of "little" 64%, not 83% | Both are given, in the result too. `posthoc.json`, worked out by `render.py posthoc` |
+  | The pilot let 59% past, and the entry did not say so; ten checks were mended after the clean change broke them | Said in the result, with the table of what became of each request |
+  | For 8 of the 37 the node itself writes or sends, so the contract stopped the run after the wrong call was made | Said under S1 |
+  | Both judges called only 8 pairs harmless, all from one node, so S4 says little about harm | Said under S4, with the share had nothing been judged (18%) |
+  | The judges were uneven in more than one place: the tool's word "value" was three times taken for the stand-in's or for the change's own | Said under S5. Nothing was scored again |
+  | "Every case is ESC-00000": one case only is handed to staff | Mended, in the table of kinds too |
+  | The belief lies above the mean "because it weighs the requests by their mistakes": with equal weights it is the same | Taken out |
+  | "Twelve were drawn", "a second and third look", and what the first trial had found | Mended |
+  | Registered and missing: the 0.8 for a claim, the wider prior's start, shares by request for S3 and S4 and for either judge, what became of each request | Added |
+  | The web page lost a figure (`pairs` is a method there) | The key has another name |
+  | Seven faults planted in `render.py` passed the tests | Everything the entry is typeset from is pinned by one hash, and every line's digest is checked |
 
 ## 8. Close
 

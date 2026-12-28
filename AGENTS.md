@@ -206,6 +206,17 @@ Built 26 and 27 December 2026. Customer support, feed triage and its child state
 - **What this does not show**: that a statement is the right one, that a grant in use is justified, that a discharger earns its licence, that a read of a store is clean, or that a model judged well. Two such cases are pinned as seen by nothing.
 - The planted mistakes (`poc/obligation_corpus.py`) are ours, made with the checks in view. They give no rate, and `measure-change-review` may not reuse them.
 
+### What stops a harmful mistake when only the graph is reviewed (`openspec/changes/measure-change-review`)
+
+Run 28 December 2026; notebook entry 05 (`notebook/05-change-review/`). Models wrote eight changes to customer support and feed triage, a tool altered their code, and two blind model judges said which silent differences were harmful.
+
+- **Quote the 16% that got past with its two limits**: the checks' author had seen the cases on which harm was looked for, and the figure is of the way of working after its repairs (an exploratory pilot of three requests gave 59%; never pool or compare them as one series).
+- **Give both chances of "little"** (a share under a quarter): 83% as registered, and 64%, not registered, with alterations of the same effect counted once.
+- **Never say that contracts and checks added up.** The contracts stopped 18%, and each of those mistakes also broke an acceptance check. A contract is checked in use and a check before a release; what contracts stop on inputs nobody wrote a case for was not measured.
+- **A failed `ensures` is noticed after the node's own calls were made**, so a contract can stop a run and not the wrong write.
+- **S4 (87% harmful) is no measure of harm**: the judges called nearly every visible difference harmful.
+- `dist/change-review.json` is rendered from committed records (`poc/change/render.py`), as part of `make build`.
+
 The toolchain is **not** the Phase 1 language: it implements no noninterference proof, no soundness argument, and neither a graded nor a decentralised-label lattice (see the paper's research agenda). The sandbox tier makes capability confinement unforgeable *at the WASM boundary* for the nodes ported to it, but not at the memory level (CHERI) and not for host-tier nodes. Typing the boundary closes ambient authority and marshalling ambiguity; it does **not** close the free-text residual (adversarial data in a *permitted* field still reaches the tool-capable node — a test asserts this on the confined tier on purpose, so stronger enforcement is not misread as a stronger claim). It is early evidence that the graph-level analyses and capability confinement are implementable with modest tooling.
 
 ## Spec-driven development (OpenSpec)
