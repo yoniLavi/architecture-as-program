@@ -23,6 +23,8 @@ A refused check is returned once with the reason, in both arms, under each arm's
 
 Entry 06's rule: its code names a first case, or a link in one. That is easy to pass by, with a title or a phrase from an item instead. So the refusal also takes in any text in the check that stands in a first case and in none of the request, the decisions, the records, the system's description or the stand-in's words. It is tried first on the 91 checks that exist, by hand against what they do, and how often it is wrong is reported. If it cannot be made to agree with a reading of them, the refusal falls back to entry 06's rule.
 
+**What came of it (task 1.2).** It agrees with the reading, once the names of a case's parts, the days of the week and the marks of a feed are no ties. By the reading 31 of the 91 checks are tied and not 26: five go by an item's wording, a customer's phrase or a session's name. Four of the five are in "Confirm account changes" and "Log questions", which entry 06 counts among the five requests with almost none. By the reading, 26 of 36 are tied in the three requests, and 5 of 55 in the others. The contrast stands.
+
 ### R3. What the checks find in the unaltered change is a result, not a gate
 
 In entry 05 a change stood only if its own checks passed, and checks that broke it were mended by a second reader. With two sets of checks for one change, a gate would pick changes that suit one set. So a change stands if it builds, meets its contracts and does what was asked in enough cases, and no check is mended. A check that speaks against the unaltered change is put to a second reader who is not told its arm: either the change is wrong, or it is a **false alarm**.
@@ -99,6 +101,8 @@ For each check: in how many first cases, and in how many unseen ones, it says ye
 - **Fewer changes stand than planned.** → A request that comes to nothing is counted and not replaced, as in entry 05.
 
 ## Open Questions
+
+None is open. The author answered on 28 December 2026, each as proposed.
 
 1. **Two stages, with your decision between them?** Proposed: yes. Stage 1 costs little and can end the matter.
 2. **How many new requests in stage 2?** Proposed: twelve, to be settled again from stage 1's spread. Sixteen tells more, for a third more work.

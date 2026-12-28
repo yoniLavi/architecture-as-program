@@ -30,6 +30,7 @@ import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -367,10 +368,12 @@ def _change_views() -> list[View]:
         proved,
         registered,
         reviewer,
+        rules,
         run,
         scenarios,
         trial,
         unseen,
+        voice,
     )
     from .change import (
         answers as answering,
@@ -538,7 +541,16 @@ def _change_views() -> list[View]:
             check = accept.Check("a_check", "request", "A sentence.", "def a_check(): ...")
             done = run.Done("a case", (), (None,), ("",))
             case = cases.JUDGING[name][0]
-            return f"{first}\n{accept.second_prompt(first, [(check, case, done, done)])}"
+            # The other way of asking for checks, what comes back to its author, and the reader
+            # of the checks that speak against the change.
+            held = SimpleNamespace(edit=edit, cases=cases.JUDGING[name], voice=voice.Speaker)
+            other = rules.prompt(rules.AS_RULES, name, "A request.", held)
+            refused = {"name": "a_check", "why": "A reason.", "source": check.source}
+            alarm = rules.Alarm("check 1", check, case, done, done)
+            return "\n".join([
+                first, accept.second_prompt(first, [(check, case, done, done)]), other,
+                rules.returned_prompt(other, [refused]), rules.alarm_prompt(first, [alarm]),
+            ])  # fmt: skip
 
         def given() -> dict[str, str]:
             nodes = [n for g in base.graphs.values() for n in g["nodes"]]
@@ -761,6 +773,9 @@ BUILDERS: dict[str, str] = {
     "poc/change/accept.py:prompt": "view change-accept:",
     "poc/change/accept.py:second_prompt": "view change-accept:",
     "poc/change/scenarios.py:prompt": "view change-accept:",
+    "poc/change/rules.py:prompt": "view change-accept:",
+    "poc/change/rules.py:returned_prompt": "view change-accept:",
+    "poc/change/rules.py:alarm_prompt": "view change-accept:",
     "poc/change/unseen.py:prompt": "view change-unseen:",
     "poc/change/answers.py:prompt": "view change-answers",
     "poc/change/blind.py:requests_prompt": "view change-blind:requests",

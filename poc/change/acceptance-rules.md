@@ -1,0 +1,2 @@
+- The cases above are examples. The checks will be run on many other cases of the same system and the same change, which you are not shown. Write each check as a rule for any case: it works out from what the case holds, and from `before`, whether it applies and what is to be seen then.
+- Never go by a case's name, nor by a particular item, link, customer or wording that a case above happens to hold. A check whose code holds a text that stands in one of the cases, and in nothing else that you are shown, is refused.

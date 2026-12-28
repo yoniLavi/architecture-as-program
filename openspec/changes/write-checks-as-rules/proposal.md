@@ -1,4 +1,4 @@
-**Status: proposed on 28 December 2026, not approved.** Nothing is built or run until the author approves it. The second stage needs a separate approval of its registration.
+**Status: proposed, and approved by the author on 28 December 2026.** The second stage is for the author to choose after the first, and needs a separate approval of its registration.
 
 ## Why
 
