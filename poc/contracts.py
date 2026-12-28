@@ -56,7 +56,8 @@ BLAME_CALLER = "caller"  # a precondition failed: the wiring supplied a bad inpu
 BLAME_IMPLEMENTATION = "implementation"  # a postcondition failed: the body is wrong
 
 
-@dataclass(frozen=True)
+# Not frozen: a context manager that an exception crosses sets its `__traceback__`.
+@dataclass(unsafe_hash=True)
 class ContractViolation(Exception):
     """A contract that evaluated cleanly and came out false.
 
@@ -79,7 +80,7 @@ class ContractViolation(Exception):
 BLAME_TRUSTED_BASE = "trusted base"  # a proved postcondition failed (weave 5.3)
 
 
-@dataclass(frozen=True)
+@dataclass(unsafe_hash=True)
 class TrustedBaseFault(ContractViolation):
     """A proved `ensures` failed on the body the proof is about (weave 5.3, D9).
 
@@ -288,6 +289,38 @@ def holds(line: Line, sides: Sides) -> bool:
         return _atom(sides, line.atom)
     items = _elements(sides, line.each)
     return items is not None and all(_atom(sides, line.atom, it) for it in items)
+
+
+def _known_at_call(line: Line) -> bool:
+    """Whether a line on `sent` can be judged when a call is attempted: it reads the calls and
+    the node's inputs, and nothing of an output that does not exist yet."""
+    return (
+        line.calls is not None and line.guard is None and all(p.root != "out" for p in line.paths)
+    )
+
+
+def _too_many(line: Line, sent: tuple[Call, ...]) -> bool:
+    """Whether the calls so far are already more than a count allows. A count that is still too
+    low is no break until the node returns."""
+    a = line.atom
+    if not isinstance(a, cl.Length) or not isinstance(a.of, cl.Calls):
+        return False
+    n = len(_named(sent, a.of))
+    return (a.op in ("==", "<=") and n > a.n) or (a.op == "<" and n >= a.n)
+
+
+def check_call(lines: tuple[Line, ...], sides: Sides, *, node: str) -> None:
+    """Judge the calls attempted so far, the latest one not yet passed on, by the promises
+    that need no output (say-which-code-to-read, D5). Raises on the first that is broken; the
+    rest are judged by `check` when the node returns."""
+    for line in lines:
+        if not _known_at_call(line):
+            continue
+        broken = _too_many(line, sides.sent) if line.each is None else not holds(line, sides)
+        if broken:
+            raise ContractViolation(
+                node=node, kind="ensures", predicate=line.source, blame=BLAME_IMPLEMENTATION
+            )
 
 
 def check(lines: tuple[Line, ...], sides: Sides, *, node: str, kind: str) -> None:

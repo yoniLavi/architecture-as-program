@@ -5,12 +5,16 @@
 
 ## 1. The ground
 
-- [ ] 1.1 Add the survey to `docs/PRIOR-ART.md`, with what was read in full and what in part. Verify: each quotation is found in its source.
-- [ ] 1.2 Write the claim (D1) out as a rule for each form of contract line and each kind of edge, before the checker. Verify: a table, with an example and a counterexample for each row.
+- [x] 1.1 Add the survey to `docs/PRIOR-ART.md`, with what was read in full and what in part. Verify: each quotation is found in its source.
+  *Done 28 December 2026 (section 28). All six quotations were found in the papers' own text by a script. No paper was read in full, and the entry says which sections were.*
+- [x] 1.2 Write the claim (D1) out as a rule for each form of contract line and each kind of edge, before the checker. Verify: a table, with an example and a counterexample for each row.
+  *Done 28 December 2026: `rules.md`. Writing the row on routes showed that the paper trial had one node wrong (`RouteItem`), and the proposal's figures are corrected.*
 
 ## 2. The runtime
 
-- [ ] 2.1 Check a promise about a call before the call leaves, on both tiers. Verify: each scenario of the runtime requirement is a test on both tiers, and a test shows that nothing reached the outside.
+- [x] 2.1 Check a promise about a call before the call leaves, on both tiers. Verify: each scenario of the runtime requirement is a test on both tiers, and a test shows that nothing reached the outside.
+  *Done 28 December 2026. The check sits in the recording handle, which every call on either tier goes through, after the call is logged and before it is passed on. `tests/test_poc_call_guard.py` looks at what reached the bank. Both tiers: a wrong payee, a wrong amount, one call too many, too few calls, and a line that names the output. Host tier only: no call at all, a refusal that the body hides, a call from a model's tool, an input changed in place, and a call after the node has returned, for which there is no component yet; the generated bodies of 3.4 are to cover them confined.*
+  *A node's handles are now closed once it returns, whether or not it states anything of its calls. `ContractViolation` was a frozen dataclass, which Python cannot pass through a context manager; it no longer is. One older test names another line: with a wrong payee first, the payee is refused and there is no second call to count.*
 - [ ] 2.2 (after 2.3) Run every test of closed work once, with nothing skipped for being unchanged. Verify: all pass, and Paper 2's pinned figures have not moved.
 
 - [ ] 2.3 A default when time or fuel runs out (D7). Verify: each scenario of the budget requirement is a test; a model that never answers is one of the cases; a call tried after the limit does not leave.

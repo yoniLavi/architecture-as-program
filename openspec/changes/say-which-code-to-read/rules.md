@@ -1,0 +1,68 @@
+# What fixes a value, and what does not
+
+Written before the checker (task 1.2). Each row is to be a test in task 3.1. **When no row says that something is fixed, the node decides it.**
+
+A node *decides* a thing if its code can change it without the run stopping. The checker asks this of three things: a field of an output, which branch is taken, and a call (whether it happens, how often, and what it says).
+
+## A field of an output
+
+| Line | Fixed? | Example | Counterexample: what the code can still do |
+|---|---|---|---|
+| `out.f == inN.p`, whole record or field | Yes: go on to `inN.p` | `out.query == in0.query` fixes every field below `query` | It fixes nothing beside `f` |
+| `out.f == "text {holes}"` | Yes, if every hole is: go on to each | `"{in0.reason}"` | A hole that names a field of `out` which is not itself fixed |
+| `out.f == literal`, or `in` a list of one | Yes | `out.sent == true` | `in` a list of two leaves a choice |
+| `out.f == out.g` | As `g` is | | Two fields equal to each other and to nothing else |
+| `len(out.f) == 0` | Yes, for a text or a list | `SkipItem`'s summary | Any other length |
+| `len(out.f) <= n`, `out.f >= n`, `!=` | No | | `ParseMessage` may ask any question of up to 512 characters |
+| `each out.xs: it in in0.xs` | No | | `LimitBatch` may drop, repeat or reorder items |
+| `each out.xs: it.f == ...` | No | | The code chooses how many there are |
+| A line under `when out is v:` | For the variant `v` only | | The other variant says nothing |
+| No line on a field | No | | `EscalateToHuman` may make up any ticket number |
+| Any line, on a node that runs on the host tier | Checked, but the code can act without its handles | | Reported as discipline (spec) |
+
+## Which branch is taken
+
+A branch is fixed only if some field `p` of the output satisfies **both**:
+
+1. in every variant, `p` equals the same field of the input;
+2. the variants hold `p` to sets of values that do not overlap.
+
+| Case | Fixed? | Why |
+|---|---|---|
+| `SortQuery`: both variants state `out.query == in0.query`, and hold `out.query.intent` to different words | Yes: go on to `in0.query.intent` | The input's intent admits one variant |
+| `RouteItem`: `security` states `out.category == 'security'`, and does not say that this is the input's | **No** | The code can call a release a security item. The paper trial missed this |
+| `DecideAlert`: `alert` needs `count == 5`, `quiet` says nothing of 5 | No | The code can stay quiet at five |
+| `ReadReply`: neither says which reply means yes | No | |
+| An input that no variant admits | The run stops | Allowed by the claim |
+
+## A call
+
+| Thing | Fixed? |
+|---|---|
+| An argument with `each sent.op: it.a == ...` that names inputs and literals only | Yes: go on to what it names |
+| The same, naming `out`, or under `when out is v:` | No: judged after the call has left (D5) |
+| That it happens, and once: `len(sent) == n`, for a grant with one operation | Yes, given that the node runs. A missing call stops the run before the output goes on |
+| `len(sent) <= n` | No: the code may not call, and nothing is raised |
+| `len(sent) == n`, `n` above 1, or a grant with several operations of which the count does not say which | No, unless each operation has its own count |
+| The order of two calls by one node | No, unless they are to different destinations |
+
+## Going back along the graph
+
+| Kind | Rule |
+|---|---|
+| A node on the list | All its inputs are followed, and every store and clock it reads is named |
+| A node that is fixed | Only what its equalities name is followed, and whether it runs |
+| Whether a node runs | Follow the branch that leads to it, and whether the node before it runs |
+| A join | Every input must arrive, so whether each of them runs is followed |
+| A merge | Whichever of its exclusive edges fires, so the branch that chooses between them is followed |
+| A per-item sub-graph | Followed as one list: its length and order come from the parent's list, and each element from the child |
+| A sub-graph | Its entry takes the parent's input, and its output is any of its ends |
+| A store | To every node that may write it, in any graph, and to what it held at first, which is trusted and named |
+| A default taken when time runs out | The node is not listed for it. The default is named in the report for each destination that it can reach (D7) |
+| A node that shares a destination | All holders of the same instance are asked (D2) |
+
+## What this does not see
+
+- A node that stops the run, or takes its time.
+- What a model or an outside service answers. A node that only passes such an answer on is listed, since nothing in the graph fixes it.
+- Two nodes that run at once: the runtime runs one at a time, in an order fixed by the graph's shape. A runtime that did not would need a row here.

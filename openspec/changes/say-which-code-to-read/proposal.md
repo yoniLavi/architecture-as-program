@@ -13,15 +13,15 @@ A checker works the list out from the graph and its contracts, and refuses a gra
 **What a trial on paper found** (28 December 2026, at `7501715e`; no model called; the two base systems and the eight changed ones of entry 05; scratch code, not reviewed):
 
 - Entry 05's 35 harmful mistakes that got past everything were all in nodes whose contracts leave something to the code: 14 in ordinary code, 21 in nodes that call a model. None was in a node whose contracts fix all it does. This was seen after the fact, and is close to true by definition.
-- Of the 12 harmful mistakes that were in fully fixed nodes, contracts caught all 12. **Seven were in nodes that act, and there the wrong call had already gone out**, since a promise about a call is checked after the node returns.
+- Of the 9 harmful mistakes that were in fully fixed nodes, contracts caught all 9. **Seven were in nodes that act, and there the wrong call had already gone out**, since a promise about a call is checked after the node returns.
 - How much code decides what reaches a destination, over all of a system's nodes:
 
 | Systems | Destinations | Median | Least | Most |
 |---|---|---|---|---|
 | Customer support and its four changes | 31 | 38% | 8% | 100% |
-| Feed triage and its four changes | 14 | 90% | 62% | 100% |
+| Feed triage and its four changes | 14 | 93% | 62% | 100% |
 
-  Destinations that a change left alone are counted again in each system.
+  Destinations that a change left alone are counted again in each system. *Corrected on 28 December 2026, after the approval: the first count gave 12 mistakes and 90%. It had taken `RouteItem` as fixed, whose contracts let its code choose the branch (`rules.md`, the row on routes).*
 - For "an account change is queued only after the customer says yes", 3 nodes of 24 decide within one run, and 6 once the store that an earlier run wrote is followed. The first count given to the author was two, which was wrong.
 
 So the line looks as if it can be drawn, it needs one change to the runtime, and it is worth something for one of the two systems and little, as it stands, for the other. Whether it holds against code written to break it has not been tried.

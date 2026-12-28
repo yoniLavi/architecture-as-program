@@ -601,6 +601,60 @@ def _sent(entry: NodeTrace) -> tuple[contracts.Call, ...]:
     return tuple(sent)
 
 
+def _call_guard(
+    node: Node, entry: NodeTrace, inputs: tuple, refused: list[contracts.ContractViolation]
+) -> Callable[[], None]:
+    """What the node's handles ask before a call is passed on: is a promise already broken,
+    this call included? It is in the log by then, so a body that goes on after a refusal is
+    refused every later call too."""
+
+    def guard() -> None:
+        try:
+            sides = contracts.Sides(inputs, sent=_sent(entry))
+            contracts.check_call(node.ensures, sides, node=node.name)
+        except contracts.ContractViolation as violation:
+            refused.append(violation)
+            raise
+
+    return guard
+
+
+def _closed(node: Node) -> Callable[[], None]:
+    """The guard of a node that has returned: nothing more is passed on. On the host tier an
+    output may be an object that acts when it is read."""
+
+    def guard() -> None:
+        raise ExecutionError(f"node {node.name!r} made a call after it had returned")
+
+    return guard
+
+
+def _blamed(
+    graph: AssembledGraph,
+    node: Node,
+    violation: contracts.ContractViolation,
+    supplied: Callable[..., object] | None,
+) -> contracts.ContractViolation:
+    """The violation as it is to be raised. A proved ensures is still checked (weave D9).
+    Failing on the shipped confined body, which is what the proof is about, it is a
+    trusted-base fault. A library node's body is passed in: it is the shipped one if
+    `confined.body` built it, which marks it with its entry (weave 5.9)."""
+    proof = None
+    if node.tier == TIER_SANDBOX and not supplied:
+        proof = proved.proof_of(graph.name, node.name, violation.predicate)
+    elif (lib := getattr(supplied, "shipped_entry", None)) is not None:
+        proof = proved.proof_of_library(lib, violation.predicate)
+    if proof is None:
+        return violation
+    return contracts.TrustedBaseFault(
+        node=node.name,
+        kind="ensures",
+        predicate=violation.predicate,
+        blame=contracts.BLAME_TRUSTED_BASE,
+        proof=proof,
+    )
+
+
 def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles: list) -> object:
     """Run a leaf node under its store budget (weave B3.1). Only the confined tier can
     enforce one: a budget on a host-tier node is refused, and a confined-labelled body
@@ -823,10 +877,23 @@ def execute(
             entry.tier = result.tiers[node_name] = node.tier
             data = value if is_join else (value,)
             handles = _capability_handles(graph, node, collector, data)  # type: ignore[arg-type]
-            if node.budget:
-                output = _run_budgeted(node, impl, data, handles)
-            else:
-                output = impl(*data, *handles)  # type: ignore[misc]
+            refused: list[contracts.ContractViolation] = []
+            if any(x.calls for x in node.ensures):
+                entry.guard = _call_guard(node, entry, inputs, refused)
+            try:
+                if node.budget:
+                    output = _run_budgeted(node, impl, data, handles)
+                else:
+                    output = impl(*data, *handles)  # type: ignore[misc]
+            except Exception as error:
+                if not refused:
+                    raise
+                # However the body or the engine dressed it, what stopped the node is the
+                # promise it broke.
+                raise _blamed(graph, node, refused[0], (impls or {}).get(node_name)) from error
+            entry.guard = _closed(node)
+            if refused:  # the body caught the refusal and went on
+                raise _blamed(graph, node, refused[0], (impls or {}).get(node_name))
 
         sent = _sent(entry) if any(x.calls for x in node.ensures) else ()
         # Postconditions see the value the node actually emitted. A Variant is
@@ -845,25 +912,10 @@ def execute(
                 kind="ensures",
             )
         except contracts.ContractViolation as violation:
-            # A proved ensures is still checked (D9). Failing on the shipped confined
-            # body, which is what the proof is about, it is a trusted-base fault.
-            # A library node's body is passed in: it is the shipped one if
-            # `confined.body` built it, which marks it with its entry (weave 5.9).
-            supplied = (impls or {}).get(node_name)
-            proof = None
-            if node.tier == TIER_SANDBOX and not supplied:
-                proof = proved.proof_of(graph.name, node_name, violation.predicate)
-            elif (lib := getattr(supplied, "shipped_entry", None)) is not None:
-                proof = proved.proof_of_library(lib, violation.predicate)
-            if proof is None:
+            blamed = _blamed(graph, node, violation, (impls or {}).get(node_name))
+            if blamed is violation:
                 raise
-            raise contracts.TrustedBaseFault(
-                node=node_name,
-                kind="ensures",
-                predicate=violation.predicate,
-                blame=contracts.BLAME_TRUSTED_BASE,
-                proof=proof,
-            ) from violation
+            raise blamed from violation
 
         if sent != (_sent(entry) if any(x.calls for x in node.ensures) else ()):
             # On the host tier an output may be an object that acts when it is read.

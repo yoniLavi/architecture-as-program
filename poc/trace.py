@@ -62,10 +62,13 @@ import inspect
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import codec
 from .values import Untrusted, Variant
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # The two points of the trust lattice, at the value level. A value is `untrusted`
 # iff it is wrapped in `Untrusted<_>`; everything else is `trusted`. A node *raises*
@@ -313,6 +316,9 @@ class NodeTrace:
     # fields. Present only when a run is asked to time itself; never populated on
     # the paths the pins compare, so structure stays deterministic.
     timing_us: float | None = None
+    # Asked of every call after it is logged and before it is passed on: raises to refuse it
+    # (say-which-code-to-read, D5). Set by the runtime while the body runs; no part of the trace.
+    guard: Callable[[], None] | None = field(default=None, repr=False, compare=False)
 
     @property
     def crossings(self) -> list[Crossing]:
@@ -651,6 +657,8 @@ class RecordingHandle:
             node = collector.current
             token = _ACTIVE.set((collector, node, effect, depth))
             try:
+                if node.guard is not None:
+                    node.guard()
                 result = attr(*args, **kwargs)
             except BaseException as error:
                 effect.outcome = outcome_of(error)

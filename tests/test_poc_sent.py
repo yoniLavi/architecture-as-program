@@ -234,10 +234,11 @@ def test_a_second_call_is_seen_though_the_last_is_right():
         pay.send(note["iban"], note["total"], "bill", "2022-04-01")
         return {"result": "paid"}
 
-    with pytest.raises(ContractViolation, match=r"it\.recipient"):
-        _host_run(body, PAYS[1:])
-    with pytest.raises(ContractViolation, match=r"len\(sent\)"):
-        _host_run(body, PAYS)
+    # With the count stated too it is still the payee that is named: the first call is
+    # refused, so there is no second (`tests/test_poc_call_guard.py`).
+    for ensures in (PAYS[1:], PAYS):
+        with pytest.raises(ContractViolation, match=r"it\.recipient"):
+            _host_run(body, ensures)
 
 
 def test_a_model_call_is_not_counted():

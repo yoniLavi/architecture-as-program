@@ -57,7 +57,7 @@ We searched for work that tells a reader which agent-written components need rea
 
 ## Risks / Trade-offs
 
-- **True and useless.** At 90% for feed triage, most code is still read. → Task 4 tries, on copies, how far contracts can shorten one list in each system. If they cannot, that is the finding.
+- **True and useless.** At 93% for feed triage, most code is still read. → Task 4 tries, on copies, how far contracts can shorten one list in each system. If they cannot, that is the finding.
 - **True by construction.** A node whose every value is checked cannot change a value. → What can be wrong is the checker, the runtime and the reasoning that joins nodes, and those are what the tests attack. The entry says so.
 - **A default hides a slow part.** → It is recorded each time, and never used for a fault (D7).
 - **The attacker is too weak.** → The control on listed nodes; and attempts that never ran are counted apart.

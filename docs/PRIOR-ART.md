@@ -650,6 +650,28 @@ specification, design or graph of a change with one who sees its code, on the sa
   person to review the specification.
 - *Not to be claimed:* that the comparison is the first. Say that we found none.
 
+## Survey, December 2026 — which code has to be read (`say-which-code-to-read`, task 1.1)
+
+Eight searches, two of them for work on code written by agents, and six papers read from their own text on
+28 December 2026. **Read in part, not in full**: the sections named below.
+
+### 28. The aim is not new; what is left to us is narrow
+
+| Work | What it already has | What it does not, in what we read |
+|---|---|---|
+| **Andronick, Greenaway, Elphinstone** (SSV 2010; sections 1 to 4.2) | Nearly our aim: to "isolate the software parts that are not critical to a targeted property, and prove that nothing more needs to be verified about them for the specific property". Untrusted parts are modelled as "capable of carrying out any series of actions authorised by the set of capabilities they possess". About 1,500 lines of the case study are trusted, beside some 7,500 of kernel | A component is trusted by the capabilities it holds, analysed during design. What a contract fixes of a value passed is not used. That the trusted code does as modelled was still to be proved |
+| **BriefCASE** (Mercer et al., MODELS 2021, sections I to III; Cofer et al. 2022, searched for how untrusted parts are treated) | An untrusted AI route planner is modelled "by removing any guarantees about its output", and a model checker asks whether the system's requirement still holds. Filters and monitors are put in where it does not | The engineer says which component is untrusted. We did not see a tool work out which ones may be |
+| **CW-Lite** (Shankar, Jaeger, Sailer; sections 1 to 3) | Clark and Wilson's integrity as flows between processes, worked out from the system's policy. "It makes the formerly implicit TCB of the system explicit" | It assures that a filter is there, and not that it is right, as it says. Between processes, not by field |
+| **Robust safety** (Sammler et al., POPL 2020; Swasey et al., OOPSLA 2017; introductions, and the statement of the theorem in the first) | Trusted code's safety properties hold "even in the presence of arbitrary untrusted code", with a proof, for a sandbox | The split between trusted and untrusted code is given |
+| **seL4 enforces integrity** (Sewell et al. 2011; introduction and Theorem 1) | A machine-checked "upper bound on write operations" for a component, whatever its code | It bounds what is written to, not which value |
+| **Slicing for review** (NIST's Unravel; search summary only) | Shows a reviewer only the statements that bear on one computation | Seen as a summary |
+
+- *Taken:* the method of removing every guarantee that is not enforced, and asking what still holds; the wording of
+  robust safety; an explicit list of what is trusted.
+- *Not to be claimed:* that the line is a new idea, or that ours is proved as theirs are.
+- *What we did not find:* work that tells a reader which agent-written components need reading, with a guarantee about
+  the rest. Two searches, so say "we found none" and no more.
+
 ## Open verification debts
 
 - ~~**Wassette's permission mechanism**~~ — **resolved, confirmed and sharpened**
