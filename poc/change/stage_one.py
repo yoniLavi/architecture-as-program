@@ -109,10 +109,12 @@ def ask(name: str, log: trial.Log) -> None:
     sets = {k: (c.held, replay.records(name, k == "unseen"))
             for k, c in zip(SETS, (first, new), strict=True)}  # fmt: skip
     out, writings, t0 = {}, written(first, system), time.monotonic()
+    rest = rules.besides(rules.prompt(AS_NOW, system, first.request, first.held))
     for i, (w, got) in enumerate(writings.items(), 1):
         rows = []
         for check in (accept.Check(**k) for k in got["kept"]):
-            row: dict[str, Any] = {"name": check.name, "from": check.source_of}
+            by = rules.ties(check, first.held.cases, rest)
+            row: dict[str, Any] = {"name": check.name, "from": check.source_of, "tied by": by}
             for k, (held, records) in sets.items():
                 asked = replay.Asked(check, held, records)
                 row[k] = {"speaks in": len(asked.speaks_in), "against": asked.against,
@@ -220,6 +222,7 @@ def report() -> dict[str, Any]:
                 raise ValueError(f"{name}, {w}: not every alarm was read")
             rows[w] = {
                 **{f"past on {s}": past(found, cs, s) for s in SETS}, "checks": len(cs),
+                "tied among them": sum(bool(c["tied by"]) for c in cs),
                 **{f"speak on {s}": sum(c[s]["speaks in"] > 0 for c in cs) for s in SETS},
                 "silent on both": [c["name"] for c in cs if not any(c[s]["speaks in"]
                                                                     for s in SETS)],
@@ -242,9 +245,11 @@ def report() -> dict[str, Any]:
     out["each writing"] = {f"{arm} {r}": {s: mean([
         f["writings"][f"{arm} {r}"][f"past on {s}"] / f["harmful"] for f in by]) for s in SETS}
         for arm in ARMS for r in REPS}  # fmt: skip
-    keys = ("checks", "speak on first", "speak on unseen", "false alarms on first",
-            "false alarms on unseen", "system wrong on first", "system wrong on unseen",
-            "written", "refused", "tied", "mended", "left out")  # fmt: skip
+    keys = (
+        "checks", "tied among them", "speak on first", "speak on unseen", "false alarms on first",
+        "false alarms on unseen", "system wrong on first", "system wrong on unseen", "written",
+        "refused", "tied", "mended", "left out",
+    )  # fmt: skip
     out["in all"] = {arm: {k: sum(f["writings"][f"{arm} {r}"][k] for f in by for r in REPS)
                            for k in keys} for arm in ARMS}  # fmt: skip
     out["calls"] = calls_made()

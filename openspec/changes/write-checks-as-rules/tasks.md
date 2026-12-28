@@ -18,10 +18,19 @@
 
 ## 2. Stage 1, exploratory
 
-- [ ] 2.1 Write the checks, three times under each instruction for each of the eight changes, resumable, with progress (done, total, elapsed). Verify: at most 120 calls, and every reply is kept.
-- [ ] 2.2 Ask them of the recorded runs, and count P1 to P4. Verify: a recount by separate code agrees.
-- [ ] 2.3 Read the checks as rules that got by the refusal and are tied all the same. Verify: listed.
+- [x] 2.1 Write the checks, three times under each instruction for each of the eight changes, resumable, with progress (done, total, elapsed). Verify: at most 120 calls, and every reply is kept.
+  *Done 28 December 2026. 51 calls: 48 writings, and three that came back. 534 checks, 276 as now and 258 as rules. Every reply is under `poc/change/rules/written/`.*
+- [x] 2.2 Ask them of the recorded runs, and count P1 to P4. Verify: a recount by separate code agrees.
+  *Done 28 December 2026. `poc/change/rules/stage-one.json`; 59 calls in all. A recount from the raw lines and readings by separate code gives the same four means. Of the 120 mistakes, as a mean over requests and writings, **as now lets 27.5% past on the unseen cases and as rules 26.6%: 0.9 points less**. On the first cases 18.4% and 21.3%. False alarms: 50 and 28 (first, unseen) as now, 24 and 13 as rules; the reader found the system wrong in none. Silent on every first case: 7 checks as now, 28 as rules.*
+- [x] 2.3 Read the checks as rules that got by the refusal and are tied all the same. Verify: listed.
+  *Done 28 December 2026. By the rule none is tied. With texts that were put together out of parts joined again, five hits are left, all `.pdf` or a phrase of the stand-in's, and none a particular item. Large numbers in them are parts of dates.*
 - [ ] 2.4 **The author decides whether stage 2 follows** (R4). Verify: the result, by request, and the decision are recorded here.
+  *What the author is told beside the result:*
+  - *By request it goes both ways. In the three where entry 05's checks were tied it is 44% as now and 29% as rules (the whole of that is in two: "Carry over" 31% to 12%, "Queue must-read papers" 25% to 0; "Check security items" 76% and 73%). In the other five it is 18% and 26%.*
+  - *Three writings under one instruction differ more than the instructions do: 36%, 25% and 21% as now, 30%, 26% and 23% as rules.*
+  - *A fault of ours: the added rule says that a text found only in the cases is refused. Read as written this takes in `steps` and `<item>`, which every case has, though the check for ties does not refuse them. 42 of the 258 checks as rules put such words together out of parts to be safe, against 1 of 276.*
+  - *In "Weekly look back" three writings of six look for the digest among replies and not among notices. The author is told of both kinds and not which one the digest uses. In the two as rules, 7 and 6 checks are silent for it; 19 of 22 mistakes get past in all three. Without that request it is 26% as now and 22% as rules.*
+  - *By the table of R4 this is the second row: a smaller difference, so close.*
 
 ## 3. Stage 2, if the author chooses it
 
