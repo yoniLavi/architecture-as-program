@@ -11,7 +11,7 @@ import pytest
 
 from poc import authoring_free as free
 from poc import withheld
-from poc.change import accept, replay, rules, stage_one, voice
+from poc.change import accept, replay, rules, rules_render, stage_one, voice
 from poc.change import architect as a
 from poc.change import cases as c
 from poc.change import run as r
@@ -270,3 +270,33 @@ def test_no_call_is_made_past_the_limit():
 
 def test_a_check_that_says_yes_or_no_speaks():
     assert set(replay.SPOKE) == {free.TRUE, free.FALSE}
+
+
+def test_the_report_and_entry_07_are_what_the_records_give():
+    """Entry 07's headline figures. `rendered` refuses a report that differs from the records."""
+    made = rules_render.rendered()
+    assert (made["harmful"], made["calls"], made["less_as_rules"]) == (120, 59, "0.9")
+    assert (made["arms"]["now"]["unseen"], made["arms"]["rules"]["unseen"]) == ("27%", "27%")
+    assert [x["unseen"] for x in made["writings"]] == [49, 43, 30, 44, 45, 31]
+    assert (made["arms"]["now"]["tied"], made["arms"]["rules"]["tied"]) == (108, 0)
+    assert [x["past"] for x in made["channel"]] == [19, 19, 19]
+
+
+def test_a_report_that_is_not_of_these_records_is_refused(monkeypatch, tmp_path):
+    other = json.loads(stage_one.REPORT.read_text())
+    other["calls"] += 1
+    (tmp_path / "r.json").write_text(json.dumps(other))
+    monkeypatch.setattr(stage_one, "REPORT", tmp_path / "r.json")
+    with pytest.raises(ValueError, match="not worked out"):
+        rules_render.rendered()
+
+
+def test_a_text_put_together_and_a_wrong_channel_are_told():
+    assert rules_render.put_together("x = 'step' + 's'") and rules_render.put_together(
+        "x = '/' * 2"
+    )
+    assert not rules_render.put_together("x = 'a' + y") and not rules_render.put_together(
+        "x = 1 + 2"
+    )
+    assert rules_render.wrong_channel("o['operation'] == 'send'")
+    assert not rules_render.wrong_channel("o['kind'] in ('ResponseChannel', 'Notifier')")

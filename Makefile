@@ -264,6 +264,10 @@ $(DIST)/change-review.json: poc/change/render.py poc/change/registration.json po
 $(DIST)/unseen-cases.json: poc/change/unseen_render.py poc/change/render.py poc/change/second.py poc/change/unseen-registration.json poc/change/unseen-kinds.json poc/change/unseen-posthoc.json poc/change/posthoc.json poc/change/runs/report.json poc/change/runs/readings.jsonl poc/change/unseen-runs/report.json poc/change/unseen-runs/readings.jsonl $(wildcard poc/change/runs/*/alterations.jsonl) $(wildcard poc/change/unseen-runs/*/alterations.jsonl) | $(DIST)
 	$(PY) -m poc.change.unseen_render
 
+# Notebook entry 07's evidence (write-checks-as-rules), likewise from committed records.
+$(DIST)/check-rules.json: poc/change/rules_render.py poc/change/stage_one.py poc/change/rules.py poc/change/unseen_render.py poc/change/acceptance-rules.md poc/change/rules/stage-one.json poc/change/rules/reading.json poc/change/unseen-runs/readings.jsonl $(wildcard poc/change/rules/asked/*.json) $(wildcard poc/change/rules/alarms/*.json) $(wildcard poc/change/rules/written/*/*/*.json) $(wildcard poc/change/unseen-runs/*/alterations.jsonl) | $(DIST)
+	$(PY_POC) -m poc.change.rules_render
+
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
 $(DIST)/generation.json: $(DIST)/generation.md
