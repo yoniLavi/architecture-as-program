@@ -120,6 +120,13 @@ def _entry_05(names: list[str]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _heap(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Requests whose checks are mostly tied to the first cases, or the others, in one heap."""
+    k = {x: sum(r[x] for r in rows) for x in ("checks", "tied", "harmful", "past", "missed_here")}
+    return {"names": [r["name"] for r in rows], **k, "before": pct(k["past"] / k["harmful"]),
+            "here": pct(k["missed_here"] / k["harmful"])}  # fmt: skip
+
+
 def kinds(found: Mapping[str, Request]) -> list[dict[str, Any]]:
     """The reading of what got past. It must speak of each effect once, and of nothing else."""
     read = json.loads((HERE / "unseen-kinds.json").read_text())["kinds"]
@@ -172,14 +179,19 @@ def rendered() -> dict[str, Any]:
             "before": before[n], "missed_here": missed,
             "missed_here_share": pct(missed / len(mistakes)), "missed": missed / len(mistakes),
             "checks": asked["checks"][n]["checks"],
-            "speak_first": asked["checks"][n]["speak on the first"],
+            "tied": asked["checks"][n]["tied"],
+                "speak_first": asked["checks"][n]["speak on the first"],
             "speak_new": asked["checks"][n]["speak on the new"],
         })  # fmt: skip
     # Were every pair that was left out harmful after all.
     any_of = {HARMFUL, BEFORE, UNREADABLE}
     worst = [len(r.past(any_of)) / len(r.effects(any_of)) for r in found.values()]
     untold = [untold_harmful(r) for r in found.values()]
-    numbers = json.loads((HERE / "unseen-kinds.json").read_text())["kinds"][1]["of"]
+    stopped_too = [len(r.past({HARMFUL})) / (len(r.effects({HARMFUL}))
+                   + len(r.effects({BEFORE, UNREADABLE})) - len(r.past({BEFORE, UNREADABLE})))
+                   for r in found.values()]  # fmt: skip
+    read = json.loads((HERE / "unseen-kinds.json").read_text())["kinds"]
+    numbers = next(k["of"] for k in read if k["kind"].startswith("A ticket number"))
     no_numbers = [(r["past"] - len(numbers.get(n, ())), r["harmful"] - len(numbers.get(n, ())))
                   for n, r in zip(found, rows, strict=True)]  # fmt: skip
     silent = [
@@ -244,6 +256,9 @@ def rendered() -> dict[str, Any]:
             "without_the_numbers": pct(sum(a / b for a, b in no_numbers) / len(no_numbers)),
             "beliefs": {k: {"after": believed(b["after"]), "little": chance(b["after"]["little"])}
                         for k, b in asked["beliefs"].items()},
+            "with_only_the_stopped_left_out_harmful": pct(sum(stopped_too) / len(stopped_too)),
+            "tied": [_heap([r for r in rows if (2 * r["tied"] > r["checks"]) == most])
+                     for most in (True, False)],
             "on_the_new_cases": {
                 "missed": pct(sum(r["missed"] for r in rows) / len(rows)),
                 "in_all": sum(r["missed_here"] for r in rows),
@@ -252,7 +267,8 @@ def rendered() -> dict[str, Any]:
             },
             "breaks_no_check": {k: {"of": a, "none": b, "share": pct(b / a)}
                                 for k, (a, b) in zip(("first", "new"), silent, strict=True)},
-            "checks": {k: sum(r[k] for r in rows) for k in ("checks", "speak_first", "speak_new")},
+            "checks": {k: sum(r[k] for r in rows)
+                       for k in ("checks", "tied", "speak_first", "speak_new")},
             "without_the_faulty_before": pct(
                 sum(r["before"]["past"] / r["before"]["harmful"] for r in steady) / len(steady)),
             "in_one_heap": pct(sum(r["past"] for r in rows) / sum(r["harmful"] for r in rows)),

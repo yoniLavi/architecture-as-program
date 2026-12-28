@@ -158,10 +158,11 @@ author had seen the cases on which harm was looked for.
 `check-on-unseen-cases` ran entry 05's altered changes on new cases that a model wrote from the
 request (notebook entry 06, `notebook/06-unseen-cases/`). Of the mistakes harmful there, 18% had
 been stopped by nothing before release, as registered. That does not say what the checks owe to
-their cases, which its review found. The same checks and contracts used on the new cases alone
-would let 35% of the same mistakes past (not registered), and a third of the checks say nothing
-there. So a check stops a mistake together with the cases it was written on, and is much weaker
-in use. It is a second look at one sample. Two things follow, and neither is tried: checks
+their cases, which its review found. The same checks and contracts run on the new
+cases would let 35% of the same mistakes past (not registered). All of that rise is in three
+requests whose checks mostly name one of the cases they were written on, or a link in one. In the
+other five, whose checks are rules for any case, nothing was lost. That split was seen afterwards.
+It is a second look at one sample. Two things follow, and neither is tried: checks
 written so that they speak of any case, and a report of the cases in which each had anything to
 say, which would have shown one that never spoke and hid a fault.
 

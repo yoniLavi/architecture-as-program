@@ -221,10 +221,11 @@ Run 28 December 2026 and archived that day; **closed in notebook entry 05** (`no
 
 Run 28 December 2026; notebook entry 06 (`notebook/06-unseen-cases/`). Entry 05's changes, alterations and checks, with harm looked for on new cases that a model wrote from the request.
 
-- **Quote the 18% only with the 35% beside it.** Of the mistakes harmful on the new cases, 18% had been stopped by nothing before release (registered). The same checks and contracts, used on the new cases alone, would let 35% of the same mistakes past (not registered). What stops a mistake is the checks *with* the cases they were written on.
+- **Quote the 18% only with the 35% beside it, and the 35% only with where it comes from.** Of the mistakes harmful on the new cases, 18% had been stopped by nothing before release (registered). The same checks and contracts, run on the new cases, would let 35% of the same mistakes past (not registered). All of the rise is in three requests whose checks mostly name a first case or a link in one (13% to 52% in one heap). In the other five nothing was lost (22% and 18%).
+- **Write an acceptance check as a rule for any case**, never as one that names a case or an item. The split behind this is post hoc, three requests against five.
 - **Never say that it confirms entry 05.** The shares are close (20% and 18%) because three requests moved far in opposite directions.
 - **"Little" is not safe to say**: 84% as registered, 61% by Opus's judgements alone.
-- **A silent check looks like one that passes.** One check of 91 never spoke, and hid a real fault in the change it was written for. Report in how many cases each check has anything to say.
+- **A silent check looks like one that passes.** One check of 91 never spoke on either set of cases, and hid a real fault in the change it was written for. Report in how many cases each check has anything to say.
 - **Before registering an outcome, ask whether it answers the question**, and not only whether it can come out either way.
 - `dist/unseen-cases.json` is rendered from committed records (`poc/change/unseen_render.py`), as part of `make build`.
 

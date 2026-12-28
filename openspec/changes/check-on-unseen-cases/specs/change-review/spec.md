@@ -15,6 +15,17 @@ In a run on unseen cases, whether a mistake does harm SHALL be judged on cases w
 - **WHEN** a new case has the same inputs and surroundings as a first case
 - **THEN** it is dropped before any alteration is run, and counted
 
+### Requirement: What the same checks say on the unseen cases is given too
+Where a result reads "stopped" from the cases that the checks were written on, the share of the same mistakes that the same checks and contracts would let past on the unseen cases SHALL be given wherever that result is. It SHALL be said how many of the checks name a case or an item that they were written on.
+
+#### Scenario: Checks that know only their own cases
+- **WHEN** the checks stop most mistakes on the first cases and fewer of the same mistakes on the unseen ones
+- **THEN** both shares are given together, and neither is given as how well the checks work in general
+
+#### Scenario: A later run registers it
+- **WHEN** another run on unseen cases is registered
+- **THEN** that share is one of its outcomes
+
 ### Requirement: What a contract stops in use is given apart
 Of the mistakes that nothing stopped before release, the share that a contract stops on a new case SHALL be given apart from the share stopped before release. It SHALL be said for how many the wrong call had been made before the stop.
 

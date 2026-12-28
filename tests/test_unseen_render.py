@@ -5,15 +5,16 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from types import SimpleNamespace
 
 import pytest
 
-from poc.change import unseen_recount, unseen_render
+from poc.change import unseen_posthoc, unseen_recount, unseen_render
 from poc.records import digest
 
 # Of everything the entry is typeset from. After a meant change, look at what differs in
 # `dist/unseen-cases.json` and pin it again.
-PINNED = "94e1b8ab39f7fb04"
+PINNED = "b0700bf664a82e58"
 
 
 @pytest.fixture(scope="module")
@@ -52,7 +53,30 @@ def test_the_same_checks_let_more_past_on_the_new_cases(made):
         counted = [counted[0] + len(effects), counted[1] + sum(effects.values())]
     new = made["post_hoc"]["on_the_new_cases"]
     assert counted == [120, 39] and new["in_all"] == 39 and new["missed"] == "35%"
-    assert made["post_hoc"]["checks"] == {"checks": 91, "speak_first": 90, "speak_new": 60}
+    checks = {"checks": 91, "tied": 26, "speak_first": 90, "speak_new": 60}
+    assert made["post_hoc"]["checks"] == checks
+
+
+def test_the_rise_is_where_the_checks_are_tied(made):
+    rows = made["registered"]["requests"]
+    assert sum(r["missed"] for r in rows) / len(rows) == pytest.approx(0.35, abs=0.005)
+    bound, free = made["post_hoc"]["tied"]
+    assert (bound["harmful"], bound["past"], bound["missed_here"], bound["tied"]) == (52, 7, 27, 25)
+    assert (free["harmful"], free["past"], free["missed_here"], free["tied"]) == (68, 15, 12, 1)
+
+
+def test_a_check_is_tied_by_a_name_or_a_link(monkeypatch):
+    monkeypatch.setattr(unseen_posthoc.accept, "case_as_dict", lambda c: vars(c))
+    case = SimpleNamespace(name="a busy day", web="see https://example.com/s/ng1 now")
+
+    def tied(source):
+        check = SimpleNamespace(name="c", source=source)
+        return unseen_posthoc.tied(SimpleNamespace(cases=[case], checks=[check]))
+
+    assert tied("def c(case):\n    return case['name'] == 'a busy day'\n") == ["c"]
+    assert tied("def c(case):\n    return '/s/ng1<' in case['web']\n") == ["c"]
+    assert tied("def c(case):\n    return 'https://example.com/' in case['web']\n") == []
+    assert tied("def c(case):\n    return 'a/b/c' in case['web'] or 'day'\n") == []
 
 
 def test_beliefs_of_other_counts_are_refused(copied):
@@ -106,7 +130,11 @@ def test_the_recount_agrees_and_would_notice(copied):
 def test_a_reading_of_what_got_past_speaks_of_each_once(copied, how):
     path = copied / "unseen-kinds.json"
     read = json.loads(path.read_text())
-    how(read["kinds"][1]["of"]["out-of-hours-notice-for-handovers"])
+    how(
+        next(k for k in read["kinds"] if k["kind"].startswith("A ticket"))["of"][
+            "out-of-hours-notice-for-handovers"
+        ]
+    )
     path.write_text(json.dumps(read))
     with pytest.raises((ValueError, KeyError)):
         unseen_render.rendered()

@@ -5,11 +5,15 @@ itself (check-on-unseen-cases 5.3). Not registered: it was asked for by the entr
 
 - For each change, how many of its checks have anything to say of the clean change, in at least
   one case, on the first cases and on the new ones. This runs the kept components.
+- Of these checks, how many are tied to the first cases: their code names one of those cases, or a
+  link that stands in one.
 - The belief about T1 on other counts than the registered ones."""
 
 from __future__ import annotations
 
+import ast
 import json
+import re
 import sys
 import time
 
@@ -30,6 +34,22 @@ def speaking(held) -> list[str]:
     ]
 
 
+def tied(held) -> list[str]:
+    """The checks whose code names a case they were written on, or a link in one."""
+    names = {c.name for c in held.cases}
+    shown = " ".join(json.dumps(accept.case_as_dict(c)) for c in held.cases)
+    links = set(re.findall(r"https?://[^\s\"\\<>]+", shown))
+    out = []
+    for c in held.checks:
+        said = {n.value for n in ast.walk(ast.parse(c.source))
+                if isinstance(n, ast.Constant) and isinstance(n.value, str)}  # fmt: skip
+        parts = {s.strip("<)>( ") for s in said if "/" in s}
+        parts = {p for p in parts if len(p) >= 5 and not p.endswith("/")}  # no bare address
+        if said & names or any(p in x for x in links for p in parts):
+            out.append(c.name)
+    return out
+
+
 def main() -> int:
     steady("poc.change.unseen_posthoc")
     lower_priority(background=False)
@@ -37,7 +57,8 @@ def main() -> int:
     first, new = (unseen_registration.changes(names, new=x) for x in (False, True))
     for i, (a, b) in enumerate(zip(first, new, strict=True), 1):
         checks[a.name] = {
-            "checks": len(a.held.checks), "speak on the first": len(speaking(a.held)),
+            "checks": len(a.held.checks), "tied": len(tied(a.held)),
+            "speak on the first": len(speaking(a.held)),
             "speak on the new": len(speaking(b.held)),
         }  # fmt: skip
         print(f"[{time.monotonic() - t0:5.0f}s] {i}/{len(names)} {a.name} {checks[a.name]}",

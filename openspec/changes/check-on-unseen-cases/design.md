@@ -15,7 +15,7 @@ Entry 05 asked what stops a harmful mistake on one set of cases, and used that s
 - **The first cases** are those of entry 05. A mistake is *stopped before release* if on them it breaks an acceptance check or a contract, or stops a run (five alterations do so in some case and are silent in another).
 - **The new cases** say whether it does harm. They play the part of use.
 
-The checks are not asked about the new cases in the main count, since nobody runs them in use. What they would say there is given beside it.
+The checks are not asked about the new cases in the main count, since nobody runs them in use. What they would say there is given beside it. *Seen after the run: that is the figure which answers the question, and it should have been an outcome (U8).*
 
 ### U2. The outcomes
 
@@ -35,7 +35,7 @@ The wide prior of entry 05 is used (a mean anywhere, 90% between 10% and 90%), a
 
 ### U5. Who writes the new cases
 
-A model that is shown the purpose of the system, the request, and the names that a case must use. It is shown none of the checks, the first cases, the contracts or the code, and it is not told that anything was altered. The proposal is Sonnet 5.6, since Opus 5.6 wrote the first cases and checks: two sets by one model would share its habits. A new case equal to a first one is dropped and counted. *Added while building:* a change that does what the owner asked in fewer than 4 of its new cases has them written again, once. The writer is then also told by which fixed words the stand-in sorts a message or an item, and for "Check security items" how the owner's list of software is kept. The words are of our test bench. The form of the list is of the change, and is the one thing of its design that the writer was told.
+A model that is shown the purpose of the system, the request, and the names that a case must use. It is shown none of the checks, the first cases, the contracts or the code, and it is not told that anything was altered. The proposal is Sonnet 5.6, since Opus 5.6 wrote the first cases and checks: two sets by one model would share its habits. A new case equal to a first one is dropped and counted. *Added while building:* a change that does what the owner asked in fewer than 4 of its new cases has them written again, once. The writer is then also told by which fixed words the stand-in sorts a message or an item, and for "Check security items" how the owner's list of software is kept. The words are of our test bench. The form of the list is of the change. (It was said here to be the one thing of the design that the writer was told, which is wrong: see below.)
 
 *Correction, found when entry 06 was reviewed:* the writer was also shown what the changed system may reach, since the names that a case must use come with it. So it saw a little of the edit, such as a store called `queued`.
 
@@ -57,7 +57,7 @@ The page and instructions of entry 05, unchanged, so that the two can be set sid
 - "Unseen" means unseen by the checks' author. The cases are still written by a model, and are no sample of what users do.
 - "Out of hours notice" has a known fault that made 39 of its 40 pairs drop out. It stays in, and results are given without it as well.
 
-- *Found after the run, by the review of entry 06:* **T1 hardly tests what this change was proposed for.** It reads "stopped" from the first cases, where the checks' author had looked, so only a mistake that the first cases never showed could count against them (5 of 120). What the same checks and contracts say on the new cases does test it, and was in the records without being an outcome: 35% of the same mistakes would get past there, and 18% before release. The two reviews of the registration asked whether each outcome could come out either way, and not whether the outcome answers the question. The cost: that figure is given as not registered, with no belief stated beforehand.
+- *Found after the run, by the review of entry 06:* **T1 hardly tests what this change was proposed for.** It reads "stopped" from the first cases, where the checks' author had looked, so only a mistake that the first cases never showed could tell of an advantage (5 of 120). What the same checks and contracts say on the new cases does test it, and was in the records without being an outcome: 35% of the same mistakes would get past there, and 18% before release, with all of the rise in three requests whose checks mostly name a first case or a link in one. The two reviews of the registration asked whether each outcome could come out either way, and not whether the outcome answers the question. The cost: that figure is given as not registered, with no belief stated beforehand.
 
 ### U9. What it costs
 

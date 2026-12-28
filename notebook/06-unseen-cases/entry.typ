@@ -16,6 +16,9 @@
 #let number = h.kinds.find(k => k.kind.starts-with("A ticket"))
 #let sure = named("Confirm account changes")
 #let new = h.on_the_new_cases
+#let (bound, free) = h.tied
+#assert(bound.names == ("Carry over", "Check security items", "Queue must-read papers") and free.names.len() == 5)
+#assert(free.tied == 1)
 #let sim(m, s) = r.fixed.told.find(x => x.mean == m and x.spread == s and not x.tied)
 #let of100(x) = calc.round(x * 100)
 // What the prose says in words: a changed record fails the build here.
@@ -63,8 +66,8 @@ Entry 05 asked what stops a harmful mistake in the code of a change when people 
 *Of the mistakes that do harm on the new cases, nothing had stopped #both.once.T1.share before release*, as a mean over eight requests (#both.once.T1.past of #both.once.T1.of in all, each effect counted once). That is the registered figure. *It does not say how much the checks owed to the first cases*, and we saw this only when the entry was reviewed. "Stopped" is read from the first cases, where the checks' author had looked. Two other figures from the same records speak of it, and neither was registered with that meaning.
 
 - *The first cases had missed little that the new ones show.* Only #both.once.T3.past of the #both.once.T1.of mistakes had done nothing different on the first cases.
-- *The checks are much weaker away from the cases they were written on.* Had the same checks and contracts been used on the new cases alone, #new.missed of the same mistakes would have got past (#new.in_all of #both.once.T1.of), and not #both.once.T1.share. Many checks speak only of a case or an item that they name. Of #h.checks.checks checks, #h.checks.speak_first say something of the unaltered change on the first cases, and #h.checks.speak_new on the new ones.
-- *So what stops a mistake is the checks and their cases together.* Here that was enough for most of the harm that other cases would show. The checks alone, used on cases that they were not written for, would do much less.
+- *Many checks work only on the cases they were written on.* Had the same checks and contracts been used on the new cases, #new.missed of the same mistakes would have got past (#new.in_all of #both.once.T1.of), and not #both.once.T1.share. All of that rise comes from three requests, in which most checks name one of the first cases, or a link in one. There #bound.before got past before release, and #bound.here would on the new cases. In the other five, where checks are written as rules for any case, it is #free.before and #free.here.
+- *So how a check is written seems to matter much.* This split was seen after the run, on three requests and five, and was not registered.
 - *"Little gets past" is likely, and not safe to say.* The share is believed to be #b.once.wide.after, with 90% of the belief between the figures in brackets. The chance that it is under a quarter, which was called "little" beforehand, is #b.once.wide.little. By Opus's judgements alone it is #h.beliefs.at("Opus alone").little (not registered).
 - *That entry 05 had #r.entry_05.once is no confirmation.* Three requests moved far, in opposite directions, for reasons of their own (below).
 - *No contract stopped any of the #both.once.T1.past in use.* Few were expected, since a mistake that a contract had stopped on the first cases is not among them.
@@ -144,9 +147,9 @@ On its own cases #r.entry_05.once got past everything with each effect once, and
   ..r.requests.map(x => ([#x.name], [#x.before.past of #x.before.harmful], [#x.past of #x.harmful], [#x.before.left_out], [#x.left_out])).flatten()
 )
 
-- *"Out of hours notice".* The change as built gives every ticket made at night the same number, against a decision that each is new. In entry 05 a judge objected to that in nearly every pair, so nearly all were left out. Here the judges mostly excused it, often as an effect of the test setup, and some because the made-up audit numbers repeat too. So many more mistakes count, and #number.effects of the #both.once.T1.past are other wrong numbers. Without those #number.effects, T1 is #h.without_the_numbers (not registered).
-- *"Confirm account changes".* Nothing that got past in entry 05 does anything different on the new cases. There nearly all of it was the reference of a case handed to staff, in the one first case that hands one over. No new case does.
-- *"Queue must-read papers".* The judges objected to the change as built in the pairs that had got past before, so these are left out.
+- *"Out of hours notice".* The change as built gives every ticket made at night the same number, against a decision that each is new. In entry 05 a judge objected to that in nearly every pair, so nearly all were left out. Here the judges mostly did not object to it. Some do not mention it, and many excuse it as an effect of the test setup, some of them because the made-up audit numbers repeat too. So many more mistakes count, and #number.effects of the #both.once.T1.past are other wrong numbers. Without those #number.effects, T1 is #h.without_the_numbers (not registered).
+- *"Confirm account changes".* Nothing that got past in entry 05 does anything different on the new cases. There most of it was the reference of a case handed to staff, and no new case hands one over.
+- *"Queue must-read papers".* A judge objected to the change as built in the pairs that had got past before, in most of them only Sonnet, so these are left out.
 
 Without "Out of hours notice" the two shares are #h.without_the_faulty_before in entry 05 and #r.without_the_faulty.T1.share here.
 
@@ -154,22 +157,30 @@ Without "Out of hours notice" the two shares are #h.without_the_faulty_before in
 
 #table(
   columns: 5,
-  table.header([Request], [Past on the first cases: T1], [Would get past on the new], [Checks], [Speak on the first, on the new]),
-  ..r.requests.map(x => ([#x.name], [#x.past of #x.harmful], [#x.missed_here of #x.harmful (#x.missed_here_share)], [#x.checks], [#x.speak_first, #x.speak_new])).flatten()
+  table.header([Request], [Past on the first cases: T1], [Would get past on the new], [Checks (tied to the first cases)], [Speak on the first, on the new]),
+  ..r.requests.map(x => ([#x.name], [#x.past of #x.harmful], [#x.missed_here of #x.harmful (#x.missed_here_share)], [#x.checks (#x.tied)], [#x.speak_first, #x.speak_new])).flatten()
 )
 
 The mean is #new.missed. Of the mistakes that were stopped before release, #new.stopped_only_before would not be on the new cases, and of those that were not, #new.stopped_only_here would be. The same shows without any judge: of the alterations that do something different and go on, #h.breaks_no_check.first.share broke no check on the first cases, and #h.breaks_no_check.new.share on the new.
 
-A check speaks if it says yes or no of the unaltered change in at least one case. A check tied to a case by its name, or to an item by its link, has nothing to say of others. Its author was not asked for more: the checks were meant for the first cases, and there are fewer new ones. So this is no fault in how entry 05 used them. It bounds what may be hoped of such checks once a system runs on what nobody wrote a case for.
+A check speaks if it says yes or no of the unaltered change in at least one case. It is tied here if its code names one of the first cases, or a link in one. #h.checks.tied of the #h.checks.checks checks are, and #bound.tied of these are in three requests. ("Carry over" holds one check twice.) A tied check has nothing to say of a case it does not know. Some others are silent because no new case gives them occasion.
+
+#table(
+  columns: 5,
+  table.header([Requests, their mistakes in one heap], [Checks tied], [Harmful], [Past on the first cases], [Would get past on the new]),
+  ..(("Most checks tied: three", bound), ("The other five", free)).map(x => ([#x.at(0)], [#x.at(1).tied of #x.at(1).checks], [#x.at(1).harmful], [#x.at(1).before (#x.at(1).past)], [#x.at(1).here (#x.at(1).missed_here)])).flatten()
+)
+
+*How far this goes.* It is not registered, and rests on three requests against five, which differ in more than how their checks are written. That each of these mistakes shows on the new cases, by how they were chosen, works against the #new.missed and not for it. The model that wrote the checks was asked for ones that follow from the request and the decisions. It was not told that they would meet other cases, so a check that names a case is no fault by what it was asked. It was also used as it was meant: before a release, on those cases.
 
 == What else was to be given beside T1
 
 
 *Acceptance checks did all the stopping before release.* All #r.stopped_by.checks mistakes that were stopped had broken a check on the first cases. A contract had stopped #r.stopped_by.contracts of them as well, and none alone. Entry 05 found the same of its own cases.
 
-*Other counts.* Without the alterations that put the tool's own word in place of a text it is #r.without_the_word.T1.share. By #r.alone.map(x => x.name + " alone it is " + x.T1).join(", and by "). Opus is higher mostly for "Queue must-read papers", where it accepted the change as built and Sonnet did not. On its judgements the belief ends at #h.beliefs.at("Opus alone").after (not registered). In #r.stops_in_some_case alterations the run stops in some new case. Of the #both.once.T1.past, a first check speaks against #r.a_first_check_speaks on a new case, which is not counted as a stop.
+*Other counts.* Without the alterations that put the tool's own word in place of a text it is #r.without_the_word.T1.share. By #r.alone.map(x => x.name + " alone it is " + x.T1).join(", and by "). Opus is higher mostly for "Queue must-read papers", where it accepted the change as built more often than Sonnet did. On its judgements the belief ends at #h.beliefs.at("Opus alone").after (not registered). In #r.stops_in_some_case alterations the run stops in some new case. Of the #both.once.T1.past, a first check speaks against #r.a_first_check_speaks on a new case, which is not counted as a stop.
 
-*Pairs left out.* Where a judge objects to the change as built, a pair says nothing of the alteration and is in no share. That is so for #r.requests.map(x => x.left_out).sum() alterations, in four requests, and #r.requests.map(x => x.left_out_untold).sum() of them had not been stopped before release. #papers.left_out_untold of those are in "Queue must-read papers", so its #papers.T1 rests on #papers.harmful mistakes and says little. Leaving them out lowers T1, if anything. Were all #r.requests.map(x => x.left_out).sum() harmful, the mean would be #h.with_all_left_out_harmful. Were only those that nothing had stopped, it would be #h.with_the_unstopped_left_out_harmful, with #h.papers_with_them.past of #h.papers_with_them.of in that request, and the chance of "little" #h.beliefs.at("left out and not stopped is harmful").little (none of this registered).
+*Pairs left out.* Where a judge objects to the change as built, a pair says nothing of the alteration and is in no share. That is so for #r.requests.map(x => x.left_out).sum() alterations, in four requests, and #r.requests.map(x => x.left_out_untold).sum() of them had not been stopped before release. #papers.left_out_untold of those are in "Queue must-read papers", so its #papers.T1 rests on #papers.harmful mistakes and says little. What they would have added is not known. Were all #r.requests.map(x => x.left_out).sum() harmful, the mean would be #h.with_all_left_out_harmful. Were only those that had been stopped, it would be #h.with_only_the_stopped_left_out_harmful. Were only those that nothing had stopped, it would be #h.with_the_unstopped_left_out_harmful, with #h.papers_with_them.past of #h.papers_with_them.of in that request, and the chance of "little" #h.beliefs.at("left out and not stopped is harmful").little (none of this registered).
 
 *What bounds this*, in the registration's words:
 

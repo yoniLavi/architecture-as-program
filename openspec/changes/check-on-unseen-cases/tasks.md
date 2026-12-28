@@ -63,9 +63,13 @@
   7. *Missing: the simulation, the four that a first check speaks against, what the priors' agreement rests on. Added.*
   8. *One mistake was filed under the wrong kind and three reasons were incomplete. Mended. The web page dropped a number after "of", which the PDF did not: the key was renamed.*
   9. *"Some of the 16 cases of each change were set aside" was false for two. Mended.*
+  *A second look at the corrected text, by the adversarial reviewer. It found an overcorrection:*
+  10. *The entry now said that "the checks" are much weaker on other cases. All of the rise from 18% to 35% is in three requests, in which 25 of 36 checks name a first case or a link in one (counted by a rule in `unseen_posthoc.tied`). In the other five, 1 of 55 does, and nothing was lost. **The claim is narrowed to that, as seen after the run.***
+  11. *"Leaving pairs out lowers T1" was wrong: it could go either way (16% to 26%). Several sentences on what the judges said were too strong. Mended.*
+  12. *The spec would have repeated the fault in the next run. A requirement was added: what the same checks say on the unseen cases is given with the result, and is an outcome in a later run.*
   *Tests were added for the new figures and for beliefs worked out from other counts.*
 
 ## 6. Close
 
-- [ ] 6.1 AGENTS.md and `docs/ROADMAP.md` say what was found. Verify: they match the entry.
+- [x] 6.1 AGENTS.md and `docs/ROADMAP.md` say what was found. Verify: they match the entry.
 - [ ] 6.2 `make build` and `make spec-check` pass, two read-only subagents verify the change, and the author gives the go. The entry is closed and the change archived.
