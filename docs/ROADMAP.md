@@ -166,6 +166,17 @@ It is a second look at one sample. Two things follow, and neither is tried: chec
 written so that they speak of any case, and a report of the cases in which each had anything to
 say, which would have shown one that never spoke and hid a fault.
 
+**28 December 2026: asking for checks as rules was tried, and closed.** `write-checks-as-rules` had
+the checks of the same eight changes written again, three times under each of two instructions
+(notebook entry 07, `notebook/07-check-rules/`; exploratory). On the unseen cases 27.5% of the
+harmful mistakes got past with the instruction as it was, and 26.6% when rules were asked for and
+tied checks refused. The author had asked for 10 points before going on, so the registered run on
+new requests was dropped. Writing checks as rules stays our habit, by the author's choice and not
+on this evidence. In one of the three requests behind entry 06's
+pattern the rise is there with checks that are not tied. What stood out instead: checks whose
+author was not told where to look were silent or spoke against a right change. Neither telling
+them, nor showing them where their checks are silent, has been tried.
+
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
 assumed the earlier papers, and a body that read as a record of runs. Its last text is at the

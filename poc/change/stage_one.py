@@ -103,7 +103,8 @@ def written(c: Any, system: str) -> dict[str, dict[str, Any]]:
             for arm in ARMS for rep in REPS}  # fmt: skip
 
 
-def ask(name: str, log: trial.Log) -> None:
+def asked_of(name: str, log: trial.Log = lambda _: None) -> dict[str, Any]:
+    """What every check of every writing says of the recorded runs of one change."""
     system = systems()[name]
     [first], [new] = (unseen_registration.changes([name], new=x) for x in (False, True))
     sets = {k: (c.held, replay.records(name, k == "unseen"))
@@ -124,6 +125,11 @@ def ask(name: str, log: trial.Log) -> None:
             rows.append(row)
         out[w] = {**{k: v for k, v in got.items() if k not in ("kept", "refusals")}, "checks": rows}
         log(f"{name}: {i} of {len(writings)} asked, {time.monotonic() - t0:.0f}s")
+    return out
+
+
+def ask(name: str, log: trial.Log) -> None:
+    out = asked_of(name, log)
     trial._write(ASKED / f"{name}.json", json.dumps(out, indent=1, ensure_ascii=False) + "\n")
 
 

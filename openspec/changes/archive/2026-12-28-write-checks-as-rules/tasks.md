@@ -45,6 +45,21 @@
 
 ## 4. Write up and close
 
-- [ ] 4.1 Entry 07, whether or not stage 2 is run, reviewed by two read-only subagents. Verify: findings dealt with; a change of claim goes to the author.
-- [ ] 4.2 AGENTS.md and `docs/ROADMAP.md`. Verify: they match the entry.
-- [ ] 4.3 `make build` and `make spec-check` pass, two read-only subagents verify the change, and the author gives the go. The entry is closed and the change archived.
+- [x] 4.1 Entry 07, whether or not stage 2 is run, reviewed by two read-only subagents. Verify: findings dealt with; a change of claim goes to the author.
+  *Done 28 December 2026. Two read-only subagents, one for conformance and one adversarial. Both recomputed the figures and found them right: all 534 checks asked again gave the records exactly, and so did the replay of entry 05's checks (981 alterations). Neither found a fault that moves the result, and both say that closing follows from R4. No figure in the draft was changed. What was found, each checked before it was acted on:*
+  - *"Out of hours notice": the draft said a report of silence would have shown the fault. It would have shown one in the change (every night ticket has the same number), and a mended check stops one of the six mistakes. Rewritten.*
+  - *A third fault of the same kind as the digest's channel: the author is not told where a ticket's number stands. Added.*
+  - *"Check security items": the cause given covers four sets of six and nine mistakes of twelve. The checks of the verdicts are silent in all six. And the rise is there with no tied check, which weakens entry 06's pattern. Added.*
+  - *"No check was tied" holds by construction, and the rule lets `reply exactly` by (25 checks as rules, 18 of them silent on the unseen cases). Said so.*
+  - *"False alarms about half as many" is true of checks (37 and 78) and not of the cases in which they speak (298 and 280), and is mostly two requests. Both given.*
+  - *The draft did not give the rise from the first cases to the unseen, which the title asks about: 9.1 points as now and 5.2 as rules, with more past on the first cases as rules. Added, as worked out afterwards.*
+  - *Only 46 of the 120 mistakes tell one set from another. Added.*
+  - *The sentence on the set as now in "Weekly look back" was wrong: 8 of its 10 such checks speak against the unaltered change. Mended.*
+  - *That the author was told "two requests" and not three. Added to the entry.*
+  - *Shares beside counts, against the notebook's rule for exploratory results: kept, since R4's rule is set on a share, and the entry says so.*
+  - *Tests: nothing linked the replies and the runs to `asked/`. One change of eight is now asked again in a test (14 seconds). `past` is held to count only harmful ones, and the sorting of mistakes has a test.*
+  - *R7: a check silent on every first case was to be named where a set is made. The number is reported, and each stands in `asked/`, but nothing names them as a list. Left, and said here.*
+- [x] 4.2 AGENTS.md and `docs/ROADMAP.md`. Verify: they match the entry.
+  *Done 28 December 2026. AGENTS.md keeps the advice to write checks as rules, by the author's choice at the close, marked as a habit that the evidence neither supports nor rules out.*
+- [x] 4.3 `make build` and `make spec-check` pass, two read-only subagents verify the change, and the author gives the go. The entry is closed and the change archived.
+  *Done 28 December 2026. The two reviews of 4.1 covered the change as well as the entry. The author's go: \"Close, but keep the advice\".*

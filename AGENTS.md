@@ -222,12 +222,22 @@ Run 28 December 2026 and archived that day; **closed in notebook entry 05** (`no
 Run 28 December 2026 and archived that day; **closed in notebook entry 06** (`notebook/06-unseen-cases/`). Entry 05's changes, alterations and checks, with harm looked for on new cases that a model wrote from the request.
 
 - **Quote the 18% only with the 35% beside it, and the 35% only with where it comes from.** Of the mistakes harmful on the new cases, 18% had been stopped by nothing before release (registered). The same checks and contracts, run on the new cases, would let 35% of the same mistakes past (not registered). All of the rise is in three requests whose checks mostly name a first case or a link in one (13% to 52% in one heap). In the other five nothing was lost (22% and 18%).
-- **Write an acceptance check as a rule for any case**, never as one that names a case or an item. The split behind this is post hoc, three requests against five.
+- **Write an acceptance check as a rule for any case**, not as one that names a case or an item. This is a sensible habit, kept by the author (28 December 2026), and our evidence neither supports it nor rules it out: the split here is post hoc, three requests against five, entry 07 found the same rise in one of the three with checks that are not tied, and asking for rules made no clear difference there. Never cite either entry for it.
 - **Never say that it confirms entry 05.** The shares are close (20% and 18%) because three requests moved far in opposite directions.
 - **"Little" is not safe to say**: 84% as registered, 61% by Opus's judgements alone.
 - **A silent check looks like one that passes.** One check of 91 never spoke on either set of cases, and hid a real fault in the change it was written for. Report in how many cases each check has anything to say.
 - **Before registering an outcome, ask whether it answers the question**, and not only whether it can come out either way.
 - `dist/unseen-cases.json` is rendered from committed records (`poc/change/unseen_render.py`), as part of `make build`.
+
+### Asking for checks as general rules (`openspec/changes/archive/2026-12-28-write-checks-as-rules`)
+
+Stage 1 run 28 December 2026, exploratory, and the author closed the matter there and archived the change that day; **closed in notebook entry 07** (`notebook/07-check-rules/`). The checks for entry 05's eight changes were written again, three times with the instruction as it was and three times asking for rules and refusing a check tied to a first case.
+
+- **It made almost no difference on the unseen cases**: 27.5% of the harmful mistakes got past as now and 26.6% as rules. The rule fixed beforehand asked for 10 points. **Never say that asking for rules works, nor that it does not**: three sets under one instruction differ by more than the two instructions, and only 46 of the 120 mistakes tell one set from another.
+- **It is exploratory**: the pattern was found on these mistakes. Never pool it with entry 06's registered figure.
+- **Tell the author of a check where to look.** The authors were not told that the digest is a notice and not a reply, nor that a ticket's number stands in an event and not in what a run returns. Checks that looked in the wrong place were silent, or spoke against a right change.
+- **Report where each check is silent, and where it speaks against the change it was written for.** Either way it stops nothing there. That this helps an author mend it has not been tried.
+- `dist/check-rules.json` is rendered from committed records (`poc/change/rules_render.py`), as part of `make build`.
 
 The toolchain is **not** the Phase 1 language: it implements no noninterference proof, no soundness argument, and neither a graded nor a decentralised-label lattice (see the paper's research agenda). The sandbox tier makes capability confinement unforgeable *at the WASM boundary* for the nodes ported to it, but not at the memory level (CHERI) and not for host-tier nodes. Typing the boundary closes ambient authority and marshalling ambiguity; it does **not** close the free-text residual (adversarial data in a *permitted* field still reaches the tool-capable node — a test asserts this on the confined tier on purpose, so stronger enforcement is not misread as a stronger claim). It is early evidence that the graph-level analyses and capability confinement are implementable with modest tooling.
 

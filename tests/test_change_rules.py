@@ -253,11 +253,32 @@ def test_what_gets_past_is_what_no_check_contract_or_stop_tells_of():
 
     pairs = {0: (row(), row()), 1: (row(contracts=["x"]), row()), 2: (row(), row(stops=["y"])),
              3: (row(), row())}  # fmt: skip
-    found = SimpleNamespace(pairs=pairs, effects=lambda _: {str(i): [i] for i in pairs})
+
+    def effects(fates):
+        assert fates == {stage_one.HARMFUL}  # of the harmful ones alone
+        return {str(i): [i] for i in pairs}
+
+    found = SimpleNamespace(pairs=pairs, effects=effects)
     checks = [{"first": {"stops": [3]}, "unseen": {"stops": [0]}}]
     assert stage_one.past(found, checks, "first") == 2  # 0 and 2
     assert stage_one.past(found, checks, "unseen") == 2  # 1 and 3
     assert stage_one.past(found, [], "unseen") == 3
+
+
+def test_mistakes_are_sorted_by_which_sets_stop_them():
+    clear = {"contracts": [], "stops": []}
+    pairs = {i: (clear, clear) for i in range(3)} | {3: (clear, {"contracts": ["x"]})}
+    found = SimpleNamespace(pairs=pairs, effects=lambda _: {str(i): [i] for i in pairs})
+    one, two = ({"checks": [{"unseen": {"stops": s}}]} for s in ([0, 1], [0]))
+    got = rules_render.kinds(found, {"a": one, "b": two})
+    assert got == {"all": [0], "some": [1], "none": [2], "told": [3]}
+
+
+def test_what_is_recorded_is_what_the_checks_say_of_the_recorded_runs():
+    """For one change of the eight, from the replies and the runs. All eight were asked again when
+    the entry was reviewed, and came out the same."""
+    name = "log-questions-we-cannot-answer"
+    assert stage_one.asked_of(name) == json.loads((stage_one.ASKED / f"{name}.json").read_text())
 
 
 def test_no_call_is_made_past_the_limit():
