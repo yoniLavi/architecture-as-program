@@ -52,7 +52,18 @@
 - [x] 5.2 A recount by separate code. Verify: it agrees.
   *Done 28 December 2026: 392 alterations in four parts, 388 readings by two judges, none failed. The recount from the raw lines, by code that shares nothing with the harness, gives the same T1, T2 and T3 for each request and in all four ways of counting.*
   *Beside it, not registered: if every pair that was left out for an objection to the clean change had been harmful, T1 would be 20% and not 18%.*
-- [ ] 5.3 Write entry 06, and have it reviewed by two read-only subagents. Verify: findings dealt with; a change of claim goes to the author.
+- [x] 5.3 Write entry 06, and have it reviewed by two read-only subagents. Verify: findings dealt with; a change of claim goes to the author.
+  *Done 28 December 2026. Two read-only reviews of the draft (`dcd13ac3`). Every figure recomputes. Each finding below was checked against the records before it was acted on:*
+  1. *"The advantage did not show" was wrong. T1 reads "stopped" from the first cases. On the new cases the same checks and contracts would let 39 of the same 120 mistakes past (35%, and 18% for T1), and 60 of the 91 checks say anything there, against 90. **A change of claim, told to the author.** Now in the entry's summary and a section of its own, as not registered.*
+  2. *"About the same share as entry 05" hid three requests that moved far in opposite directions. The entry now gives both by request, with the reason for each.*
+  3. *The fault of "Out of hours notice" was not named, and is the same number for every night case. The judges excused it here and not in entry 05. Named, with T1 without those six mistakes (14%).*
+  4. *The writer had seen what the changed system may reach. Corrected here, in the entry and in the design (U5).*
+  5. *The bound for the pairs left out was the mild one (20%). The other, 26%, is given too, with Opus's judgements alone (24%, "little" at 61%).*
+  6. *"Both judges objected" for the duplicate paper: Sonnet in 17 readings, Opus in 10.*
+  7. *Missing: the simulation, the four that a first check speaks against, what the priors' agreement rests on. Added.*
+  8. *One mistake was filed under the wrong kind and three reasons were incomplete. Mended. The web page dropped a number after "of", which the PDF did not: the key was renamed.*
+  9. *"Some of the 16 cases of each change were set aside" was false for two. Mended.*
+  *Tests were added for the new figures and for beliefs worked out from other counts.*
 
 ## 6. Close
 

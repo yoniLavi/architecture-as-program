@@ -217,6 +217,17 @@ Run 28 December 2026 and archived that day; **closed in notebook entry 05** (`no
 - **S4 (87% harmful) is no measure of harm**: the judges called nearly every visible difference harmful.
 - `dist/change-review.json` is rendered from committed records (`poc/change/render.py`), as part of `make build`.
 
+### Harm on cases that no author of a check has seen (`openspec/changes/check-on-unseen-cases`)
+
+Run 28 December 2026; notebook entry 06 (`notebook/06-unseen-cases/`). Entry 05's changes, alterations and checks, with harm looked for on new cases that a model wrote from the request.
+
+- **Quote the 18% only with the 35% beside it.** Of the mistakes harmful on the new cases, 18% had been stopped by nothing before release (registered). The same checks and contracts, used on the new cases alone, would let 35% of the same mistakes past (not registered). What stops a mistake is the checks *with* the cases they were written on.
+- **Never say that it confirms entry 05.** The shares are close (20% and 18%) because three requests moved far in opposite directions.
+- **"Little" is not safe to say**: 84% as registered, 61% by Opus's judgements alone.
+- **A silent check looks like one that passes.** One check of 91 never spoke, and hid a real fault in the change it was written for. Report in how many cases each check has anything to say.
+- **Before registering an outcome, ask whether it answers the question**, and not only whether it can come out either way.
+- `dist/unseen-cases.json` is rendered from committed records (`poc/change/unseen_render.py`), as part of `make build`.
+
 The toolchain is **not** the Phase 1 language: it implements no noninterference proof, no soundness argument, and neither a graded nor a decentralised-label lattice (see the paper's research agenda). The sandbox tier makes capability confinement unforgeable *at the WASM boundary* for the nodes ported to it, but not at the memory level (CHERI) and not for host-tier nodes. Typing the boundary closes ambient authority and marshalling ambiguity; it does **not** close the free-text residual (adversarial data in a *permitted* field still reaches the tool-capable node — a test asserts this on the confined tier on purpose, so stronger enforcement is not misread as a stronger claim). It is early evidence that the graph-level analyses and capability confinement are implementable with modest tooling.
 
 ## Spec-driven development (OpenSpec)

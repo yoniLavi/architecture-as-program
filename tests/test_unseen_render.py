@@ -13,7 +13,7 @@ from poc.records import digest
 
 # Of everything the entry is typeset from. After a meant change, look at what differs in
 # `dist/unseen-cases.json` and pin it again.
-PINNED = "6a8dba8b99d73153"
+PINNED = "94e1b8ab39f7fb04"
 
 
 @pytest.fixture(scope="module")
@@ -29,6 +29,39 @@ def test_the_headline_figures_are_those_of_the_run(made):
     belief = r["beliefs"]["both"]["once"]["wide"]
     assert (belief["after"], belief["little"]) == ("20% (13% to 30%)", "84%")
     assert r["entry_05"] == {"once": "20%", "every": "16%"}
+
+
+def test_the_same_checks_let_more_past_on_the_new_cases(made):
+    """The figure that T1 does not give, counted here from the lines without the renderer."""
+    counted = [0, 0]
+    for path in unseen_render.RUNS.glob("*/alterations.jsonl"):
+        said: dict[int, list[str]] = {}
+        for r in unseen_recount.lines(unseen_render.RUNS / "readings.jsonl"):
+            if r["request"] == path.parent.name and not r["control"]:
+                for i in r["stands_for"]:
+                    said.setdefault(i, []).append(r["fate"])
+        first = unseen_render.HERE / "runs" / path.parent.name / "alterations.jsonl"
+        old = {r["index"]: r for r in unseen_recount.lines(first)}
+        effects = {}
+        for r in unseen_recount.lines(path):
+            if said.get(r["index"]) == ["harmful", "harmful"]:
+                acts = unseen_render.second.numberless(old[r["index"]].get("acts", {}))
+                by = [bool(old[r["index"]].get(k)) for k in ("checks", "contracts", "stops")]
+                key = json.dumps([acts, r["acts"], by], sort_keys=True)
+                effects[key] = not (r["checks"] or r["contracts"] or r["stops"])
+        counted = [counted[0] + len(effects), counted[1] + sum(effects.values())]
+    new = made["post_hoc"]["on_the_new_cases"]
+    assert counted == [120, 39] and new["in_all"] == 39 and new["missed"] == "35%"
+    assert made["post_hoc"]["checks"] == {"checks": 91, "speak_first": 90, "speak_new": 60}
+
+
+def test_beliefs_of_other_counts_are_refused(copied):
+    path = copied / "unseen-posthoc.json"
+    kept = json.loads(path.read_text())
+    kept["beliefs"]["Opus alone"]["counts"][0][0] += 1
+    path.write_text(json.dumps(kept))
+    with pytest.raises(ValueError, match="not worked out from these records"):
+        unseen_render.rendered()
 
 
 def test_no_figure_of_the_entry_has_moved(made):
@@ -48,7 +81,12 @@ def test_every_line_of_the_run_is_as_it_was_written():
 def copied(tmp_path, monkeypatch):
     for d in ("runs", "unseen-runs"):
         shutil.copytree(unseen_render.HERE / d, tmp_path / d)
-    for f in ("unseen-registration.json", "unseen-kinds.json"):
+    for f in (
+        "unseen-registration.json",
+        "unseen-kinds.json",
+        "unseen-posthoc.json",
+        "posthoc.json",
+    ):
         shutil.copy(unseen_render.HERE / f, tmp_path / f)
     monkeypatch.setattr(unseen_render, "HERE", tmp_path)
     monkeypatch.setattr(unseen_render, "RUNS", tmp_path / "unseen-runs")

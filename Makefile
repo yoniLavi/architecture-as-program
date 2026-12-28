@@ -261,7 +261,7 @@ $(DIST)/change-review.json: poc/change/render.py poc/change/registration.json po
 	$(PY) -m poc.change.render
 
 # Notebook entry 06's evidence (check-on-unseen-cases), likewise from committed records.
-$(DIST)/unseen-cases.json: poc/change/unseen_render.py poc/change/render.py poc/change/second.py poc/change/unseen-registration.json poc/change/unseen-kinds.json poc/change/unseen-runs/report.json poc/change/unseen-runs/readings.jsonl $(wildcard poc/change/runs/*/alterations.jsonl) $(wildcard poc/change/unseen-runs/*/alterations.jsonl) | $(DIST)
+$(DIST)/unseen-cases.json: poc/change/unseen_render.py poc/change/render.py poc/change/second.py poc/change/unseen-registration.json poc/change/unseen-kinds.json poc/change/unseen-posthoc.json poc/change/posthoc.json poc/change/runs/report.json poc/change/runs/readings.jsonl poc/change/unseen-runs/report.json poc/change/unseen-runs/readings.jsonl $(wildcard poc/change/runs/*/alterations.jsonl) $(wildcard poc/change/unseen-runs/*/alterations.jsonl) | $(DIST)
 	$(PY) -m poc.change.unseen_render
 
 # Each of the two artifacts above writes its .json in the same recipe as its .md;

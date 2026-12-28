@@ -154,6 +154,17 @@ on texts, and a report of the cases in which each check had anything to say. The
 day that the evidence is strengthened before any Paper 5. The main weakness is that the checks'
 author had seen the cases on which harm was looked for.
 
+**28 December 2026: the same, with harm looked for on cases that no author of a check has seen.**
+`check-on-unseen-cases` ran entry 05's altered changes on new cases that a model wrote from the
+request (notebook entry 06, `notebook/06-unseen-cases/`). Of the mistakes harmful there, 18% had
+been stopped by nothing before release, as registered. That does not say what the checks owe to
+their cases, which its review found. The same checks and contracts used on the new cases alone
+would let 35% of the same mistakes past (not registered), and a third of the checks say nothing
+there. So a check stops a mistake together with the cases it was written on, and is much weaker
+in use. It is a second look at one sample. Two things follow, and neither is tried: checks
+written so that they speak of any case, and a report of the cases in which each had anything to
+say, which would have shown one that never spoke and hid a fault.
+
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
 assumed the earlier papers, and a body that read as a record of runs. Its last text is at the
