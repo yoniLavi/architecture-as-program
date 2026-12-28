@@ -33,11 +33,15 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import queue
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -172,11 +176,53 @@ class ToolLLM:
         )
 
 
+# When the running node's time is spent, by `time.monotonic()`, and the limit it was given (ms).
+_TIME: ContextVar[tuple[float, int] | None] = ContextVar("node_time", default=None)
+
+
+@contextmanager
+def time_limit(ms: int | None) -> Iterator[None]:
+    """Inside, a wait for a model ends when `ms` have passed since the start."""
+    token = _TIME.set(None if ms is None else (time.monotonic() + ms / 1000, ms))
+    try:
+        yield
+    finally:
+        _TIME.reset(token)
+
+
+def _in_time(backend: LLMBackend, request: LLMRequest) -> LLMResponse:
+    """The model's answer, if it comes in what is left of the node's time. The engine's deadline
+    stops a guest's own code and not a wait in the host, so a model that never answers would
+    otherwise hold the run for good. An answer that comes later is dropped: the thread that waits
+    for it holds the question alone, and no handle."""
+    if (limit := _TIME.get()) is None:
+        return backend.generate(request)
+    until, ms = limit
+    got: queue.SimpleQueue = queue.SimpleQueue()
+
+    def ask() -> None:
+        try:
+            got.put((backend.generate(request), None))
+        except BaseException as error:
+            got.put((None, error))
+
+    threading.Thread(target=ask, name="model-wait", daemon=True).start()
+    try:
+        answer, error = got.get(timeout=max(0.0, until - time.monotonic()))
+    except queue.Empty:
+        raise BudgetExhausted(
+            f"deadline passed: {ms}ms, waiting for the model", kind="Deadline", limit=ms
+        ) from None
+    if error is not None:
+        raise error
+    return answer
+
+
 def _model(backend: LLMBackend, request: LLMRequest) -> LLMResponse:
     """`backend.generate(request)`, logged as a model entry of the effect log
     against the call it is made inside (design D19)."""
     try:
-        response = backend.generate(request)
+        response = _in_time(backend, request)
     except BaseException as error:
         record_model(request, error=error)
         raise

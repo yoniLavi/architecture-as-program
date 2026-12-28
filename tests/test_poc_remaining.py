@@ -60,7 +60,8 @@ class _Ran:
         self.world, self.error, self.out, self.tier = World(), None, None, None
         self.end = ""
         with reading({"G": graph}, SHAPES):
-            made = assemble(graph, backend=StubLLM(), world=self.world)
+            confined = [n["name"] for n in graph["nodes"] if "budget" in n]
+            made = assemble(graph, backend=StubLLM(), world=self.world, sandbox=confined)
             plan = made.plans.get("N")
             records = plan.records if plan else None
             value = records.from_json({**NOTE, **(note or {})}, _type("Note")) if records else None

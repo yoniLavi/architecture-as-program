@@ -17,7 +17,8 @@
   *A node's handles are now closed once it returns, whether or not it states anything of its calls. `ContractViolation` was a frozen dataclass, which Python cannot pass through a context manager; it no longer is. One older test names another line: with a wrong payee first, the payee is refused and there is no second call to count.*
 - [ ] 2.2 (last of this group) Run every test of closed work once, with nothing skipped for being unchanged. Verify: all pass, and Paper 2's pinned figures have not moved.
 
-- [ ] 2.3 A default when time or fuel runs out (D7). Verify: each scenario of the budget requirement is a test; a model that never answers is one of the cases; a call tried after the limit does not leave.
+- [x] 2.3 A default when time or fuel runs out (D7). Verify: each scenario of the budget requirement is a test; a model that never answers is one of the cases; a call tried after the limit does not leave.
+  *Done 28 December 2026. A node's `default` in the graph, read by `remaining_type.default_of`; `tests/test_poc_default.py` has a test for each scenario. Three things were settled on the way. The engine asks the time only at loops and function entries, so a guest that came back late from one host call could make the next: the host now asks before it serves any call (the test fails without it). What the node's own contract fixes need not be said again in its default. And a default may not hand on marked text as unmarked. Limits: a wait for a model is cut short only where the node has a deadline, and not where it has fuel alone; other waits in the host are not cut short, and a page asked for has its own limit of 15 seconds.*
 
 *Tasks 2.4 to 2.6 were added, and approved by the author, on 28 December 2026 (design D10 and D11): remaining types as recommended, on copies and only for graphs that ask; one proved limit, exploratory, at most 20 calls on the subscription.*
 

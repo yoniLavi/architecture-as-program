@@ -46,6 +46,8 @@ We searched for work that tells a reader which agent-written components need rea
 - *Only for time and fuel.* A crash, a broken contract and too much memory still stop the run: they are faults, and a default would hide them.
 - *Only on the confined tier*, since a Python body cannot be stopped safely from outside. A default on a host-tier node is refused, as its limit is.
 - *A model's answer that does not come* is time spent in the host, where the engine's limit does not reach. The wait is given what is left of the node's time (task 2.3).
+- *With remaining types* (D10) the calls that the contract states are the runtime's, so they are made with the default too: `EscalateToHuman` out of time still tells a person. Without them, a call not yet made is a promise broken.
+- *Marked text stays marked.* A default that hands text from outside on as trusted is refused, even on a node that is licensed to raise trust: the licence is for what its code does to the text.
 - *Seen in use*: a default that is always taken looks like a system that works. Each one is in the trace, and the report counts them.
 
 **D10. The code returns only what it decides** (from the author's question of 28 December 2026: could code that does not match the contract's return type not simply be refused?). *Approved by the author the same day.*

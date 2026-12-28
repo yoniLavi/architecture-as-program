@@ -32,6 +32,7 @@ import contract_composition
 import contract_language
 import graph_obligations
 import outward_calls
+import remaining_type
 from type_parser import (
     BUDGET_KINDS,
     BUDGETS,
@@ -1398,6 +1399,34 @@ CONTRADICTED = "is contradicted by what comes before it"
 UNSATISFIABLE = "cannot be kept"
 
 
+def _default_errors(
+    graph: dict, graphs: dict[str, dict], shapes: graph_obligations.Shapes
+) -> list[str]:
+    """What is wrong with the defaults that a graph states for when a node's time is spent: a
+    default that could never be taken, or that would leave something to nobody."""
+    errors = []
+    for n in graph["nodes"]:
+        if "default" not in n:
+            continue
+        why = []
+        if n["name"] in graphs or n.get("each"):
+            why = ["is on a node that is a graph, whose own nodes have the limits"]
+        elif not {"fuel", "deadline_ms"} & set(n.get("budget") or {}):
+            why = ["is on a node with no limit on fuel or time, so it would never be taken"]
+        else:
+            _, why = remaining_type.default_of(graph, n, shapes)
+            stated = {**n, "requires": [], "ensures": _on(n["default"])}
+            why = why or graph_obligations.missing_fields(graph, stated, shapes)
+        errors += [f"node {n['name']!r}: its default {w}" for w in why]
+    return errors
+
+
+def _on(default: dict) -> list[str]:
+    """Its lines as the promises of the variant that it is."""
+    variant = default.get("variant")
+    return [f"when out is {variant}: {x}" if variant else x for x in default["output"]]
+
+
 def _validate_contracts_and_obligations(
     graphs: dict[str, dict],
     graphs_path: dict[str, Path],
@@ -1424,3 +1453,4 @@ def _validate_contracts_and_obligations(
             elif f.verdict == contract_composition.UNSATISFIABLE:
                 errors.append(f"{at}: node {f.node!r}: {f.contract!r} {UNSATISFIABLE}: {f.why}")
         errors += [f"{at}: {e}" for e in graph_obligations.check(graph, findings, shapes)]
+        errors += [f"{at}: {e}" for e in _default_errors(graph, graphs, shapes)]

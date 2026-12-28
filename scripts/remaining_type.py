@@ -340,3 +340,60 @@ def of(graph: dict, node: dict, shapes: Shapes) -> Remaining:
     else:
         keep = tuple(grants)
     return Remaining(fixed, left, route, found.calls, keep)
+
+
+# ── A default, for when time runs out (D7) ───────────────────────────
+
+
+def default_of(graph: dict, node: dict, shapes: Shapes) -> tuple[Remaining | None, list[str]]:
+    """What goes on in a node's place when its fuel or its time is spent: an output that
+    `node["default"]` fixes, with the node's own contract, from literals and inputs alone. Or
+    why it does not. Nothing here depends on the node's code."""
+    stated = node["default"]
+    variants, variant = roles(node["output"]), stated.get("variant")
+    if variant not in variants:
+        named = ", ".join(v for v in variants if v)
+        return None, [f"names the variant {variant!r}, and there {named or 'are none'}"]
+    try:
+        lines = cl.parse_all(stated["output"], what="default")
+    except cl.ContractError as e:
+        return None, [str(e)]
+    odd = [x for x in lines if x.guard or x.each or not any(_sets(p) for p in _both_ways(_says(x)))]
+    if odd:
+        return None, [f"has a line that does not say what a field is: {x.source!r}" for x in odd]
+    inputs = [parse_type(i) for i in data_inputs(graph, node)]
+    own = [cl.parse(s) for s in node.get("ensures") or []]
+    holds = [*lines, *(x for x in own if x.guard in (None, variant) and x.each is None)]
+    said = [pair for x in holds for pair in _both_ways(_says(x))]
+    fields = leaves(parse_type(variants[variant]), shapes)
+    fixed = _fix(fields, said, inputs, shapes)
+    errors = [
+        f"does not say what {'.'.join(('out', *f))} is, from literals and inputs"
+        for f in fields
+        if f not in fixed
+    ]
+    errors += [
+        f"hands on {p} as {'.'.join(('out', *f))}, which would drop the mark of distrust"
+        for f, source in fixed.items()
+        for p in _names(source)
+        if p.input is not None and _marked(inputs[p.input], p.rest, shapes)
+        and not _marked(parse_type(variants[variant]), f, shapes)
+    ]  # fmt: skip
+    if errors:
+        return None, errors
+    calls = of(graph, node, shapes).calls if graph.get("remaining_types") else None
+    mine = None if calls is None else {variant: calls[variant]}
+    return Remaining({variant: fixed}, {variant: {}}, None, mine, ()), []
+
+
+def _sets(pair: tuple[cl.Path, Source]) -> bool:
+    return pair[0].root == "out"
+
+
+def _marked(t: Type, path: Fields, shapes: Shapes) -> bool:
+    """Whether a path goes through, or ends at, something marked untrusted."""
+    for i in range(len(path) + 1):
+        at = field_type(t, path[:i], shapes)
+        if isinstance(at, TApp) and at.head == "Untrusted":
+            return True
+    return False

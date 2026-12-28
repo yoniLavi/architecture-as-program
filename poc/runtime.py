@@ -52,6 +52,7 @@ from .graph import (
     graphs_by_name,
     validate_graph_dicts,
 )
+from .handles import BudgetExhausted, time_limit
 from .nodes import REGISTRY
 from .remaining import Left, Plan
 from .sandbox.feed_nodes import FEED_SANDBOX_REGISTRY
@@ -705,6 +706,11 @@ def _completed(
     return output
 
 
+def _spent(error: Exception) -> bool:
+    """Whether a node was stopped because its fuel or its time ran out, and by nothing else."""
+    return isinstance(error, BudgetExhausted) and error.kind in ("Fuel", "Deadline")
+
+
 def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles: list) -> object:
     """Run a leaf node under its store budget (weave B3.1). Only the confined tier can
     enforce one: a budget on a host-tier node is refused, and a confined-labelled body
@@ -717,15 +723,24 @@ def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles:
         )
     from .sandbox.host import StoreBudget, store_budget
 
-    with store_budget(StoreBudget.of(node.budget)) as built:
-        output = impl(*data, *handles)
+    output, spent = None, None
+    with (
+        store_budget(StoreBudget.of(node.budget)) as built,
+        time_limit(node.budget.get("deadline_ms")),
+    ):
+        try:
+            output = impl(*data, *handles)
+        except BudgetExhausted as error:
+            spent = error
     if built[0] == 0:
         # The body ran, but in no store: a Python body under a confined label. The
         # budget bounded nothing, so the run fails rather than report it as held.
         raise ExecutionError(
             f"node {node.name!r} declares a budget, but its body built no confined store, "
             f"so nothing enforced it"
-        )
+        ) from spent
+    if spent is not None:
+        raise spent
     return output
 
 
@@ -945,11 +960,17 @@ def execute(
                 else:
                     output = impl(*data, *handles)  # type: ignore[misc]
             except Exception as error:
-                if not refused:
+                if refused:
+                    # However the body or the engine dressed it, what stopped the node is the
+                    # promise it broke.
+                    raise _blamed(graph, node, refused[0], (impls or {}).get(node_name)) from error
+                default = graph.defaults.get(node_name)
+                if default is None or not _spent(error):
                     raise
-                # However the body or the engine dressed it, what stopped the node is the
-                # promise it broke.
-                raise _blamed(graph, node, refused[0], (impls or {}).get(node_name)) from error
+                # What the graph states goes on in the node's place, held to the node's contract
+                # below, with the calls that the body had made (D7).
+                entry.default = error.kind  # type: ignore[attr-defined]
+                plan, output = default, Left()
             entry.guard = _closed(node)
             if refused:  # the body caught the refusal and went on
                 raise _blamed(graph, node, refused[0], (impls or {}).get(node_name))

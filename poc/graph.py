@@ -148,6 +148,8 @@ class AssembledGraph:
     # Leaf node → what its contract leaves to its code, where the graph asks for remaining
     # types and the contract settles anything. Any other node runs as if it had not asked.
     plans: dict[str, Plan] = field(default_factory=dict)
+    # Node → what goes on in its place when its fuel or its time is spent, where it says (D7).
+    defaults: dict[str, Plan] = field(default_factory=dict)
 
     def revoke(self, cap_type: str, identity: str) -> None:
         """Sever the named revocable capability instance. Afterwards every node
@@ -371,6 +373,19 @@ def _merge_identities(
     for node_name, per_cap in (argument or {}).items():
         merged.setdefault(node_name, {}).update(per_cap)
     return merged
+
+
+def _defaults(graph: dict) -> dict[str, Plan]:
+    stated = [n for n in graph["nodes"] if "default" in n]
+    if not stated:
+        return {}
+    from .remaining import default_of
+
+    shapes = copy[1] if (copy := _COPY.get()) is not None else load_shapes()
+    found = {n["name"]: default_of(graph, n, shapes) for n in stated}
+    if errors := [f"node {n!r}: its default {why}" for n, (_, why) in found.items() if why]:
+        raise AssemblyError(errors)
+    return {n: plan for n, (plan, _) in found.items() if plan is not None}
 
 
 def _plans(graph: dict) -> dict[str, Plan]:
@@ -621,4 +636,5 @@ def assemble(
         principal=principal,
         source=graph,
         plans=_plans(graph) if graph.get("remaining_types") else {},
+        defaults=_defaults(graph),
     )

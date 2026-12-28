@@ -316,6 +316,9 @@ class NodeTrace:
     # fields. Present only when a run is asked to time itself; never populated on
     # the paths the pins compare, so structure stays deterministic.
     timing_us: float | None = None
+    # `Fuel` or `Deadline`, where that ran out and the output is the default that the graph
+    # states and not the body's. Absent from the document otherwise.
+    default: str | None = None
     # Asked of every call after it is logged and before it is passed on: raises to refuse it
     # (say-which-code-to-read, D5). Set by the runtime while the body runs; no part of the trace.
     guard: Callable[[], None] | None = field(default=None, repr=False, compare=False)
@@ -373,6 +376,8 @@ class NodeTrace:
         if self.principal is not None:
             out["principal"] = self.principal
             out["acting_as"] = list(self.acting_as)
+        if self.default is not None:
+            out["default"] = self.default
         # The per-call journal is emitted in encounter order and omitted from the
         # structural form, for the same reason timing is: the two tiers legitimately
         # differ here, so including it in a comparison would make the tier-equality

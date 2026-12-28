@@ -56,6 +56,27 @@ def plan_of(graph: Mapping[str, Any], node: Mapping[str, Any], shapes: Shapes) -
     return Plan(node, found, Records(shapes), tuple(grants))
 
 
+def default_of(
+    graph: Mapping[str, Any], node: Mapping[str, Any], shapes: Shapes
+) -> tuple[Plan | None, str]:
+    """The output that a node states for when its time is spent, or why it cannot be used: it is
+    not whole, or it breaks the node's own contract whatever the input."""
+    found, errors = rt.default_of(dict(graph), dict(node), shapes)
+    if found is None:
+        return None, "; ".join(errors)
+    [(role, fixed)] = found.fixed.items()
+    known = {f: s.value for f, s in fixed.items() if isinstance(s, rt.Literal)}
+    sides = contracts.Sides((), out=_nested(known), variant=role)
+    for line in contracts.parse_all(node.get("ensures"), what="ensures"):
+        if line.guard not in (None, role) or line.calls or line.each or not line.paths:
+            continue
+        judged = all(p.root == "out" and p.rest in known for p in line.paths)
+        if judged and not contracts.holds(line, sides):
+            return None, f"breaks the node's own promise, {line.source!r}"
+    grants = tuple(i for i in node["inputs"] if i in graph["capabilities"])
+    return Plan(node, found, Records(shapes), grants), ""
+
+
 @dataclass(frozen=True)
 class Plan:
     node: Mapping[str, Any]

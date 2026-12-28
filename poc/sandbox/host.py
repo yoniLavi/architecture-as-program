@@ -206,6 +206,15 @@ def _start_ticker(engine: Any) -> None:
         _TICKER.start()
 
 
+def _late(budget: StoreBudget) -> Exception:
+    from ..handles import BudgetExhausted
+
+    return BudgetExhausted(
+        f"deadline passed: {budget.deadline_ms}ms", kind="Deadline",
+        limit=budget.deadline_ms, spent=None,
+    )  # fmt: skip
+
+
 def _budget_error(error: BaseException, budget: StoreBudget, spent: int | None) -> Exception | None:
     """The error a store bound raised, as the event it is; None if it is not one."""
     from ..handles import BudgetExhausted
@@ -225,10 +234,7 @@ def _budget_error(error: BaseException, budget: StoreBudget, spent: int | None) 
             kind="Memory", limit=budget.memory_bytes, spent=None,
         )  # fmt: skip
     if EPOCH_TRAP in text:
-        return BudgetExhausted(
-            f"deadline passed: {budget.deadline_ms}ms", kind="Deadline",
-            limit=budget.deadline_ms, spent=None,
-        )  # fmt: skip
+        return _late(budget)
     if UNREACHABLE_TRAP in text and budget.memory_bytes is not None:
         return GuestTrapped(
             f"the guest trapped under a {budget.memory_bytes}-byte memory limit: it "
@@ -490,9 +496,11 @@ class Sandbox:
             built[0] += 1
         self._store.set_fuel(budget.fuel if budget.fuel is not None else UNBOUNDED_FUEL)
         self._fuel_start = self._store.get_fuel()
+        self._until: float | None = None
         if budget.deadline_ms is not None:
             _start_ticker(self._engine)
             self._store.set_epoch_deadline(budget.deadline_ms)
+            self._until = time.monotonic() + budget.deadline_ms / 1000
         else:
             self._store.set_epoch_deadline(_FAR_DEADLINE_TICKS)
         if budget.memory_bytes is not None:
@@ -569,6 +577,10 @@ class Sandbox:
 
         def callback(_store, *args: Any) -> Any:
             self.crossings += 1
+            if self._until is not None and time.monotonic() >= self._until:
+                # The engine asks the time at loops and function entries only. A guest that
+                # comes back late from one host call could make the next before it is asked.
+                raise _late(self.budget)
             try:
                 return fn(*args)
             except (TypeError, ValueError, AttributeError) as error:
