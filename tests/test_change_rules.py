@@ -11,7 +11,7 @@ import pytest
 
 from poc import authoring_free as free
 from poc import withheld
-from poc.change import accept, replay, rules, rules_render, stage_one, voice
+from poc.change import accept, registered, replay, rules, rules_render, stage_one, voice
 from poc.change import architect as a
 from poc.change import cases as c
 from poc.change import run as r
@@ -278,6 +278,8 @@ def test_what_is_recorded_is_what_the_checks_say_of_the_recorded_runs():
     """For one change of the eight, from the replies and the runs. All eight were asked again when
     the entry was reviewed, and came out the same."""
     name = "log-questions-we-cannot-answer"
+    if not (registered.BUILT / name / "clean").is_dir():
+        pytest.skip("the components of the change as built are under var/, on the author's machine")
     assert stage_one.asked_of(name) == json.loads((stage_one.ASKED / f"{name}.json").read_text())
 
 
