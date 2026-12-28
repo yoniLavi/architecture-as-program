@@ -231,10 +231,12 @@
 
 ## 8. Close
 
-- [ ] 8.1 `docs/ROADMAP.md` and AGENTS.md say what was found, and the author decides on Paper 5.
-  *What was found is said in both (28 December 2026). The decision on Paper 5 is open.*
-- [ ] 8.2 `make build` and `make spec-check` pass; two read-only subagents verify the change; the author gives the go; the entry is closed and the
+- [x] 8.1 `docs/ROADMAP.md` and AGENTS.md say what was found, and the author decides on Paper 5.
+  *What was found is said in both (28 December 2026). The author decided the same day to strengthen the evidence before any Paper 5.*
+- [x] 8.2 `make build` and `make spec-check` pass; two read-only subagents verify the change; the author gives the go; the entry is closed and the
   change archived, with the new spec's Purpose in the archive commit.
+
+  *The author gave the go to close the entry and archive the change on 28 December 2026.*
 
   *Two read-only subagents verified the change on 28 December 2026. Neither found anything that alters S1 to S5: all 350 readings of alterations give the fate on
   record, the 37 contract stops come out again from the built components, and a belief worked out another way agrees within 0.01. Each finding was checked first.*

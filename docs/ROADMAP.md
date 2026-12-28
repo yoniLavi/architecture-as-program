@@ -150,7 +150,9 @@ figure is of this way of working after its repairs, so more would get past in us
 stopped 18%, and nothing that a check had not. Whether the share is under a quarter for requests
 like these is likely and not settled (83% as registered, 64% with each effect counted once).
 Two cheap steps follow from what got past, and neither is tried: a least length in contracts
-on texts, and a report of the cases in which each check had anything to say.
+on texts, and a report of the cases in which each check had anything to say. The author decided the same
+day that the evidence is strengthened before any Paper 5. The main weakness is that the checks'
+author had seen the cases on which harm was looked for.
 
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that

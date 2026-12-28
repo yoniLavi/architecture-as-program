@@ -206,9 +206,9 @@ Built 26 and 27 December 2026. Customer support, feed triage and its child state
 - **What this does not show**: that a statement is the right one, that a grant in use is justified, that a discharger earns its licence, that a read of a store is clean, or that a model judged well. Two such cases are pinned as seen by nothing.
 - The planted mistakes (`poc/obligation_corpus.py`) are ours, made with the checks in view. They give no rate, and `measure-change-review` may not reuse them.
 
-### What stops a harmful mistake when only the graph is reviewed (`openspec/changes/measure-change-review`)
+### What stops a harmful mistake when only the graph is reviewed (`openspec/changes/archive/2026-12-28-measure-change-review`)
 
-Run 28 December 2026; notebook entry 05 (`notebook/05-change-review/`). Models wrote eight changes to customer support and feed triage, a tool altered their code, and two blind model judges said which silent differences were harmful.
+Run 28 December 2026 and archived that day; **closed in notebook entry 05** (`notebook/05-change-review/`). Models wrote eight changes to customer support and feed triage, a tool altered their code, and two blind model judges said which silent differences were harmful.
 
 - **Quote the 16% that got past with its two limits**: the checks' author had seen the cases on which harm was looked for, and the figure is of the way of working after its repairs (an exploratory pilot of three requests gave 59%; never pool or compare them as one series).
 - **Give both chances of "little"** (a share under a quarter): 83% as registered, and 64%, not registered, with alterations of the same effect counted once.

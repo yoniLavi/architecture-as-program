@@ -1,6 +1,6 @@
 # One change by hand
 
-Task 1.1 and 1.2 of `openspec/changes/measure-change-review`, 27 December 2026. One invented request on customer support,
+Task 1.1 and 1.2 of `openspec/changes/archive/2026-12-28-measure-change-review`, 27 December 2026. One invented request on customer support,
 taken through every step of the design's D1 without a model. It is an example, and no measured case may reuse it. What it
 found is in the change's `design.md` ("What one change by hand showed").
 

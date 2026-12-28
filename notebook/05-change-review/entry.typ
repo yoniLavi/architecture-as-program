@@ -1,5 +1,5 @@
 // Lab notebook entry 05 (notebook/README.md), opened with the registration it closes
-// (openspec/changes/measure-change-review, task 5.6). Every figure comes from
+// (openspec/changes/archive/2026-12-28-measure-change-review, task 5.6). Every figure comes from
 // dist/change-review.json (`python -m poc.change.render`): `registered` is the run's own report,
 // and `post_hoc` what was worked out afterwards.
 #let w = json("/dist/change-review.json")
@@ -44,10 +44,10 @@
 
   Yoni Lavi
 
-  Lab notebook 05. Opened 27 December 2026. *Open.*
+  Lab notebook 05. Opened 27 December 2026, closed 28 December 2026.
 ]
 
-This is a lab notebook entry, not a publication. It is open: the run is done, and what is written here is being reviewed.
+This is a lab notebook entry, not a publication. It is closed: corrections are added at the end, dated, and nothing above them is rewritten.
 
 = The question
 
