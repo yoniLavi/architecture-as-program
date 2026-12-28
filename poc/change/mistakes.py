@@ -44,8 +44,10 @@ def acts(done: Any) -> dict:
     return accept.seen(done)
 
 
-def one(held: defects.Held, d: defects.Defect, at: Path) -> dict[str, Any]:
-    row, bodies, after = defects.tried(held, d, at)
+def one(
+    held: defects.Held, d: defects.Defect, at: Path, build: defects.Build = defects.build
+) -> dict[str, Any]:
+    row, bodies, after = defects.tried(held, d, at, build)
     row["text_sha256"] = sha256(row.pop("text"))  # the tool and its line give the text again
     if row["why"] not in SILENT:
         return row

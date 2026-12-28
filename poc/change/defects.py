@@ -152,6 +152,9 @@ def build(
     return at / "node.wasm", ""
 
 
+Build = Callable[[System, Mapping[str, Any], Defect, Path], tuple[Path | None, str]]
+
+
 # ── Which of them are mistakes ───────────────────────────────────────
 
 
@@ -203,9 +206,11 @@ def judged(held: Held, d: Defect, at: Path) -> dict[str, Any]:
     return row
 
 
-def tried(held: Held, d: Defect, at: Path) -> tuple[dict[str, Any], dict, list[Done]]:
+def tried(
+    held: Held, d: Defect, at: Path, build: Build = build
+) -> tuple[dict[str, Any], dict, list[Done]]:
     """One alteration, the bodies that hold it, and what it did in each case. The last two are
-    empty where it was never run."""
+    empty where it was never run. `build` may give a component that was made before."""
     [record] = [r for r in held.made if (r["graph"], r["node"]) == (d.graph, d.node)]
     row = {"graph": d.graph, "node": d.node, "id": d.id, "says": d.says, "file": d.file,
            "text": unmarked(d), "why": "", "checks": {}, "cases": []}  # fmt: skip

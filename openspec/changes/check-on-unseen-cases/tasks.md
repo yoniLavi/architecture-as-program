@@ -22,8 +22,8 @@
 
 ## 3. The run
 
-- [ ] 3.1 Run the kept alterations on the new cases, resumable, with progress (done, total, elapsed). Verify: a stopped run goes on and gives the same lines.
-- [ ] 3.2 T1 to T3 from the lines of both sets, each effect once and every alteration. Verify: a model-free case brings each out both ways.
+- [x] 3.1 Run the kept alterations on the new cases, resumable, with progress (done, total, elapsed). Verify: a stopped run goes on and gives the same lines.
+- [x] 3.2 T1 to T3 from the lines of both sets, each effect once and every alteration. Verify: a model-free case brings each out both ways.
 
 ## 4. Registration
 

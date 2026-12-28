@@ -12,7 +12,7 @@ Entry 05 asked what stops a harmful mistake on one set of cases, and used that s
 
 ### U1. Two sets of cases, and one question to each
 
-- **The first cases** are those of entry 05. A mistake is *stopped before release* if on them it breaks an acceptance check or a contract.
+- **The first cases** are those of entry 05. A mistake is *stopped before release* if on them it breaks an acceptance check or a contract, or stops a run (five alterations do so in some case and are silent in another).
 - **The new cases** say whether it does harm. They play the part of use.
 
 The checks are not asked about the new cases in the main count, since nobody runs them in use. What they would say there is given beside it.
@@ -27,7 +27,7 @@ Alterations that stop the run on a new case are counted apart, as before.
 
 ### U3. Each effect counts once
 
-Entry 05 counted every alteration, and the chance that little gets past fell from 83% to 64% when equal effects counted once. Here alterations count as one if they do the same on the new **and** on the first cases. The count of every alteration is given beside it. The request stays the unit, and the belief is worked out as before.
+Entry 05 counted every alteration, and the chance that little gets past fell from 83% to 64% when equal effects counted once. Here alterations count as one if they do the same on the new **and** on the first cases, and are stopped alike there. The number that customer support's audit step made up at each start is left out of the comparison. The count of every alteration is given beside it. The request stays the unit, and the belief is worked out as before.
 
 ### U4. The prior
 
@@ -57,7 +57,7 @@ The page and instructions of entry 05, unchanged, so that the two can be set sid
 
 ### U9. What it costs
 
-Entry 05's run took 83 minutes for 589 alterations and 15 minutes for 422 readings, measured on this machine. With 392 alterations and about as many cases, the run should take about an hour and the readings about twenty minutes. The number of readings is not known before the run. It was 422 for 285 silent alterations, and up to 102 more may now show something. The limit is put at 720.
+Entry 05's run took 83 minutes for 589 alterations and 15 minutes for 422 readings, measured on this machine. *Built since:* entry 05's altered components are all kept, and each is held to its recorded hash, so none is built again. Run on the old cases, the 392 took eleven minutes in four parts side by side, and gave entry 05's lines again but for the made-up number. The number of readings is not known before the run. It was 422 for 285 silent alterations, and up to 102 more may now show something. The limit is put at 720.
 
 ## Risks / Trade-offs
 

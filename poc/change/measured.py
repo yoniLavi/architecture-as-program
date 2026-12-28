@@ -181,10 +181,13 @@ def tells(c: Change, page: str) -> list[str]:
     return sorted((found - had) | {x for x in lines if x in page and x not in own})
 
 
-def pairs(c: Change, at: Path, cap: int) -> list[tuple[judge.Pair, str]]:
-    """The pairs of a change and the page of each, which is kept as it is made."""
+def pairs(
+    c: Change, at: Path, cap: int, rows: Sequence[Mapping[str, Any]] | None = None
+) -> list[tuple[judge.Pair, str]]:
+    """The pairs of a change and the page of each, which is kept as it is made. `rows` are the
+    alterations to judge, where they are not the ones up to the cap."""
     out = []
-    for p in judge.of_change(c.name, c.held, kept_rows(c, at, cap)):
+    for p in judge.of_change(c.name, c.held, kept_rows(c, at, cap) if rows is None else rows):
         text = judge.prompt(c.request, c.held.edit.decisions, c.held.cases, p)
         if said := tells(c, text):
             raise ValueError(f"{c.name}, {p.key}: the page says {said}")
