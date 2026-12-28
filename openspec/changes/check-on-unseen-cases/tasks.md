@@ -12,8 +12,13 @@
 
 ## 2. The new cases
 
-- [ ] 2.1 The writer's prompt, held by the withheld check to show no check, contract, code or first case. Verify: the build fails on each when planted.
-- [ ] 2.2 Write the cases, drop repeats, and count what is dropped. Verify: each clean change shows itself in enough of them, or its cases are written again once.
+- [x] 2.1 The writer's prompt, held by the withheld check to show no check, contract, code or first case. Verify: the build fails on each when planted.
+- [x] 2.2 Write the cases, drop repeats, and count what is dropped. Verify: each clean change shows itself in enough of them, or its cases are written again once.
+  *Done 28 December 2026 with ten answered calls to Sonnet 5.6, and one that failed and left nothing. 16 cases for each change, none unreadable and none a repeat.*
+  *"Enough" was set at 4 cases after the first writing was seen, and before anything was altered. Two changes fell short: "Out of hours notice" (0) and "Queue must-read
+  papers" (3). The new cases asked for a person in many good ways, and the stand-in for the model knows none of them. Told by which words the stand-in goes, the
+  writer brought each out in 10. Every change now shows in 7 to 13 of its new cases.*
+  *Seen on the way: two of the first checks speak against the clean change on one new case each. It is not settled whether the check or the change is wrong there.*
 
 ## 3. The run
 

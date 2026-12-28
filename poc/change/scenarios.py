@@ -130,14 +130,16 @@ def case(row: Mapping[str, Any], system: str, taken: set[str]) -> Case:
                 choice=choice, steps=tuple(steps))  # fmt: skip
 
 
-def read(reply: Any, system: str, had: Sequence[Case]) -> tuple[list[Case], list[dict]]:
+def read(
+    reply: Any, system: str, had: Sequence[Case], count: int = COUNT
+) -> tuple[list[Case], list[dict]]:
     """The cases of a reply that can be used, and those that cannot, each with its reason."""
     rows = reply.get("cases") if isinstance(reply, dict) else None
     if not isinstance(rows, list) or not rows:
         raise accept.Unusable("the reply lists no cases")
     good: list[Case] = []
     bad: list[dict] = []
-    for row in rows[:COUNT]:
+    for row in rows[:count]:
         try:
             good.append(case(row, system, {c.name for c in (*had, *good)}))
         except (ValueError, KeyError, TypeError, AttributeError) as e:

@@ -35,7 +35,7 @@ The wide prior of entry 05 is used (a mean anywhere, 90% between 10% and 90%), a
 
 ### U5. Who writes the new cases
 
-A model that is shown the purpose of the system, the request, and the names that a case must use. It is shown none of the checks, the first cases, the contracts or the code, and it is not told that anything was altered. The proposal is Sonnet 5.6, since Opus 5.6 wrote the first cases and checks: two sets by one model would share its habits. A new case equal to a first one is dropped and counted.
+A model that is shown the purpose of the system, the request, and the names that a case must use. It is shown none of the checks, the first cases, the contracts or the code, and it is not told that anything was altered. The proposal is Sonnet 5.6, since Opus 5.6 wrote the first cases and checks: two sets by one model would share its habits. A new case equal to a first one is dropped and counted. *Added while building:* a change that shows in fewer than 4 of its new cases has them written again, once. The writer is then also told by which fixed words the stand-in sorts a message or an item. That is of our test bench, and not of the change or its checks.
 
 ### U6. What is mended first
 

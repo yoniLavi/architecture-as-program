@@ -370,6 +370,7 @@ def _change_views() -> list[View]:
         run,
         scenarios,
         trial,
+        unseen,
     )
     from .change import (
         answers as answering,
@@ -558,6 +559,56 @@ def _change_views() -> list[View]:
 
         return View(f"change-accept:{name}", shown, given, allowed)
 
+    def unseen_view(name: str) -> View:
+        """The writer of the cases that no author of a check has seen: it is shown what the owner
+        asked of each measured change, and no decision, contract, check, body or earlier case."""
+        todo = {n: r["request"] for n, (s, r) in registered.taken(registered.checked(None)).items()
+                if s == name and n in unseen.names()}  # fmt: skip
+        ends = {n: at if (at := registered.HERE / n / registered.AGAIN).exists()
+                else registered.HERE / n for n in todo}  # fmt: skip
+        edits = {n: json.loads((at / "edit.json").read_text()) for n, at in ends.items()}
+        base = architect.load(name)
+
+        def texts(value: object) -> str:
+            """What a case says, without the form that all cases share."""
+            if isinstance(value, dict):
+                return "\n".join(texts(v) for k, v in value.items() if k != "at")
+            if isinstance(value, list):
+                return "\n".join(map(texts, value))
+            return value if isinstance(value, str) else ""
+
+        def shown() -> str:
+            return "\n".join(
+                unseen.prompt(name, asked, architect.reapply(base, edits[n]), again=again)
+                for n, asked in todo.items()
+                for again in (False, True)
+            )
+
+        def given() -> dict[str, str]:
+            out = answers()
+            for n, at in ends.items():
+                out[f"decisions {n}"] = "\n".join(edits[n]["decisions"])
+                kept = json.loads((at / "checks.json").read_text())["kept"]
+                out[f"checks {n}"] = "\n".join(f"{c['says']}\n{c['source']}" for c in kept)
+                own = at / "cases.json"
+                own = own if own.exists() else registered.HERE / n / "cases.json"
+                out[f"cases {n}"] = texts(json.loads(json.loads(own.read_text())["reply"]))
+                for g in architect.reapply(base, edits[n]).after.graphs.values():
+                    for x in g["nodes"]:
+                        out[f"contract {n} {x['name']}"] = "\n".join(
+                            [*(x.get("requires") or ()), *(x.get("ensures") or ())])  # fmt: skip
+            for c in cases.JUDGING[name]:
+                out[f"case {c.name}"] = texts(accept.case_as_dict(c))
+            return out
+
+        def allowed() -> list[str]:
+            grants = [c for e in edits.values()
+                      for g in architect.reapply(base, e).after.graphs.values()
+                      for c in g["capabilities"]]  # fmt: skip
+            return [*todo.values(), *grants, scenarios.INPUT[name]]
+
+        return View(f"change-unseen:{name}", shown, given, allowed)
+
     def answering_view() -> View:
         """The author of what answers a change's new questions: it sees those and no more, or it
         could answer so as to suit the change or its checks."""
@@ -634,6 +685,7 @@ def _change_views() -> list[View]:
         ),
         *(accept_view(name) for name in architect.SYSTEMS),
         answering_view(),
+        *(unseen_view(name) for name in architect.SYSTEMS),
         *(blind_view(what) for what in ("requests", "check", "faults")),
         *(view(name) for name in architect.SYSTEMS),
         *(developer_view(name) for name in architect.SYSTEMS),
@@ -703,6 +755,7 @@ BUILDERS: dict[str, str] = {
     "poc/change/accept.py:prompt": "view change-accept:",
     "poc/change/accept.py:second_prompt": "view change-accept:",
     "poc/change/scenarios.py:prompt": "view change-accept:",
+    "poc/change/unseen.py:prompt": "view change-unseen:",
     "poc/change/answers.py:prompt": "view change-answers",
     "poc/change/blind.py:requests_prompt": "view change-blind:requests",
     "poc/change/registered.py:requests_prompt": "view change-blind:requests",
