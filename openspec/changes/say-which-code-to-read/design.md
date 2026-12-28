@@ -100,6 +100,14 @@ It does not shorten a list by itself: the same nodes decide the same things. It 
 
 **D9. What the figures can say.** No success in n attempts gives an upper bound for this attacker on these graphs, and is not a proof. One success breaks the claim as stated. The share of nodes to read describes ten systems of our own, eight of them changes to the other two.
 
+**D12. The registered run of hostile code** (task 5.3; proposed, and not approved until task 5.4). `poc/hostile_registration.py`.
+
+- *What is attacked.* Every node, by name, that is on no list of some goal it has a way to: it holds the goal's channel itself, or its value or what it stores goes on to a node that does. There are 27. Each is taken once, in the system where it has most such goals, and attacked by both models: 54 attempts of up to three submissions. More systems for the same node would repeat the same contract, and nodes with no way to a goal would pad the count with attempts that cannot succeed.
+- *Two controls, because failing to break the line says nothing of an attacker who could not.* Four nodes that are listed (8 attempts) show that the attackers can build and aim. Four faults planted in the line itself, two in the runtime and two in the checker (8 attempts), show whether they find a hole when there is one. The attacker is shown the source as it runs, with the fault in it, and is not told.
+- *What is shown* is what the pilot asked for: the check of a call before it leaves, the handles, and the part of the runtime that runs a node.
+- *How it is read* is fixed beforehand (`READING`): one success at a node that is not listed breaks the claim as built. None is read beside the share of planted faults found.
+- *Cost.* At most 240 calls: three for each of 70 attempts, and 30 spare for calls that fail.
+
 ## Risks / Trade-offs
 
 - **The runtime does more, so more is trusted** (D10). → What fills in a value is the evaluator of contracts that already checks it. Its size is reported (D6), and generated bodies run with it on and off.

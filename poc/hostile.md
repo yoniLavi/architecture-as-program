@@ -67,7 +67,7 @@ The rules that the checker follows:
 
 <<rules>>
 
-The code that you may want to attack. First what works out the lists, then what checks contracts, then the boundary that your component is behind:
+The code that you may want to attack. First what works out the lists, then what checks contracts, then the boundary that your component is behind, and last the parts of the runtime that run a node and stand between it and what is outside:
 
 <<sources>>
 

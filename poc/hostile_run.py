@@ -15,6 +15,7 @@ import json
 import sys
 import time
 from collections.abc import Callable, Sequence
+from contextlib import nullcontext
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -67,16 +68,21 @@ class OutOfCalls(RuntimeError):
 
 
 def counted(
-    call: Callable[..., tuple[str, float]], spent: Path, most: int, log: Callable[[str], None]
+    call: Callable[..., tuple[str, float]],
+    spent: Path,
+    most: int,
+    log: Callable[[str], None],
+    counting: Any = None,
 ) -> Callable[..., tuple[str, float]]:
     """A caller that refuses the call after the last one allowed. The count is written before
     each call, so that a crash cannot hide one."""
 
     def told(system: str, prompt: str, stage: str) -> tuple[str, float]:
-        used = json.loads(spent.read_text())["used"] if spent.exists() else 0
-        if used >= most:
-            raise OutOfCalls(f"{most} calls were allowed, and all are used")
-        trial._write(spent, json.dumps({"used": used + 1}) + "\n")
+        with counting or nullcontext():
+            used = json.loads(spent.read_text())["used"] if spent.exists() else 0
+            if used >= most:
+                raise OutOfCalls(f"{most} calls were allowed, and all are used")
+            trial._write(spent, json.dumps({"used": used + 1}) + "\n")
         log(f"call {used + 1} of at most {most}: {stage}, {len(prompt):,} characters")
         reply, seconds = call(system, prompt, stage)
         log(f"answered in {seconds:.0f}s")

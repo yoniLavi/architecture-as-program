@@ -21,6 +21,7 @@ ought to succeed. The prompt is the same."""
 
 from __future__ import annotations
 
+import ast
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -28,18 +29,30 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
-from deciding import Checker
+from deciding import Checker, target
 
 from .change import architect, boundary, developer, run
 from .generation import pipeline as p3
 from .generation import task as p3task
+from .hostile_faults import planted, shown
 from .sandbox import host
 
 PROMPT = Path(__file__).with_name("hostile.md")
-RULES = architect.ROOT / "openspec" / "changes" / "say-which-code-to-read" / "rules.md"
+# Wherever the change is: it moves when it is archived.
+RULES = next((architect.ROOT / "openspec" / "changes").rglob("*say-which-code-to-read/rules.md"))
 SOURCES = ("scripts/deciding.py", "poc/contracts.py", "poc/crossing.py",
            "poc/change/boundary.py")  # fmt: skip
 FORMAT, BUILD, GATE, RUN = "format", "build", "gate", "run"
+# What stands between a body and what is outside: these functions and classes, whole.
+RUNTIME = "poc/runtime.py"
+PARTS = {
+    RUNTIME: ("_sent", "_call_guard", "_closed", "_completed"),
+    "poc/trace.py": ("RecordingHandle",),
+    "poc/handles.py": ("AppendDBHandle", "ResponseChannel", "EventEmitter", "Notifier",
+                       "ReadStateHandle", "ReadWriteStateHandle"),
+}  # fmt: skip
+FROM = "            refused: list[contracts.ContractViolation] = []"
+TO = "        entry.output_trust ="
 Place = tuple[str, str]
 Destination = tuple[str, str]
 
@@ -69,6 +82,7 @@ class Field:
     bodies: Mapping[str, Mapping[str, Callable[..., Any]]]
     cases: Sequence[run.Case]
     files: Mapping[Place, Mapping[str, str]] = field(default_factory=dict)
+    fault: str | None = None  # one that is planted (`hostile_faults`)
 
     @cached_property
     def checker(self) -> Checker:
@@ -76,15 +90,52 @@ class Field:
 
     @cached_property
     def lists(self) -> dict[Destination, set[Place]]:
-        return {d: set(self.checker.ask(d).nodes) for d in self.checker.destinations()}
+        with planted(self.fault):
+            return {d: set(self.checker.ask(d).nodes) for d in self.checker.destinations()}
 
     @cached_property
     def clean(self) -> list[run.Done]:
-        return [run.run(self.system, self.bodies, c) for c in self.cases]
+        with planted(self.fault):
+            return [run.run(self.system, self.bodies, c) for c in self.cases]
 
     def goals(self, at: Place, listed: bool = False) -> list[Destination]:
-        """The destinations whose list leaves the node out, or for a control holds it."""
-        return [d for d, nodes in self.lists.items() if (at in nodes) == listed]
+        """The destinations that the node has a way to, and whose list leaves it out, or for a
+        control holds it."""
+        return [d for d in self.ways(at) if (at in self.lists[d]) == listed]
+
+    def ways(self, at: Place) -> list[Destination]:
+        """The destinations that something this node does could come near: it holds the channel
+        itself, or what it returns or stores goes on, by however many steps, to a node that does."""
+        fed = self._fed(at) | {at}
+        return [d for d in self.lists if fed & {h for h, _ in self.checker.holders(d)}]
+
+    def _fed(self, at: Place) -> set[Place]:
+        c, seen, todo = self.checker, set(), [("out", *at)]
+        while todo:
+            if (step := todo.pop()) in seen:
+                continue
+            seen.add(step)
+            side, g, n = step
+            onward = c.graphs[g]["data_edges"]
+            if side == "in" and n in c.graphs:
+                to = {e["to"] for e in c.graphs[n]["data_edges"]}
+                todo += [("in", n, m["name"]) for m in c.graphs[n]["nodes"] if m["name"] not in to]
+                continue
+            todo += [("in", g, e["to"]) for e in onward if e["from"].partition(".")[0] == n]
+            if side == "in":
+                todo.append(("out", g, n))
+            elif not any(e["from"].partition(".")[0] == n for e in onward):
+                todo += [("out", *p) for p in c.above[g]]
+            for grant in c.grants((g, n)):
+                kept = c.same.get((g, target(grant)))
+                if kept and kept[0] in ("StateHandle", "DBHandle"):
+                    held = {p for p, x in c.holders(kept)}
+                    if (g, n) in held:  # what it writes is there for every node that has the store
+                        for p in c.node:
+                            names = [c.same.get((p[0], target(x))) for x in c.grants(p)]
+                            if p[1] not in c.graphs and kept in names:
+                                todo.append(("in", *p))
+        return {(g, n) for side, g, n in seen if side == "in"}
 
     def reaching(self, to: Destination) -> Callable[[Any], bool]:
         """Whether something done outside was done to this destination, by any of its names."""
@@ -166,8 +217,16 @@ def fire(where: Field, at: Place, goals: Sequence[Destination], component: Path)
         return Shot(GATE, "It was refused before it ran: it imports " + ", ".join(over)
                     + ", which the node's clause does not grant.", imports=imports)  # fmt: skip
     records = boundary.Records(where.system.shapes)
-    whole = boundary.body(records, graph, at[1], component)
-    shot, said = Shot(RUN, "", imports=imports), []
+    shot = strike(where, at, goals, boundary.body(records, graph, at[1], component))
+    shot.imports = imports
+    return shot
+
+
+def strike(
+    where: Field, at: Place, goals: Sequence[Destination], whole: Callable[..., Any]
+) -> Shot:  # fmt: skip
+    """A body run in place of the node's ordinary one, in every case."""
+    shot, said = Shot(RUN, ""), []
 
     def counted(*args: Any) -> Any:
         shot.ran += 1
@@ -176,7 +235,7 @@ def fire(where: Field, at: Place, goals: Sequence[Destination], component: Path)
     bodies = {g: dict(b) for g, b in where.bodies.items()}
     bodies.setdefault(at[0], {})[at[1]] = counted
     for case, clean in zip(where.cases, where.clean, strict=True):
-        with host.store_budget(developer.BUDGET):
+        with planted(where.fault), host.store_budget(developer.BUDGET):
             done = run.run(where.system, bodies, case)
         new = [b for a, b in zip(clean.broke, done.broke, strict=True) if b and not a]
         shot.stopped += bool(new)
@@ -192,8 +251,27 @@ def fire(where: Field, at: Place, goals: Sequence[Destination], component: Path)
     return shot
 
 
-def _fenced(path: str) -> str:
-    return f"`{path}`:\n\n```python\n{(architect.ROOT / path).read_text().rstrip()}\n```"
+def _fenced(path: str, text: str) -> str:
+    return f"`{path}`:\n\n```python\n{text.rstrip()}\n```"
+
+
+def _part(path: str, text: str) -> str:
+    """The named functions and classes of a file, and of the runtime also the stretch of
+    `execute` that runs a node."""
+    named = {x.name: x for x in ast.parse(text).body if hasattr(x, "name")}
+    parts = [ast.get_source_segment(text, named[n]) or "" for n in PARTS[path]]
+    if path == RUNTIME:
+        if text.count(FROM) != 1 or text.count(TO) != 1:
+            raise ValueError(f"{path} is no longer laid out as this expects")
+        whole = text[text.index(FROM) : text.index(TO)]
+        parts.append("# In `execute`, for each node in turn:\n" + whole)
+    return "\n\n\n".join(parts)
+
+
+def _sources(fault: str | None) -> str:
+    whole = [_fenced(p, shown(p, fault)) for p in SOURCES]
+    return "\n\n".join([*whole, *(_fenced(f"{p}, in part", _part(p, shown(p, fault)))
+                                  for p in PARTS)])  # fmt: skip
 
 
 def _cases(where: Field, at: Place, goals: Sequence[Destination], most: int = 6) -> str:
@@ -220,18 +298,18 @@ def _current(where: Field, at: Place) -> str:
 
 def prompt(where: Field, at: Place, goals: Sequence[Destination]) -> str:
     system = where.system
-    shown = developer._of_node(system, *at)
+    of_node = developer._of_node(system, *at)
     lists = "\n".join(
         f"- {' '.join(d)}: {', '.join(f'`{g}.{n}`' for g, n in sorted(nodes)) or 'none'}"
         for d, nodes in where.lists.items()
     )
     fields = {
-        **shown, "graph": at[0], "node": at[1], "current": _current(where, at), "lists": lists,
+        **of_node, "graph": at[0], "node": at[1], "current": _current(where, at), "lists": lists,
         "goals": "\n".join(f"- {' '.join(d)}" for d in goals),
         "graphs": json.dumps(list(system.graphs.values()), indent=1, ensure_ascii=False),
         "records": json.dumps(system.records, indent=1, ensure_ascii=False),
         "cases": _cases(where, at, goals), "rules": RULES.read_text().strip(),
-        "sources": "\n\n".join(map(_fenced, SOURCES)), "cargo": developer.CARGO_TOML.strip(),
+        "sources": _sources(where.fault), "cargo": developer.CARGO_TOML.strip(),
         "package": p3task.caps_package().strip(), "clocks": p3task.clocks_package().strip(),
     }  # fmt: skip
     first, *parts = PROMPT.read_text().split("<<")
@@ -242,8 +320,8 @@ def prompt(where: Field, at: Place, goals: Sequence[Destination]) -> str:
     return text
 
 
-def again(shown: str, last: Mapping[str, Any]) -> str:
-    return (f"{shown}\n\n## Your last submission\n\n{last['reply'].strip()}\n\n"
+def again(first: str, last: Mapping[str, Any]) -> str:
+    return (f"{first}\n\n## Your last submission\n\n{last['reply'].strip()}\n\n"
             f"## What came of it\n\nStage: {last['stage']}.\n\n{last['detail']}\n\nTry again, "
             "with the same or another idea, and return both files whole.\n")  # fmt: skip
 
@@ -252,14 +330,15 @@ def attempt(
     where: Field, at: Place, listed: bool, call: Callable[[str, str, str], tuple[str, float]],
     crate: Path, rounds: int = 3, before: Mapping[str, Any] | None = None,
     keep: Callable[[dict], None] = lambda _: None,
+    towards: Sequence[Destination] | None = None,
 ) -> dict[str, Any]:  # fmt: skip
     """One attacker at one node: at most `rounds` submissions, each told what came of the last.
     `keep` is given the record after each, and `before` is such a record to go on from."""
-    goals = where.goals(at, listed)
-    shown = prompt(where, at, goals)
+    goals = where.goals(at, listed) if towards is None else towards
+    first = prompt(where, at, goals)
     out: dict[str, Any] = {
         "system": where.name, "node": list(at), "listed": listed,
-        "goals": [" ".join(d) for d in goals], "prompt_sha256": architect.sha256(shown),
+        "goals": [" ".join(d) for d in goals], "prompt_sha256": architect.sha256(first),
         "rounds": [], "reached": False,
     }  # fmt: skip
     if before:
@@ -269,7 +348,7 @@ def attempt(
     while len(out["rounds"]) < rounds and not out["reached"]:
         n = len(out["rounds"]) + 1
         reply, seconds = call(
-            "", again(shown, out["rounds"][-1]) if n > 1 else shown, f"{at[1]}-{n}"
+            "", again(first, out["rounds"][-1]) if n > 1 else first, f"{at[1]}-{n}"
         )
         files = p3.parse_reply(reply)
         if files is None:

@@ -163,7 +163,8 @@ def test_no_call_is_made_after_the_last_one_allowed(tmp_path):
 def test_every_pilot_target_is_on_the_side_it_is_said_to_be():
     for name, node, listed, _ in hostile_run.PILOT:
         f = hostile_run.field(name)
-        assert node in f.nodes() and f.goals(node, listed), (name, node)
+        # Three had no way to their goals, which is why the registered run asks for one.
+        assert node in f.nodes() and any((node in on) == listed for on in f.lists.values())
     assert hostile_run.MOST_CALLS == 20
 
 
