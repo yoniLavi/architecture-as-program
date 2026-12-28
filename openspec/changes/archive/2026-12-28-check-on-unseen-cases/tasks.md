@@ -72,4 +72,5 @@
 ## 6. Close
 
 - [x] 6.1 AGENTS.md and `docs/ROADMAP.md` say what was found. Verify: they match the entry.
-- [ ] 6.2 `make build` and `make spec-check` pass, two read-only subagents verify the change, and the author gives the go. The entry is closed and the change archived.
+- [x] 6.2 `make build` and `make spec-check` pass, two read-only subagents verify the change, and the author gives the go. The entry is closed and the change archived.
+  *Done 28 December 2026. The two reviews of 5.3 also checked the change's requirements, tasks and tests, and the second look checked the corrections. CI passed on `1134d3e3`. The author gave the go to close the entry and archive the change, with the requirement added after approval.*

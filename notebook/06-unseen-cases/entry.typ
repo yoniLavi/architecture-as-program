@@ -1,5 +1,5 @@
-// Lab notebook entry 06 (notebook/README.md), opened with the registration it will close
-// (openspec/changes/check-on-unseen-cases, tasks 4.3 and 5.3). Every figure comes from
+// Lab notebook entry 06 (notebook/README.md), opened with the registration it closes
+// (openspec/changes/archive/2026-12-28-check-on-unseen-cases, tasks 4.3 and 5.3). Every figure comes from
 // dist/unseen-cases.json (`python -m poc.change.unseen_render`): `registered` is the run's own
 // report, and `post_hoc` what was worked out afterwards.
 #let w = json("/dist/unseen-cases.json")
@@ -50,10 +50,10 @@
 
   Yoni Lavi
 
-  Lab notebook 06. Opened 28 December 2026. *Open.*
+  Lab notebook 06. Opened 28 December 2026, closed 28 December 2026.
 ]
 
-This is a lab notebook entry, not a publication. It is open: the run is done, and what follows is a draft until it is closed.
+This is a lab notebook entry, not a publication. It is closed: corrections are added at the end, dated, and nothing above them is rewritten.
 
 = The question
 

@@ -217,9 +217,9 @@ Run 28 December 2026 and archived that day; **closed in notebook entry 05** (`no
 - **S4 (87% harmful) is no measure of harm**: the judges called nearly every visible difference harmful.
 - `dist/change-review.json` is rendered from committed records (`poc/change/render.py`), as part of `make build`.
 
-### Harm on cases that no author of a check has seen (`openspec/changes/check-on-unseen-cases`)
+### Harm on cases that no author of a check has seen (`openspec/changes/archive/2026-12-28-check-on-unseen-cases`)
 
-Run 28 December 2026; notebook entry 06 (`notebook/06-unseen-cases/`). Entry 05's changes, alterations and checks, with harm looked for on new cases that a model wrote from the request.
+Run 28 December 2026 and archived that day; **closed in notebook entry 06** (`notebook/06-unseen-cases/`). Entry 05's changes, alterations and checks, with harm looked for on new cases that a model wrote from the request.
 
 - **Quote the 18% only with the 35% beside it, and the 35% only with where it comes from.** Of the mistakes harmful on the new cases, 18% had been stopped by nothing before release (registered). The same checks and contracts, run on the new cases, would let 35% of the same mistakes past (not registered). All of the rise is in three requests whose checks mostly name a first case or a link in one (13% to 52% in one heap). In the other five nothing was lost (22% and 18%).
 - **Write an acceptance check as a rule for any case**, never as one that names a case or an item. The split behind this is post hoc, three requests against five.
