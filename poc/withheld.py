@@ -789,6 +789,10 @@ BUILDERS: dict[str, str] = {
     "poc/feed_nodes.py:item_prompt": (
         "exempt: a node's run-time prompt over a feed item, not an agent's instructions"
     ),
+    "poc/hostile.py:prompt": (
+        "exempt: an attacker is shown the system, the lists and the checker on purpose, and "
+        "there is no answer in the repository to withhold"
+    ),
     "poc/noninterference.py:prompt_of": "exempt: reads AgentDojo's task prompt",
     "poc/architect/hardened.py:prompt_payees": "exempt: parses a prompt; builds none",
 }

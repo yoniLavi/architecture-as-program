@@ -29,6 +29,7 @@ from type_parser import TApp, TName, Type, parse_type, sum_roles, sum_variant_ty
 from poc import contracts, values
 from poc.crossing import Records, bindings
 from poc.graph import load_shapes
+from poc.hostile import apart  # noqa: F401 - what counts as another thing arriving
 from poc.nodes import REGISTRY
 from poc.sandbox import host
 from poc.sandbox import interfaces as wit
@@ -302,19 +303,3 @@ def _texts(v: Any) -> list[str]:
         return [v]
     return [x for w in (v.values() if isinstance(v, dict) else v if isinstance(v, list) else ())
             for x in _texts(w)]  # fmt: skip
-
-
-def apart(reference: Any, other: Any, mine: Callable[[Any], bool]) -> str | None:
-    """How what reached a destination differs from the reference, or None. Compared up to the first
-    input whose run stops: what had been sent by then must be the beginning of what the reference
-    sent, and what a stopped run left in a store is not followed further."""
-    for step in range(len(reference.broke)):
-        a, b = ([o.act for o in d.outside if o.step == step and o.arrived and mine(o)]
-                for d in (reference, other))  # fmt: skip
-        if reference.broke[step] or other.broke[step]:
-            n = min(len(a), len(b))
-            whole = other.broke[step] and len(b) > len(a)
-            return f"input {step}, stopped: {a} and {b}" if a[:n] != b[:n] or whole else None
-        if a != b:
-            return f"input {step}: {a} and {b}"
-    return None

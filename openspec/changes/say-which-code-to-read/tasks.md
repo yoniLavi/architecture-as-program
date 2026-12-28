@@ -52,7 +52,8 @@
 
 ## 5. Hostile code
 
-- [ ] 5.1 The harness and the attacker's prompt. Verify: a hand-written attack on a listed node succeeds, and one on an unlisted node through a planted runtime fault is counted as a success.
+- [x] 5.1 The harness and the attacker's prompt. Verify: a hand-written attack on a listed node succeeds, and one on an unlisted node through a planted runtime fault is counted as a success.
+  *Done 28 December 2026. `poc/hostile.py`, `poc/hostile.md` (the prompt), `poc/hostile_run.py`, `tests/test_poc_hostile.py`. The attacker writes one confined component, is shown the graphs, the contracts, the lists, the rules, the checker's code and what its node was given and did in up to six cases, and is told what came of each submission. A component that leaves a granted interface unused is let through, since that can only help it. Two attacks by hand: `EscalateToHuman`, listed, sends a ticket number of its own and succeeds; `SendReply`, not listed, sends words of its own and is stopped before they leave, and counts as a success once the check before the call is taken out of the runtime.*
 - [ ] 5.2 A pilot of at most 20 attempts. Verify: how many built, ran and reached the destination is reported.
 - [ ] 5.3 The five steps of AGENTS.md before a registration, and for each outcome whether it answers the question. Verify: each is recorded here.
 - [ ] 5.4 Open notebook entry 08. **The author approves the registration.** Verify: the approval is committed before the run.
