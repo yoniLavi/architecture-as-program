@@ -15,10 +15,10 @@
 - [x] 2.1 The writer's prompt, held by the withheld check to show no check, contract, code or first case. Verify: the build fails on each when planted.
 - [x] 2.2 Write the cases, drop repeats, and count what is dropped. Verify: each clean change shows itself in enough of them, or its cases are written again once.
   *Done 28 December 2026 with ten answered calls to Sonnet 5.6, and one that failed and left nothing. 16 cases for each change, none unreadable and none a repeat.*
-  *"Enough" was set at 4 cases after the first writing was seen, and before anything was altered. Two changes fell short: "Out of hours notice" (0) and "Queue must-read
-  papers" (3). The new cases asked for a person in many good ways, and the stand-in for the model knows none of them. Told by which words the stand-in goes, the
-  writer brought each out in 10. Every change now shows in 7 to 13 of its new cases.*
-  *Seen on the way: two of the first checks speak against the clean change on one new case each. It is not settled whether the check or the change is wrong there.*
+  *"Enough" is 4 cases in which **what the owner asked for happens**, seen from outside (`unseen.DOES`). It was at first 4 cases in which the change shows any difference, set after the first writing was seen. The adversarial review of 4.1 found that this let two changes through that hardly acted: "Check security items" had no software list in any new case, since our prompt never said that a case could hold one, and "Carry over" left something out in 2 of 13.*
+  *Four changes had their cases written again, once each: "Out of hours notice" (0 cases, then 10), "Queue must-read papers" (3, then 10), "Carry over" (2, then 9) and "Check security items" (0, then 13). The writer was then told by which words the stand-in goes, and for the last how the owner's list is kept. Twelve answered calls in all. Every change now does what was asked in 5 to 13 of its new cases, which are 12 to 16 each.*
+  *For "Check security items" the condition was mended after its second writing had been counted. It asked for "affected" or "not affected", which came in 3 cases. The owner asked for three answers, "can't tell" among them, so a verdict now counts wherever the case holds a list. No alteration had been run on a new case.*
+  *Two of the first checks speak against the clean change on one new case each.*
 
 ## 3. The run
 
@@ -27,9 +27,24 @@
 
 ## 4. Registration
 
-- [ ] 4.1 The five steps of AGENTS.md: two read-only reviews, falsifiability, invariants, a stress pass, path coverage. No registered alteration is run on a new case before approval. Verify: each is recorded here.
-- [ ] 4.2 Simulate what a run of this size can tell. Verify: the width and the chances are in the registration.
-- [ ] 4.3 Open notebook entry 06. **The author approves the registration.** Verify: the approval is committed before the run.
+- [x] 4.1 The five steps of AGENTS.md: two read-only reviews, falsifiability, invariants, a stress pass, path coverage. No registered alteration is run on a new case before approval. Verify: each is recorded here.
+  *Done 28 December 2026.*
+  1. *Two read-only reviews of the draft (`3b584cda`). Neither found a fault in T1 or T3. What they found, and what was done:*
+     - *The new cases of two changes hardly brought out what was asked: written again (2.2).*
+     - *"The wrong call was made first" also counted what was sent after the stop, since a case goes on: only what is sent up to the first stopped input counts now, with a test of two inputs.*
+     - *The report left out much that the registration promised (entry 05's share, the priors' disagreement, all that is given beside, the sums over requests): added, and tested.*
+     - *T2's own path was reached once in the rehearsal, and the coverage hid it: it is now a path of its own, and the old cases are dealt both ways.*
+     - *"No contract could speak of what the first cases never showed" was said to hold by construction, and does not. It was tried, for all 102, and is recorded with the coverage.*
+     - *T2 is small by construction, and this was not said. Several limits were wrong or missing: which way fewer cases push, that a judge wrote the new cases, what 87% was a share of, that 137 alterations told of before release are in no share. All mended.*
+     - *Pairs left out for an objection to the clean change are now counted by whether they had been told of, since losing mostly the others would lower T1.*
+     - *More than 720 readings could be needed in theory (864). None is then made, and the author is asked.*
+  2. *Falsifiability: `tests/test_change_second.py` has a model-free case for T1, T2 and T3 each way.*
+  3. *Invariants: equal effects are one mistake, a difference in either set makes two, a made-up number makes none; a stopped run goes on to the same lines.*
+  4. *Stress: all 392 were run through the harness on their old cases, and gave entry 05's lines but for the made-up number. Lines that are missing, moved, unjudged or of another component are refused.*
+  5. *Coverage: `poc/change/unseen/reached.json`, checked by the harness before a run.*
+- [x] 4.2 Simulate what a run of this size can tell. Verify: the width and the chances are in the registration.
+- [x] 4.3 Open notebook entry 06. **The author approves the registration.** Verify: the approval is committed before the run.
+  *Approved ahead by the author on 28 December 2026, before the registration was final, while travelling: "no need to check with me about this one; you have my pre-approval to start the run when it's ready". It was taken to cover this one run as agreed before: the same eight changes, at most 720 readings, on the subscription. The author has not read the registration.*
 
 ## 5. Run and report
 

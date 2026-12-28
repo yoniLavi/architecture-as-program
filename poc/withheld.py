@@ -579,7 +579,13 @@ def _change_views() -> list[View]:
 
         def shown() -> str:
             return "\n".join(
-                unseen.prompt(name, asked, architect.reapply(base, edits[n]), again=again)
+                unseen.prompt(
+                    name,
+                    asked,
+                    architect.reapply(base, edits[n]),
+                    again=again,
+                    own=unseen.OWN.get(n, "") if again else "",
+                )
                 for n, asked in todo.items()
                 for again in (False, True)
             )

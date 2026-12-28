@@ -9,6 +9,7 @@ import pytest
 from poc import withheld
 from poc.change import architect, registered, scenarios, unseen
 from poc.change import cases as c
+from poc.change.run import Case, Done, Outside
 
 SAID = {"at": "2026-10-10T08:00:00Z", "session_id": "u-1", "body": "Where is my parcel?"}
 
@@ -78,12 +79,12 @@ def test_only_a_change_that_hardly_shows_has_its_cases_written_again_and_only_on
     monkeypatch.setattr(unseen, "HERE", tmp_path)
     monkeypatch.setattr(unseen, "hold", lambda held, system, cases: cases)
     change = type("C", (), {"name": "r", "request": "x", "held": None})
-    asked = []
+    asked, asked_for = [], "does what was asked in"
     monkeypatch.setattr(unseen, "write", lambda *a: asked.append(a[-1]) or [a[-1]])
     for shows, calls in (((unseen.LEAST,), [False]), ((0, unseen.LEAST), [False, True])):
         asked.clear()
         left = iter(shows)
-        monkeypatch.setattr(unseen, "reach", lambda h, n, left=left: {"shows in": next(left)})
+        monkeypatch.setattr(unseen, "reach", lambda k, h, n, left=left: {asked_for: next(left)})
         for p in tmp_path.rglob("reach.json"):
             p.unlink()
         assert unseen.of(change, "customer-support", None, lambda _: None) == [calls[-1]]
@@ -91,7 +92,7 @@ def test_only_a_change_that_hardly_shows_has_its_cases_written_again_and_only_on
     left = iter((0, 3))
     for p in tmp_path.rglob("reach.json"):
         p.unlink()
-    monkeypatch.setattr(unseen, "reach", lambda h, n: {"shows in": next(left)})
+    monkeypatch.setattr(unseen, "reach", lambda k, h, n: {asked_for: next(left)})
     with pytest.raises(ValueError, match="written twice"):
         unseen.of(change, "customer-support", None, lambda _: None)
 
@@ -99,3 +100,34 @@ def test_only_a_change_that_hardly_shows_has_its_cases_written_again_and_only_on
 def test_what_the_stand_in_goes_by_is_told_only_the_second_time():
     first, again = (unseen.prompt("customer-support", "x", edit(), again=a) for a in (False, True))
     assert "«escalation»" not in first and "«escalation»" in again and '"refund"' in again
+
+
+def test_what_was_asked_for_is_more_than_a_difference():
+    def did(operation, on, text):
+        return Done("x", (Outside(0, "N", "k", operation, f"{on} ({on})", (("value", text),), True),),
+                    (None,), ("",))  # fmt: skip
+
+    def case(**state):
+        return Case("x", "feed-triage", (), state=state)
+
+    held, look, mine = (n for w in ("carry", "weekly", "security") for n in unseen.DOES if w in n)
+    assert unseen.does(held, case(), did("put", "held", '[{"item": 1}]'))
+    assert not unseen.does(held, case(), did("put", "held", "[]"))
+    assert not unseen.does(held, case(), did("put", "seen", '[{"item": 1}]'))
+    week = "Look back over the week\n\n"
+    assert unseen.does(look, case(), did("notify", "digest", week + "## A thread"))
+    empty = week + "This week's digests held no threads to look back on."
+    assert not unseen.does(look, case(), did("notify", "digest", empty))
+    for verdict in ("Affected", "Not affected", "Can't tell"):
+        said = did("notify", "digest", f"- an item\n{verdict}: why")
+        assert unseen.does(mine, case(software={"nginx": "1.2"}), said)
+        assert not unseen.does(mine, case(), said)
+    assert set(unseen.DOES) == set(unseen.names())
+
+
+def test_only_the_change_that_reads_a_list_has_its_form_told():
+    told = unseen.prompt(
+        "feed-triage", "x", edit(), again=True, own=next(iter(unseen.OWN.values()))
+    )
+    assert '"software"' in told
+    assert '"software"' not in unseen.prompt("feed-triage", "x", edit(), again=True)

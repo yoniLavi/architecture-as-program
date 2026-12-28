@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -29,7 +30,7 @@ from ..polite import lower_priority
 from . import accept, defects, registered, registration, scenarios, trial
 from .architect import Edit, load
 from .blind import PURPOSES
-from .run import Case, differences, run
+from .run import Case, Done, differences, run
 from .steady import steady
 
 HERE = Path(__file__).with_name("unseen")
@@ -63,8 +64,34 @@ STANDIN = (
 )
 
 
-LEAST = 4  # a change that shows in fewer of its new cases has them written again, once
+LEAST = (
+    4  # a change that does what was asked in fewer of its new cases has them written again, once
+)
 AGAIN = "again"
+# What was asked for, as it is seen from outside: an operation, what it is done to, and a pattern
+# in what is sent. To differ from the old system is not enough: an empty list that is stored does.
+DOES = {
+    "out-of-hours-notice-for-handovers": ("emit", "overnight", r""),
+    "log-questions-we-cannot-answer": ("put", "knowledge-gaps", r""),
+    "warn-us-when-answers-keep-failing": ("notify", "on-call", r""),
+    "confirm-account-changes-before-acting": ("emit", "account-changes", r""),
+    "carry-over-what-didn-t-fit": ("put", "held", r'"item"'),
+    "weekly-look-back-on-sundays": (
+        "notify", "digest", r"^Look back over(?!.*held no threads to look back on)"),
+    "check-security-items-against-my-stack": (
+        "notify", "digest", r"^(?:Affected|Not affected|Can't tell): "),
+    "queue-must-read-papers-for-later": ("emit", "reading-list", r""),
+}  # fmt: skip
+# It is asked of the owner's list, so it happens only where a case holds one.
+NEEDS = {"check-security-items-against-my-stack": "software"}
+# What a writer is told besides, where the first writing could not have brought the change out.
+OWN = {
+    "check-security-items-against-my-stack": """
+
+A situation of this system may also have a `state`, what a store holds before the first input. The \
+owner's list of the software they run is one, and without it the system knows of none:
+`"state": {"software": {"<product, in lower case>": "<version, or several with commas>"}}`""",
+}
 
 
 def words(system: str) -> str:
@@ -90,12 +117,14 @@ def words(system: str) -> str:
     )
 
 
-def prompt(system: str, request: str, edit: Edit, count: int = COUNT, again: bool = False) -> str:
+def prompt(
+    system: str, request: str, edit: Edit, count: int = COUNT, again: bool = False, own: str = ""
+) -> str:
     grants = sorted({c for g in edit.after.graphs.values() for c in g["capabilities"]})
     return accept._filled("unseen.md", {
         "purpose": PURPOSES[system], "request": request,
         "reaches": "\n".join(f"- `{c}`" for c in grants),
-        "input": scenarios.INPUT[system], "fields": FIELDS[system], "about": ABOUT[system],
+        "input": scenarios.INPUT[system], "fields": FIELDS[system], "about": ABOUT[system] + own,
         "kinds": ", ".join(f"`{k}`" for k in scenarios.KINDS[system]),
         "standin": STANDIN + (words(system) if again else ""), "count": str(count),
     })  # fmt: skip
@@ -123,7 +152,7 @@ def read(reply: Any, system: str, had: Sequence[Case]) -> tuple[list[Case], list
 def write(name: str, system: str, request: str, held: Any, backend: Any,
           log: trial.Log = print, again: bool = False) -> list[Case]:  # fmt: skip
     """The new cases of one change: one call, kept whole and read again each time."""
-    shown = prompt(system, request, held.edit, again=again)
+    shown = prompt(system, request, held.edit, again=again, own=OWN.get(name, "") if again else "")
     at = HERE / name / AGAIN if again else HERE / name
 
     def ask() -> dict[str, Any]:
@@ -150,13 +179,27 @@ def hold(held: defects.Held, system: str, cases: Sequence[Case]) -> defects.Held
     return defects.hold(held.edit, held.made, held.bodies, held.checks, cases, before, held.voice)
 
 
-def reach(held: defects.Held, written: int) -> dict[str, Any]:
+def does(name: str, case: Case, done: Done) -> bool:
+    """Whether what the owner asked for happens in a run."""
+    if name in NEEDS and not case.state.get(NEEDS[name]):
+        return False
+    operation, on, says = DOES[name]
+    return any(
+        o.operation == operation and o.target.split(" (")[0] == on and o.arrived
+        and any(re.search(says, str(v), re.M | re.S) for _, v in o.args)
+        for o in done.outside
+    )  # fmt: skip
+
+
+def reach(name: str, held: defects.Held, written: int) -> dict[str, Any]:
     """What the new cases bring out of the clean change, before anything is altered."""
     checked = [run(held.edit.after, held.bodies, c, voice=held.voice) for c in held.cases]
     return {
         "written": written, "set aside": written - len(held.cases),
         "shows in": sum(bool(differences(a, b))
                         for a, b in zip(held.before, held.clean, strict=True)),
+        "does what was asked in": sum(
+            does(name, c, d) for c, d in zip(held.cases, held.clean, strict=True)),
         "stops in": [d.case for d in held.clean if any(d.broke)],
         "stopped in before": [d.case for d in held.before if any(d.broke)],
         "contracts stop": {d.case: list(d.contracts) for d in checked if d.contracts},
@@ -169,18 +212,20 @@ def of(
     change: Any, system: str, backend: Any, log: trial.Log, only_read: bool = False
 ) -> defects.Held:
     """A change held on its new cases: the ones written first, or those written again where the
-    first brought it out in fewer than `LEAST`. Nothing has been altered by then."""
+    first had it do what was asked in fewer than `LEAST`. Nothing has been altered by then."""
     for again in (False, True):
         at = HERE / change.name / AGAIN if again else HERE / change.name
         if only_read and not (at / "cases.json").exists():
             raise ValueError(f"{at}: no cases are written yet")
         new = write(change.name, system, change.request, change.held, backend, log, again)
         held = hold(change.held, system, new)
-        found = trial.once(at / "reach.json", lambda h=held, k=new: reach(h, len(k)))
+        found = trial.once(at / "reach.json", lambda h=held, k=new: reach(change.name, h, len(k)))
         log(f"{change.name}: {json.dumps(found)[:600]}")
-        if found["shows in"] >= LEAST:
+        if found["does what was asked in"] >= LEAST:
             return held
-    raise ValueError(f"{change.name}: it shows in fewer than {LEAST} new cases, written twice")
+    raise ValueError(
+        f"{change.name}: it does what was asked in fewer than {LEAST} new cases, written twice"
+    )
 
 
 def names() -> list[str]:

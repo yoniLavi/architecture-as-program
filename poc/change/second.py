@@ -23,7 +23,7 @@ from typing import Any
 from ..architect.architect import sha256
 from . import defects, steady
 from .measured import Change, _lines
-from .mistakes import HARMFUL, SILENT, Stamp, _share, counted, one, together
+from .mistakes import BEFORE, HARMFUL, SILENT, UNREADABLE, Stamp, _share, counted, one, together
 from .run import Done, _less, run
 
 RUN_AGAIN = (*SILENT, defects.LATENT)
@@ -51,16 +51,26 @@ def kept_build(expected: str) -> defects.Build:
 
 def wrong_first(checked: Done, clean: Done) -> bool:
     """Whether a run that a contract stopped had by then done something outside that the clean one
-    does not do. What it had left undone is not counted: a stop is what kept it so."""
-    a = [o for o in checked.outside if o.arrived]
-    return bool(_less(a, [o for o in clean.outside if o.arrived]))
+    does not do. What it had left undone is not counted: a stop is what kept it so. The case goes
+    on after a stop, and what comes of that is the stop's doing, so only what was sent up to and
+    at the first input that was stopped is looked at."""
+    broke = list(zip(checked.broke, clean.broke, strict=True))
+    at = next((i for i, (x, y) in enumerate(broke) if x and not y),
+              next((i for i, (x, _) in enumerate(broke) if x), len(broke)))  # fmt: skip
+    a, b = ([o for o in d.outside if o.arrived and o.step <= at] for d in (checked, clean))
+    return bool(_less(a, b))
+
+
+def altered(held: defects.Held, d: defects.Defect, at: Path) -> dict:
+    """The change's bodies with the altered one among them."""
+    body = defects.callable_of(held.edit.after, d.graph, d.node, at / "node.wasm")
+    return {**held.bodies, d.graph: {**held.bodies[d.graph], d.node: body}}
 
 
 def tried(held: defects.Held, d: defects.Defect, first: Row, at: Path) -> dict[str, Any]:
     row = one(held, d, at, kept_build(first["component_sha256"]))
     if row.get("contracts"):
-        altered = defects.callable_of(held.edit.after, d.graph, d.node, at / "node.wasm")
-        bodies = {**held.bodies, d.graph: {**held.bodies[d.graph], d.node: altered}}
+        bodies = altered(held, d, at)
         cases = {c.name: c for c in held.cases}
         clean = {c.case: c for c in held.clean}
         row["wrong call first"] = [
@@ -147,6 +157,8 @@ def _count(mistakes: Sequence[tuple[Row, Row]]) -> dict[str, Any]:
         "T2": _share(len(stop), len(past)),
         "T3": _share(len(never), len(past)),
         "of T2, the wrong call was made first": len(late),
+        "of T2, stopped in every case where it shows": sum(
+            set(n["acts"]) <= set(n["contracts"]) for n in stop),
         "of T1, a first check speaks on a new case": sum(bool(n["checks"]) for _, n in past),
         "stopped before release by": dict(Counter(w for f, _ in mistakes for w in told(f))),
     }  # fmt: skip
@@ -168,6 +180,11 @@ def shares(
         "stops the run in some new case": sum(n["why"] in SILENT and not counted(n)
                                               for _, n in both),
         "judged": dict(Counter(fate.values())),
+        # A judge objects to the clean change too, or cannot be read. Were it mostly the ones that
+        # nothing stopped, T1 would come out too low.
+        "left out": dict(Counter(
+            "told of before release" if told(f) else "not told of" for f, n in silent
+            if fate[n["index"]] in (BEFORE, UNREADABLE))),
     }  # fmt: skip
     for harm, counts in (("both", {HARMFUL}), ("either", {HARMFUL, "disputed"})):
         bad = [(f, n) for f, n in silent if fate[n["index"]] in counts]

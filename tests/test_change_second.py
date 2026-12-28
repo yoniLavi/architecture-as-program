@@ -120,6 +120,42 @@ def test_a_wrong_call_before_the_stop_is_told_from_one_left_undone():
     assert not second.wrong_first(did("bad", arrived=False), did("good"))
 
 
+def test_what_comes_after_the_stop_is_the_stops_doing():
+    def did(sent, broke):
+        out = tuple(Outside(i, "N", "k", "send", "t", (("body", b),), True) for i, b in sent)
+        return Done("x", out, (None,) * len(broke), broke)
+
+    clean = did([(0, "a"), (1, "b")], ("", ""))
+    assert not second.wrong_first(did([(0, "a"), (1, "bad")], ("stopped", "")), clean)
+    assert second.wrong_first(did([(0, "bad"), (1, "b")], ("stopped", "")), clean)
+    assert second.wrong_first(did([(0, "bad"), (1, "b")], ("", "stopped")), clean)
+    # An input that the clean change stops at too is not the contract's stop.
+    both = did([(1, "b")], ("model down", ""))
+    assert second.wrong_first(did([(1, "bad")], ("model down", "stopped")), both)
+
+
+def test_what_is_left_out_is_told_by_whether_it_had_been_told_of():
+    f, n = [first(0), first(1, checks=True)], [new(0), new(1)]
+    got = second.shares(f, n, {i: (HARM, "the change as built") for i in (0, 1)})
+    assert got["left out"] == {"not told of": 1, "told of before release": 1}
+
+
+def test_the_priors_are_said_to_agree_or_not():
+    found = {str(i): {"both": {"w": {"counts": {"T1": (0, 0)}}}} for i in range(8)}
+    nothing = reg.believed(found, "both", "w")
+    assert nothing["gap"] > 0.1 and not nothing["the priors agree"]
+    much = {str(i): {"both": {"w": {"counts": {"T1": (20, 4)}}}} for i in range(8)}
+    assert reg.believed(much, "both", "w")["the priors agree"]
+
+
+def test_the_old_cases_are_dealt_both_ways():
+    row = {"index": 0, "why": defects.UNASKED, "cases": ["a", "b"], "stops": [], "checks": {},
+           "contracts": [], "acts": {"a": 1, "b": 2}}  # fmt: skip
+    for turn, (x, y) in enumerate((("a", "b"), ("b", "a"))):
+        f, n = reg.halves([row], turn)
+        assert (f[0]["cases"], n[0]["cases"]) == ([x], [y])
+
+
 def test_a_run_goes_on_where_it_stopped_and_gives_the_same_lines(monkeypatch, tmp_path):
     monkeypatch.setattr(steady, "held", lambda: None)
     f = [{**first(i), "text_sha256": second.sha256("body")} for i in range(5)]
@@ -170,6 +206,10 @@ def test_the_report_holds_a_run_together(monkeypatch, tmp_path):
         "both": 4, "the first alone": 0, "the new alone": 2, "neither": 0}  # fmt: skip
     text = reg.as_text(got)
     assert "2 of 3" in text and all(x in text for x in reg.LIMITS)
+    for said in ("Entry 05, on its own cases", "the wrong call was made first: 0", "alone: T1",
+                 "Without the tool's word", "a first check speaks", "of 0 controls",
+                 "the new alone: 2", "Left out: none", "stopped in every case"):  # fmt: skip
+        assert said in text, said
     (tmp_path / "readings.jsonl").write_text(json.dumps(readings[0]) + "\n")
     with pytest.raises(ValueError):
         reg.results(tmp_path, names)

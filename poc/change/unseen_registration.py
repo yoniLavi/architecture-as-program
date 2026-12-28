@@ -72,30 +72,44 @@ BESIDE = {
     "a first check speaks on a new case": "of T1, how many; it is not counted as a stop",
     "shown by which cases": "the alterations by whether each set of cases brings them out",
     "stops the run in some new case": "a count, in no share",
+    "left out": "mistakes for which a judge objects to the clean change too or cannot be read, by "
+    "whether they had been told of before release",
+    "in every case where it shows": "of T2, how many",
+    "entry 05": "the share that got past everything on its own cases, counted both ways",
     "judges": "how often the two agree, and how often each objects to one side of a control",
 }
 BY_CONSTRUCTION = (
     "a mistake that no new case brings out is not counted, so no share speaks of it",
+    "T2 speaks only of contracts that stopped nothing on the first cases and stop the same mistake "
+    "on a new one: what contracts stop in use in general is more, and is not asked here",
     "an alteration that only stopped the run on the first cases is not run again: it was told of",
-    "every mistake that the first cases never showed is in T1 if it does harm here, since no check "
-    "or contract could speak of it: T1 is at least their share",
+    "every mistake that the first cases never showed is in T1 if it does harm here: a check speaks "
+    "only of what is seen outside, and no contract stopped any of them there, which was tried",
 )
 LIMITS = (
     "the changes, alterations and checks are entry 05's, whose result is known: this is a second "
     "look at one sample. The prior from entry 05 therefore counts the same requests twice, and is "
     "given only to show what it adds",
+    "each change has 12 to 16 new cases and had 20 to 24 first ones. Fewer cases bring out the "
+    "mistakes that are easily seen, which the first ones more likely caught too: this lowers T1",
+    "the alterations that only stopped the run on the first cases (137) are in no share, though "
+    "they were told of before release: of all mistakes, fewer get past than T1 says",
     "the drawn alterations end where 40 were silent on the first cases, so those that only the new "
-    "cases would show are fewer than in a draw made on both",
-    "the new cases are written by a model from the request, and are no sample of what users do",
-    "the writer was told by which words the stand-in goes for two of the eight changes, whose "
-    "first cases hardly brought them out",
-    "the new cases are 13 to 16 for each change and the first ones were more or fewer: a set that "
-    "brings out more finds more harm",
-    "the judges are models, and one wrote the changes",
-    "the judges called nearly every visible difference harmful in entry 05 (87%), so harmful is "
-    "close to visible",
-    "two of the first checks speak against the clean change on one new case each; such a case says "
-    "nothing of an alteration",
+    "cases would show are fewer than in a draw made on both: this lowers T1",
+    "the new cases are written by a model from the request, and are no sample of what users do. "
+    "Some share an idea with a first case, such as a paper that comes in two versions",
+    "for four of the eight changes the new cases were written twice, since in the first writing "
+    "what the owner asked for hardly happened. The second time the writer was told by which words "
+    "the stand-in goes, and for one change how the owner's list is kept",
+    "the stand-in for the model goes by fixed words, and cases in which the model fails are set "
+    "aside where a component written for a change asks a model",
+    "the judges are models. Opus 5.6 wrote the changes, and Sonnet 5.6 the new cases",
+    "in entry 05 both judges called 234 of 245 visible differences harmful, those left out for an "
+    "objection to the clean change aside: harmful is close to visible",
+    "where a first check speaks against the clean change on a new case, that case says nothing of "
+    "an alteration by that check",
+    "a contract that stops a mistake in one new case counts, though the mistake may show in others",
+    "a request with no harmful mistake is in no mean, so fewer than eight may count",
     "two small systems",
 )
 RULE = (
@@ -108,7 +122,8 @@ PATHS = (
     "nothing outside differs", "only stops the run", "stops the run in some case",
     "breaks a check", "breaks no check", "a contract stops it", "the wrong call came first",
     "the wrong call did not come first", "told before release", "not told before release",
-    "never shown on the first cases", "harmful to both", "harmful to one", "harmless to both",
+    "never shown on the first cases", "not told before release, and a contract stops it",
+    "harmful to both", "harmful to one", "harmless to both",
     "a control passed", "a control objected to",
 )  # fmt: skip
 
@@ -163,7 +178,8 @@ def design() -> dict[str, Any]:
         at = unseen.HERE / n
         last = at / unseen.AGAIN if (at / unseen.AGAIN).exists() else at
         cases[n] = {**{k: v for k, v in json.loads((last / "reach.json").read_text()).items()
-                       if k in ("written", "set aside", "shows in")},
+                       if k in ("written", "set aside", "shows in", "does what was asked in",
+                                "checks broken")},
                     "written again": last != at,
                     "alterations": len(second.of_the_first(first_lines(n)))}  # fmt: skip
     return json.loads(json.dumps({
@@ -173,6 +189,8 @@ def design() -> dict[str, Any]:
         "models": measured.JUDGES,
         "controls": judge.CONTROLS,
         "most_readings": MOST,
+        "if more are needed": "none is made and the author is asked. The most there could be is "
+        "864, and entry 05 had 175 pairs of 285 alterations",
         "primary": "T1",
         "outcomes": OUTCOMES,
         "claims": {"little": f"the mean over requests is under {belief.LITTLE}",
@@ -185,6 +203,8 @@ def design() -> dict[str, Any]:
         },
         "before": {k: belief.said(belief.before(prior=p)) for k, p in PRIORS.items()},
         "what a run of this size can tell": belief.told(len(names)),
+        "of that simulation": "entry 05's: the wide prior alone, eight requests that all have a "
+        "harmful mistake, and 1 to 20 of them each",
         "beside": BESIDE,
         "limits": LIMITS,
         "by_construction": BY_CONSTRUCTION,
@@ -233,10 +253,10 @@ def cut(row: Mapping[str, Any], cases: set[str]) -> dict[str, Any]:
     return out
 
 
-def halves(rows: Sequence[Mapping[str, Any]]) -> tuple[list[dict], list[dict]]:
+def halves(rows: Sequence[Mapping[str, Any]], turn: int = 0) -> tuple[list[dict], list[dict]]:
     """The old cases dealt out in two: one half plays the first cases, the other the new ones."""
     every = sorted({c for r in rows for c in r["cases"]})
-    a, b = set(every[::2]), set(every[1::2])
+    a, b = set(every[turn::2]), set(every[1 - turn :: 2])
     pairs = [(cut(r, a), cut(r, b)) for r in rows]
     pairs = [(f, n) for f, n in pairs if f["why"] in second.RUN_AGAIN]
     return [f for f, _ in pairs], [n for _, n in pairs]
@@ -260,6 +280,7 @@ def paths(first: Sequence[Mapping], new: Sequence[Mapping]) -> Counter:
             out["a contract stops it"] += 1
             late = set(r["contracts"]) <= set(r["wrong call first"])
             out[f"the wrong call {'came' if late else 'did not come'} first"] += 1
+            out["not told before release, and a contract stops it"] += not second.told(f)
     return out
 
 
@@ -275,6 +296,13 @@ def rehearse(names: Sequence[str], log: trial.Log) -> int:
             if apart := unlike(f, n):
                 bad += 1
                 log(f"{c.name} {f['index']}: not as it was in {', '.join(apart)}")
+        known, at = defects.ordered(c.held.made, c.name), built(c.name)
+        silent = [known[f["index"]] for f in first if f["why"] == defects.LATENT]
+        bodies = [second.altered(c.held, d, at / f"{d.node}-{d.id}") for d in silent]
+        hit = sum(bool(defects.stopped_by_contract(c.held, b)) for b in bodies)
+        trial._write(out.with_suffix(".never.json"), json.dumps(
+            {"alterations": len(silent), "a contract stops": hit}) + "\n")  # fmt: skip
+        log(f"{c.name}: of {len(silent)} that nothing showed, a contract stops {hit}")
     return bad
 
 
@@ -284,7 +312,7 @@ def reached(names: Sequence[str]) -> dict[str, Any]:
         rows = measured._lines(o.REPO / "var" / "change" / "rehearsal" / f"{n}.jsonl")
         if [r["index"] for r in rows] != [f["index"] for f in second.of_the_first(first_lines(n))]:
             raise ValueError(f"{n} is not rehearsed to its end")
-        out += paths(*halves(rows))
+        out += paths(*halves(rows)) + paths(*halves(rows, 1))
         # No half of a silent alteration only stops; entry 05's went through the same code.
         out["only stops the run"] += sum(r["why"] == defects.LOUD for r in first_lines(n))
     pairs: dict[tuple, list[str]] = {}
@@ -299,7 +327,12 @@ def reached(names: Sequence[str]) -> dict[str, Any]:
     for said in pairs.values():
         found = mistakes.together(said)
         out[names_.get(found, found)] += 1
-    return {"rows": dict(sorted((k, v) for k, v in out.items() if v))}
+    never = [json.loads((o.REPO / "var" / "change" / "rehearsal" / f"{n}.never.json").read_text())
+             for n in names]  # fmt: skip
+    return {"rows": dict(sorted((k, v) for k, v in out.items() if v)),
+            "what the first cases never showed": {
+                "alterations": sum(x["alterations"] for x in never),
+                "a contract stops": sum(x["a contract stops"] for x in never)}}  # fmt: skip
 
 
 # ── The report ───────────────────────────────────────────────────────
@@ -313,7 +346,20 @@ def over(found: Mapping[str, Mapping[str, Any]], harm: str, way: str) -> dict[st
         whole, part = (sum(x["counts"][k][i] for x in has.values()) for i in (0, 1))
         out[k] = {"mean": _share(sum(x[k] for x in has.values()), len(has)), "requests": len(has),
                   "in all": [whole, part]}  # fmt: skip
+    of = [f[harm][way] for f in found.values()]
+    for k in ("of T2, the wrong call was made first", "of T2, stopped in every case where it shows",
+              "of T1, a first check speaks on a new case"):  # fmt: skip
+        out[k] = sum(x[k] for x in of)
     return out
+
+
+def of_entry_05() -> dict[str, float]:
+    """Its share that got past everything, each request once, counted in the same two ways."""
+    once = json.loads((unseen.HERE.parent / "posthoc.json").read_text())["each effect once"]
+    kept = json.loads((o.REPO / entry05.RUNS / "report.json").read_text())
+    shares = [b / a for a, b in once["counts"] if a]
+    return {"each effect once": sum(shares) / len(shares),
+            "every alteration": kept["over requests"]["both"]["S1"]["mean"]}  # fmt: skip
 
 
 def believed(found: Mapping[str, Mapping[str, Any]], harm: str, way: str) -> dict[str, Any]:
@@ -369,6 +415,7 @@ def results(at: Path, names: Sequence[str]) -> dict[str, Any]:
                                      "the new alone": shown[False, True],
                                      "neither": shown[False, False]},
         },
+        "entry 05": of_entry_05(),
         "judges": measured.agreement(readings),
     }  # fmt: skip
 
@@ -386,11 +433,24 @@ def as_text(got: Mapping[str, Any]) -> str:
         x = f["both"]["each effect once"]
         cells = [f"{x['counts'][k][1]} of {x['counts'][k][0]}" for k in ("T1", "T2", "T3")]
         out.append(f"| {n} | {f['run again']} | {x['harmful']} | {' | '.join(cells)} |")
+
+    def three(x: Mapping[str, Any]) -> str:
+        return "; ".join(f"{k} {pct(x[k]['mean'])} over {x[k]['requests']} requests "
+                         f"({x[k]['in all'][1]} of {x[k]['in all'][0]} in all)"
+                         for k in ("T1", "T2", "T3"))  # fmt: skip
+
     for h, ways in got["over requests"].items():
         for w, x in ways.items():
-            out.append(f"\nHarmful to {h}, {w}: " + "; ".join(
-                f"{k} {pct(v['mean'])} over {v['requests']} requests ({v['in all'][1]} of "
-                f"{v['in all'][0]} in all)" for k, v in x.items()) + ".")  # fmt: skip
+            out.append(
+                f"\nHarmful to {h}, {w}: {three(x)}. "
+                + " ".join(f"{k[0].upper()}{k[1:]}: {x[k]}." for k in x if k[:2] == "of")
+            )
+    was = got["entry 05"]
+    out.append(
+        "\nEntry 05, on its own cases, had this get past everything: "
+        + ", ".join(f"{pct(v)} with {k}" for k, v in was.items())
+        + ". The cases are not all that differs."
+    )
     out += ["\n| T1 | Prior | Before | After | Under a quarter | Over a half |",
             "|---|---|---|---|---|---|"]  # fmt: skip
     for k, x in got["beliefs"].items():
@@ -400,8 +460,25 @@ def as_text(got: Mapping[str, Any]) -> str:
                   for y in (a, b)]  # fmt: skip
             out.append(f"| {k[4:]} | {p} | {of[0]} | {of[1]} | {b['little']:.2f} | "
                        f"{b['much']:.2f} |")  # fmt: skip
+        if not x["the priors agree"]:
+            out.append(f"| {k[4:]} | the medians are {x['gap']} apart: the answer is the prior's "
+                       "| | | | |")  # fmt: skip
+    out.append("\nBeside them, harmful to both and each effect once:\n")
+    for k, x in got["beside"].items():
+        if k == "each judge alone":
+            out += [f"- {m} alone: {three(y)}." for m, y in x.items()]
+        elif k == "shown by which cases":
+            out.append("- Alterations shown by " + ", by ".join(f"{a}: {n}" for a, n in x.items())
+                       + ".")  # fmt: skip
+        else:
+            out.append(f"- {k[0].upper()}{k[1:]}: {three(x)}.")
+    for k in ("stops the run in some new case", "left out"):
+        said = {n: f[k] for n, f in got["by request"].items() if f[k]}
+        out.append(f"- {k[0].upper()}{k[1:]}: {json.dumps(said) if said else 'none'}.")
     j = got["judges"]
-    out.append(f"\nThe judges agree on {j['agree']} of {j['pairs']} pairs.")
+    out.append(f"\nThe judges agree on {j['agree']} of {j['pairs']} pairs. " + " ".join(
+        f"{m} objected to one version of {j[m]['objected to one']} of {j[m]['controls']} controls."
+        for m in measured.JUDGES))  # fmt: skip
     out += ["\nWherever a figure above is given, so is this:\n", *(f"- {x}" for x in LIMITS)]
     return "\n".join(out) + "\n"
 
