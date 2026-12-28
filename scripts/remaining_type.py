@@ -214,6 +214,25 @@ def _route(lines: list[cl.Line], variants: list[str], said: dict) -> Route | Non
 # ── Calls ────────────────────────────────────────────────────────────
 
 
+# The operations that give nothing back. Of any other, a field that is left may be what the call
+# answered (`delivered`), and code that returns before the call is made could only invent it.
+SILENT = frozenset(
+    {
+        ("DBHandle", "append"),
+        ("EventEmitter", "emit"),
+        ("Notifier", "notify"),
+        ("StateHandle", "delete"),
+        ("StateHandle", "put"),
+    }
+)
+
+
+def _answered(calls: dict) -> bool:
+    return any(
+        (oc.granted(c.grant)[0], c.operation) not in SILENT for v in calls.values() for c in v
+    )
+
+
 def _speaks(calls: cl.Calls, kind: str, op: str) -> bool:
     return calls.kind in (None, kind) and calls.operation in (None, op)
 
@@ -283,7 +302,7 @@ def _calls(lines: list[cl.Line], grants: list[str]) -> tuple[Call, ...] | None:
 _WRITES = re.compile(r"^((?:State|DB)Handle<.*), read-write>$")
 
 
-def _without_writing(grant: str) -> str | None:
+def without_writing(grant: str) -> str | None:
     """A grant with its outward calls taken away: what the code may still read, if anything."""
     if not oc.of([grant]):
         return grant
@@ -310,11 +329,14 @@ def of(graph: dict, node: dict, shapes: Shapes) -> Remaining:
         calls[v] = _calls(holds, grants)
     filled = all(c is not None for c in calls.values())
     route = _route(lines, list(variants), said) if len(variants) > 1 else None
+    decides = any(left.values()) or (len(variants) > 1 and route is None)
+    if filled and decides and _answered(calls):
+        filled = False
     found = Remaining(fixed, left, route, calls if filled else None, tuple(grants))  # type: ignore[arg-type]
     if found.nothing:
         keep: tuple[str, ...] = ()
     elif filled:
-        keep = tuple(k for g in grants if (k := _without_writing(g)))
+        keep = tuple(k for g in grants if (k := without_writing(g)))
     else:
         keep = tuple(grants)
     return Remaining(fixed, left, route, found.calls, keep)

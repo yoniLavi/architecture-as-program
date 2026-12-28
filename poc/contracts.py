@@ -229,6 +229,16 @@ def _filled(sides: Sides, text: cl.Text, it: object) -> object:
     return filled
 
 
+def worth(source: cl.Path | cl.Text, sides: Sides) -> object:
+    """What a path or a text of a contract line comes to, for the runtime to fill it in with what
+    the line will be held to. An enum is its value."""
+    text = isinstance(source, cl.Text)
+    found = _filled(sides, source, None) if text else _at(sides, source, None)
+    if found is _MISSING:
+        raise LookupError(f"`{source}` comes to nothing here")
+    return found
+
+
 # ── Truth ───────────────────────────────────────────────────────────
 
 

@@ -42,6 +42,7 @@ from type_parser import TApp, TList, TName, TString, parse_type
 from . import contracts, proved
 from .attenuate import AttenuationError, BindError, attenuate, bind_from
 from .graph import (
+    TIER_CONTRACT,
     TIER_GRAPH,
     TIER_SANDBOX,
     AssembledGraph,
@@ -52,6 +53,7 @@ from .graph import (
     validate_graph_dicts,
 )
 from .nodes import REGISTRY
+from .remaining import Left, Plan
 from .sandbox.feed_nodes import FEED_SANDBOX_REGISTRY
 from .sandbox.interfaces import UnmappedCapability, interface_for
 from .sandbox.nodes import SANDBOX_REGISTRY
@@ -655,6 +657,54 @@ def _blamed(
     )
 
 
+def _left_handles(
+    graph: AssembledGraph, node: Node, plan: Plan, handles: list, collector: TraceCollector
+) -> list[object]:
+    """The handles that a body still needs, once the runtime makes the calls that its contract
+    states: a store that it only reads is a store to read."""
+    held = dict(zip(plan.held, handles, strict=True))
+    return [
+        held[grant]
+        if kept == grant
+        else _attenuated(held[grant], grant, kept, graph, node, collector)
+        for grant, kept in plan.kept.items()
+    ]
+
+
+def _completed(
+    node: Node, plan: Plan, inputs: tuple, left: object, granted: list, entry: NodeTrace
+) -> object:
+    """The output that a body's remaining type and the node's contract make, and the calls that
+    the contract states, made once every promise about the output has held."""
+    if not isinstance(left, Left):
+        raise ExecutionError(
+            f"node {node.name!r} is to return only what its contract leaves open, as `Left`, "
+            f"and returned {type(left).__name__}"
+        )
+    output = plan.whole(inputs, left)
+    calls = plan.calls(inputs, output)
+    # What a body sent by a handle it keeps is in the log. The rest is checked before it is
+    # sent, all of it at once: two lines that ask for different things stop it here.
+    sent = [contracts.Call(outward_calls.granted(g)[0], op, args) for g, op, args in calls]
+    contracts.check(
+        node.ensures,
+        contracts.Sides(
+            inputs,
+            out=output.value if isinstance(output, Variant) else output,
+            sent=(*_sent(entry), *sent),
+            variant=output.role if isinstance(output, Variant) else None,
+        ),
+        node=node.name,
+        kind="ensures",
+    )
+    handles = dict(zip(plan.held, granted, strict=True))
+    closed, entry.guard = entry.guard, None
+    for grant, operation, args in calls:
+        getattr(handles[grant], operation)(**args)
+    entry.guard = closed
+    return output
+
+
 def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles: list) -> object:
     """Run a leaf node under its store budget (weave B3.1). Only the confined tier can
     enforce one: a budget on a host-tier node is refused, and a confined-labelled body
@@ -868,20 +918,29 @@ def execute(
             result.subgraphs[node_name] = sub
             entry.subgraph = sub.trace
         else:
+            plan = graph.plans.get(node_name)
             registry = _CONFINED if node.tier == TIER_SANDBOX else REGISTRY
-            impl = (impls or {}).get(node_name) or registry.get(node_name)
-            if impl is None:
+            # A shipped body returns its whole output, so under a plan it does not serve.
+            shipped = registry.get(node_name) if plan is None else None
+            impl = (impls or {}).get(node_name) or shipped
+            if impl is None and not (plan and plan.nothing):
                 raise ExecutionError(
                     f"no {node.tier}-tier implementation registered for node {node_name!r}"
                 )
-            entry.tier = result.tiers[node_name] = node.tier
+            no_code = plan is not None and plan.nothing
+            entry.tier = result.tiers[node_name] = TIER_CONTRACT if no_code else node.tier
             data = value if is_join else (value,)
             handles = _capability_handles(graph, node, collector, data)  # type: ignore[arg-type]
             refused: list[contracts.ContractViolation] = []
             if any(x.calls for x in node.ensures):
                 entry.guard = _call_guard(node, entry, inputs, refused)
+            granted = handles
+            if plan is not None:
+                handles = _left_handles(graph, node, plan, handles, collector)
             try:
-                if node.budget:
+                if no_code:
+                    output = Left()
+                elif node.budget:
                     output = _run_budgeted(node, impl, data, handles)
                 else:
                     output = impl(*data, *handles)  # type: ignore[misc]
@@ -894,6 +953,8 @@ def execute(
             entry.guard = _closed(node)
             if refused:  # the body caught the refusal and went on
                 raise _blamed(graph, node, refused[0], (impls or {}).get(node_name))
+            if plan is not None:
+                output = _completed(node, plan, inputs, output, granted, entry)
 
         sent = _sent(entry) if any(x.calls for x in node.ensures) else ()
         # Postconditions see the value the node actually emitted. A Variant is

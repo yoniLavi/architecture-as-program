@@ -64,11 +64,13 @@ Measured on the ten systems by `scripts/remaining_type.py` (74 distinct nodes th
 |---|---|---|---|
 | Output fields that code supplies | 333 | 103 | 103 |
 | Nodes with code | 74 | 64 | 57 |
-| Nodes that act and hold the handle for it | 29 | 14 | 6 |
+| Nodes that act and hold the handle for it | 29 | 22 | 14 |
 
-*Corrected on 28 December 2026, after the approval.* The table put to the author came from scratch code, and said 299 and 90 fields, 68 and 51 nodes, 27 and 4 handles. It counted some nodes with different contracts as one, and it had missed what follows.
+*Corrected on 28 December 2026, after the approval.* The table put to the author came from scratch code, and said 299 and 90 fields, 68 and 51 nodes, 27 and 4 handles. It counted some nodes with different contracts as one, and it had missed the two things that follow. The first count by `remaining_type.py` had missed the second of them, and said 14 and 6 handles.
 
 **A gap in contracts that had been reviewed.** Eight nodes that write to a store, in five of the eight changes, state `len(sent) == 1` and what every `put` holds, and nothing of `delete` (or the other way round). Their code could delete another customer's entry instead, and keep every promise; the contract checker that runs says so of the four that were tried. A line for the other operation, `len(sent.delete) == 0`, closes it, which is the third column. The checker of task 3.1 lists such a node until then.
+
+**An answer that only the call can give.** Eight nodes that send a reply, `SendReply` among them, return `delivered`, which is what the channel answers. No contract line says so, since the language cannot name an answer. Were the runtime to send after the code had returned, the code would have to say that the reply had arrived before it was sent. So a call whose operation answers anything stays with the code wherever a field or a choice is left to it, and D5's check holds it. A line that could name the answer (`out.delivered` is what `send` answered) would free these eight. It is an addition to the contract language, and not part of this change.
 
 It does not shorten a list by itself: the same nodes decide the same things. It makes each listed node smaller, says in its type what it decides, and takes away what the others could have tried.
 

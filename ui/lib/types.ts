@@ -48,7 +48,7 @@ export interface GraphDoc {
 
 // ── Trace (poc/trace-schema.json) ────────────────────────────────────
 
-export type Tier = "host" | "sandbox" | "graph";
+export type Tier = "host" | "sandbox" | "graph" | "contract";
 export type Trust = "trusted" | "untrusted";
 
 export interface Crossing {

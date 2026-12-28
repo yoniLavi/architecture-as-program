@@ -338,6 +338,41 @@ def imports_of(path: Path) -> list[str]:
     return sorted(component.type.imports(_ENGINE).keys())
 
 
+def interface_of(path: Path) -> tuple[dict[str, Any], list[str]]:
+    """What the component in the file at `path` exports, each function as its parameter types and
+    its result type, and the interfaces it imports. Read fresh, like `imports_of`. A type is a
+    name (`string`) or a tuple that begins with its kind; an export that is no function is None."""
+    from wasmtime.component import Component, FuncType
+
+    imports = imports_of(path)
+    assert _ENGINE is not None
+    exports = Component.from_file(_ENGINE, str(path)).type.exports(_ENGINE)
+    return {
+        name: (tuple(_shape(t) for _, t in item.params), _shape(item.result))
+        if isinstance(item, FuncType)
+        else None
+        for name, item in exports.items()
+    }, imports
+
+
+def _shape(t: Any) -> Any:
+    from wasmtime import component as c
+
+    if t is None:
+        return None
+    if isinstance(t, c.ListType):
+        return ("list", _shape(t.element))
+    if isinstance(t, c.RecordType):
+        return ("record", tuple((n, _shape(f)) for n, f in t.fields))
+    if isinstance(t, c.VariantType):
+        return ("variant", tuple((n, _shape(f)) for n, f in t.cases))
+    if isinstance(t, c.EnumType):
+        return ("enum", tuple(t.names))
+    if isinstance(t, c.ResultType):
+        return ("result", _shape(t.ok), _shape(t.err))
+    return type(t).__name__.lower()
+
+
 def record(**fields: Any):
     """Build a value for a WIT `record` parameter.
 

@@ -200,6 +200,33 @@ def test_a_store_may_still_be_read_by_code_that_no_longer_writes_it():
     assert r.calls and r.grants == ("StateHandle<'store', read>",)
 
 
+CHANNEL = "ResponseChannel<user>"
+REPLIES = [ONCE, "each sent.send: it.text == in0.text"]
+
+
+def test_a_call_whose_answer_may_be_what_is_left_stays_with_the_code():
+    """`SendReply`: its `delivered` is what the channel answers. Made after the code has
+    returned, the call would leave the code to say that a reply arrived before it was sent."""
+    assert _of("Note", REPLIES, (CHANNEL,)).calls is None
+    assert _of(SUM, [*REPLIES, *SAME], (CHANNEL,)).calls is None  # so may be the choice
+    assert _of("Note", [*REPLIES, ECHO], (CHANNEL,)).nothing  # nobody asks for the answer
+
+
+_HANDLES = {
+    "DBHandle": "AppendDBHandle",
+    "EventEmitter": "EventEmitter",
+    "Notifier": "Notifier",
+    "StateHandle": "ReadWriteStateHandle",
+}
+
+
+def test_the_operations_that_are_said_to_give_nothing_back_do_not():
+    from poc import handles
+
+    for kind, op in rt.SILENT:
+        assert getattr(getattr(handles, _HANDLES[kind]), op).__annotations__["return"] == "None"
+
+
 def test_two_calls_whose_order_is_not_said_stay_with_the_code():
     lines = [ONCE.replace("sent", "sent.emit"), SAYS, "len(sent.put) == 1", "len(sent.delete) == 0"]
     assert _of("Note", [*lines, *PUTS, ECHO], (QUEUE, STORE)).calls is None
@@ -262,7 +289,7 @@ def test_the_counts_of_the_ten_systems(counted):
         "left": 103,
         "nothing": 10,
         "act": 29,
-        "act and keep the handle": 14,
+        "act and keep the handle": 22,
     }
 
 

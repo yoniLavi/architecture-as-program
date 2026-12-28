@@ -16,13 +16,17 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from graph_obligations import Shapes
+from graph_obligations import Shapes, load_shapes
 from graph_validator import validate_files
 
 from .contracts import ContractError, Line, parse_all
 from .handles import Revoker, Rotator, World, manage, provision
 from .llm import LLMBackend
+
+if TYPE_CHECKING:
+    from .remaining import Plan
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PUBLISHED_GRAPHS_DIR = Path(__file__).resolve().parent / "as_published"
@@ -48,6 +52,10 @@ TIER_SANDBOX = "sandbox"
 # report their own tier in the nested result. Calling this "host" would claim a
 # confinement story for a node that has none of its own.
 TIER_GRAPH = "graph"
+
+# Nor is this one: the contract leaves nothing to code, so the runtime did the node's work and
+# no body ran (`poc/remaining.py`).
+TIER_CONTRACT = "contract"
 
 
 def _contract(node: dict, key: str) -> tuple[Line, ...]:
@@ -137,6 +145,9 @@ class AssembledGraph:
     # which may come from a caller-supplied resolver rather than the canonical index
     # assembly checked against.
     source: dict = field(default_factory=dict)
+    # Leaf node → what its contract leaves to its code, where the graph asks for remaining
+    # types and the contract settles anything. Any other node runs as if it had not asked.
+    plans: dict[str, Plan] = field(default_factory=dict)
 
     def revoke(self, cap_type: str, identity: str) -> None:
         """Sever the named revocable capability instance. Afterwards every node
@@ -360,6 +371,15 @@ def _merge_identities(
     for node_name, per_cap in (argument or {}).items():
         merged.setdefault(node_name, {}).update(per_cap)
     return merged
+
+
+def _plans(graph: dict) -> dict[str, Plan]:
+    from .remaining import plan_of
+
+    shapes = copy[1] if (copy := _COPY.get()) is not None else load_shapes()
+    inner = graphs_by_name()
+    found = {n["name"]: plan_of(graph, n, shapes) for n in graph["nodes"] if n["name"] not in inner}
+    return {name: plan for name, plan in found.items() if plan is not None}
 
 
 def assemble(
@@ -600,4 +620,5 @@ def assemble(
         identities={n: dict(caps) for n, caps in identities.items()},
         principal=principal,
         source=graph,
+        plans=_plans(graph) if graph.get("remaining_types") else {},
     )
