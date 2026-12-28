@@ -1,4 +1,4 @@
-**Status: proposed on 28 December 2026, and not approved.** Nothing is built until the author approves it. The run needs a separate approval of its registration.
+**Status: proposed and approved by the author on 28 December 2026.** The run needs a separate approval of its registration.
 
 ## Why
 

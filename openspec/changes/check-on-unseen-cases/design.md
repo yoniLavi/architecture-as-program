@@ -67,7 +67,9 @@ Entry 05's run took 83 minutes for 589 alterations and 15 minutes for 422 readin
 
 ## Open Questions
 
-1. **The same eight changes, or new requests?** Proposed: the same eight. It isolates the one weakness, and costs no new architects or developers. New requests would give a second sample, but a different result could then come from the requests or from the cases. They can follow.
-2. **Who writes the new cases?** Proposed: Sonnet 5.6, from the request and not the decisions. The decisions were shown to the checks' author, so cases made from them would lie closer to the checks.
-3. **How many?** Proposed: 16 for each change, twice what was written for it before.
-4. **The limit on readings.** Proposed: at most 720, on the subscription.
+None is open. The author answered on 28 December 2026, each as proposed:
+
+1. The same eight changes. New requests may follow.
+2. Sonnet 5.6 writes the new cases, from the request and not the decisions.
+3. 16 for each change.
+4. At most 720 readings, on the subscription.

@@ -1,12 +1,14 @@
 ## 0. Approval
 
-- [ ] 0.1 The author approves the proposal and answers the design's four open questions. Verify: the answers are written into `design.md`.
+- [x] 0.1 The author approves the proposal and answers the design's four open questions. Verify: the answers are written into `design.md`.
+  *Approved on 28 December 2026. The run waits for its own approval (4.3).*
 
 ## 1. Mends, with no model
 
-- [ ] 1.1 Fix the hash seed of every process that runs a change (U6). Verify: a test runs a customer-support change in two processes and gets the same record.
-- [ ] 1.2 Keep the calls of an inner graph that stopped. Verify: a test in which the inner graph writes and then stops shows the write.
-- [ ] 1.3 Entry 05's report and records are unchanged. Verify: `tests/test_change_render.py` passes as it is.
+- [x] 1.1 Fix the hash seed of every process that runs a change (U6). Verify: a test runs a customer-support change in two processes and gets the same record.
+- [x] 1.2 Keep the calls of an inner graph that stopped. Verify: a test in which the inner graph writes and then stops shows the write.
+  *The mend is in `poc/runtime.py`: the trace of an inner graph was attached only when it had ended. A run that ends well is as before.*
+- [x] 1.3 Entry 05's report and records are unchanged. Verify: `tests/test_change_render.py` passes as it is.
 
 ## 2. The new cases
 

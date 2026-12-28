@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import shutil
+import subprocess
+import sys
 
 import pytest
 
@@ -12,6 +15,7 @@ from poc.change import architect as a
 from poc.change import cases as c
 from poc.change import faults as f
 from poc.change import run as r
+from poc.change import steady
 from poc.nodes import REGISTRY
 from poc.sandbox.host import available
 
@@ -214,3 +218,68 @@ def test_a_copy_is_read_as_itself_and_only_inside():
         assert any("RunInfo has no `date`" in e for e in graph.validate_graph_dict(g))
         assert set(graph.graphs_by_name()) == set(mine.graphs)
     assert graph.validate_graph_dict(g) == [] and len(graph.graphs_by_name()) > len(mine.graphs)
+
+
+# ── check-on-unseen-cases 1.1, 1.2 ───────────────────────────────────
+
+
+def test_what_an_inner_graph_did_before_it_stopped_is_kept():
+    def body(*given):
+        REGISTRY["SendReply"](*given)
+        raise RuntimeError("after the reply had gone")
+
+    [k] = [k for k in c.SUPPORT_JUDGING if not k.hostile and len(k.inputs) == 1][:1]
+    whole = r.run(SUPPORT, {}, k)
+    [sent] = [o for o in whole.outside if o.node == "SendReply"]
+    stopped = r.run(SUPPORT, {"CustomerSupport": {"SendReply": body}}, k)
+    assert "after the reply had gone" in stopped.broke[0]
+    assert sent in stopped.outside
+
+
+def test_the_items_before_the_one_that_stopped_are_kept():
+    [node] = [n for n in FEEDS.graphs["FeedTriage"]["nodes"] if n.get("each")]
+    inner = FEEDS.graphs[node["name"]]["nodes"][0]["name"]
+    calls = []
+
+    def body(*given):
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("the second item")
+        return REGISTRY[inner](*given)
+
+    seen = []
+    real = r._outside
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(r, "_outside", lambda step, trace: seen.append(trace) or real(step, trace))
+        for k in c.FEEDS_JUDGING:
+            calls.clear(), seen.clear()
+            done = r.run(FEEDS, {node["name"]: {inner: body}}, k)
+            if any("the second item" in b for b in done.broke):
+                break
+    [at] = [i for i, b in enumerate(done.broke) if "the second item" in b]
+    [each] = [n for n in seen[at].nodes if n.node == node["name"]]
+    assert len(each.elements) >= 1 and each.elements[-1].nodes
+
+
+def _told(seed: str) -> str:
+    said = subprocess.run(
+        [sys.executable, "-c", "import json; from poc.change import architect as a, cases as c, "
+         "run as r; print(json.dumps(r.run(a.load('customer-support'), {}, "
+         "c.SUPPORT_JUDGING[0]).as_dict()))"],
+        cwd=a.ROOT, env={**os.environ, "PYTHONPATH": f"{a.ROOT}:{a.ROOT}/scripts",
+                         "PYTHONHASHSEED": seed},
+        capture_output=True, text=True, check=True)  # fmt: skip
+    return said.stdout
+
+
+def test_two_starts_give_one_record_and_without_a_fixed_seed_they_do_not():
+    assert _told(steady.SEED) == _told(steady.SEED)
+    assert _told("1") != _told("2")  # the fault of entry 05's run, still there without it
+
+
+def test_a_module_starts_itself_again_with_the_seed_fixed():
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONHASHSEED"}
+    said = {subprocess.run([sys.executable, "-m", "poc.change.steady"], cwd=a.ROOT, env=env,
+                           capture_output=True, text=True, check=True).stdout
+            for _ in range(2)}  # fmt: skip
+    assert len(said) == 1

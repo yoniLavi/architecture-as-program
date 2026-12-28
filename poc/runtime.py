@@ -381,6 +381,7 @@ def _run_subgraph(
     collector: TraceCollector,
     acting_as: tuple[str, ...] = (),
     bodies: Bodies | None = None,
+    begun: list[ExecutionResult] | None = None,
 ) -> tuple[object, ExecutionResult]:
     """Execute a node whose body is another graph, and lift its output back.
 
@@ -392,7 +393,7 @@ def _run_subgraph(
     so a confined child node still gets exactly the handles the parent routed."""
     _check_composition(parent, node, child, stack)
     return _run_child(
-        parent, node, child, value, resolve, sandbox, stack, collector, acting_as, bodies
+        parent, node, child, value, resolve, sandbox, stack, collector, acting_as, bodies, begun
     )
 
 
@@ -437,9 +438,11 @@ def _run_child(
     collector: TraceCollector,
     acting_as: tuple[str, ...] = (),
     bodies: Bodies | None = None,
+    begun: list[ExecutionResult] | None = None,
 ) -> tuple[object, ExecutionResult]:
     """One nested assembly and run of `child` on `value`: the whole of what a
-    sub-graph node does, and one element's worth of what a per-item node does."""
+    sub-graph node does, and one element's worth of what a per-item node does. The run is
+    added to `begun` before it starts, so that one that stops leaves its trace as far as it went."""
     child_sandbox = sandbox.get(child["name"], ()) if sandbox else ()
     # The principal crosses the composition boundary with the routed handles: a
     # sub-graph acts on behalf of whoever the parent is acting for, and — like the
@@ -451,6 +454,9 @@ def _run_child(
         sandbox=child_sandbox,
         principal=parent.principal,
     )
+    inner = ExecutionResult()
+    if begun is not None:
+        begun.append(inner)
     try:
         # Share the collector: the child sets its own current node as it runs, so a
         # crossing inside the child attaches to the child's node, and the routed
@@ -463,6 +469,7 @@ def _run_child(
             _stack=(*stack, node.name),
             _collector=collector,
             _acting_as=acting_as,
+            _result=inner,
             bodies=bodies,
         )
     except ExecutionError as e:
@@ -485,6 +492,7 @@ def _run_each(
     collector: TraceCollector,
     acting_as: tuple[str, ...] = (),
     bodies: Bodies | None = None,
+    begun: list[ExecutionResult] | None = None,
 ) -> tuple[tuple[object, ...], list[ExecutionResult]]:
     """The per-item map: run the sub-graph once per element, each in its own run.
 
@@ -509,8 +517,9 @@ def _run_each(
     for index, element in enumerate(values):
         try:
             output, sub = _run_child(
-                parent, node, child, element, resolve, sandbox, stack, collector, acting_as, bodies
-            )
+                parent, node, child, element, resolve, sandbox, stack, collector, acting_as, bodies,
+                begun,
+            )  # fmt: skip
         except Exception as e:
             raise ExecutionError(
                 f"element {index} of per-item node {node.name!r} failed: {e}"
@@ -777,18 +786,31 @@ def execute(
                     f"sub-graph to each element and has no meaning on a leaf"
                 )
             entry.tier = result.tiers[node_name] = TIER_GRAPH
-            output, runs = _run_each(
-                graph, node, child, value, resolve, sandbox, _stack, collector, acting_as, bodies
-            )
+            begun: list[ExecutionResult] = []
+            try:
+                output, runs = _run_each(
+                    graph, node, child, value, resolve, sandbox, _stack, collector, acting_as,
+                    bodies, begun,
+                )  # fmt: skip
+            except Exception:
+                entry.elements = [run.trace for run in begun]
+                raise
             result.elements[node_name] = runs
             entry.elements = [run.trace for run in runs]
             # The child runs moved the collector's cursor; nothing else this node
             # does crosses a capability, so there is nothing to restore it for.
         elif child is not None:
             entry.tier = result.tiers[node_name] = TIER_GRAPH
-            output, sub = _run_subgraph(
-                graph, node, child, value, resolve, sandbox, _stack, collector, acting_as, bodies
-            )
+            begun = []
+            try:
+                output, sub = _run_subgraph(
+                    graph, node, child, value, resolve, sandbox, _stack, collector, acting_as,
+                    bodies, begun,
+                )  # fmt: skip
+            except Exception:
+                if begun:
+                    entry.subgraph = begun[0].trace
+                raise
             result.subgraphs[node_name] = sub
             entry.subgraph = sub.trace
         else:
