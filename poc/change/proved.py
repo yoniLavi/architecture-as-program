@@ -128,7 +128,7 @@ class Plan:
     data: tuple[str, ...]
     grants: tuple[str, ...]
     reads: tuple[Op, ...]
-    logged: Op  # the one operation outside that its contract speaks of
+    logged: Op | None  # the one operation outside that its contract speaks of, if it acts
     others: tuple[Op, ...]  # those it may call and the contract says nothing of
     withheld: tuple[Op, ...] = ()  # those the contract rules out, which its host does not offer
 
@@ -142,7 +142,7 @@ class Plan:
 
     @property
     def ops(self) -> tuple[Op, ...]:
-        return (*self.reads, self.logged, *self.others)
+        return (*self.reads, *([self.logged] if self.logged else ()), *self.others)
 
 
 def needs_proof(system: System, graph: str, name: str) -> bool:
@@ -168,7 +168,7 @@ def plan(system: System, graph: str, name: str) -> Plan:
         if line.calls is not None
         for kind, op, _ in _named(line.calls, grants)
     }
-    if not spoken:  # the shipped nodes' rule (`poc/statements.py`, "sent-silent")
+    if can and not spoken:  # the shipped nodes' rule (`poc/statements.py`, "sent-silent")
         raise NoStatement(
             f"{name} acts outside, and its contract does not speak of what is sent "
             f"(it may {', '.join(f'{k}.{op}' for k, op in can)})"
@@ -207,7 +207,8 @@ def plan(system: System, graph: str, name: str) -> Plan:
         raise NoStatement("two grants of one kind, which a core could not tell apart")
     others = tuple(OPS[c] for c in can if c not in spoken | withheld)
     never = tuple(OPS[c] for c in can if c in withheld)
-    return Plan(system, graph, node, data, grants, tuple(reads), OPS[spoken.pop()], others, never)
+    logged = OPS[spoken.pop()] if spoken else None
+    return Plan(system, graph, node, data, grants, tuple(reads), logged, others, never)
 
 
 def _of_none(line: cl.Line) -> bool:
@@ -500,7 +501,15 @@ def _logged_type(op: Op) -> str:
 
 
 def hosts(p: Plan, types: Types) -> str:
-    """The recorder over the node's host: the one operation is logged, the rest passed on."""
+    """The recorder over the node's host: the one operation is logged, the rest passed on. A node
+    that does not act has none, and its statement is of its output alone."""
+    head = (
+        "/-\nMade by poc/change/proved.py for one node: how its statement observes its host.\n"
+        "-/\nimport Cores\n\nopen Aeneas Aeneas.Std Result\nopen cores\n\nnamespace Statements\n\n"
+    )
+    sizes = "/-! How much text a value holds. -/\n\n" + _sizes(types) + "\n\nend Statements\n"
+    if p.logged is None:
+        return head + sizes
     rows = []
     for op in p.ops:
         args = " ".join(op.args)
@@ -513,13 +522,14 @@ def hosts(p: Plan, types: Types) -> str:
         rows.append(f"  {op.name} := fun st{' ' + args if args else ''} => do\n"
                     f"    let {bind} ← {call}\n    {give}")  # fmt: skip
     return (
-        "/-\nMade by poc/change/proved.py for one node: how its statement observes its host.\n"
-        "-/\nimport Cores\n\nopen Aeneas Aeneas.Std Result\nopen cores\n\nnamespace Statements\n\n"
-        f"/-- The host, wrapped: each `{p.logged.name}` is logged whole, and then answered by "
+        head
+        + f"/-- The host, wrapped: each `{p.logged.name}` is logged whole, and then answered by "
         "`inst`. -/\n"
         "def logging {H : Type} (inst : Host H) :\n"
-        f"    Host (H \u00d7 List ({_logged_type(p.logged)})) where\n" + "\n".join(rows) + "\n\n"
-        "/-! How much text a value holds. -/\n\n" + _sizes(types) + "\n\nend Statements\n"
+        f"    Host (H \u00d7 List ({_logged_type(p.logged)})) where\n"
+        + "\n".join(rows)
+        + "\n\n"
+        + sizes
     )
 
 
@@ -578,8 +588,21 @@ def binding(p: Plan, types: Types) -> dict:
     ]  # fmt: skip
     rust = [types.rust(t) for t in ins]
     total = " + ".join(s for i, r in enumerate(rust) if (s := _named_size(r, f"in{i}"))) or "0"
-    fields = [("m" if len(p.logged.args) == 1 else f"m.{_place(i, len(p.logged.args))}")
-              for i in range(len(p.logged.args))]  # fmt: skip
+    given = "".join(f" in{i}" for i in range(len(p.data)))
+    if p.logged is None:
+        observed = {"run": f"{p.entry} inst host{given}"}
+    else:
+        args = p.logged.args
+        fields = [("m" if len(args) == 1 else f"m.{_place(i, len(args))}")
+                  for i in range(len(args))]  # fmt: skip
+        observed = {
+            "run": f"{p.entry} (Statements.logging inst) (host, []){given}",
+            "sent": {
+                "operation": p.logged.name, "log": "out.2.2", "var": "m", "noun": p.logged.noun,
+                "fields": dict(zip(args, fields, strict=True)),
+                "none": [op.name for op in p.withheld],
+            },
+        }  # fmt: skip
     return {
         "def": f"{p.entry}_spec",
         "binders": "{H : Type} (inst : Host H) (host : H)"
@@ -592,15 +615,9 @@ def binding(p: Plan, types: Types) -> dict:
              "prose": "the text of the inputs, sixteen times over and 65,536 code points more, "
                       "fits in a machine word (running out of memory is not modelled)"},
         ],
-        "run": f"{p.entry} (Statements.logging inst) (host, [])"
-        + "".join(f" in{i}" for i in range(len(p.data))),
         "paths": paths,
         "pools": pools,
-        "sent": {
-            "operation": p.logged.name, "log": "out.2.2", "var": "m", "noun": p.logged.noun,
-            "fields": dict(zip(p.logged.args, fields, strict=True)),
-            "none": [op.name for op in p.withheld],
-        },
+        **observed,
     }  # fmt: skip
 
 

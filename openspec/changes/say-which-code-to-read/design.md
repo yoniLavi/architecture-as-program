@@ -84,6 +84,11 @@ It does not shorten a list by itself: the same nodes decide the same things. It 
   - it builds for x86-64 Linux only, and our confinement is WebAssembly;
   - its README says that it "should not be used for deployment or verification of untrusted or malicious code", and code of that kind is what this change is about;
   - it calls itself a research preview that is not maintained.
+- *Tried once* (28 December 2026, task 2.6, exploratory; `poc/proved_limit.py`). Opus 5.6 wrote `ParseMessage` in Rust with a Lean proof that its question is at most 512 characters, for every message and whatever the classifier answers. The gate accepted the third of three attempts, after about ten minutes of the model's time and six of the gate's.
+  - Next to none of the 401 lines of proof is about the limit. The statement is also that the node returns, so the rest shows that the other code, for labels and names, ends and does not crash.
+  - It was shown the node's present Python body, so it did not work from the contract alone.
+  - On the 19 cases of customer support nobody outside could tell it from the shipped body.
+  - The node stays on every list it was on: it still chooses the question. This is one node and one model, so it gives no rate.
 - *Kept open*: contracts and remaining types are stated in the graph, in no prover's terms, so that a node could be written in Rattle once it has a WebAssembly target.
 
 **D8. Three kinds of evidence, in order of cost.**

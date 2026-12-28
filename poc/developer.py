@@ -718,7 +718,7 @@ def gate(
             return refused(no[0], scrub(no[1], work), sorted(actual))
     else:
         # 3. derivation
-        from .sandbox.interfaces import expected_imports, interface_for
+        from .sandbox.interfaces import TYPES, expected_imports, interface_for
 
         g: dict | None = None
         if target.graph is not None:
@@ -734,7 +734,9 @@ def gate(
             expected = {interface_for(target.clause or "")}
             source = f"the clause {target.clause!r}"
         actual = set(host.imports_of(component))
-        if actual != expected:
+        # `types` holds shapes and no function. A component whose interfaces use none of them has
+        # no import of it, and lacks nothing that it was granted.
+        if actual | {TYPES} != expected | {TYPES}:
             over, under = sorted(actual - expected), sorted(expected - actual)
             return refused(
                 "derivation",
