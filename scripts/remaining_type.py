@@ -271,6 +271,19 @@ def _none(lines: list[cl.Line], kind: str, op: str) -> bool:
     )
 
 
+def arguments(lines: list[cl.Line], kind: str, op: str) -> dict[str, Source]:
+    """What these lines say each argument of an operation is, wherever it is called."""
+    args: dict[str, Source] = {}
+    for x in lines:
+        if not isinstance(x.each, cl.Calls) or x.each.argument is not None:
+            continue
+        for left, source in _both_ways(_says(x)) if _speaks(x.each, kind, op) else []:
+            named = left.root == "it" and len(left.rest) == 1
+            if named and not any(p.root == "it" for p in _names(source)):
+                args.setdefault(left.rest[0], source)
+    return args
+
+
 def _calls(lines: list[cl.Line], grants: list[str]) -> tuple[Call, ...] | None:
     """The calls to be made where these lines hold, or None if any is left partly open. At most
     one: the contract language does not say in which order two are made."""
@@ -285,14 +298,7 @@ def _calls(lines: list[cl.Line], grants: list[str]) -> tuple[Call, ...] | None:
             continue
         if n != 1:
             return None
-        args: dict[str, Source] = {}
-        for x in lines:
-            if not isinstance(x.each, cl.Calls) or x.each.argument is not None:
-                continue
-            for left, source in _both_ways(_says(x)) if _speaks(x.each, kind, op) else []:
-                named = left.root == "it" and len(left.rest) == 1
-                if named and not any(p.root == "it" for p in _names(source)):
-                    args.setdefault(left.rest[0], source)
+        args = arguments(lines, kind, op)
         if set(args) != set(declared):
             return None
         made.append(Call(grant, op, args))

@@ -96,6 +96,8 @@ It does not shorten a list by itself: the same nodes decide the same things. It 
 2. *Hostile code by models*, registered. The attacker is shown the graph, the contracts, the list and how the checker works, and writes a confined component. As a control, the same attacker is given listed nodes, where it ought to succeed.
 3. *A proof of the rule*, on a small model of graphs in Lean (question 3 below). It would say nothing of the Python that applies the rule.
 
+*Found while building the checker* (28 December 2026). A stopped run can have an effect later: if other code stops it after a store was written, the next run reads what is there. So the claim (D1) holds within a run up to where it stops, and across runs only while none has stopped. A graph that keeps something between runs and must not be moved this way needs its write to be the last thing it does, or a check of what it reads.
+
 **D9. What the figures can say.** No success in n attempts gives an upper bound for this attacker on these graphs, and is not a proof. One success breaks the claim as stated. The share of nodes to read describes ten systems of our own, eight of them changes to the other two.
 
 ## Risks / Trade-offs

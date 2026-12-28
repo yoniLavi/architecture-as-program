@@ -30,6 +30,7 @@ from pathlib import Path
 
 import contract_composition
 import contract_language
+import deciding
 import graph_obligations
 import outward_calls
 import remaining_type
@@ -100,6 +101,13 @@ def _validate_structure(graph: dict, path: Path, errors: list[str]) -> bool:
         ok = False
     if "obligations" in graph and (error := _obligations_shape_error(graph["obligations"])):
         errors.append(f"{path.name}: `obligations` {error}")
+        ok = False
+    lists = graph.get("decided_by", {})
+    if not isinstance(lists, dict) or not all(
+        isinstance(v, list) and all(isinstance(n, str) for n in v) and len(set(v)) == len(v)
+        for v in lists.values()
+    ):
+        errors.append(f"{path.name}: `decided_by` must give each capability a list of nodes")
         ok = False
     return ok
 
@@ -1454,3 +1462,8 @@ def _validate_contracts_and_obligations(
                 errors.append(f"{at}: node {f.node!r}: {f.contract!r} {UNSATISFIABLE}: {f.why}")
         errors += [f"{at}: {e}" for e in graph_obligations.check(graph, findings, shapes)]
         errors += [f"{at}: {e}" for e in _default_errors(graph, graphs, shapes)]
+    if any(g.get("decided_by") for g in graphs.values()):
+        checker = deciding.Checker(graphs, shapes)
+        for name, graph in graphs.items():
+            at = graphs_path[name].name
+            errors += [f"{at}: {e}" for e in deciding.errors(graph, checker)]

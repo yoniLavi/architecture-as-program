@@ -45,7 +45,7 @@ A branch is fixed only if some field `p` of the output satisfies **both**:
 | `len(sent) <= n` | No: the code may not call, and nothing is raised |
 | `len(sent) == n`, `n` above 1, or a grant with several operations of which the count does not say which | No, unless each operation has its own count |
 | `RecordGap`: `len(sent) == 1` and what every `put` holds, on a store that can also delete | No: the code may delete instead. `len(sent.delete) == 0` fixes it. The paper trial missed this |
-| `SendReply`: one call, stated in full, whose operation answers, with a field or a choice left to the code | No: what is left may be the answer (`delivered`), which code that returns first could only invent. An operation that gives nothing back has no such trouble (`EscalateToHuman`) |
+| *In a graph with remaining types only (D10):* `SendReply`, one call, stated in full, whose operation answers, with a field or a choice left to the code | The call cannot be taken from the code: what is left may be the answer (`delivered`), which code that returns first could only invent. Without remaining types the call is the code's own, and the rows above settle it: the message and the count are fixed, so `SendReply` is not listed for its own channel |
 | The order of two calls by one node | No, unless they are to different destinations |
 
 ## Going back along the graph
@@ -63,8 +63,22 @@ A branch is fixed only if some field `p` of the output satisfies **both**:
 | A default taken when time runs out | The node is not listed for it. The default is named in the report for each destination that it can reach (D7) |
 | A node that shares a destination | All holders of the same instance are asked (D2) |
 
+## Where the rows were silent
+
+Found by a reader who wrote a second checker from these rows (task 4.1). What both do:
+
+| Case | Taken as |
+|---|---|
+| Two instances of one capability in a parent, such as the two sessions of `SupportPlatform` | One destination, named by its kind and what it points at. This can only lengthen a list |
+| A listed node that holds a store to read and write | It reads the store, since its code can |
+| A graph that another graph runs | Always followed to its parent, and never taken as run alone |
+| A `requires` line | Fixes nothing |
+| A record with no line of its own, and a line on every field | Fixed |
+| What comes in from outside the whole system, and what a store held at first | Trusted, and named |
+
 ## What this does not see
 
 - A node that stops the run, or takes its time.
 - What a model or an outside service answers. A node that only passes such an answer on is listed, since nothing in the graph fixes it.
 - Two nodes that run at once: the runtime runs one at a time, in an order fixed by the graph's shape. A runtime that did not would need a row here.
+- What a stopped run leaves behind. A node that is not listed can stop a run after another node has written to a store, and a later run then reads that. The claim is of one run up to where it stops, and of later runs only if none before them stopped.

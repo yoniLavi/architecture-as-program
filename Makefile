@@ -122,9 +122,9 @@ NB_OUT  := $(DIST)/notebook
 NB_DOCS := $(foreach id,$(NB_IDS),$(NB_OUT)/$(id)/entry.pdf $(NB_OUT)/$(id)/entry.md $(NB_OUT)/$(id)/entry.html)
 NB_DATA := $(sort $(patsubst /dist/%,$(DIST)/%,$(shell cat /dev/null $(wildcard notebook/*/entry.json) | grep -o '"/dist/[^"]*"' | tr -d '"')))
 
-.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot belief-pilot experiment-rehearsal experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs change-proof check-proofs check-obligations obligations
+.PHONY: developer-standins seeder-tool seeds-P seeds-T observe-P observe-references classify-P readers-pilot slack-pilot developer-agent-pilot experiment-pilot belief-pilot experiment-rehearsal experiment-check mutations build clean validate-graphs test wasm check-freeze check-hedges check-corpus-citations check-notebook grammar evaluation evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 paper2-draft paper3-draft paper4-draft notebook aliases api ui ui-check ui-e2e spec-check proofs change-proof check-proofs check-obligations obligations reading-list proof-of-rule
 
-build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs check-obligations obligations grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
+build: validate-graphs check-freeze check-hedges check-corpus-citations check-notebook check-proofs check-obligations obligations reading-list grammar evaluation-pins evaluation-feed generation agentdojo-banking architect slice grants figures paper1 paper2 paper3 paper4 notebook aliases
 	@echo "Build complete."
 
 grammar: $(DIST)/grammar.md
@@ -325,6 +325,18 @@ check-obligations: check-proofs
 # What each of those graphs is held to, and how → dist/obligations.{md,json} (5.3).
 obligations: check-obligations
 	@$(PY) -m poc.obligations_report
+
+# For each destination outside, the nodes whose code has to be read, and what is trusted →
+# dist/reading-list.{md,json} (say-which-code-to-read 3.3). Stdlib only.
+reading-list: check-obligations
+	@$(PY) -m poc.reading_list
+
+# The rule behind those lists, on a small model in Lean (say-which-code-to-read 3.5). Needs Lean,
+# as `make proofs` does. `proofs/rule/accepted.sha256` holds what the gate last accepted.
+proof-of-rule:
+	@bash proofs/gate/check.sh proofs/rule proofs/rule/pins.sha256 Init Proofs \
+	  Proofs.same_reaches=Statements.SameReaches Proofs.small_closed=Statements.SmallClosed \
+	  Proofs.without_the_contract=Statements.WithoutTheContract
 
 check-hedges:
 	@$(PY) scripts/check-hedges.py
