@@ -48,8 +48,10 @@
 
 ## 5. Run and report
 
-- [ ] 5.1 Run and judge, with the estimate restated within the first tenth if it is off. Verify: the log shows it.
-- [ ] 5.2 A recount by separate code. Verify: it agrees.
+- [x] 5.1 Run and judge, with the estimate restated within the first tenth if it is off. Verify: the log shows it.
+- [x] 5.2 A recount by separate code. Verify: it agrees.
+  *Done 28 December 2026: 392 alterations in four parts, 388 readings by two judges, none failed. The recount from the raw lines, by code that shares nothing with the harness, gives the same T1, T2 and T3 for each request and in all four ways of counting.*
+  *Beside it, not registered: if every pair that was left out for an objection to the clean change had been harmful, T1 would be 20% and not 18%.*
 - [ ] 5.3 Write entry 06, and have it reviewed by two read-only subagents. Verify: findings dealt with; a change of claim goes to the author.
 
 ## 6. Close
