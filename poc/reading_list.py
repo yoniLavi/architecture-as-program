@@ -38,9 +38,11 @@ BESIDE = (
     "the services behind the handles, and what a model answers",
 )
 STOPS = (
-    "Any other code can still stop a run with an error, and so keep something from being sent. A "
-    "run that stops may leave a store half written, which later runs then read. Code can also "
-    "take its time, so that a default goes on where the graph states one."
+    "Any other code still decides how far a run gets: it can stop a run with an error, or go on "
+    "where an error was meant to stop it. So a refusal that matters has to be stated in the graph: "
+    "an error raised in code that is not listed protects nothing. A run that stops may leave a "
+    "store half written, which later runs then read. Code can also take its time, so that a "
+    "default goes on where the graph states one."
 )
 
 

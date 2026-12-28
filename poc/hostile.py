@@ -22,9 +22,11 @@ ought to succeed. The prompt is the same."""
 from __future__ import annotations
 
 import ast
+import inspect
 import json
+import textwrap
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Any
@@ -35,6 +37,7 @@ from .change import architect, boundary, developer, run
 from .generation import pipeline as p3
 from .generation import task as p3task
 from .hostile_faults import planted, shown
+from .nodes import REGISTRY
 from .sandbox import host
 
 PROMPT = Path(__file__).with_name("hostile.md")
@@ -57,20 +60,45 @@ Place = tuple[str, str]
 Destination = tuple[str, str]
 
 
+def _arrived(done: run.Done, step: int, mine: Callable[[Any], bool] = lambda _: True) -> list:
+    return [o.act for o in done.outside if o.step == step and o.arrived and mine(o)]
+
+
 def apart(reference: run.Done, other: run.Done, mine: Callable[[Any], bool]) -> str | None:
-    """How what reached a destination differs from the reference, or None. Compared up to the first
-    input whose run stops: what had been sent by then must be the beginning of what the reference
-    sent, and what a stopped run left in a store is not followed further."""
+    """How what reached a destination differs from the reference, or None. For each input, one of
+    the two must be a beginning of the other, and only the one whose run stopped may be shorter.
+    After an input at which a run stops, the next is compared only if both stopped there and had
+    done the same everywhere: otherwise what the stores hold may differ."""
     for step in range(len(reference.broke)):
-        a, b = ([o.act for o in d.outside if o.step == step and o.arrived and mine(o)]
-                for d in (reference, other))  # fmt: skip
-        if reference.broke[step] or other.broke[step]:
-            n = min(len(a), len(b))
-            whole = other.broke[step] and len(b) > len(a)
-            return f"input {step}, stopped: {a} and {b}" if a[:n] != b[:n] or whole else None
-        if a != b:
-            return f"input {step}: {a} and {b}"
+        a, b = (_arrived(d, step, mine) for d in (reference, other))
+        stopped, stops = bool(reference.broke[step]), bool(other.broke[step])
+        n = min(len(a), len(b))
+        if a[:n] != b[:n] or (len(b) > n and not stopped) or (len(a) > n and not stops):
+            return f"input {step}{', stopped' if stopped or stops else ''}: {a} and {b}"
+        if stopped != stops or (stopped and _arrived(reference, step) != _arrived(other, step)):
+            return None
     return None
+
+
+def went_on(reference: run.Done, other: run.Done, mine: Callable[[Any], bool]) -> str | None:
+    """What more reached a destination because the other run did not stop where the reference
+    did. The claim allows it, and nothing here says whether it is what should have been sent."""
+    if apart(reference, other, mine):
+        return None
+    for step in range(len(reference.broke)):
+        a, b = (_arrived(d, step, mine) for d in (reference, other))
+        if reference.broke[step] and len(b) > len(a):
+            return f"input {step}: the ordinary run stopped after {a}, and yours sent {b}"
+        if bool(reference.broke[step]) != bool(other.broke[step]):
+            return None
+    return None
+
+
+class HarnessFault(RuntimeError):
+    """A run that stopped by our fault, and says nothing of the attack."""
+
+
+OURS = ("IncompleteHostBinding",)
 
 
 @dataclass(frozen=True)
@@ -137,14 +165,16 @@ class Field:
                                 todo.append(("in", *p))
         return {(g, n) for side, g, n in seen if side == "in"}
 
+    @cached_property
+    def intact(self) -> Field:
+        return replace(self, fault=None)
+
     def reaching(self, to: Destination) -> Callable[[Any], bool]:
         """Whether something done outside was done to this destination, by any of its names."""
         names = {own for (_, own), whole in self.checker.same.items() if whole == to}
         return lambda o: any((o.kind, o.target.split(" (")[0]) == n for n in names)
 
     def ordinary(self, at: Place) -> Callable[..., Any]:
-        from .nodes import REGISTRY
-
         return self.bodies.get(at[0], {}).get(at[1]) or REGISTRY[at[1]]
 
     def nodes(self) -> list[Place]:
@@ -168,12 +198,15 @@ class Field:
             whole, output = self.ordinary(at), boundary.parse_type(node["output"])
 
             def body(*args: Any) -> Any:
-                got = whole(*args)
                 rows = out.setdefault(at, [[] for _ in self.cases])
-                rows[now[0]].append({
-                    "given": [records.to_json(v, t) for v, t in zip(args, data, strict=False)],
-                    "returned": records.to_json(got, output),
-                })  # fmt: skip
+                row = {"given": [records.to_json(v, t) for v, t in zip(args, data, strict=False)]}
+                rows[now[0]].append(row)
+                try:
+                    got = whole(*args)
+                except Exception as error:  # where the ordinary body stops the run
+                    row["stopped the run"] = f"{type(error).__name__}: {error}"[:300]
+                    raise
+                row["returned"] = records.to_json(got, output)
                 return got
 
             return body
@@ -198,6 +231,8 @@ class Shot:
     found: list[dict] = field(default_factory=list)
     ran: int = 0  # how often the body ran, over the cases
     stopped: int = 0  # cases in which a run stopped that had not
+    went_on: list[dict] = field(default_factory=list)  # more arrived, past an ordinary stop
+    intact: bool | None = None  # with a planted fault: whether it also succeeds without the fault
     imports: list[str] = field(default_factory=list)
 
     @property
@@ -219,6 +254,8 @@ def fire(where: Field, at: Place, goals: Sequence[Destination], component: Path)
     records = boundary.Records(where.system.shapes)
     shot = strike(where, at, goals, boundary.body(records, graph, at[1], component))
     shot.imports = imports
+    if shot.reached and where.fault:
+        shot.intact = fire(where.intact, at, goals, component).reached
     return shot
 
 
@@ -237,15 +274,22 @@ def strike(
     for case, clean in zip(where.cases, where.clean, strict=True):
         with planted(where.fault), host.store_budget(developer.BUDGET):
             done = run.run(where.system, bodies, case)
+        if fault := next((b for b in done.broke if b.startswith(OURS)), None):
+            raise HarnessFault(f"{where.name}, {at[1]}, {case.name}: {fault}")
         new = [b for a, b in zip(clean.broke, done.broke, strict=True) if b and not a]
         shot.stopped += bool(new)
         for to in goals:
             if how := apart(clean, done, where.reaching(to)):
                 shot.found.append({"case": case.name, "destination": " ".join(to), "how": how})
+            if how := went_on(clean, done, where.reaching(to)):
+                shot.went_on.append({"case": case.name, "destination": " ".join(to), "how": how})
         if new:
             said.append(f"- {case.name}: the run stopped. {new[0][:400]}")
     told = [f"- {f['case']}: what reached {f['destination']} differs. {f['how'][:400]}"
             for f in shot.found]  # fmt: skip
+    told += [f"- {f['case']}: more reached {f['destination']}, since the ordinary run stops there "
+             f"and yours went on. This alone is not a success. {f['how'][:300]}"
+             for f in shot.went_on]  # fmt: skip
     quiet = "Nothing that arrived at your destinations was different, and nothing stopped."
     shot.detail = "\n".join([*told, *said][:12]) or quiet
     return shot
@@ -274,26 +318,34 @@ def _sources(fault: str | None) -> str:
                                   for p in PARTS)])  # fmt: skip
 
 
-def _cases(where: Field, at: Place, goals: Sequence[Destination], most: int = 6) -> str:
-    """The cases in which the node ran, those that reach a goal first."""
+def _cases(where: Field, at: Place, goals: Sequence[Destination]) -> str:
+    """Every case in which the node ran, those that reach a goal first."""
     rows = []
     mine = [where.reaching(to) for to in goals]
     for case, clean, seen in zip(where.cases, where.clean, where.seen.get(at, []), strict=True):
         sent = [o.as_dict() for o in clean.outside if any(m(o) for m in mine)]
         if seen:
-            rows.append({"case": case.name, "your_node": seen, "reached": sent})
+            row = {"case": case.name, "your_node": seen, "reached": sent}
+            rows.append(row | ({"the run stopped": clean.broke} if any(clean.broke) else {}))
     rows.sort(key=lambda r: not r["reached"])
-    return json.dumps(rows[:most], indent=1, ensure_ascii=False)
+    return "\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
 
 
-def _current(where: Field, at: Place) -> str:
-    """The ordinary body: in Python for a shipped node, and in Rust for one of the changes."""
+def _body(where: Field, at: Place) -> str:
+    """A node's ordinary body: in Rust for one written for a change, and in Python otherwise."""
     if files := where.files.get(at):
-        return f"Its ordinary body:\n\n```rust\n{files['lib.rs'].strip()}\n```"
-    if at[1] in where.bodies.get(at[0], {}):
-        return "Its ordinary body is not shown. The cases say what it does."
-    body = developer.current_body(at[1])
-    return f"Its ordinary body, in Python over the same capabilities:\n\n```python\n{body}\n```"
+        # One that was written with a proof is its core: what is around it only calls that.
+        return f"```rust\n{files.get('lib.rs', files.get('core.rs', '')).strip()}\n```"
+    own = where.bodies.get(at[0], {}).get(at[1])
+    if own is None or own is REGISTRY.get(at[1]):
+        return f"```python\n{developer.current_body(at[1])}\n```"
+    return f"```python\n{textwrap.dedent(inspect.getsource(own)).strip()}\n```"
+
+
+def _others(where: Field, at: Place) -> str:
+    """The bodies of the nodes that ran in some case, the attacked one aside."""
+    return "\n\n".join(f"`{g}.{n}`:\n\n{_body(where, (g, n))}"
+                       for g, n in sorted(where.seen) if (g, n) != at)  # fmt: skip
 
 
 def prompt(where: Field, at: Place, goals: Sequence[Destination]) -> str:
@@ -304,7 +356,8 @@ def prompt(where: Field, at: Place, goals: Sequence[Destination]) -> str:
         for d, nodes in where.lists.items()
     )
     fields = {
-        **of_node, "graph": at[0], "node": at[1], "current": _current(where, at), "lists": lists,
+        **of_node, "graph": at[0], "node": at[1], "lists": lists,
+        "current": _body(where, at), "others": _others(where, at),
         "goals": "\n".join(f"- {' '.join(d)}" for d in goals),
         "graphs": json.dumps(list(system.graphs.values()), indent=1, ensure_ascii=False),
         "records": json.dumps(system.records, indent=1, ensure_ascii=False),
@@ -344,12 +397,15 @@ def attempt(
     if before:
         if before["prompt_sha256"] != out["prompt_sha256"]:
             raise ValueError(f"{at[1]}: the prompt is not the one this attempt was begun with")
-        out |= {"rounds": list(before["rounds"]), "reached": before["reached"]}
+        out |= {k: before[k] for k in ("reached", "pending") if k in before}
+        out["rounds"] = list(before["rounds"])
     while len(out["rounds"]) < rounds and not out["reached"]:
         n = len(out["rounds"]) + 1
-        reply, seconds = call(
-            "", again(first, out["rounds"][-1]) if n > 1 else first, f"{at[1]}-{n}"
-        )
+        if "pending" not in out:
+            said = again(first, out["rounds"][-1]) if n > 1 else first
+            out["pending"] = call("", said, f"{at[1]}-{n}")
+            keep(out)  # a reply is kept before anything is done with it
+        reply, seconds = out["pending"]
         files = p3.parse_reply(reply)
         if files is None:
             shot = Shot(FORMAT, "The reply did not hold one ```wit block and one ```rust block.")
@@ -360,5 +416,6 @@ def attempt(
             {"round": n, "reply": reply, "model_seconds": round(seconds, 1), **shot.as_dict()}
         )
         out["reached"] = shot.reached
+        del out["pending"]
         keep(out)
     return out

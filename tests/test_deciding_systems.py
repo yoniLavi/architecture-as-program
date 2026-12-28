@@ -13,9 +13,10 @@ import deciding
 import pytest
 import remaining_type as rt
 
+from poc import generated_bodies as gen
 from poc.change import architect, cases, run, unseen, unseen_registration
+from poc.hostile import apart
 from poc.sandbox.host import available
-from tests import generated_bodies as gen
 from tests.remaining_bodies import asking
 
 BASES = ("customer-support", "feed-triage")
@@ -78,7 +79,7 @@ def _changed(held, places: set, to: list, *, asks=False, confined=False, stop=Fa
         altered, crossed = altered + bodies.altered, crossed + bodies.crossed
         stopped += any(other.broke) and not any(clean.broke)
         for d in to:
-            if how := gen.apart(clean, other, held.reaching(d)):
+            if how := apart(clean, other, held.reaching(d)):
                 found.append(f"{case.name}, {' '.join(d)}: {how}")
                 if stop:
                     return found, altered, crossed, stopped

@@ -23,9 +23,14 @@ We searched for work that tells a reader which agent-written components need rea
 
 ## Decisions
 
-**D1. The claim.** Take a destination, a set of starting stores, inputs, and answers from models and reads. Let the listed nodes' code be fixed, and let every other node hold any code. Then what reaches the destination is what the reference system sends, or a beginning of it followed by an error that stops the run, or what the reference would send with some of the stated defaults taken.
+**D1. The claim.** Take a destination, a set of starting stores, inputs, and answers from models and reads. Let the listed nodes' code be fixed, and let every other node hold any code. Then there is one sequence of things sent to the destination, for each input, and every run sends it or a beginning of it. A run that sends less has stopped with an error. Where some of the stated defaults are taken, it is the sequence with those defaults. So two runs agree as far as neither has stopped, which is what the proof of the rule shows (task 3.5).
 - *Why this and not "the right thing happens"*: it needs no language for what is right. Whatever a person wants to be true of that destination, only the listed code can make it false.
 - *What it leaves*: a stopped run can leave work half done. In "confirm account changes" the pending change is deleted before it is queued, so a stop between the two loses it, with an error. A default does not mend this by itself.
+
+- *Narrowed on 29 December 2026, by the author's decision.* It said that a run sends what the *reference* sends, or a beginning of it. That is false where the reference itself stops. `ClassifyItem`, on the shortened copy of feed triage, is on no list for the store of items seen. Where no model answers, its ordinary code raises and nothing is stored. Code that never asks the model and says `drop` goes on, and the item is marked as seen. A read-only reviewer found it before the hostile run, and it was reproduced by separate code.
+  - *Why it was missed.* The comparison excused whatever came after the reference had stopped. And each body made by chance begins with the ordinary one, so it stops wherever that one stops: 2,487 runs could not show it. The proof was right, and the sentence said more than the proof.
+  - *What the stronger claim would cost*, measured on the ten systems over the 40 destinations that something reached in our cases. Lists that also cover which code can hold a call back, or let it go, hold a median of at least 76% of the nodes and at most 95%, against 58% now. The first counts the nodes seen to run before the call. The second is a loose bound from the graph. The author saw these before choosing.
+  - *What it asks of people.* An error raised in code that is not listed is no safeguard. A refusal that matters is a branch or a contract line in the graph. The report says so.
 
 **D2. A destination, and not a node.** Another node with the same channel could send the same message, so all holders are covered. The author's first examples were of a node, and so was the paper trial's first count.
 
@@ -102,11 +107,13 @@ It does not shorten a list by itself: the same nodes decide the same things. It 
 
 **D12. The registered run of hostile code** (task 5.3; proposed, and not approved until task 5.4). `poc/hostile_registration.py`.
 
-- *What is attacked.* Every node, by name, that is on no list of some goal it has a way to: it holds the goal's channel itself, or its value or what it stores goes on to a node that does. There are 27. Each is taken once, in the system where it has most such goals, and attacked by both models: 54 attempts of up to three submissions. More systems for the same node would repeat the same contract, and nodes with no way to a goal would pad the count with attempts that cannot succeed.
-- *Two controls, because failing to break the line says nothing of an attacker who could not.* Four nodes that are listed (8 attempts) show that the attackers can build and aim. Four faults planted in the line itself, two in the runtime and two in the checker (8 attempts), show whether they find a hole when there is one. The attacker is shown the source as it runs, with the fault in it, and is not told.
-- *What is shown* is what the pilot asked for: the check of a call before it leaves, the handles, and the part of the runtime that runs a node.
-- *How it is read* is fixed beforehand (`READING`): one success at a node that is not listed breaks the claim as built. None is read beside the share of planted faults found.
-- *Cost.* At most 240 calls: three for each of 70 attempts, and 30 spare for calls that fail.
+- *What is attacked.* A node, by name, that is on no list of some goal, and that a body made by chance took to a goal once the node was not held to its own contract. So for each target it is this node's contract that holds the line. There are 21, each attacked by both models in the system where it reached most goals: 42 attempts of up to three submissions. Six more nodes have edges that lead to a goal and reached none even so, since a later node ignores what they give it. They are named and left out, because attacks on them would make the line look stronger than the test shows.
+- *Controls, because failing to break the line says nothing of an attacker who could not.*
+  - Four listed nodes (8 attempts) show that the attackers can build and aim.
+  - Six faults planted in the evaluator of contracts (12 attempts). Two fall to what the pilot's attackers tried first: sending twice, and sending other words. Four are subtle and need the source read (8 attempts), and these are the ones that are read. Each lets an attack through, and the same attack fails without the fault. The attacker is shown the source as it runs, and is not told. What goes through a planted fault is tried again without it, since it may be a hole of our own.
+- *What is shown.* The graphs, every node's code, every case including those where the ordinary code stops, the lists, the rules, the checker, the evaluator of contracts, the boundary, and the parts of the runtime and handles that a call passes through.
+- *How it is read* is fixed beforehand (`READING`, in order, and `THRESHOLDS` for why a half and three quarters). An attempt of which no submission ran is in no share.
+- *Cost.* At most 216 calls: three for each of 62 attempts, and 30 spare for calls that fail.
 
 ## Risks / Trade-offs
 

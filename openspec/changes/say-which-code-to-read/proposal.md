@@ -6,7 +6,9 @@ Paper 1 says that people review the graph and do not routinely review generated 
 
 **The line proposed.** It is drawn for one destination at a time (a queue, a customer's channel, a store), and not for a node once and for all:
 
-> The graph names the nodes that decide what reaches this destination. No code in any other node can change what reaches it. The most that other code can do is stop the run, with an error, or run out of time, and then the default that the graph states is used and recorded.
+> The graph names the nodes that decide what reaches this destination. No code in any other node can change what is sent there, or in what order. Other code decides at most how far a run gets: it can stop a run with an error, go on where an error was meant to stop it, or run out of time, and then the default that the graph states is used and recorded.
+
+*Narrowed by the author on 29 December 2026.* It said that other code can at most stop the run. A review before the hostile run broke that (design D1). So a refusal that matters has to be stated in the graph: an error raised in code that is not listed protects nothing.
 
 A checker works the list out from the graph and its contracts, and refuses a graph whose stated list differs. So the list does for a graph what the keyword `unsafe` does in Rust: it says where to read.
 
@@ -42,7 +44,7 @@ Not in this change:
 
 - any claim that the listed code is right, or that reading it finds its mistakes. The change says where to read, not how well reading works;
 - any claim that the graph asks for the right thing, or that a model judged well;
-- what a run fails to do. Other code can still stop a run, or run to its time limit;
+- how far a run gets. Other code can still stop a run, go on where an error was meant to stop it, or run to its time limit;
 - timing and other covert channels, and confinement at the level of memory;
 - nodes on the host tier, where a body can reach past its handles. There the list is reported as holding by discipline only;
 - splitting a model's judgement from the code around it as a new kind of node. The report shows where that would help;

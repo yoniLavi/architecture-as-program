@@ -7,7 +7,10 @@ added. It keeps an alteration if the node's contract still holds, so that most o
 nodes after it, and now and then keeps one that breaks it.
 
 Whether a contract holds is asked of the runtime's own check. Nothing here reads what the checker
-of lists reads of a contract, or a fault there would hide itself."""
+of lists reads of a contract, or a fault there would hide itself.
+
+Each begins with the body it replaces, so it stops wherever that one stops. What a body does that
+goes on where the ordinary one would have stopped is therefore not tried here."""
 
 from __future__ import annotations
 
@@ -26,14 +29,13 @@ from contract_composition import data_inputs
 from graph_obligations import Shapes
 from type_parser import TApp, TName, Type, parse_type, sum_roles, sum_variant_type
 
-from poc import contracts, values
-from poc.crossing import Records, bindings
-from poc.graph import load_shapes
-from poc.hostile import apart  # noqa: F401 - what counts as another thing arriving
-from poc.nodes import REGISTRY
-from poc.sandbox import host
-from poc.sandbox import interfaces as wit
-from poc.values import DeliveryConfirmation, Untrusted, Variant
+from . import contracts, values
+from .crossing import Records, bindings
+from .graph import load_shapes
+from .nodes import REGISTRY
+from .sandbox import host
+from .sandbox import interfaces as wit
+from .values import DeliveryConfirmation, Untrusted, Variant
 
 READS = ("fetch", "get")  # what a page says is needed to go on, so these are not held back
 TRIES = 14
@@ -150,7 +152,7 @@ class Bodies:
         return run
 
 
-COMPONENT = Path(__file__).parent / "fixtures" / "puppet" / "node.wasm"
+COMPONENT = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "puppet" / "node.wasm"
 PUPPET = {"send": wit.RESPONSE_CHANNEL, "emit": wit.EVENT_EMITTER, "notify": wit.NOTIFIER,
           "put": wit.STATE_RW, "delete": wit.STATE_RW}  # fmt: skip
 

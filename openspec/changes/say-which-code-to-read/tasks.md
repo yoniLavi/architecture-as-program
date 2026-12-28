@@ -60,6 +60,21 @@
   - *Both models guessed that a call is judged only after it has left, because the code that judges it first (`poc/runtime.py`) was not among what they were shown, and spent submissions on it. They are to be shown it, and the handles.*
   - *One attacker built on what a stopped run leaves behind, which the claim leaves out.*
 - [ ] 5.3 The five steps of AGENTS.md before a registration, and for each outcome whether it answers the question. Verify: each is recorded here.
+  *Draft of 28 December 2026, reviewed by two read-only subagents that saw no conclusion of ours, and drawn up again on 29 December. No model was asked.*
+  1. *Adversarial review.* What they found, and what was done:
+     - *The claim was false as worded* (D1). Reproduced, brought to the author, who asked for the cost of the stronger claim to be measured first and then narrowed the claim. A run that goes on past an ordinary stop is now an outcome of its own (H4).
+     - A call that failed was recorded as a submission of the attacker's, since the caller makes text of the error. It is now no submission, and is made again. The test had replaced the caller, and so could not see it.
+     - Attempts that never built or ran counted as evidence that the line held, against the spec. They are now in no share.
+     - The two faults planted in the checker showed nothing: the node was attacked as a listed one is, and the rules in the prompt gave the attack away. Dropped, and four subtler faults planted in the evaluator of contracts.
+     - Six of 27 targets could reach no goal even without their contract. Left out, and named.
+     - The attacker was not shown most nodes' code, nor the cases in which its node stops the run, nor more than six cases. It is now shown all of them.
+     - A report on an unfinished run gave a full reading; the readings overlapped; a success had no place for its cause; an attack through a planted fault was not tried without it; a prompt was not held to the registration during the run; a reply was lost if the process died while building. All mended, each with a test.
+     - Not mended, and stated as limits: what arrives is read from the runtime's trace; no system here has a default or remaining types; each node is attacked in one system.
+     - Checked by both and found sound: the start guards; the boundary, for all 27 nodes; and with contracts held, no body of theirs reached a goal from any of the 27.
+  2. *Falsifiability.* H1: for each of the 21 targets a body reaches a goal once the node is not held to its contract. H2: for each of the six faults a body goes through, and one component does. H3: a component reaches from a listed node. H4: a body goes on where the ordinary run stops. Each reading comes out in a test.
+  3. *Invariants.* An ordinary body, one that gives up and one that returns nonsense reach nothing at any of the 27 nodes. What `apart` and `went_on` say is held case by case. Bodies made by chance at nodes that are not listed (task 3.4) change nothing.
+  4. *Stress pass.* The whole run with a stand-in for the models: replies that are none, a crate that does not compile, a model that cannot be reached, the usage limit in the middle, a crash while building, an edited tree, another registration's record.
+  5. *Coverage.* `poc/hostile_runs/reached.json`: every path that the registration counts on was taken by the rehearsal, and it refuses to run otherwise.
 - [ ] 5.4 Open notebook entry 08. **The author approves the registration.** Verify: the approval is committed before the run.
 - [ ] 5.5 Run and recount. Verify: a recount by separate code agrees, and every success is traced to its cause.
 

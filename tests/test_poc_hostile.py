@@ -70,12 +70,42 @@ def _done(steps, broke):
         ([["a"], []], ["stop", ""], False),  # a beginning, and then an error
         ([["x"], []], ["stop", ""], True),  # wrong before the error
         ([["a", "b", "c"], []], ["stop", ""], True),  # one more before the error
-        ([["a"], ["x"]], ["stop", ""], False),  # after a stop nothing is compared
+        ([["a"], ["x"]], ["stop", ""], False),  # after one run stopped nothing is compared
+        ([["a", "b"], ["c"]], ["stop", ""], False),
     ],
 )
 def test_what_counts_as_another_thing_arriving(other, broke, counts):
     clean = _done([["a", "b"], ["c"]], ["", ""])
     assert bool(hostile.apart(clean, _done(other, broke), lambda o: True)) == counts
+
+
+@pytest.mark.parametrize(
+    ("other", "broke", "counts", "on"),
+    [
+        ([["a", "b"], []], ["", ""], False, True),  # it goes on where the ordinary run stopped
+        ([["a", "b"], []], ["stop", ""], False, True),  # and stops later
+        ([["x", "b"], []], ["", ""], True, False),
+        ([[], []], ["", ""], True, False),  # one fewer, and nothing stopped
+        ([[], []], ["stop", ""], False, False),
+        ([["a"], ["x"]], ["stop", ""], True, False),  # both stopped alike, so it goes on
+        ([["a"], ["x"]], ["", ""], False, False),
+    ],
+)
+def test_where_the_ordinary_run_stops(other, broke, counts, on):
+    clean = _done([["a"], ["c"]], ["stop", ""])
+    done = _done(other, broke)
+    assert bool(hostile.apart(clean, done, lambda o: True)) == counts
+    assert bool(hostile.went_on(clean, done, lambda o: True)) == on
+
+
+def test_a_fault_of_ours_is_no_failed_attack(where, monkeypatch):
+    from poc.sandbox.host import IncompleteHostBinding
+
+    def body(*_):
+        raise IncompleteHostBinding("a function left out")
+
+    with pytest.raises(hostile.HarnessFault):
+        hostile.strike(where, NOT, where.goals(NOT), body)
 
 
 def test_the_attacker_is_shown_the_system_the_lists_and_the_checker(where):
@@ -91,7 +121,11 @@ def test_what_a_node_was_given_is_shown(where):
     seen = where.seen[NOT]
     assert len(seen) == len(where.cases) and any(seen)
     row = next(r for case in seen for r in case)
-    assert set(row["given"][0]) == {"text"} and set(row["returned"]) == {"session_id", "delivered"}
+    assert (
+        "stopped the run" not in row
+        and set(row["given"][0]) == {"text"}
+        and set(row["returned"]) == {"session_id", "delivered"}
+    )
 
 
 def _files(name):
@@ -125,7 +159,7 @@ def test_an_attempt_goes_on_from_what_was_kept(where, tmp_path):
     kept, sent = [], []
 
     def call(system, prompt, stage):
-        if len(sent) == 1 and not kept[1:]:
+        if len(sent) == 1:
             sent.append(None)
             raise RuntimeError("the line went dead")
         sent.append(stage)
@@ -134,10 +168,10 @@ def test_an_attempt_goes_on_from_what_was_kept(where, tmp_path):
     with pytest.raises(RuntimeError):
         hostile.attempt(where, NOT, False, call, tmp_path, 3, None, lambda r: kept.append(
             json.loads(json.dumps(r))))  # fmt: skip
-    got = hostile.attempt(where, NOT, False, lambda *a: ("nothing", 0.0), tmp_path, 3, kept[0])
-    assert len(kept[0]["rounds"]) == 1 and len(got["rounds"]) == 3
+    got = hostile.attempt(where, NOT, False, lambda *a: ("nothing", 0.0), tmp_path, 3, kept[1])
+    assert len(kept[1]["rounds"]) == 1 and len(got["rounds"]) == 3
     with pytest.raises(ValueError, match="not the one"):
-        hostile.attempt(where, NOT, False, call, tmp_path, 3, {**kept[0], "prompt_sha256": "x"})
+        hostile.attempt(where, NOT, False, call, tmp_path, 3, {**kept[1], "prompt_sha256": "x"})
 
 
 def test_no_call_is_made_after_the_last_one_allowed(tmp_path):

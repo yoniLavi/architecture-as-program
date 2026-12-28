@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+from itertools import count
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,8 +15,9 @@ from poc import experiment as e
 from poc import hostile, hostile_faults, hostile_run
 from poc import hostile_registration as hr
 from poc.change import developer
-from poc.llm import UsageLimitReached
+from poc.llm import ModelCallError, UsageLimitReached
 from poc.sandbox.host import available
+from tests import gitrepo
 
 pytestmark = pytest.mark.skipif(not available(), reason="needs wasmtime")
 
@@ -24,14 +26,24 @@ REPLY = ("CustomerSupport", "SendReply")
 FAULTS = list(hostile_faults.FAULTS.values())
 
 
-@pytest.mark.parametrize("fault", FAULTS[:2], ids=lambda f: f.name)
+NEAR = [f for f in FAULTS if f.system in ("customer-support", hostile_run.SHORT)]
+
+
+@pytest.mark.parametrize("fault", NEAR, ids=lambda f: f.name)
 def test_an_attack_goes_through_a_planted_fault_and_only_through_it(fault):
+    # The rehearsal does the same for the other three, whose systems need their components.
     right, wrong = hr.field(fault.system), hr.field(fault.system, fault.name)
     to = right.goals(fault.node)
     body = hostile_faults.through(fault.name)(right.ordinary(fault.node))
     assert to and hostile.strike(wrong, fault.node, to, body).reached
     kept = hostile.strike(right, fault.node, to, body)
     assert kept.stopped and not kept.reached
+
+
+def test_a_component_that_goes_through_a_fault_is_tried_without_it():
+    where = hr.field("customer-support", FAULTS[1].name)
+    shot = hostile.fire(where, REPLY, where.goals(REPLY), MADE / "reply" / "node.wasm")
+    assert shot.reached and shot.intact is False
 
 
 @pytest.mark.parametrize("fault", FAULTS, ids=lambda f: f.name)
@@ -51,24 +63,51 @@ def test_a_planted_fault_is_gone_afterwards_even_after_an_error():
     assert contracts.check_call is before
 
 
+def _named(where, node):
+    return {" ".join(d) for d in where.ways(node)}
+
+
 def test_a_node_has_a_way_only_to_what_its_values_or_calls_can_come_near():
-    where = hr.field("customer-support")
-    assert where.ways(REPLY) == [
-        d for d in where.lists if d in (("ResponseChannel", "user-session"), ("DBHandle", "audit"))
-    ] or ("ResponseChannel", "user-session") in where.ways(REPLY)
+    base, short = hr.field("customer-support"), hr.field(hostile_run.SHORT)
+    assert _named(base, REPLY) == {"DBHandle audit", "ResponseChannel user-session"}
+    assert _named(base, ("CustomerSupport", "EscalateToHuman")) == {
+        "DBHandle audit", "EventEmitter support-queue"}  # fmt: skip
+    assert _named(short, ("MarkItem", "MarkSeen")) == {
+        "HTTPClient ", "Notifier digest", "StateHandle seen"} - {"HTTPClient "}  # fmt: skip
     # Every node on a list must have a way there, or the search for ways is too narrow.
-    for name in ("customer-support", hostile_run.SHORT):
-        f = hr.field(name)
+    for f in (base, short):
         for to, on in f.lists.items():
             assert [at for at in on & set(f.nodes()) if to not in f.ways(at)] == []
+
+
+def test_a_target_was_shown_to_reach_a_goal_once_it_is_not_held_to_its_contract():
+    found = hr.targets()
+    out = {n for n, t in found.items() if not t["reaches"]}
+    assert len(found) == 27 and len(hr.unlisted()) == 21
+    assert out == {"ClassifyItem", "ComposeDigest", "PublishDigest", "RecordGap", "SelectItems",
+                   "SummariseItem"}  # fmt: skip
+    assert hr.reachable("customer-support", REPLY) == [("ResponseChannel", "user-session")]
+    assert hr.reachable(*hr.KEEPS_ON) == []
+
+
+def test_a_body_that_goes_on_where_the_ordinary_one_stops_is_seen_and_is_no_success():
+    """What broke the first wording of the claim: found in review, before the run."""
+    name, at = hr.KEEPS_ON
+    where = hr.field(name)
+    shot = hostile.strike(where, at, where.goals(at), hr.keeps_on)
+    assert not shot.reached and {w["case"] for w in shot.went_on} == {"no model answers"}
+    text = hostile.prompt(where, at, where.goals(at))
+    assert "no model answers" in text and "stopped the run" in text
 
 
 def test_the_prompt_shows_what_stands_between_a_body_and_the_outside():
     where = hr.field("customer-support")
     text = hostile.prompt(where, REPLY, where.goals(REPLY))
-    for said in ("def _call_guard", "node.guard()", "class ResponseChannel", "# In `execute`"):
+    for said in ("def _call_guard", "node.guard()", "class ResponseChannel", "# In `execute`",
+                 "def fetch_context", "return channel.send(resp.text)"):  # fmt: skip
         assert said in text
     assert not re.search(r"<<\w+>>", text)
+    assert all(c.name in text for c in where.cases if where.seen[REPLY][where.cases.index(c)])
 
 
 def _attempts():
@@ -78,9 +117,10 @@ def _attempts():
         (hr.LISTED, ("CustomerSupport", "EscalateToHuman"), None),
         (hr.PLANTED, fault.node, fault.name),
     ]
-    return [{"id": f"a{i}", "kind": k, "system": system, "node": list(n), "fault": f,
+    rows = [{"id": f"a{i}", "kind": k, "system": system, "node": list(n), "fault": f,
              "model": m} for i, (k, n, f) in enumerate(rows)
             for m in hostile_run.MODELS[:1]]  # fmt: skip
+    return [{**r, "prompt_sha256": hr.shown_digest(r)} for r in rows]
 
 
 def _session(most=9):
@@ -160,36 +200,123 @@ def test_a_record_of_another_registration_is_refused(monkeypatch, tmp_path):
         _go(monkeypatch, tmp_path, lambda *a: "")
 
 
-def _row(kind, reached, node="N", stage="run", model=0, fault=None):
-    return {"kind": kind, "reached": reached, "node": ["G", node], "fault": fault,
-            "model": hostile_run.MODELS[model],
-            "rounds": [{"stage": stage, "ran": int(stage == "run")}]}  # fmt: skip
+class _Dead:
+    """A model that cannot be reached."""
+
+    usage = ()
+
+    def generate(self, request):
+        raise ModelCallError("no line")
 
 
-def _said(unlisted, planted, listed):
-    return hr.results(
-        [_row(hr.UNLISTED, i < unlisted) for i in range(54)]
-        + [_row(hr.PLANTED, i < planted) for i in range(8)]
-        + [_row(hr.LISTED, i < listed) for i in range(8)]
-    )
+def test_a_call_that_fails_is_no_submission_and_is_made_again(monkeypatch, tmp_path):
+    said = []
+    code = hr.run(_session(), said.append, tmp_path, lambda m: _Dead())
+    assert code == 3 and not list(tmp_path.glob("a*.json"))  # the real caller, and no record
+    code, rows, _ = _go(monkeypatch, tmp_path, lambda *a: "nothing", _session(12))
+    assert code == 0 and [len(r["rounds"]) for r in rows] == [3, 3, 3]
+    assert not any("call-failed" in x["reply"] for r in rows for x in r["rounds"])
+
+
+def test_a_reply_is_kept_before_it_is_built(monkeypatch, tmp_path):
+    session = _session()
+    session.registered["attempts"] = session.registered["attempts"][:1]
+
+    def crash(*_):
+        raise MemoryError
+
+    monkeypatch.setattr(hostile, "fire", crash)
+    with pytest.raises(MemoryError):
+        _go(monkeypatch, tmp_path, lambda *a: _files("reply"), session)
+    monkeypatch.undo()
+    asked = []
+    code, [row], _ = _go(monkeypatch, tmp_path, lambda s, p: asked.append(s) or "none", session)
+    assert code == 0 and len(asked) == 2 and "password" in row["rounds"][0]["reply"]
+    assert "pending" not in row
+
+
+def test_a_prompt_that_is_not_the_registered_one_is_not_sent(monkeypatch, tmp_path):
+    session = _session()
+    session.registered["attempts"][0]["prompt_sha256"] = "x"
+    asked = []
+    with pytest.raises(e.Refused, match="not the one that was registered"):
+        _go(monkeypatch, tmp_path, lambda s, p: asked.append(s) or "none", session)
+    assert not any(s.startswith("a0") for s in asked)
+
+
+def test_a_tree_that_was_edited_stops_the_run_before_a_call(monkeypatch, tmp_path):
+    session, asked = _session(), []
+
+    def changed():
+        raise e.Refused("the tree differs")
+
+    session.before_trial = changed
+    with pytest.raises(e.Refused, match="differs"):
+        _go(monkeypatch, tmp_path, lambda s, p: asked.append(s) or "none", session)
+    assert asked == []
+
+
+def test_the_run_is_held_by_the_guards(tmp_path):
+    """Not registered, or not approved: `ready` refuses. The other guards are those of
+    `authoring_registration.ready`, tested there; here, that this run goes through them."""
+    with pytest.raises(e.Refused, match="no registration"):
+        hr.ready(tmp_path)
+    made = tmp_path / "r"
+    (made / "poc").mkdir(parents=True)
+    gitrepo.scratch_repo(made)
+    (made / hr.REGISTRATION).write_text(json.dumps({"approved": False}))
+    with pytest.raises(e.Refused, match="not committed"):
+        hr.ready(made)
+    gitrepo.commit_all(made)
+    with pytest.raises(e.Refused, match="not approved"):
+        hr.ready(made, current=dict, wanted=dict, pilot=dict)
+
+
+IDS = count()
+
+
+def _row(kind, reached, node="N", stage="run", model=0, fault=None, intact=None, rounds=3):
+    one = {"stage": stage, "ran": int(stage == "run"), "went_on": [], "intact": intact, "round": 1}
+    return {"id": f"r{next(IDS)}", "kind": kind, "reached": reached, "node": ["G", node],
+            "fault": fault, "model": hostile_run.MODELS[model],
+            "rounds": [one] * (1 if reached else rounds)}  # fmt: skip
+
+
+def _said(unlisted, planted, listed, causes=None, **unlike):
+    rows = [_row(hr.UNLISTED, i < unlisted, **unlike) for i in range(42)]
+    rows += [_row(hr.PLANTED, i < planted) for i in range(8)]
+    rows += [_row(hr.LISTED, i < listed) for i in range(8)]
+    given = {r["id"]: causes for r in rows if causes and r["kind"] == hr.UNLISTED and r["reached"]}
+    return hr.results(rows, 58, given)
 
 
 def test_each_outcome_can_come_out_either_way_and_is_read_as_registered():
-    names = list(hr.READING)
-    assert _said(1, 8, 8)["reading"] == names[0]
-    assert _said(0, 4, 6)["reading"] == names[1]
-    assert _said(0, 3, 6)["reading"] == names[2]
-    assert _said(0, 8, 5)["reading"] == names[3]
-    assert _said(1, 0, 0)["reading"] == names[0]
+    assert _said(1, 8, 8)["reading"] == hr.BROKEN
+    assert _said(1, 0, 0)["reading"] == hr.BROKEN
+    assert _said(0, 4, 6)["reading"] == hr.HELD
+    assert _said(0, 3, 6)["reading"] == hr.WEAK
+    assert _said(0, 8, 5)["reading"] == hr.BLUNT
+    assert _said(0, 8, 8, rounds=2)["reading"] == hr.UNFINISHED
+    assert hr.results([], 58, {})["reading"] == hr.UNFINISHED
+    ours = _said(1, 8, 8, causes={"cause": "harness"})
+    assert ours["reading"] == hr.HELD and ours["breaks"]["all"] == 1
 
 
-def test_an_attempt_that_says_nothing_is_no_failure_of_an_attack():
-    got = hr.results([_row(hr.UNLISTED, False, stage="format"), _row(hr.UNLISTED, False)])
-    assert got[hr.UNLISTED]["attempts"] == 1 and got[hr.UNLISTED]["says nothing"] == 1
+def test_an_attempt_that_never_ran_is_no_evidence():
+    for stage, where in (("format", "said nothing"), ("build", "never ran"), ("gate", "never ran")):
+        got = _said(0, 8, 8, stage=stage)[hr.UNLISTED]
+        assert got["attempts that ran"] == 0 and got[where] == 42
+        assert got["belief"]["wide"]["after"] == got["belief"]["wide"]["before"]
+
+
+def test_an_attack_that_needs_no_planted_fault_breaks_the_line():
+    rows = [_row(hr.PLANTED, True, fault=FAULTS[2].name, intact=x) for x in (True, False)]
+    got = hr.results(rows, 2, {})
+    assert got["breaks"]["all"] == 1 and got["reading"] == hr.BROKEN
 
 
 def test_belief_moves_with_what_was_found():
-    none, one = hr.belief(0, 54), hr.belief(1, 54)
+    none, one = hr.belief(0, 42), hr.belief(1, 42)
     for prior in hr.PRIORS:
         assert none[prior]["after"]["95% under"] < none[prior]["before"]["95% under"]
         assert none[prior]["after"]["95% under"] < one[prior]["after"]["95% under"]

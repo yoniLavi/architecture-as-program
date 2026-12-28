@@ -83,8 +83,10 @@ def test_a_default_that_can_reach_a_destination_is_named():
     assert "A stated default of these can reach it: G.Middle." in _rendered([row])
 
 
-def test_it_says_that_other_code_can_stop_a_run(live):
-    assert "can still stop a run with an error" in rl.render(live)
+def test_it_says_that_other_code_decides_how_far_a_run_gets(live):
+    said = rl.render(live)
+    assert "can stop a run with an error, or go on where" in said
+    assert "has to be stated in the graph" in said
 
 
 def test_only_the_nodes_of_its_own_system_are_counted():
