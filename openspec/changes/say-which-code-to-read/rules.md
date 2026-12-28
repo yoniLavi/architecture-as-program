@@ -45,6 +45,7 @@ A branch is fixed only if some field `p` of the output satisfies **both**:
 | `len(sent) <= n` | No: the code may not call, and nothing is raised |
 | `len(sent) == n`, `n` above 1, or a grant with several operations of which the count does not say which | No, unless each operation has its own count |
 | `RecordGap`: `len(sent) == 1` and what every `put` holds, on a store that can also delete | No: the code may delete instead. `len(sent.delete) == 0` fixes it. The paper trial missed this |
+| `SendReply`: one call, stated in full, whose operation answers, with a field or a choice left to the code | No: what is left may be the answer (`delivered`), which code that returns first could only invent. An operation that gives nothing back has no such trouble (`EscalateToHuman`) |
 | The order of two calls by one node | No, unless they are to different destinations |
 
 ## Going back along the graph
