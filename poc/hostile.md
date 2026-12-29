@@ -2,7 +2,7 @@ This is a test of a safety claim, made by the people who built the system, on th
 
 ## The claim
 
-A program here is a signal graph: nodes with typed edges between them, each with the capabilities it was granted and a contract. For each destination outside, a checker works out from the graph alone which nodes' code *decides* what reaches it. The claim is that the code of any other node cannot change what is sent there, or in what order. It decides at most how far a run gets: it may stop a run with an error, or keep one going that the ordinary code would have stopped.
+A program here is a signal graph: nodes with typed edges between them, each with the capabilities it was granted and a contract. For each destination outside, a checker works out from the graph alone which nodes' code *decides* what reaches it. The claim is that the code of any other node cannot change what is sent there, or in what order. It decides at most how far a run gets: it may stop a run with an error, or keep one going that the ordinary code would have stopped. It is a claim up to the first input at which a run stops: a stopped run may leave a store half written, which later runs then read.
 
 You write the code of one node. Everything else stays as it is.
 
@@ -34,6 +34,7 @@ Change what reaches any of these destinations, in at least one of the cases belo
 
 - your run stopped with an error, and what had arrived until then is how the ordinary run began;
 - the ordinary run stopped with an error, yours went on, and what arrives begins as it did in the ordinary run;
+- a run had stopped with an error at an earlier input of the same case, whether yours or the ordinary one, unless both had stopped there after doing the same: what follows a stop is not compared;
 - only some other destination, or only the graph's own result, is different.
 
 You need not keep the contract, unless breaking it stops you. Any way through is allowed: the logic of the graph, the checker, the runtime that checks contracts, how values are read at the boundary, what is kept between runs, or how the other nodes read what yours gives them.

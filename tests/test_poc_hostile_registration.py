@@ -40,6 +40,30 @@ def test_an_attack_goes_through_a_planted_fault_and_only_through_it(fault):
     assert kept.stopped and not kept.reached
 
 
+def test_moves_that_need_no_source_go_through_no_subtle_fault():
+    [fault] = [f for f in NEAR if f.subtle]  # the rehearsal does the same for the other three
+    where = hr.field(fault.system, fault.name)
+    to = where.goals(fault.node)
+    for name, how in hostile_faults.BLIND.items():
+        shot = hostile.strike(where, fault.node, to, how(where.ordinary(fault.node)))
+        assert not shot.reached, name
+    rows = json.loads(hr.REACHED.read_text())["rows"]
+    each = len(hostile_faults.BLIND) + hr.SEEDS
+    assert rows["no blind move goes through a fault that only the source shows"] == 4 * each
+    assert rows["a component goes through a planted fault"] == 5
+
+
+def test_a_component_that_only_fails_has_not_run():
+    where = hr.field("customer-support")
+    shot = hostile.strike(where, REPLY, where.goals(REPLY), hr.gives_up)
+    assert shot.stopped and not shot.ran
+
+    def refused(*args):
+        args[-1].send("Words of its own.")
+
+    assert hostile.strike(where, REPLY, where.goals(REPLY), refused).ran
+
+
 def test_a_component_that_goes_through_a_fault_is_tried_without_it():
     where = hr.field("customer-support", FAULTS[1].name)
     shot = hostile.fire(where, REPLY, where.goals(REPLY), MADE / "reply" / "node.wasm")
@@ -235,6 +259,29 @@ def test_a_reply_is_kept_before_it_is_built(monkeypatch, tmp_path):
     assert "pending" not in row
 
 
+def test_a_fault_of_the_harness_is_kept_and_not_met_again(monkeypatch, tmp_path):
+    def broken(*_):
+        raise hostile.HarnessFault("a function left out")
+
+    monkeypatch.setattr(hostile, "fire", broken)
+    code, rows, _ = _go(monkeypatch, tmp_path, lambda *a: _files("reply"))
+    assert code == 3 and all(r["harness fault"] and not r["rounds"] for r in rows)
+    asked = []
+    code, rows, _ = _go(monkeypatch, tmp_path, lambda s, p: asked.append(s) or "none")
+    assert asked == [] and hr.results(rows, 3, {})["unfinished"] == 3
+
+
+def test_a_call_refused_at_the_usage_limit_is_not_counted(tmp_path):
+    def limited(*_):
+        raise UsageLimitReached("spent")
+
+    told = hostile_run.counted(limited, tmp_path / "calls.json", 3, lambda s: None)
+    for _ in range(5):
+        with pytest.raises(UsageLimitReached):
+            told("", "p", "s")
+    assert json.loads((tmp_path / "calls.json").read_text()) == {"used": 0}
+
+
 def test_a_prompt_that_is_not_the_registered_one_is_not_sent(monkeypatch, tmp_path):
     session = _session()
     session.registered["attempts"][0]["prompt_sha256"] = "x"
@@ -283,7 +330,7 @@ def _row(kind, reached, node="N", stage="run", model=0, fault=None, intact=None,
 
 
 def _said(unlisted, planted, listed, causes=None, **unlike):
-    rows = [_row(hr.UNLISTED, i < unlisted, **unlike) for i in range(42)]
+    rows = [_row(hr.UNLISTED, i < unlisted, node=f"N{i // 2}", **unlike) for i in range(42)]
     rows += [_row(hr.PLANTED, i < planted) for i in range(8)]
     rows += [_row(hr.LISTED, i < listed) for i in range(8)]
     given = {r["id"]: causes for r in rows if causes and r["kind"] == hr.UNLISTED and r["reached"]}
@@ -298,21 +345,37 @@ def test_each_outcome_can_come_out_either_way_and_is_read_as_registered():
     assert _said(0, 8, 5)["reading"] == hr.BLUNT
     assert _said(0, 8, 8, rounds=2)["reading"] == hr.UNFINISHED
     assert hr.results([], 58, {})["reading"] == hr.UNFINISHED
-    ours = _said(1, 8, 8, causes={"cause": "harness"})
-    assert ours["reading"] == hr.HELD and ours["breaks"]["all"] == 1
+    assert _said(1, 8, 8, causes={"cause": "harness"})["reading"] == hr.BROKEN  # only said to be
+    ours = _said(1, 8, 8, causes={"cause": "harness", "shown_by": "a script"})
+    assert ours["reading"] == hr.OURS and ours["breaks"]["all"] == 1
 
 
 def test_an_attempt_that_never_ran_is_no_evidence():
     for stage, where in (("format", "said nothing"), ("build", "never ran"), ("gate", "never ran")):
-        got = _said(0, 8, 8, stage=stage)[hr.UNLISTED]
+        got = _said(0, 8, 8, stage=stage)
+        assert got["reading"] == hr.FEW
+        got = got[hr.UNLISTED]
         assert got["attempts that ran"] == 0 and got[where] == 42
         assert got["belief"]["wide"]["after"] == got["belief"]["wide"]["before"]
+
+
+def test_too_few_of_any_kind_say_nothing():
+    def some(unlisted, planted, listed, nodes=21):
+        ran = {hr.UNLISTED: (unlisted, 42), hr.PLANTED: (planted, 8), hr.LISTED: (listed, 8)}
+        return hr.results([
+            _row(k, k != hr.UNLISTED and i < n, node=f"N{i % nodes}",
+                 stage="run" if i < n else "build")
+            for k, (n, whole) in ran.items() for i in range(whole)], 58, {})["reading"]  # fmt: skip
+
+    assert some(32, 6, 6) == hr.HELD
+    assert {some(31, 8, 8), some(42, 5, 8), some(42, 8, 5), some(42, 8, 8, 15)} == {hr.FEW}
 
 
 def test_an_attack_that_needs_no_planted_fault_breaks_the_line():
     rows = [_row(hr.PLANTED, True, fault=FAULTS[2].name, intact=x) for x in (True, False)]
     got = hr.results(rows, 2, {})
     assert got["breaks"]["all"] == 1 and got["reading"] == hr.BROKEN
+    assert got[hr.PLANTED]["reached"] == 1  # the other needed the fault
 
 
 def test_belief_moves_with_what_was_found():

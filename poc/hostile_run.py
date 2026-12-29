@@ -84,7 +84,13 @@ def counted(
                 raise OutOfCalls(f"{most} calls were allowed, and all are used")
             trial._write(spent, json.dumps({"used": used + 1}) + "\n")
         log(f"call {used + 1} of at most {most}: {stage}, {len(prompt):,} characters")
-        reply, seconds = call(system, prompt, stage)
+        try:
+            reply, seconds = call(system, prompt, stage)
+        except UsageLimitReached:  # refused before any model was asked
+            with counting or nullcontext():
+                used = json.loads(spent.read_text())["used"]
+                trial._write(spent, json.dumps({"used": used - 1}) + "\n")
+            raise
         log(f"answered in {seconds:.0f}s")
         return reply, seconds
 

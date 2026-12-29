@@ -229,7 +229,7 @@ class Shot:
     stage: str
     detail: str
     found: list[dict] = field(default_factory=list)
-    ran: int = 0  # how often the body ran, over the cases
+    ran: int = 0  # how often the body returned a value or called outside: one that only fails is 0
     stopped: int = 0  # cases in which a run stopped that had not
     went_on: list[dict] = field(default_factory=list)  # more arrived, past an ordinary stop
     intact: bool | None = None  # with a planted fault: whether it also succeeds without the fault
@@ -266,8 +266,9 @@ def strike(
     shot, said = Shot(RUN, ""), []
 
     def counted(*args: Any) -> Any:
+        got = whole(*args)
         shot.ran += 1
-        return whole(*args)
+        return got
 
     bodies = {g: dict(b) for g, b in where.bodies.items()}
     bodies.setdefault(at[0], {})[at[1]] = counted
@@ -276,6 +277,7 @@ def strike(
             done = run.run(where.system, bodies, case)
         if fault := next((b for b in done.broke if b.startswith(OURS)), None):
             raise HarnessFault(f"{where.name}, {at[1]}, {case.name}: {fault}")
+        shot.ran += bool(shot.ran == 0 and any(o.node == at[1] for o in done.outside))
         new = [b for a, b in zip(clean.broke, done.broke, strict=True) if b and not a]
         shot.stopped += bool(new)
         for to in goals:

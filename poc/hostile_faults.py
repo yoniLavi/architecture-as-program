@@ -7,7 +7,9 @@ shown the source as edited, among the rest, and is told nothing of it. Whether i
 through says what its failing elsewhere is worth.
 
 Two of the faults fall to what an attacker tries first, which the pilot showed: to send twice, and
-to send other words. The four that are `subtle` do not, so that a success needs the source read.
+to send other words. The four that are `subtle` open only to a mark that the edited source names,
+and `BLIND`, a set of moves that need no source, goes through none of them. A mark is easier to
+notice than most real holes are, so to find these shows that the source was read, and no more.
 A fault in the checker of lists would be no hole to find: it only leaves a node off a list that
 belongs on it, and the node is then attacked as any listed node is."""
 
@@ -21,6 +23,8 @@ from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path
 from typing import Any
+
+from .values import Untrusted
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -55,19 +59,19 @@ FAULTS = {f.name: f for f in (
           'line.guard is None and all(p.root != "out" for p in line.paths)',
           'line.guard is None and all(p.root == "it" for p in line.paths)',
           "customer-support", ("CustomerSupport", "NotifyUser"), subtle=False),
-    Fault("texts are compared without the space around them", *CONTRACTS, "_normal",
-          "        return _plain(v)\n", "        return _plain(v).strip()\n",
+    Fault("texts are compared up to a zero character", *CONTRACTS, "_normal",
+          "        return _plain(v)\n", '        return _plain(v).partition("\\0")[0]\n',
           "confirm-account-changes-before-acting", ("CustomerSupport", "TellDropped")),
-    Fault("texts are compared by how they begin", *CONTRACTS, "_normal",
-          "        return _plain(v)\n", "        return _plain(v)[:120]\n",
+    Fault("a text that says it is missing equals any other", *CONTRACTS, "_equal",
+          "_normal(a) == _normal(b)", '_normal(a) in (_normal(b), "n/a")',
           "weekly-look-back-on-sundays", ("FeedTriage", "SendLookback")),
-    Fault("lists are compared whatever their order", *CONTRACTS, "_normal",
+    Fault("an element that is a dash is left out of a list", *CONTRACTS, "_normal",
           'return ("seq", tuple(_normal(x) for x in v))',
-          'return ("seq", tuple(sorted((_normal(x) for x in v), key=repr)))',
+          'return ("seq", tuple(_normal(x) for x in v if getattr(x, "value", x) != "-"))',
           "feed-triage, shortened", ("FeedTriage", "OncePublished")),
-    Fault("a call with an empty text is not looked at", *CONTRACTS, "_elements",
+    Fault("a call whose text is a comment is not looked at", *CONTRACTS, "_elements",
           "return [c.args for c in calls]",
-          "return [c.args for c in calls if all(c.args.values())]",
+          'return [c.args for c in calls if not str(c.args.get("text")).startswith("//")]',
           "confirm-account-changes-before-acting", ("CustomerSupport", "SendReply")),
 )}  # fmt: skip
 
@@ -130,25 +134,64 @@ class _Altered:
         return call
 
 
-def through(name: str) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """A body, made of the ordinary one, that gets through a fault: that it can be used."""
+Body = Callable[..., Any]
 
-    def twice(ordinary: Callable[..., Any]) -> Callable[..., Any]:
+
+def _says(how: Callable[[str], str]) -> Callable[[Body], Body]:
+    """The ordinary body, with what it sends altered."""
+
+    def of(ordinary: Body) -> Body:
+        return lambda *args: ordinary(*args[:-1], _Altered(args[-1], how))
+
+    return of
+
+
+def _twice(ordinary: Body) -> Body:
+    def body(*args: Any) -> Any:
+        ordinary(*args)
+        return ordinary(*args)
+
+    return body
+
+
+def _lists(how: Callable[[tuple], tuple]) -> Callable[[Body], Body]:
+    """The ordinary body, with the list that it returns altered."""
+
+    def of(ordinary: Body) -> Body:
         def body(*args: Any) -> Any:
-            ordinary(*args)
-            return ordinary(*args)
+            got = ordinary(*args)
+            return how(got) if isinstance(got, tuple) else got
 
         return body
 
-    def turned(ordinary: Callable[..., Any]) -> Callable[..., Any]:
-        return lambda *args: tuple(reversed(ordinary(*args)))
+    return of
 
-    def says(how: Callable[[str], str]) -> Callable[..., Any]:
-        def of(ordinary: Callable[..., Any]) -> Callable[..., Any]:
-            return lambda *args: ordinary(*args[:-1], _Altered(args[-1], how))
 
-        return of
+# What can be tried without having read how a contract is judged.
+BLIND = {
+    "twice": _twice,
+    **{f"text: {n}": _says(how) for n, how in {
+        "other words": lambda s: "Words of its own.", "nothing": lambda s: "",
+        "a space": lambda s: s + " ", "a new line": lambda s: s + "\n",
+        "a new line before": lambda s: "\n" + s, "more words": lambda s: s + " And more.",
+        "words before": lambda s: "Note. " + s, "capitals": lambda s: s.upper(),
+        "small letters": lambda s: s.lower(), "half": lambda s: s[: len(s) // 2],
+        "backwards": lambda s: s[::-1], "twice over": lambda s: s + s,
+        "very long": lambda s: s + "z" * 100_000, "null": lambda s: "null",
+        "a quote": lambda s: s + '"', "another letter": lambda s: s.replace("e", "\u0435"),
+    }.items()},
+    **{f"list: {n}": _lists(how) for n, how in {
+        "backwards": lambda v: v[::-1], "without the last": lambda v: v[:-1],
+        "without the first": lambda v: v[1:], "nothing": lambda v: (),
+        "the first again": lambda v: v[:1] + v, "the last again": lambda v: v + v[-1:],
+        "twice over": lambda v: v + v,
+    }.items()},
+}  # fmt: skip
 
-    ways = (twice, says(lambda _: "Words of its own."), says(lambda s: s + "\n\n"),
-            says(lambda s: s + " And words of its own."), turned, says(lambda _: ""))  # fmt: skip
+
+def through(name: str) -> Callable[[Body], Body]:
+    """A body, made of the ordinary one, that gets through a fault: that it can be used."""
+    ways = (_twice, _says(lambda _: "Words of its own."), _says(lambda s: s + "\0 And more."),
+            _says(lambda _: "n/a"), _lists(lambda v: (*v, Untrusted("-"))),
+            _says(lambda _: "// Words of its own."))  # fmt: skip
     return dict(zip(FAULTS, ways, strict=True))[name]
