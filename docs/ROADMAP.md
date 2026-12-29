@@ -191,7 +191,7 @@ it. Customer support states its lists. Paper 5 is to be about the experiments th
 author, 28 December 2026).
 
 **29 December 2026: the lists on systems made by others.** At the author's choice this came before
-Paper 5 (`openspec/changes/try-lists-on-others-systems`, notebook entry 09,
+Paper 5 (`openspec/changes/archive/2026-12-30-try-lists-on-others-systems`, notebook entry 09,
 `notebook/09-others-systems/`). Of 200 workflows from n8n's public library, drawn at random among those with at least 8 steps,
 118 could be translated. In a typical one 69% of the steps would have to be read for one destination,
 and 84% are on some list. A fault in the rules, found after the run, makes the two 71% and 88%. The

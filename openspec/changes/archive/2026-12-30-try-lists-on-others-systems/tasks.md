@@ -60,7 +60,7 @@
 
 ## 5. Close
 
-- [ ] 5.1 Entry 09, reviewed by two read-only subagents, and closed with the author's go. Verify: findings are recorded here.
+- [x] 5.1 Entry 09, reviewed by two read-only subagents, and closed with the author's go. Verify: findings are recorded here.
   - **Two read-only subagents reviewed the draft (29 December 2026).** Every registered figure recomputes and every hash matches. What they found, each checked again here:
     - *A cause that was wrong.* The draft said that the rule on steps that may give nothing is not the reason for long lists. Each step is listed for two reasons, and only one had been taken away. Take both away and the share falls from 69% to about 14% (37% for the product's own steps alone). Now said, with its own table.
     - *A second wrong one.* "The wiring alone makes the lists short" in three of our systems: contracts shorten the customer's list in all five of that program, and the median lies elsewhere. Mended.
@@ -72,7 +72,7 @@
     - *Spec:* a line is also written for what a kind of step is known to do. The spec now says so. `RULES.md` says it less clearly and is left, since its hash is registered.
     - *Left as it is:* `report()` still returns a share where the reading is "refused". It did not arise.
 - [x] 5.2 Take the result into the plan for Paper 5, `AGENTS.md` and `docs/ROADMAP.md`. Verify: the 47% is nowhere given without the figure for others' systems.
-- [ ] 5.3 Two read-only subagents check the change; then `make build` and `make spec-check`, and archive with the author's go. Verify: both pass before and after.
+- [x] 5.3 Two read-only subagents check the change; then `make build` and `make spec-check`, and archive with the author's go. Verify: both pass before and after.
   - **Two read-only subagents checked the whole change (29 December 2026), before the entry was closed.** The registered figures and the table of what the lists are made of held. Each finding was checked here:
     - *Claims.* The entry said that a step on no list "need not be read for anything", and gave no condition of confinement. Both are more than the claim says. Mended in the entry; `AGENTS.md`, the roadmap and the plan now say of what the figure is.
     - *A figure.* The mend for error triggers missed lists where a step after the error writes what a listed step reads, or is itself listed. Mended, and the share on some list is now given with the mend too. One of the pages that are "only fetched" was a request that sends.
@@ -81,3 +81,4 @@
     - *Tests:* 22 more rules could be taken away unnoticed. `tests/test_others_kinds.py` has them, and the faults that both reviews planted are all caught, with a harmless one that passes.
     - *Spec and design:* two scenarios that the code does not carry out, and two rows of D3 that were built otherwise, now say what is so.
     - *Not done:* the recount's code and the second reader's lists are not in the repository.
+  - The author gave the go to close the entry and archive the change on 29 December 2026, and again on 30 December with the corrected figures and claims in front of them.

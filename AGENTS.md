@@ -252,9 +252,9 @@ The author's aim (28 December 2026): a line between code that must be read and c
 - **Shortening a list** takes moving a choice out of code (a made-up value, a loop, a model's answer where none is needed); contracts alone saved one node on each of the two lists tried.
 - `dist/hostile-code.json` is rendered from committed records (`poc/hostile_render.py`), as part of `make build`.
 
-### The lists on systems made by others (`openspec/changes/try-lists-on-others-systems`)
+### The lists on systems made by others (`openspec/changes/archive/2026-12-30-try-lists-on-others-systems`)
 
-Run 29 December 2026; **notebook entry 09**, not yet closed (`notebook/09-others-systems/`). A random sample of n8n's public workflows, each turned into a graph by fixed rules (`poc/others/RULES.md`), and the share of steps that our checker lists. No model is called.
+Run 29 December 2026; **closed in notebook entry 09** (`notebook/09-others-systems/`). A random sample of n8n's public workflows, each turned into a graph by fixed rules (`poc/others/RULES.md`), and the share of steps that our checker lists. No model is called.
 
 - **Quote 69% with what stands beside it**: it is the median for one destination, of workflows with at least 8 steps that our rules could translate (118 of 200; the 82 refused are larger, so it is probably too low). 84% of the steps are on some list. A fault found after the run makes the two 71% and 88% (an error trigger is started by its own workflow's failure). It is of the workflow rebuilt as a graph of ours with confined nodes, and not of n8n as it runs.
 - **Never give our own 47% or 50% alone.** Ten systems are two programs and their variants, with medians of 38 to 39% and 67 to 100%. The low median is a fact about customer support, and not what a graph gives.

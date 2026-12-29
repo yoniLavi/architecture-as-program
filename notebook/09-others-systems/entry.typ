@@ -1,5 +1,5 @@
 // Lab notebook entry 09 (notebook/README.md), opened with the registration it will close
-// (openspec/changes/try-lists-on-others-systems, tasks 3.3 and 5.1). Every figure comes from
+// (openspec/changes/archive/2026-12-30-try-lists-on-others-systems, tasks 3.3 and 5.1). Every figure comes from
 // dist/others-systems.json (`python -m poc.others.render`): `registered` is the run's own report,
 // `plan` the registration, and `after` what was worked out afterwards.
 #let w = json("/dist/others-systems.json")
@@ -35,7 +35,7 @@
 #set document(
   title: "Lab notebook 09: How much of a system that others designed would have to be read",
   author: ("Yoni Lavi"),
-  date: datetime(year: 2026, month: 12, day: 29),
+  date: datetime(year: 2026, month: 12, day: 30),
 )
 #set page(margin: 2.5cm, numbering: "1")
 #set text(font: "New Computer Modern", size: 11pt)
@@ -47,10 +47,10 @@
 
   Yoni Lavi
 
-  Lab notebook 09. Opened 29 December 2026. *Open.*
+  Lab notebook 09. Opened 29 December 2026, closed 30 December 2026.
 ]
 
-This is a lab notebook entry, not a publication. It is open: the measurement has run, and this account of it is a draft.
+This is a lab notebook entry, not a publication. It is closed: corrections are added at the end, dated, and nothing above them is rewritten.
 
 = The question
 

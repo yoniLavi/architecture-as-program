@@ -140,4 +140,4 @@ What it cannot see:
 | [`06-unseen-cases/`](06-unseen-cases/) | How many harmful mistakes get past when harm is looked for on cases that no author of a check has seen | `poc/change/unseen-registration.json` | closed 28 December 2026 |
 | [`07-check-rules/`](07-check-rules/) | Whether acceptance checks asked for as general rules let fewer harmful mistakes past on cases their author has not seen (exploratory) | none: nothing was registered | closed 28 December 2026 |
 | [`08-hostile-code/`](08-hostile-code/) | Whether code written by models to break the claim that only listed nodes need to be read can change what is sent | `poc/hostile-registration.json` | closed 29 December 2026 |
-| [`09-others-systems/`](09-others-systems/) | What share of a system's steps would have to be read, in public workflows that others designed | `poc/others-registration.json` | open |
+| [`09-others-systems/`](09-others-systems/) | What share of a system's steps would have to be read, in public workflows that others designed | `poc/others-registration.json` | closed 30 December 2026 |
