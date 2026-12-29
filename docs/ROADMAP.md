@@ -179,7 +179,7 @@ them, nor showing them where their checks are silent, has been tried.
 
 **29 December 2026: which code has to be read.** The author asked for a line between code that must
 be read line by line and code that a well-defined graph makes safe
-(`openspec/changes/say-which-code-to-read`). For each destination outside, a checker works out from
+(`openspec/changes/archive/2026-12-29-say-which-code-to-read`). For each destination outside, a checker works out from
 the graph which nodes' code decides what is sent there. Over the ten systems the median share to read
 is 47%, from 8% to all. Two models then wrote code meant to break the claim from nodes that are not
 listed: 0 of 42 attempts did, and all 20 controls got through (notebook entry 08,

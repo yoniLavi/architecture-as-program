@@ -160,3 +160,13 @@ And what was seen since:
 - The registration did not foresee withheld attacks. Attackers that are not held back in this way may try more.
 - `GenerateResponse`, in the program that answers customers, turns any error of the model into an apology. Several attackers looked for a way to cause such an error from another node, by using up memory for one. None found it, and nothing here excludes it.
 - The attackers and the author of the harness are models of one family, and the harness was reviewed by the same.
+
+= Addenda
+
+== 29 December 2026
+
+*The checker had a gap when this entry was closed, and the run could not have shown it.* A last review before the change was archived found it. A payment is made by one kind of grant and read back by another, and the checker did not connect the two. So in a graph where one node pays and another reports the payments, code in the first could change what the report says, and the first was on no list. The same held for the other services that a graph can be granted, such as a mailbox or a calendar.
+
+None of the ten systems grants a node such a service, so no list here was wrong for this reason, and no figure above has changed. The attackers met only the kinds of grant that these systems have, so the result says nothing of the others. The checker now asks about every node that can act on a service wherever one is read or acted on. No attack has been tried against that.
+
+The change this entry names, `openspec/changes/say-which-code-to-read`, was archived the same day, and is now at `openspec/changes/archive/2026-12-29-say-which-code-to-read`.

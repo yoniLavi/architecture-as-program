@@ -240,7 +240,7 @@ Stage 1 run 28 December 2026, exploratory, and the author closed the matter ther
 - **Report where each check is silent, and where it speaks against the change it was written for.** Either way it stops nothing there. That this helps an author mend it has not been tried.
 - `dist/check-rules.json` is rendered from committed records (`poc/change/rules_render.py`), as part of `make build`.
 
-### Which code has to be read (`openspec/changes/say-which-code-to-read`)
+### Which code has to be read (`openspec/changes/archive/2026-12-29-say-which-code-to-read`)
 
 The author's aim (28 December 2026): a line between code that must be read and code that the graph makes safe, like `unsafe` in Rust. Built 28 and 29 December 2026; the hostile run is **closed in notebook entry 08** (`notebook/08-hostile-code/`).
 

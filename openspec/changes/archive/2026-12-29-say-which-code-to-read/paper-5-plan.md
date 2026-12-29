@@ -1,6 +1,6 @@
 # A plan for Paper 5
 
-*Put to the author on 29 December 2026. Not approved. The paper would get a change of its own.*
+*Put to the author on 29 December 2026. They chose to try systems made by others first, and the plan waits for that.*
 
 **Working title.** *Which Code Must Be Read*.
 
