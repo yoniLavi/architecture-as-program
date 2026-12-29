@@ -187,7 +187,9 @@ listed: 0 of 42 attempts did, and all 20 controls got through (notebook entry 08
 where an error was meant to stop it, and it could move a later node's clock by being slow, which is
 mended and not attacked since. Open: whether people who read only the listed code find the faults in
 it, and whether the lists are short in systems that are not ours. Customer support states its lists.
-Paper 5 is to be about the experiments that led here (the author, 28 December 2026).
+Paper 5 is to be about the experiments that led here (the author, 28 December 2026). Before it, the
+lists are tried on systems made by others: workflows from n8n's public library
+(`openspec/changes/try-lists-on-others-systems`, approved 29 December 2026).
 
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
