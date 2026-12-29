@@ -5,7 +5,7 @@ Says how a workflow that others made is turned into a graph the checker can read
 ## ADDED Requirements
 
 ### Requirement: A workflow is translated by fixed rules
-The translator SHALL turn a workflow into a graph that the validator accepts, by written rules and with no judgement on a single workflow. A contract line SHALL be written only for what a setting of the workflow states. Where a rule is in doubt, the value SHALL be left open.
+The translator SHALL turn a workflow into a graph that the validator accepts, by written rules and with no judgement on a single workflow. A contract line SHALL be written only for what a setting of the workflow states, or for what its kind of step is known to do. Where a rule is in doubt, the value SHALL be left open.
 
 #### Scenario: A value that is passed on
 - **WHEN** a setting is a path into an earlier step's output

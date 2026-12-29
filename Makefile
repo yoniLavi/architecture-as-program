@@ -272,6 +272,10 @@ $(DIST)/check-rules.json: poc/change/rules_render.py poc/change/stage_one.py poc
 $(DIST)/hostile-code.json: poc/hostile_render.py poc/hostile-registration.json $(wildcard poc/hostile_runs/*.json) $(wildcard poc/hostile_runs/registered/*.json) | $(DIST)
 	$(PY) -m poc.hostile_render
 
+# Notebook entry 09's evidence (try-lists-on-others-systems), likewise from committed records.
+$(DIST)/others-systems.json: poc/others/render.py poc/others/report.py poc/others-registration.json $(wildcard poc/others/records/*.json) | $(DIST)
+	$(PY) -m poc.others.render
+
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
 $(DIST)/generation.json: $(DIST)/generation.md

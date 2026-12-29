@@ -26,6 +26,7 @@ BASE = {
     "serviceNow": _kind(takes={"dataToSend": ["mapInput"]}),
     "webhook": _kind(trigger=True),
     "scheduleTrigger": _kind(trigger=True),
+    "errorTrigger": _kind(trigger=True),
     "slack": _kind(("operation", "post", {})),
     "gmail": _kind(
         ("operation", "send", {}), rows={"attachmentsUi.attachmentsBinary": ["property"]}

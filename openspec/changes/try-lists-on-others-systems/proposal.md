@@ -44,7 +44,7 @@ None.
 
 ## Impact
 
-- New: `poc/others/` (translator, sampler, measurement), its tests, `poc/others-registration.json`, committed records, `dist/others.json`, notebook entry 09.
+- New: `poc/others/` (translator, sampler, measurement), its tests, `poc/others-registration.json`, committed records, `dist/others-systems.json`, notebook entry 09.
 - Workflows as fetched stay under `var/`, which is not committed, so CI rebuilds the figures from records and not from the workflows. The translator is tested in CI on small workflows that we write.
 - Outside requests: reads of n8n's public interface, slowly, under a generic client name.
 - No canonical graph, published paper or closed entry changes.

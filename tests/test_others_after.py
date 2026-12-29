@@ -1,0 +1,86 @@
+"""What was worked out after the run (`poc/others/after.py`), on workflows of ours: that each other
+reading of the rules takes effect, and is undone (try-lists-on-others-systems 5.1)."""
+
+from __future__ import annotations
+
+import pytest
+
+from poc.others import after, measure
+from poc.others.translate import _Translation, translate
+from poc.others.workflow import read
+from tests.others_table import our_table  # noqa: F401
+from tests.test_others_translate import HOOK, MADE, SEND, _flow, _lc, _set
+
+
+def _listed(flow) -> dict[str, set[str]]:
+    return {to: set(on) for to, on in measure._lists(translate(read(flow))).items()}
+
+
+@pytest.mark.parametrize(
+    "name, flow, plain, other",
+    [
+        (
+            "an expression that is only a constant is fixed",
+            _flow(HOOK, _set(a="={{ false }}"), SEND, edges=["Hook Set", "Set Send"]),
+            {"slack": {"Set"}},
+            {"slack": set()},
+        ),
+        (
+            "loading a module is no request",
+            _flow(HOOK, ("Code", "code", {"jsCode": "require('crypto')"}), edges=["Hook Code"]),
+            {"web": {"Code"}},
+            {},
+        ),
+        (
+            "a worked-out address is a service of its own",
+            _flow(HOOK, ("A", "httpRequest", {"url": "={{ $json.a }}"}),
+                  ("B", "httpRequest", {"url": "https://one.example/"}), edges=["Hook A", "Hook B"]),
+            {"web": {"A"}, "web-one-example": {"A"}},
+            {"web": set(), "web-one-example": set()},
+        ),
+    ],
+)  # fmt: skip
+def test_each_other_reading_takes_effect_and_is_undone(name, flow, plain, other):
+    assert _listed(flow) == plain
+    with after.READINGS[name]():
+        assert _listed(flow) == other
+    assert _listed(flow) == plain
+
+
+def _rows(monkeypatch, **flows):
+    monkeypatch.setattr(after, "_data", flows.__getitem__)
+    return [{"number": k, **measure.measure(f)} for k, f in flows.items()]
+
+
+def test_a_step_is_listed_for_two_reasons_and_taking_one_away_leaves_the_other(monkeypatch):
+    flow = _lc(_flow(HOOK, MADE, SEND, edges=["Hook Made", "Made Send"]), "Made")
+    got = after.why_listed(_rows(monkeypatch, a=flow))
+    assert {k: v["listed"] for k, v in got.items()} == {
+        "nothing more": 0.5,
+        "give one thing": 0.5,
+        "hand on what came in": 0.5,
+        "both": 0,
+        "both, but for models and hand-written code": 0.5,
+    }
+    assert isinstance(vars(_Translation)["count_is_open"], staticmethod)
+    assert _listed(flow) == {"slack": {"Made"}}
+
+
+def test_an_error_that_starts_a_way_of_its_own_is_decided_by_the_others():
+    def lists(kind):
+        w = read(_flow(HOOK, _set("Work", a="x"), ("Broke", kind, {}), SEND,
+                       edges=["Hook Work", "Broke Send"]))  # fmt: skip
+        return after._after_an_error(w, measure._lists(translate(w)))
+
+    assert lists("errorTrigger") == {"slack": {"Work"}}
+    assert lists("scheduleTrigger") == {"slack": set()}
+
+
+def test_a_host_that_is_only_asked_for_a_page():
+    def only(**params):
+        url = {"url": "https://one.example/", **params}
+        w = read(_flow(HOOK, ("Get", "httpRequest", url), SEND, edges=["Hook Get", "Get Send"]))
+        return after._only_fetches(w, "web-one-example"), after._only_fetches(w, "slack")
+
+    assert only() == only(method="GET") == (True, False)
+    assert only(method="POST") == (False, False)

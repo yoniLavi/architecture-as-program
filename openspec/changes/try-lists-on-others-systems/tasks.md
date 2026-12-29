@@ -50,12 +50,26 @@
 
 ## 4. The run
 
-- [ ] 4.1 Fetch, translate and measure. Verify: progress is shown, and nothing that D8 forbids is committed.
+- [x] 4.1 Fetch, translate and measure. Verify: progress is shown, and nothing that D8 forbids is committed.
   - **Amendment 1 (29 December 2026), before any workflow was fetched.** The run stopped at its check of the index: the library counts 14,448 workflows and its pages gave 14,177. Two more readings gave the same ones but for 3, so about 270 are counted and never given. The check now holds two readings to each other. No rule, outcome or threshold changed.
-- [ ] 4.2 The second reader's 12 graphs, and the recount (D7). Verify: every difference is explained and recorded.
+- [x] 4.2 The second reader's 12 graphs, and the recount (D7). Verify: every difference is explained and recorded.
+  - **Recount.** A subagent that had not seen the report's code counted every registered figure again from the records, and all agree but the belief beforehand, whose prior is drawn in 40 pieces (4% where about 2% is right). It also confirmed the order of the draw, every hash, and that the records hold nothing of a workflow but its figures.
+  - **Second reader** (a subagent, from `RULES.md` alone; 12 workflows drawn by the seed 20261229). The steps agree in all 12, and 32 of 38 lists. In six lists ours has one step more, and never one fewer. Three steps are the cause: two send a value that a condition takes as true or false, which the rules leave open and the reader missed, and one is a web request with a worked-out address, where the rules do not say whether its call is stated. No rule was changed after the fetch. Read the other way, neither O1 nor O2 moves (`poc/others/after.py`).
+  - **Made-up code** in the unlisted steps of all 118 graphs: 758 runs, and nothing sent changed.
+  - **Found after the run, and not registered:** our own 50% is the middle of two groups, 38 to 39% in the five systems of customer support and 67 to 100% in the five of feed triage. So "more than ours" says little.
 
 ## 5. Close
 
 - [ ] 5.1 Entry 09, reviewed by two read-only subagents, and closed with the author's go. Verify: findings are recorded here.
+  - **Two read-only subagents reviewed the draft (29 December 2026).** Every registered figure recomputes and every hash matches. What they found, each checked again here:
+    - *A cause that was wrong.* The draft said that the rule on steps that may give nothing is not the reason for long lists. Each step is listed for two reasons, and only one had been taken away. Take both away and the share falls from 69% to about 14% (37% for the product's own steps alone). Now said, with its own table.
+    - *A second wrong one.* "The wiring alone makes the lists short" in three of our systems: contracts shorten the customer's list in all five of that program, and the median lies elsewhere. Mended.
+    - *The whole workflow.* For all destinations together others have less to read than ours (84% against 97%). Now in the result.
+    - *O2 beside its line.* Drawn again, about three draws in ten fall beyond 85%. Now in the result: whether contracts shorten "clearly" is not settled.
+    - *A fault in the rules:* n8n starts an error trigger when its own workflow fails, as its documentation says. Mended, the median is about 70%. The registered figure stands, no rule was changed, and the fault is in the result. A trigger on a service that the workflow writes to is not followed either: a limit now.
+    - *Words:* pages that are only fetched count as destinations; the made-up runs held 14 on inner stores and did not give the stopped ones; the amendment was not approved by the author, and its numbers were of another reading; the reader's 12 were of the translated alone; the check of blacked-out values showed nothing, and was taken out. All mended.
+    - *Tests that could not fail:* 19 cases in `test_others_translate.py`, and rules with no test, though 2.1 and 3.2 were ticked as if each had one. Mended, with new ones, and 14 planted faults are each caught. `tests/test_others_after.py` tests the calculations made afterwards.
+    - *Spec:* a line is also written for what a kind of step is known to do. The spec now says so. `RULES.md` says it less clearly and is left, since its hash is registered.
+    - *Left as it is:* `report()` still returns a share where the reading is "refused". It did not arise.
 - [ ] 5.2 Take the result into the plan for Paper 5, `AGENTS.md` and `docs/ROADMAP.md`. Verify: the 47% is nowhere given without the figure for others' systems.
 - [ ] 5.3 Two read-only subagents check the change; then `make build` and `make spec-check`, and archive with the author's go. Verify: both pass before and after.
