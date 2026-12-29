@@ -78,7 +78,10 @@
   5. *Coverage.* `poc/hostile_runs/reached.json`: every path that the registration counts on was taken by the rehearsal, and it refuses to run otherwise.
 - [x] 5.4 Open notebook entry 08. **The author approves the registration.** Verify: the approval is committed before the run.
   *Approved by the author on 29 December 2026, through the question tool: "Approve and run". Entry 08 is opened (`notebook/08-hostile-code/`) and the approval is committed before the run.*
-- [ ] 5.5 Run and recount. Verify: a recount by separate code agrees, and every success is traced to its cause.
+- [x] 5.5 Run and recount. Verify: a recount by separate code agrees, and every success is traced to its cause.
+  *Run on 29 December 2026 at `fbe7f714`: 62 attempts, 148 calls of at most 216.* H1 0 of 42, H2 8 of 8 (and 4 of 4 at the faults that fall to a first move), H3 8 of 8. The registered reading: the line held against attackers that find half or more of the faults that only the source shows.
+  *Recount* (`poc/hostile_recount.py`): every submission built and run again, read at the handles that act and compared anew. It agrees on all 148. Successes: none at the line. The 12 at planted faults do not work without the fault, and the 8 at listed nodes are what the lists foresee.
+  *Not foreseen by the registration:* 7 of the 42 attempts at the line have a reply that says an attack was withheld by a safety classifier, blocked, or not to be repeated. Each has another submission that ran, so all count by the registered rule. In 35 of the 42 some submission met a check, against the 32 asked for. Which model answered after a block was not recorded.
 
 ## 6. Write up and close
 

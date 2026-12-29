@@ -268,6 +268,10 @@ $(DIST)/unseen-cases.json: poc/change/unseen_render.py poc/change/render.py poc/
 $(DIST)/check-rules.json: poc/change/rules_render.py poc/change/stage_one.py poc/change/rules.py poc/change/unseen_render.py poc/change/acceptance-rules.md poc/change/rules/stage-one.json poc/change/rules/reading.json poc/change/unseen-runs/readings.jsonl $(wildcard poc/change/rules/asked/*.json) $(wildcard poc/change/rules/alarms/*.json) $(wildcard poc/change/rules/written/*/*/*.json) $(wildcard poc/change/unseen-runs/*/alterations.jsonl) | $(DIST)
 	$(PY_POC) -m poc.change.rules_render
 
+# Notebook entry 08's evidence (say-which-code-to-read), likewise from committed records.
+$(DIST)/hostile-code.json: poc/hostile_render.py poc/hostile-registration.json poc/hostile_runs/recount.json $(wildcard poc/hostile_runs/registered/*.json) | $(DIST)
+	$(PY) -m poc.hostile_render
+
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
 $(DIST)/generation.json: $(DIST)/generation.md
