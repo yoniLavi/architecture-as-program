@@ -745,9 +745,10 @@ def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles:
 
 
 def _time_now(graph: AssembledGraph) -> WallTime | None:
-    """The time by the graph's own clock, or None if it holds none. A clock that a replay
-    answers from its log is left alone: the log holds what each node read."""
-    held = (*graph.handles.values(), *graph.instances.values())
+    """The time by the graph's own clock, or None if it holds none. A clock bound to a node by
+    name goes first: the graph holds one without a name too, which no node may have. A clock that
+    a replay answers from its log is left alone: the log holds what each node read."""
+    held = (*graph.instances.values(), *graph.handles.values())
     clock = next(filter(None, map(clock_of, held)), None)
     return None if clock is None else clock.now()
 

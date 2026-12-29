@@ -332,8 +332,10 @@ _ARRIVED: ContextVar[WallTime | None] = ContextVar("arrived", default=None)
 
 @contextmanager
 def arrived(at: WallTime | None) -> Iterator[None]:
-    """Every clock read inside answers `at`."""
-    token = _ARRIVED.set(at)
+    """Every clock read inside answers `at`; if it is None, what it would have answered anyway.
+    It is kept for the thread it is set in. A confined node has no other; one on the host tier
+    could start one, as it could ask the machine itself."""
+    token = _ARRIVED.set(at if at is not None else _ARRIVED.get())
     try:
         yield
     finally:

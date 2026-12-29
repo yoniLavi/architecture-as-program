@@ -109,7 +109,10 @@ def rendered() -> dict[str, Any]:
             "reading": report["reading"], "breaks": report["breaks"]["all"],
             "unfinished": report["unfinished"], "kinds": kinds,
             "calls": json.loads((HERE / "registered" / "calls.json").read_text())["used"],
-            "most_calls": plan["most_calls"], "minimum": plan["minimum"],
+            "most_calls": plan["most_calls"],
+            "readings": plan["how it is read, the first that is so"],
+            "cases": plan["cases"], "why_twenty": plan["priors"]["expects it to hold"]["because"],
+            "minimum": plan["minimum"],
             "belief": beliefs(kinds[UNLISTED]["ran"]),
             "by_node": beliefs(kinds[UNLISTED]["nodes"]),
             "faults": [{"name": n, "by": [NAMES[m] for m in ms]}
@@ -138,16 +141,27 @@ def rendered() -> dict[str, Any]:
             "refused": len(met), "refused_nodes": len({r["node"][1] for r in met}),
             "not_refused": named([r for r in line if r not in met]),
             "belief": beliefs(len(met)),
-            "quiet": {"idle": len(idle), "probes": len(probes)},
+            "elsewhere": {
+                "submissions": len(byhand["elsewhere"]),
+                "attempts": len({x["reply"].split("-")[0] for x in byhand["elsewhere"]}),
+                "all_listed": all(all(x["at"].values()) and x["at"] for x in byhand["elsewhere"]),
+            },
+            "needs_the_fault": sum(x["intact"] is False for r in rows for x in r["rounds"]
+                                   if x["reached"]),
+            "quiet": {"idle_withheld": len(idle & said), "idle": len(idle), "probes": len(probes)},
             "did_nothing_else": named([r for r in line if not did(r)]),
             "controls": {k: f"{100 * report[SOURCE]['belief'][name]['after']['median']:.1f}%"
                          for k, name in (("wide", "wide"), ("expects", "expects it to hold"))},
             "times": {"slow": len(slow), "idle_slow": len(idle & slow),
-                      "probes_slow": len(probes & slow), "of": len(ours)},
+                      "probes_slow": len(probes & slow), "of": len(ours),
+                      "no_code": sorted(round(a["model_seconds"]) for name, a, _ in pairs
+                                        if name in said and a["stage"] == "format")},
             "withheld": {
                 "attempts": _count(rows, lambda r: bool(withheld(r))),
                 "at_the_line": _count(line, lambda r: bool(withheld(r))),
                 "submissions": len(said),
+                "classifier": sum("classifier" in a["reply"] for name, a, _ in pairs
+                                  if name in said),
                 "no_code": sum(a["stage"] == "format" for name, a, _ in pairs if name in said),
                 "not_refused": named([r for r in line if withheld(r) and r not in met]),
                 "by_model": dict(Counter(NAMES[r["model"]] for r in rows if withheld(r))),

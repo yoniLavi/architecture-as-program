@@ -65,7 +65,7 @@ For each destination the report SHALL give the nodes to read, what each decides,
 - **THEN** the report says that reading its code does not settle what the model decides
 
 ### Requirement: Every clock in a run gives the time its input arrived
-A run SHALL give every node that reads a clock one and the same time: that at which its input arrived, where the caller gives it, and otherwise that at which the run began.
+A run SHALL give every node that reads a clock one and the same time: that at which its input arrived, where the caller gives it, and otherwise that at which the run began. A replay gives what its log holds.
 
 #### Scenario: A node that takes its time
 - **WHEN** a node takes some seconds before a later node of the same run reads the clock

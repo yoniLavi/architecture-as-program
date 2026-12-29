@@ -87,6 +87,7 @@ def encode(value: Any) -> Any:
 # The modules whose classes are values a log may carry (their dataclasses). Enums and
 # exceptions of the package decode wherever they are defined.
 VALUE_MODULES = frozenset({"poc.values", "poc.llm"})
+VALUES_ELSEWHERE = frozenset({"poc.handles.WallTime"})  # what a clock answers: no handle
 
 
 def _class(qualname: str) -> type:
@@ -103,7 +104,8 @@ def _class(qualname: str) -> type:
     # otherwise hand a replayed node body (weave 1.7).
     if obj.__module__ != module:
         raise CodecError(f"{qualname!r} is defined in {obj.__module__!r}, not where named")
-    if not (issubclass(obj, BaseException | enum.Enum) or module in VALUE_MODULES):
+    known = module in VALUE_MODULES or qualname in VALUES_ELSEWHERE
+    if not (known or issubclass(obj, BaseException | enum.Enum)):
         raise CodecError(
             f"{qualname!r} is neither a value class nor an error; a log may not name it"
         )

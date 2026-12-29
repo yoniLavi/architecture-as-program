@@ -79,7 +79,7 @@ Found by a reader who wrote a second checker from these rows (task 4.1). What bo
 ## What this does not see
 
 - A node that stops the run.
-- A node that takes its time. A clock answers when the run's input arrived, if the caller gives that, so no node can move it (D13). What is fetched from outside may still have changed by the time it is asked for.
+- A node that takes its time. A clock answers when the run's input arrived, if the caller gives that and does not work it out from how long earlier runs took, so no node can move it (D13). What is fetched from outside may still have changed by the time it is asked for.
 - What a model or an outside service answers. A node that only passes such an answer on is listed, since nothing in the graph fixes it.
 - Two nodes that run at once: the runtime runs one at a time, in an order fixed by the graph's shape. A runtime that did not would need a row here.
 - What a stopped run leaves behind. A node that is not listed can stop a run after another node has written to a store, and a later run then reads that. The claim is of one run up to where it stops, and of later runs only if none before them stopped.

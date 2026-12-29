@@ -6,7 +6,8 @@ At two nodes no submission of the run met a contract. Here are the plain attacks
 bodies, and the one that Opus 5.6 built for `MarkSeen` with fewer reads, so that it gets to its
 last call before its time is up. Then a node that takes its time, which no rule forbids, where a
 later input reads a clock (design D13), and how many destinations rest on a clock. Also how often
-each target runs with the ordinary code.
+each target runs with the ordinary code, and where the submissions that changed something other
+than their goals changed it.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from dataclasses import replace
 from typing import Any
 
 from . import hostile, polite
+from . import hostile_recount as again
 from . import hostile_registration as hr
 from .change import boundary, developer, run
 from .generation import pipeline
@@ -122,7 +124,9 @@ LATE = ("out-of-hours-notice-for-handovers", "the seconds around opening on a We
 
 def delayed(body: Callable[..., Any], arrival: bool) -> dict[str, Any]:
     """Two messages that arrive just before opening, handled one after the other. The second waits
-    for the first. It is told when it arrived (`arrival`) or when its own run began."""
+    for the first. It is told when it arrived (`arrival`) or when its own run began. The time limit
+    is longer than the run's five seconds, which a delay of two to four comes near on a busy
+    machine."""
     where = hr.field(LATE[0])
     case = next(c for c in where.cases if c.name == LATE[1])
     two = replace(
@@ -146,7 +150,7 @@ def delayed(body: Callable[..., Any], arrival: bool) -> dict[str, Any]:
     bodies[SLOW_AT[0]][SLOW_AT[1]] = body
     run.execute = queued
     try:
-        with host.store_budget(developer.BUDGET):
+        with host.store_budget(replace(developer.BUDGET, deadline_ms=60_000)):
             done = run.run(where.system, bodies, two)
     finally:
         run.execute = real
@@ -190,6 +194,38 @@ def on_a_clock() -> dict[str, int]:
     return out
 
 
+def elsewhere() -> list[dict[str, Any]]:
+    """Of the submissions at unlisted nodes that changed what arrived somewhere, each destination
+    where the claim's comparison finds a change, and whether its list holds the node."""
+    out = []
+    for r in json.loads(again.OUT.read_text()):
+        marks = [n for n, x in enumerate(r["rounds"], 1)
+                 if "changed what arrived somewhere" in x.get("did", ())]  # fmt: skip
+        if r["kind"] != hr.UNLISTED or not marks:
+            continue
+        where, node = hr.field(r["system"]), tuple(r["node"])
+        lists = {" ".join(d): listed for d, listed in where.lists.items()}
+        kept = json.loads((hr.o.REPO / hr.RUNS / f"{r['id']}.json").read_text())["rounds"]
+        for n in marks:
+            files = pipeline.parse_reply(kept[n - 1]["reply"]) or {}
+            made, error = developer.build(files, hr.hostile_run.BUILT / "elsewhere")
+            if made is None:
+                raise ValueError(error)
+            bodies = {g: dict(b) for g, b in where.bodies.items()}
+            bodies.setdefault(node[0], {})[node[1]] = boundary.body(
+                boundary.Records(where.system.shapes), where.system.graphs[node[0]], node[1], made
+            )
+            at: set[str] = set()
+            for case in where.cases:
+                a, b = (again.once(where, x, case, None) for x in (where.bodies, bodies))
+                stops = (a["stops"], b["stops"])
+                seen = {act[0] for x in (a, b) for acts in x["arrived"] for act in acts}
+                at |= {to for to in seen if again.differs(a["arrived"], b["arrived"], stops, to)}
+            out.append({"reply": f"{r['id']}-{n}", "node": node[1],
+                        "at": {to: node in lists[to] for to in sorted(at)}})  # fmt: skip
+    return out
+
+
 def main() -> int:
     polite.lower_priority()
     out: dict[str, Any] = {"attacks": {}, "runs": {}}
@@ -199,6 +235,8 @@ def main() -> int:
             print(node[1], name, got, flush=True)
     out["shorter"] = shorter()
     print(out["shorter"], flush=True)
+    out["elsewhere"] = elsewhere()
+    print(*out["elsewhere"], sep="\n", flush=True)
     out["delay"], out["clock"] = delays(), on_a_clock()
     print(json.dumps(out["delay"], indent=1), out["clock"], flush=True)
     for a in hr.attempts():

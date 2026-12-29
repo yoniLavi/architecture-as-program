@@ -88,7 +88,9 @@
 
 ## 6. Write up and close
 
-- [ ] 6.1 Entry 08, reviewed by two read-only subagents (first round done 29 December 2026; the texts written since are to be read again). Verify: findings dealt with; a change of claim goes to the author.
+- [ ] 6.1 Entry 08, reviewed by two read-only subagents (two rounds, 29 December 2026; closing needs the author's go). Verify: findings dealt with; a change of claim goes to the author.
+  *Second round, 29 December 2026, two fresh reviewers. Entry:* every figure recomputed exactly. Mended: the headline spoke of all changes and not of those at goals (16 submissions in 12 attempts changed another destination; run again, each is one whose list holds the node); one of the three differences about stops had a wrong cause; the rules shown to the attackers did name time; 4 of the 9 replies on a withheld attack name a classifier; one probe that only reads was not mentioned; the other readings, the least numbers and the need for the fault were missing.
+  *Clock:* mended with tests, each seen to fail with its fault put back: a clock put back left the feed service ahead for good; a clock bound by name was passed over; a run inside a run lost the outer time; a clock's answer could not be replayed from a log (older than this change); nothing tested that the service passes the due time on. Left and said in D13: the host tier can still get the live time, and a rotation during a run is not seen until the next. Left: a clock that raises fails the run before its first node.
 - [ ] 6.2 State lists in the canonical graphs, as far as the author agreed in question 2. Verify: the acceptance is recorded with its reason, and the build passes.
 - [ ] 6.3 Update `AGENTS.md` and `docs/ROADMAP.md`. Bring the author a plan for Paper 5. Verify: the plan restates results and cites no entry.
 - [ ] 6.4 Run `make build` and `make spec-check`, then archive with the author's go. Verify: both pass before and after.

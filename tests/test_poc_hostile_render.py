@@ -17,7 +17,7 @@ from poc import hostile_render as render
 
 # Of everything the entry is typeset from. After a meant change, look at what differs in
 # `dist/hostile-code.json` and pin it again.
-PINNED = "41bd043e97cbb321"
+PINNED = "efce2f5c5f55dfbc"
 TO = "ResponseChannel user-session"
 REPLY = ("CustomerSupport", "SendReply")
 

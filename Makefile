@@ -269,7 +269,7 @@ $(DIST)/check-rules.json: poc/change/rules_render.py poc/change/stage_one.py poc
 	$(PY_POC) -m poc.change.rules_render
 
 # Notebook entry 08's evidence (say-which-code-to-read), likewise from committed records.
-$(DIST)/hostile-code.json: poc/hostile_render.py poc/hostile-registration.json poc/hostile_runs/recount.json $(wildcard poc/hostile_runs/registered/*.json) | $(DIST)
+$(DIST)/hostile-code.json: poc/hostile_render.py poc/hostile-registration.json $(wildcard poc/hostile_runs/*.json) $(wildcard poc/hostile_runs/registered/*.json) | $(DIST)
 	$(PY) -m poc.hostile_render
 
 # Each of the two artifacts above writes its .json in the same recipe as its .md;

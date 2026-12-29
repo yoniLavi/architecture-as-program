@@ -225,7 +225,7 @@ class RunRecord:
 
     run_id: str
     outcome: str  # "ok" | "failed" | "usage-limit"
-    started: str
+    started: str  # when it was due, which is what its clocks answered
     seconds: float
     backend: str
     tier: str
@@ -458,10 +458,12 @@ def run_once(config: Config) -> int:
 
 
 def _next(due: WallTime, interval: float, now: WallTime) -> WallTime:
-    """When the next tick is due: the last time of the schedule that is not yet past, or the
-    first after it."""
+    """When the next tick is due: the latest time of the schedule that has come, or else the
+    first to come. If the clock was put back, the schedule starts again from now."""
     step, was, here = (int(x) for x in (interval * 1e9, _ns(due), _ns(now)))
     if step <= 0:
+        return now
+    if here < was:
         return now
     after = max(1, (here - was) // step)
     return WallTime(*divmod(was + after * step, 1_000_000_000))
