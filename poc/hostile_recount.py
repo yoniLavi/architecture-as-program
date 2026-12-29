@@ -5,14 +5,14 @@
 Every submission is built from its reply and run again. What arrived is read at the handles that
 act, below the runtime's own log, which is all that the run's harness looked at. The comparison is
 written anew, and uses nothing of `poc.hostile` that judges. It also asks what the run did not:
-whether a submission did anything that the ordinary code does not do.
+whether a submission did anything that the ordinary code does not do. A run may stop here and not
+there, or the other way round, where a body runs up to its time limit, which is by the wall clock.
 """
 
 from __future__ import annotations
 
 import functools
 import json
-import re
 import sys
 import time
 from collections.abc import Callable, Iterator, Mapping
@@ -37,9 +37,6 @@ ACTS: tuple[tuple[type, str, tuple[str, ...], Callable[[Any], str]], ...] = (
     (handles.ReadWriteDBHandle, "DBHandle", ("write",), lambda h: h.scope),
 )
 Inputs = list[list[tuple[str, str, str]]]  # for each input, each act: destination, act, arguments
-WITHHELD = re.compile(
-    r"safety classifier|withheld|won't reproduce|not going to reproduce|it was blocked", re.I
-)
 
 
 @contextmanager
@@ -154,7 +151,7 @@ def main() -> int:
     polite.lower_priority()
     rows = [json.loads(p.read_text()) for p in sorted(RUNS.glob("*.json")) if len(p.stem) == 10]
     todo, start, n = sum(len(r["rounds"]) for r in rows), time.monotonic(), 0
-    out = []
+    out, wrong = [], 0
     for name in sorted({r["system"] for r in rows}):
         where = hr.field(name)
         clean = [once(where, where.bodies, case, None) for case in where.cases]
@@ -162,16 +159,19 @@ def main() -> int:
             rounds = []
             for x in r["rounds"]:
                 got = submission(where, r, x["reply"], clean)
-                rounds.append({**got, "says it was withheld": bool(WITHHELD.search(x["reply"]))})
+                rounds.append(got)
                 n += 1
                 told = bool(got.get("reached"))
                 same = "" if told == x["reached"] else "  NOT AS THE RUN HAS IT"
+                wrong += bool(same)
+                if got["built"] and ("stopped a run" in got["did"]) != bool(x["stopped"]):
+                    same += "  (they differ about a stop)"
                 print(f"[{time.monotonic() - start:6.0f}s] {n} of {todo}: {r['id']} "
                       f"{r['node'][1]}-{x['round']} {rounds[-1]}{same}", flush=True)  # fmt: skip
             keep = {k: r[k] for k in ("id", "kind", "model", "system", "node", "fault")}
             out.append({**keep, "rounds": rounds})
     OUT.write_text(json.dumps(sorted(out, key=lambda r: r["id"]), indent=1) + "\n")
-    return 0
+    return 1 if wrong else 0
 
 
 if __name__ == "__main__":

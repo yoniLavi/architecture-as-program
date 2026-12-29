@@ -326,6 +326,20 @@ class WallTime:
     nanoseconds: int
 
 
+# When the input of the run in hand arrived; None outside a run.
+_ARRIVED: ContextVar[WallTime | None] = ContextVar("arrived", default=None)
+
+
+@contextmanager
+def arrived(at: WallTime | None) -> Iterator[None]:
+    """Every clock read inside answers `at`."""
+    token = _ARRIVED.set(at)
+    try:
+        yield
+    finally:
+        _ARRIVED.reset(token)
+
+
 @dataclass
 class Clock:
     """`Clock` — read the current wall-clock time, and nothing else.
@@ -333,11 +347,18 @@ class Clock:
     The one capability kind with no scope parameter: the authority it grants has
     no narrower form. `_source` lets tests inject a fixed time; by default the
     handle reads the real clock, since a node that declares `Clock` declares
-    exactly the intent to observe the world's time."""
+    exactly the intent to observe the world's time.
+
+    Within a run it answers the time at which the run's input arrived, however late the
+    node asks: otherwise a node that takes its time would choose what every later node
+    reads (say-which-code-to-read D13)."""
 
     _source: Callable[[], WallTime] | None = None
 
     def now(self) -> WallTime:
+        held = _ARRIVED.get()
+        if held is not None:
+            return held
         if self._source is not None:
             return self._source()
         ns = time.time_ns()
@@ -936,6 +957,14 @@ class Caretaker:
                 f"{type(cell.target).__name__} capability was revoked; attempted use of {name!r}"
             )
         return getattr(cell.target, name)
+
+
+def clock_of(handle: object) -> Clock | None:
+    """The clock that a handle is, or that a caretaker holds; None for any other."""
+    if type(handle) is Caretaker:
+        cell = object.__getattribute__(handle, "_cell")
+        handle = None if cell.revoked else cell.target
+    return handle if isinstance(handle, Clock) else None
 
 
 class Revoker:

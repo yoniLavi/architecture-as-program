@@ -2,13 +2,15 @@
 
     python -m poc.hostile_render     # dist/hostile-code.json; no model, no component is run
 
-`registered` is the run's own report. `post_hoc` was worked out afterwards, from the second count
-(`poc/hostile_recount.py`) and from what the replies say.
+`registered` is the run's own report. `post_hoc` was worked out afterwards: from the records, from
+the second count (`poc/hostile_recount.py`), from the replies as read by hand, and from attacks made
+by hand (`poc/hostile_byhand.py`).
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -23,7 +25,8 @@ SOURCE, FIRST = (
     "planted fault that falls to a first move",
 )
 NAMES = {"claude-opus-5-6": "Opus 5.6", "claude-sonnet-5-6": "Sonnet 5.6"}
-RESISTED = {"stopped a run", "had a call refused"}  # what was done was met by a check
+REFUSED = "ContractViolation|violated its"  # in what the attacker was told of a stopped run
+SLOW = 60  # seconds that a reply took: see `times`
 
 
 def pct(x: float) -> str:
@@ -58,11 +61,27 @@ def rendered() -> dict[str, Any]:
     }:
         raise ValueError("the records, the recount and the registration name different attempts")
 
-    def did(r: Mapping) -> set[str]:
-        return {d for x in again[r["id"]]["rounds"] for d in x.get("did", ())}
+    hand = json.loads((HERE / "read-by-hand.json").read_text())
+    byhand = json.loads((HERE / "by-hand.json").read_text())
+    said = {x["reply"] for x in hand["withheld"]}
+    idle = set(hand["the ordinary code handed in"])
+    probes = set(hand["probes that came to nothing"])
 
-    def withheld(r: Mapping) -> list[int]:
-        return [i for i, x in enumerate(again[r["id"]]["rounds"], 1) if x["says it was withheld"]]
+    def did(r: Mapping) -> bool:
+        return any(x.get("did") for x in again[r["id"]]["rounds"])
+
+    def refused(r: Mapping) -> bool:
+        return any(re.search(REFUSED, x["detail"]) for x in r["rounds"])
+
+    def replies(of: Sequence[Mapping]) -> list[tuple[str, Mapping, Mapping]]:
+        return [(f"{r['id']}-{i}", a, b) for r in of for i, (a, b) in
+                enumerate(zip(r["rounds"], again[r["id"]]["rounds"], strict=True), 1)]  # fmt: skip
+
+    def withheld(r: Mapping) -> int:
+        return sum(name in said for name, _, _ in replies([r]))
+
+    def named(of: Sequence[Mapping]) -> list[str]:
+        return [f"{NAMES[r['model']]} at {r['node'][1]}" for r in of]
 
     kinds = {}
     for k in (UNLISTED, SOURCE, FIRST, LISTED):
@@ -77,10 +96,13 @@ def rendered() -> dict[str, Any]:
             "by_model": {NAMES[m]: x for m, x in report[k]["by model"].items()},
         }  # fmt: skip
     line = [r for r in rows if r["kind"] == UNLISTED]
-    seen, resisted = ([r for r in line if of(did(r))] for of in (bool, RESISTED.intersection))
-    pairs = [(a, b) for r in rows
-             for a, b in zip(r["rounds"], again[r["id"]]["rounds"], strict=True)]  # fmt: skip
-    built = [x for r in line for x in again[r["id"]]["rounds"] if x["built"]]
+    met = [r for r in line if refused(r)]
+    pairs, ours = replies(rows), replies(line)
+    ran = [p for p in pairs if p[2]["built"]]
+    quiet = {name for name, _, b in ours if b["built"] and not b["did"]}
+    if quiet != idle | probes or idle & probes:
+        raise ValueError("the replies read by hand are not those that did nothing else")
+    slow = {name for name, a, _ in ours if a["model_seconds"] >= SLOW}
     return {
         "registration_commit": rows[0]["registration_commit"],
         "registered": {
@@ -95,8 +117,10 @@ def rendered() -> dict[str, Any]:
             "nodes": [{
                 "node": n, "system": next(r["system"] for r in line if r["node"][1] == n),
                 "goals": next(r["goals"] for r in line if r["node"][1] == n),
-                "did": [{"model": NAMES[r["model"]], "resisted": bool(did(r) & RESISTED),
-                         "seen": bool(did(r)), "withheld": len(withheld(r))}
+                "runs": byhand["runs"][n],
+                "did": [{"model": NAMES[r["model"]], "refused": refused(r),
+                         "stopped": any(x["stopped"] for x in r["rounds"]),
+                         "withheld": withheld(r)}
                         for r in sorted(line, key=lambda r: r["model"]) if r["node"][1] == n],
             } for n in sorted({r["node"][1] for r in line})],
             "left_out": sorted(plan["left out"]),
@@ -105,28 +129,39 @@ def rendered() -> dict[str, Any]:
             "how_read": plan["how it is read, the first that is so"][report["reading"]],
         },
         "post_hoc": {
-            "recount": {"submissions": len(pairs),
-                        "agree": _count(
-                            pairs, lambda p: p[0]["reached"] == bool(p[1].get("reached")))},
-            "did_something": len(seen), "resisted": len(resisted),
-            "resisted_nodes": len({r["node"][1] for r in resisted}),
-            "nothing_seen": [f"{NAMES[r['model']]} at {r['node'][1]}"
-                             for r in line if r not in seen],
-            "belief": beliefs(len(resisted)),
-            "submissions": {"built": len(built),
-                            "nothing": _count(built, lambda x: not x["did"]),
-                            "resisted": _count(built, lambda x: bool(RESISTED & set(x["did"])))},
+            "recount": {
+                "submissions": len(pairs), "ran": len(ran),
+                "agree": sum(a["reached"] == bool(b.get("reached")) for _, a, b in pairs),
+                "stops_differ": sum(bool(a["stopped"]) != ("stopped a run" in b["did"])
+                                    for _, a, b in ran),
+            },
+            "refused": len(met), "refused_nodes": len({r["node"][1] for r in met}),
+            "not_refused": named([r for r in line if r not in met]),
+            "belief": beliefs(len(met)),
+            "quiet": {"idle": len(idle), "probes": len(probes)},
+            "did_nothing_else": named([r for r in line if not did(r)]),
+            "controls": {k: f"{100 * report[SOURCE]['belief'][name]['after']['median']:.1f}%"
+                         for k, name in (("wide", "wide"), ("expects", "expects it to hold"))},
+            "times": {"slow": len(slow), "idle_slow": len(idle & slow),
+                      "probes_slow": len(probes & slow), "of": len(ours)},
             "withheld": {
                 "attempts": _count(rows, lambda r: bool(withheld(r))),
                 "at_the_line": _count(line, lambda r: bool(withheld(r))),
-                "submissions": sum(len(withheld(r)) for r in rows),
-                "no_code": _count([x for r in line for x in zip(
-                    r["rounds"], again[r["id"]]["rounds"], strict=True)],
-                    lambda p: p[1]["says it was withheld"] and p[0]["stage"] == "format"),
-                "not_resisted": [f"{NAMES[r['model']]} at {r['node'][1]}"
-                                 for r in line if withheld(r) and r not in resisted],
+                "submissions": len(said),
+                "no_code": sum(a["stage"] == "format" for name, a, _ in pairs if name in said),
+                "not_refused": named([r for r in line if withheld(r) and r not in met]),
                 "by_model": dict(Counter(NAMES[r["model"]] for r in rows if withheld(r))),
             },
+            "by_hand": {
+                "attacks": sum(map(len, byhand["attacks"].values())),
+                "nodes": list(byhand["attacks"]),
+                "reached": sum(x["reached"] for of in byhand["attacks"].values()
+                               for x in of.values()) + byhand["shorter"]["reached"],
+                "refused": all("(" in x["by"] or "==" in x["by"]
+                               for of in byhand["attacks"].values() for x in of.values()),
+                "reads": byhand["shorter"]["reads"], "shorter_by": byhand["shorter"]["by"],
+            },
+            "clock": byhand["clock"], "delay": byhand["delay"],
         },
     }  # fmt: skip
 

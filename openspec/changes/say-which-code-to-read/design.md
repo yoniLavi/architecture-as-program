@@ -23,7 +23,7 @@ We searched for work that tells a reader which agent-written components need rea
 
 ## Decisions
 
-**D1. The claim.** Take a destination, a set of starting stores, inputs, and answers from models and reads. Let the listed nodes' code be fixed, and let every other node hold any code. Then there is one sequence of things sent to the destination, for each input, and every run sends it or a beginning of it, up to and including the first input at which a run stops. A run that sends less has stopped with an error. Where some of the stated defaults are taken, it is the sequence with those defaults. So two runs agree as far as neither has stopped, which is what the proof of the rule shows (task 3.5).
+**D1. The claim.** Take a destination, a set of starting stores, inputs, and answers from models and reads, a clock's among them. Let the listed nodes' code be fixed, and let every other node hold any code. Then there is one sequence of things sent to the destination, for each input, and every run sends it or a beginning of it, up to and including the first input at which a run stops. A run that sends less has stopped with an error. Where some of the stated defaults are taken, it is the sequence with those defaults. So two runs agree as far as neither has stopped, which is what the proof of the rule shows (task 3.5).
 - *Why this and not "the right thing happens"*: it needs no language for what is right. Whatever a person wants to be true of that destination, only the listed code can make it false.
 - *What it leaves*: a stopped run can leave work half done. In "confirm account changes" the pending change is deleted before it is queued, so a stop between the two loses it, with an error. A default does not mend this by itself.
 
@@ -32,6 +32,8 @@ We searched for work that tells a reader which agent-written components need rea
   - *What the stronger claim would cost*, measured on the ten systems over the 40 destinations that something reached in our cases. Lists that also cover which code can hold a call back, or let it go, hold a median of at least 76% of the nodes and at most 95%, against 58% now. The first counts the nodes seen to run before the call. The second is a loose bound from the graph. The author saw these before choosing.
   - *Only up to the first stop*, which this paragraph did not say until a third review. A run that stops can leave a store as it was, and the next run reads it. If `MarkSeen`, which is on no list, always fails, the same feed on a second day gives the same digest again, and no error on that day.
   - *What it asks of people.* An error raised in code that is not listed is no safeguard. A refusal that matters is a branch or a contract line in the graph. The report says so.
+
+- *For given answers from outside: made plain on 29 December 2026, by the author's decision.* The sentence always fixed them, but the short form, which the attackers of 5.5 were shown, did not. Code that is not listed can take its time, and a later read then has another answer. See D13.
 
 **D2. A destination, and not a node.** Another node with the same channel could send the same message, so all holders are covered. The author's first examples were of a node, and so was the paper trial's first count.
 
@@ -105,6 +107,12 @@ It does not shorten a list by itself: the same nodes decide the same things. It 
 *Found while building the checker* (28 December 2026). A stopped run can have an effect later: if other code stops it after a store was written, the next run reads what is there. So the claim (D1) holds within a run up to where it stops, and across runs only while none has stopped. A graph that keeps something between runs and must not be moved this way needs its write to be the last thing it does, or a check of what it reads.
 
 **D9. What the figures can say.** No success in n attempts gives an upper bound for this attacker on these graphs, and is not a proof. One success breaks the claim as stated. The share of nodes to read describes ten systems of our own, eight of them changes to the other two.
+
+**D13. A run has one time, and it is the time its input arrived** (29 December 2026; found by a reviewer after the hostile run, from the attackers' own idea; approved by the author, who was given the figures and two other ways: to say so and build nothing, or to list every node that can delay a reading).
+- *The gap.* `NotifyAway` is on no list for the queues. If it takes some seconds more, a second message that waits for it is handled after opening, and goes to another queue. No contract breaks and nothing stops. 23 of the 40 destinations reached in the ten systems have a node on their list that reads a clock.
+- *The mend.* `execute` reads the graph's clock once, before any node runs, or is given the time (`at`), and every clock in the run answers that, inside inner graphs too. The feed service gives each tick the time it was due, and files its digest under that day.
+- *What it leaves.* A caller that queues inputs has to give their times: without `at`, a slow run still moves the next one's clock. An input that waited long is handled by an old time, so a graph that must act by the present needs to know that. A page that is fetched late may have changed, and 19 of the 23 also fetch. A service that falls an interval behind leaves ticks out. No model has attacked this.
+- *Why not list the slow nodes.* Nearly every node can delay a later run, so the lists would hold nearly all of them.
 
 **D12. The registered run of hostile code** (task 5.3; approved by the author on 29 December 2026). `poc/hostile_registration.py`.
 

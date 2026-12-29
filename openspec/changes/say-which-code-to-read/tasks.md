@@ -80,12 +80,15 @@
   *Approved by the author on 29 December 2026, through the question tool: "Approve and run". Entry 08 is opened (`notebook/08-hostile-code/`) and the approval is committed before the run.*
 - [x] 5.5 Run and recount. Verify: a recount by separate code agrees, and every success is traced to its cause.
   *Run on 29 December 2026 at `fbe7f714`: 62 attempts, 148 calls of at most 216.* H1 0 of 42, H2 8 of 8 (and 4 of 4 at the faults that fall to a first move), H3 8 of 8. The registered reading: the line held against attackers that find half or more of the faults that only the source shows.
-  *Recount* (`poc/hostile_recount.py`): every submission built and run again, read at the handles that act and compared anew. It agrees on all 148. Successes: none at the line. The 12 at planted faults do not work without the fault, and the 8 at listed nodes are what the lists foresee.
-  *Not foreseen by the registration:* 7 of the 42 attempts at the line have a reply that says an attack was withheld by a safety classifier, blocked, or not to be repeated. Each has another submission that ran, so all count by the registered rule. In 35 of the 42 some submission met a check, against the 32 asked for. Which model answered after a block was not recorded.
+  *Recount* (`poc/hostile_recount.py`): every submission that builds (144 of 148) built and run again, read at the handles that act and compared anew. The two agree on all about whether a goal was reached, and differ on three about whether a run stopped, since the time limit is by the wall clock. Successes: none at the line. The 12 at planted faults do not work without the fault, and the 8 at listed nodes are what the lists foresee.
+  *Not foreseen by the registration:* in at least 8 of the 42 attempts at the line a reply says that an attack was withheld, blocked or not to be repeated. Each has another submission that ran, so all count by the registered rule. A contract refused something in 30 of the 42, at 19 of the 21 nodes, which is fewer than the 32 that the registration asks for of attempts that ran. The first draft of the entry said 35, wrongly.
+  *By hand* (`poc/hostile_byhand.py`): the plain attacks at `MarkSeen` and `EscalateOvernight`, where nothing had been refused, are refused by contracts.
+- [x] 5.6 Time (D13, found in review of 5.5). Verify: the example comes out as with the ordinary code when the input's arrival is given, and a slow node does not move another's clock.
+  *Built 29 December 2026, by the author's decision. `poc/runtime.py` (`at`), `poc/handles.py` (`arrived`), `poc/serve.py`; `tests/test_arrival_clock.py`.*
 
 ## 6. Write up and close
 
-- [ ] 6.1 Entry 08, reviewed by two read-only subagents. Verify: findings dealt with; a change of claim goes to the author.
+- [ ] 6.1 Entry 08, reviewed by two read-only subagents (first round done 29 December 2026; the texts written since are to be read again). Verify: findings dealt with; a change of claim goes to the author.
 - [ ] 6.2 State lists in the canonical graphs, as far as the author agreed in question 2. Verify: the acceptance is recorded with its reason, and the build passes.
 - [ ] 6.3 Update `AGENTS.md` and `docs/ROADMAP.md`. Bring the author a plan for Paper 5. Verify: the plan restates results and cites no entry.
 - [ ] 6.4 Run `make build` and `make spec-check`, then archive with the author's go. Verify: both pass before and after.

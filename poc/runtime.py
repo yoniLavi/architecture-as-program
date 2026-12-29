@@ -52,7 +52,7 @@ from .graph import (
     graphs_by_name,
     validate_graph_dicts,
 )
-from .handles import BudgetExhausted, time_limit
+from .handles import BudgetExhausted, WallTime, arrived, clock_of, time_limit
 from .nodes import REGISTRY
 from .remaining import Left, Plan
 from .sandbox.feed_nodes import FEED_SANDBOX_REGISTRY
@@ -744,6 +744,14 @@ def _run_budgeted(node: Node, impl: Callable[..., object], data: tuple, handles:
     return output
 
 
+def _time_now(graph: AssembledGraph) -> WallTime | None:
+    """The time by the graph's own clock, or None if it holds none. A clock that a replay
+    answers from its log is left alone: the log holds what each node read."""
+    held = (*graph.handles.values(), *graph.instances.values())
+    clock = next(filter(None, map(clock_of, held)), None)
+    return None if clock is None else clock.now()
+
+
 def execute(
     graph: AssembledGraph,
     boundary_value: object,
@@ -757,6 +765,7 @@ def execute(
     _collector: TraceCollector | None = None,
     _acting_as: tuple[str, ...] = (),
     _result: ExecutionResult | None = None,
+    at: WallTime | None = None,
 ) -> ExecutionResult:
     """Run the graph from its boundary input. Returns terminal outputs and a
     structured trace (`result.trace`). Branching is handled by following only edges
@@ -783,12 +792,23 @@ def execute(
     graph composed from a node library (`poc/agentdojo/library.py`) binds each
     node's body from its parameters, so its bodies are per graph, not global. It
     applies to this graph only; a sub-graph resolves its own nodes as before. `bodies` is the
-    same by graph and then node, and does reach every graph below this one."""
+    same by graph and then node, and does reach every graph below this one.
+
+    `at` is when the input arrived. Every clock in the run answers it, so that no node can
+    move what another reads by taking its time. Without it the run's clock is read here, once.
+    A caller whose inputs wait for one another gives it, or a slow run moves the next."""
+    if _collector is None:
+        with arrived(at if at is not None else _time_now(graph)):
+            return execute(
+                graph, boundary_value, graphs=graphs, sandbox=sandbox,
+                record_timing=record_timing, impls=impls, bodies=bodies, _stack=_stack,
+                _collector=TraceCollector(), _acting_as=_acting_as, _result=_result,
+            )  # fmt: skip
     impls = {**(bodies or {}).get(graph.name, {}), **(impls or {})}
     resolve = _resolver(graphs)
     # One collector is shared across a whole nested execution; a top-level run mints
     # it, a sub-graph run inherits the parent's so crossings land in the right node.
-    collector = _collector if _collector is not None else TraceCollector()
+    collector = _collector
     # `_result`: the effect log's (`poc/effects.py`), so that a run that raises still
     # leaves its partial trace with the caller (a held or refused run is logged too).
     result = _result if _result is not None else ExecutionResult()

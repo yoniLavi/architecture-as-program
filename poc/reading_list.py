@@ -42,7 +42,8 @@ STOPS = (
     "where an error was meant to stop it. So a refusal that matters has to be stated in the graph: "
     "an error raised in code that is not listed protects nothing. A run that stops may leave a "
     "store half written, which later runs then read. Code can also take its time, so that a "
-    "default goes on where the graph states one."
+    "default goes on where the graph states one, and what is fetched after it may have changed. No "
+    "node can move what a clock answers, if the caller says when each input arrived."
 )
 
 

@@ -333,7 +333,7 @@ def run(
             )  # fmt: skip
             result = ExecutionResult()
             try:
-                execute(made, value, bodies=bodies, _result=result)
+                execute(made, value, bodies=bodies, _result=result, at=WallTime(case.at(step), 0))
             except Exception as e:  # a body's own fault included: the system did not answer
                 broke.append(f"{type(e).__name__}: {e}")
                 returned.append(None)

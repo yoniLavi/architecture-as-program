@@ -64,6 +64,21 @@ For each destination the report SHALL give the nodes to read, what each decides,
 - **WHEN** a listed node holds a model
 - **THEN** the report says that reading its code does not settle what the model decides
 
+### Requirement: Every clock in a run gives the time its input arrived
+A run SHALL give every node that reads a clock one and the same time: that at which its input arrived, where the caller gives it, and otherwise that at which the run began.
+
+#### Scenario: A node that takes its time
+- **WHEN** a node takes some seconds before a later node of the same run reads the clock
+- **THEN** the later node reads the time at which the input arrived
+
+#### Scenario: An input that waited for another
+- **WHEN** an input waits while a slow run ends, and the caller gives the time it arrived
+- **THEN** its run reads that time and not the time at which it began
+
+#### Scenario: A graph inside a graph
+- **WHEN** a node of an inner graph reads the clock
+- **THEN** it reads the time of the outermost run
+
 ### Requirement: Generated bodies cannot change what reaches a destination
 The build SHALL replace nodes that are not on a list with generated bodies that return any value of their type and make any call their grants allow. It SHALL fail if what reaches the destination differs from the reference before the run has stopped with an error, unless the difference is that of a stated default recorded as taken.
 

@@ -135,7 +135,7 @@ class Config:
         return WallTime(seconds=ns // 1_000_000_000, nanoseconds=ns % 1_000_000_000)
 
     def today(self) -> str:
-        return datetime.fromtimestamp(self.now().seconds, tz=UTC).strftime("%Y-%m-%d")
+        return _day(self.now())
 
 
 def allowlist(graph: dict) -> frozenset[str]:
@@ -309,12 +309,18 @@ def _substituted(config: Config):
         yield
 
 
-def _world(config: Config) -> World:
+def _day(at: WallTime) -> str:
+    return datetime.fromtimestamp(at.seconds, tz=UTC).strftime("%Y-%m-%d")
+
+
+def _world(config: Config, at: WallTime) -> World:
+    """What a tick is run in. Its digest is filed under the day the tick was due, and not the
+    day on which a slow run came to publish it."""
     return World(
         web=dict(config.web),
         live_http=config.live_http,
         state_dir=config.var_dir / "state",
-        publishers={"digest": digest.publisher(config.var_dir / "digests", config.today)},
+        publishers={"digest": digest.publisher(config.var_dir / "digests", lambda: _day(at))},
         clock=config.clock,  # type: ignore[arg-type]
     )
 
@@ -367,12 +373,14 @@ def _usage_limit(error: BaseException) -> bool:
     return False
 
 
-def tick(config: Config) -> RunRecord:
-    """Assemble the graph, run one `Tick`, and record it under `var/runs/`.
+def tick(config: Config, due: WallTime | None = None) -> RunRecord:
+    """Assemble the graph, run one `Tick`, and record it under `var/runs/`. The tick is `due`
+    at a time, now unless given, and that is what every clock in the run answers.
 
     Does not take the lock — `run_once` and `run_every` do — so a caller that
     already holds it can tick repeatedly."""
-    stamp = datetime.fromtimestamp(config.now().seconds, tz=UTC)
+    due = due or config.now()
+    stamp = datetime.fromtimestamp(due.seconds, tz=UTC)
     run_id = stamp.strftime("%Y%m%dT%H%M%SZ")
     run_dir = config.var_dir / "runs" / run_id
     suffix = 1
@@ -392,7 +400,7 @@ def tick(config: Config) -> RunRecord:
     began = time.perf_counter()
     calls_before = len(getattr(config.backend, "calls", []))
     try:
-        world = _world(config)
+        world = _world(config, due)
         check_subscriptions(_seed_subscriptions(world, config), config.graph)
         # The service's own invariants (one fetch node, no model upstream of it,
         # fetched content labelled untrusted). A graph that breaks one is not run.
@@ -411,12 +419,12 @@ def tick(config: Config) -> RunRecord:
         resolve = {config.child["name"]: config.child}
         record.substituted = _check_substitutes(config, child_sandbox)
         with _substituted(config):
-            result = execute(graph, Tick(), graphs=resolve, sandbox=child_sandbox)
+            result = execute(graph, Tick(), graphs=resolve, sandbox=child_sandbox, at=due)
         model_calls = len(getattr(config.backend, "calls", [])) - calls_before
         record.counts, record.fetch_failures = _counts(result, model_calls)
         record.outcome = "ok"
         if record.counts["published"]:
-            record.digest = f"digests/{config.today()}.md"
+            record.digest = f"digests/{_day(due)}.md"
         (run_dir / "trace.json").write_text(json.dumps(result.trace.to_dict(), indent=1) + "\n")
     except ConfigError as e:
         record.error = f"ConfigError: {e}"
@@ -449,21 +457,44 @@ def run_once(config: Config) -> int:
     return _exit_code(record)
 
 
+def _next(due: WallTime, interval: float, now: WallTime) -> WallTime:
+    """When the next tick is due: the last time of the schedule that is not yet past, or the
+    first after it."""
+    step, was, here = (int(x) for x in (interval * 1e9, _ns(due), _ns(now)))
+    if step <= 0:
+        return now
+    after = max(1, (here - was) // step)
+    return WallTime(*divmod(was + after * step, 1_000_000_000))
+
+
+def _ns(at: WallTime) -> int:
+    return at.seconds * 1_000_000_000 + at.nanoseconds
+
+
+def _wait(due: WallTime, now: WallTime, interval: float) -> float:
+    """How long until then: never longer than an interval, whatever the clock says."""
+    return min(max(0.0, (_ns(due) - _ns(now)) / 1e9), interval)
+
+
 def run_every(config: Config, interval: float, *, limit: int | None = None) -> int:
-    """Tick, sleep, repeat, holding the lock throughout. A failed tick is recorded
+    """Tick, sleep, repeat, holding the lock throughout. A tick is due an interval after the
+    last was due, however long that one took. One that is an interval late or more is left out,
+    so that no run is told a time long past. A failed tick is recorded
     and the loop carries on: a service that stopped at the first dead feed would
     not be one. `limit` bounds the number of ticks (for tests)."""
     try:
         with Lock(config.var_dir):
             done = 0
             code = EXIT_OK
+            due = config.now()
             while limit is None or done < limit:
-                record = tick(config)
+                record = tick(config, due)
                 print(describe(record), flush=True)
                 code = _exit_code(record)
                 done += 1
                 if limit is None or done < limit:
-                    time.sleep(interval)
+                    due = _next(due, interval, config.now())
+                    time.sleep(_wait(due, config.now(), interval))
             return code
     except LockHeld as e:
         print(f"error: {e}", file=sys.stderr)
