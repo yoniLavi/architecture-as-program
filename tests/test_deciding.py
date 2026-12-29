@@ -310,6 +310,21 @@ def test_a_node_of_another_graph_goes_by_both_names(tmp_path):
         assert len(_stated(tmp_path, {QUEUE: listed}, *_nested(child_first=[]))) == wrong
 
 
+def test_a_list_is_the_same_whether_or_not_another_graph_runs_this_one(tmp_path):
+    def child():
+        return _graph([_node("Make"), _node("Send", ["Note", QUEUE], ensures=SAYS)],
+                      ["Make Send"], name="Child", parameters=("Note", QUEUE))  # fmt: skip
+
+    parent = _graph([_node("Start"), _node("Child", ["Note", QUEUE])], ["Start Child"])
+    assert _read(child(), parent) == {"Start", "Make"}
+    assert _stated(tmp_path, {QUEUE: ["Make"]}, child()) == []
+    assert _stated(tmp_path, {QUEUE: ["Make"]}, parent, child()) == []
+    [error] = _stated(tmp_path, {QUEUE: []}, parent, child())
+    assert "Make is not on the list" in error
+    # and the parent states what it adds
+    assert _stated(tmp_path, {QUEUE: ["Child.Make", "Start"]}, child(), parent) == []
+
+
 @pytest.mark.parametrize(
     "lists, says",
     [

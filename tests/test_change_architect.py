@@ -11,6 +11,7 @@ from poc import withheld
 from poc.architect.abstract import Reason
 from poc.architect.architect import repair_text
 from poc.change import architect as a
+from tests.test_as_published import _at
 
 BASE = a.load("customer-support")
 REQUEST = "Tell the customer when a person has their question."
@@ -239,14 +240,21 @@ def test_its_requests_are_made_of_the_allowed_pieces_alone():
 
 
 @pytest.mark.parametrize("name", sorted(a.SYSTEMS))
-def test_a_system_is_the_committed_graphs_less_their_drawing(name):
+def test_a_system_is_the_frozen_graphs_less_their_drawing(name):
     base = a.load(name)
     for stem, graph in zip(a.SYSTEMS[name], base.graphs.values(), strict=True):
-        live = json.loads((a.ROOT / "graphs" / f"{stem}.json").read_text())
+        live = json.loads((a.BASE / "graphs" / f"{stem}.json").read_text())
         live.pop("layout", None)
         edges = [{k: v for k, v in e.items() if k != "label_side"} for e in live["data_edges"]]
         assert graph == {**live, "data_edges": edges}
     assert a.validate_graph_dicts(list(base.graphs.values()), base.shapes) == []
+
+
+def test_the_frozen_graphs_are_those_of_the_commit():
+    files = sorted(p for p in (a.BASE / "graphs").rglob("*.json"))
+    assert len(files) == 5
+    for p in files:
+        assert p.read_bytes() == _at("454bd380", p.relative_to(a.BASE).as_posix())
 
 
 def _view() -> withheld.View:

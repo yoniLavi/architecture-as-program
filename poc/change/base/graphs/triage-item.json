@@ -1,0 +1,105 @@
+{
+  "name": "TriageItem",
+  "parameters": [
+    "Untrusted<FeedItem>",
+    "LLMClient<inference>"
+  ],
+  "capabilities": [
+    "LLMClient<inference>"
+  ],
+  "nodes": [
+    {
+      "name": "ClassifyItem",
+      "inputs": [
+        "Untrusted<FeedItem>",
+        "LLMClient<inference>"
+      ],
+      "output": "keep: ClassifiedItem | drop: DroppedItem",
+      "discharges_trust": true
+    },
+    {
+      "name": "SummariseItem",
+      "inputs": [
+        "ClassifiedItem",
+        "LLMClient<inference>"
+      ],
+      "output": "ItemVerdict",
+      "ensures": [
+        "out.kept == true",
+        "len(out.summary) <= 400",
+        "out.id == in0.item.id",
+        "out.feed == in0.item.feed",
+        "out.title == in0.item.title",
+        "out.link == in0.item.link",
+        "out.category == in0.category",
+        "out.importance == in0.importance"
+      ]
+    },
+    {
+      "name": "SkipItem",
+      "inputs": [
+        "DroppedItem"
+      ],
+      "output": "ItemVerdict",
+      "ensures": [
+        "out.kept == false",
+        "len(out.summary) == 0"
+      ]
+    }
+  ],
+  "data_edges": [
+    {
+      "from": "ClassifyItem.keep",
+      "to": "SummariseItem"
+    },
+    {
+      "from": "ClassifyItem.drop",
+      "to": "SkipItem"
+    }
+  ],
+  "obligations": {
+    "outside": {
+      "Untrusted<FeedItem>": true
+    }
+  },
+  "layout": {
+    "zones": {
+      "untrusted": {
+        "label": "UNTRUSTED",
+        "color": "#b33",
+        "background": "#fef0f0",
+        "nodes": [
+          "ClassifyItem"
+        ]
+      },
+      "structured": {
+        "label": "STRUCTURED",
+        "color": "#272",
+        "background": "#f0f7f0",
+        "nodes": [
+          "SummariseItem",
+          "SkipItem"
+        ]
+      }
+    },
+    "positions": {
+      "ClassifyItem": [
+        0,
+        0
+      ],
+      "SummariseItem": [
+        -0.7,
+        1.2
+      ],
+      "SkipItem": [
+        0.7,
+        1.2
+      ]
+    },
+    "edge_colors": {
+      "keep": "#272",
+      "drop": "#888"
+    },
+    "untrusted_label_color": "#b33"
+  }
+}

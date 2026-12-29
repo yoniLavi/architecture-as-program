@@ -8,7 +8,7 @@ Paper 1 says that people review the graph and do not routinely review generated 
 
 > The graph names the nodes that decide what reaches this destination. No code in any other node can change what is sent there, or in what order. Other code decides at most how far a run gets: it can stop a run with an error, go on where an error was meant to stop it, or run out of time, and then the default that the graph states is used and recorded.
 
-*Narrowed by the author on 29 December 2026.* It said that other code can at most stop the run. A review before the hostile run broke that (design D1). So a refusal that matters has to be stated in the graph: an error raised in code that is not listed protects nothing.
+*Narrowed by the author twice on 29 December 2026.* It holds for given answers from outside, those of a clock among them (D13). And it had said that other code can at most stop the run. A review before the hostile run broke that (design D1). So a refusal that matters has to be stated in the graph: an error raised in code that is not listed protects nothing.
 
 A checker works the list out from the graph and its contracts, and refuses a graph whose stated list differs. So the list does for a graph what the keyword `unsafe` does in Rust: it says where to read.
 

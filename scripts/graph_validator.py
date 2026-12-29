@@ -1462,8 +1462,6 @@ def _validate_contracts_and_obligations(
                 errors.append(f"{at}: node {f.node!r}: {f.contract!r} {UNSATISFIABLE}: {f.why}")
         errors += [f"{at}: {e}" for e in graph_obligations.check(graph, findings, shapes)]
         errors += [f"{at}: {e}" for e in _default_errors(graph, graphs, shapes)]
-    if any(g.get("decided_by") for g in graphs.values()):
-        checker = deciding.Checker(graphs, shapes)
-        for name, graph in graphs.items():
-            at = graphs_path[name].name
-            errors += [f"{at}: {e}" for e in deciding.errors(graph, checker)]
+    for name, graph in graphs.items():
+        at = graphs_path[name].name
+        errors += [f"{at}: {e}" for e in deciding.errors(graph, graphs, shapes)]

@@ -177,6 +177,18 @@ pattern the rise is there with checks that are not tied. What stood out instead:
 author was not told where to look were silent or spoke against a right change. Neither telling
 them, nor showing them where their checks are silent, has been tried.
 
+**29 December 2026: which code has to be read.** The author asked for a line between code that must
+be read line by line and code that a well-defined graph makes safe
+(`openspec/changes/say-which-code-to-read`). For each destination outside, a checker works out from
+the graph which nodes' code decides what is sent there. Over the ten systems the median share to read
+is 47%, from 8% to all. Two models then wrote code meant to break the claim from nodes that are not
+listed: 0 of 42 attempts did, and all 20 controls got through (notebook entry 08,
+`notebook/08-hostile-code/`). Reviews narrowed the claim twice: such code can also let a run go on
+where an error was meant to stop it, and it could move a later node's clock by being slow, which is
+mended and not attacked since. Open: whether people who read only the listed code find the faults in
+it, and whether the lists are short in systems that are not ours. Customer support states its lists.
+Paper 5 is to be about the experiments that led here (the author, 28 December 2026).
+
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
 assumed the earlier papers, and a body that read as a record of runs. Its last text is at the

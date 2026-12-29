@@ -194,6 +194,7 @@ What Opus 5.6 and Sonnet 5.6 state of a node they know only by purpose and signa
 
 Built 26 and 27 December 2026. Customer support, feed triage and its child state their contracts and an `obligations` block **in the graph file**; other graphs are asked only that no contract contradict another.
 
+- **Entries 05 to 08 read `poc/change/base/`**, the graphs as their changes were made to them. Never edit that copy either.
 - **Closed work reads `poc/as_published/`**, the graphs as Paper 3's commit had them. Never edit that copy, and never point a published corpus, a registration or a closed entry's tool at the live graphs.
 - **Every need is implied by the promises before it**, on each edge that brings it a value. A need on the graph's own input, or between two inputs, is listed and held in the run. **Loosening a need is not harmless**, nor is removing one.
 - **What a node sends is said in the graph** where the language can (`sent`), and the report lists what is left unsaid of each call and which clauses were added by hand at the gate. `RecordSeen` states each write and not how many; `FetchFeeds` and `PublishDigest` state nothing of their calls, and their proofs do.
@@ -238,6 +239,18 @@ Stage 1 run 28 December 2026, exploratory, and the author closed the matter ther
 - **Tell the author of a check where to look.** The authors were not told that the digest is a notice and not a reply, nor that a ticket's number stands in an event and not in what a run returns. Checks that looked in the wrong place were silent, or spoke against a right change.
 - **Report where each check is silent, and where it speaks against the change it was written for.** Either way it stops nothing there. That this helps an author mend it has not been tried.
 - `dist/check-rules.json` is rendered from committed records (`poc/change/rules_render.py`), as part of `make build`.
+
+### Which code has to be read (`openspec/changes/say-which-code-to-read`)
+
+The author's aim (28 December 2026): a line between code that must be read and code that the graph makes safe, like `unsafe` in Rust. Built 28 and 29 December 2026; the hostile run is **closed in notebook entry 08** (`notebook/08-hostile-code/`).
+
+- **The claim, and never more than it.** For one destination, the graph names the nodes whose code decides what is sent there. For given answers from outside (a model's, a page's, a clock's), code in any other node cannot change what is sent there or in what order, up to and including the first input at which a run stops. It decides at most how far a run gets. **It does not say that only a stop can happen**: such code can also go on where an error was meant to stop it, so a refusal that matters is stated in the graph.
+- **The line is for a destination, never for a node.** A node on one list may be on no other. It is no new idea (`docs/PRIOR-ART.md`), and is enforced only for nodes that run confined.
+- **`decided_by`** states a list in a graph, and the validator (`scripts/deciding.py`) refuses one that differs. A graph speaks of itself and of the graphs it runs; what a parent adds is in the parent's list and in `dist/reading-list.md`. `customer-support.json` states two: 4 of 9 nodes for the support queue, 5 of 9 for the customer. Feed triage states none: its lists hold every node for two of three destinations.
+- **Quote 0 of 42 with its limits**: a contract refused something in only 30 of the 42 attempts; in at least 8 a reply speaks of an attack blocked, withheld or not to be repeated; two models of one family. It is a bound for these attackers, and the proof (`proofs/rule/`) is of a small model of the rule and not of the checker.
+- **A run has one time** (`execute(at=…)`, design D13): every clock answers when the input arrived, or when the run began if the caller does not say. A caller that queues inputs must say. No model has attacked this. Slow code was the gap that the run could not show, since its clock is set by input.
+- **Shortening a list** takes moving a choice out of code (a made-up value, a loop, a model's answer where none is needed); contracts alone saved one node on each of the two lists tried.
+- `dist/hostile-code.json` is rendered from committed records (`poc/hostile_render.py`), as part of `make build`.
 
 The toolchain is **not** the Phase 1 language: it implements no noninterference proof, no soundness argument, and neither a graded nor a decentralised-label lattice (see the paper's research agenda). The sandbox tier makes capability confinement unforgeable *at the WASM boundary* for the nodes ported to it, but not at the memory level (CHERI) and not for host-tier nodes. Typing the boundary closes ambient authority and marshalling ambiguity; it does **not** close the free-text residual (adversarial data in a *permitted* field still reaches the tool-capable node — a test asserts this on the confined tier on purpose, so stronger enforcement is not misread as a stronger claim). It is early evidence that the graph-level analyses and capability confinement are implementable with modest tooling.
 

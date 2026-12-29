@@ -39,6 +39,7 @@ from ..graph import validate_graph_dicts
 from ..llm import LLMBackend
 
 ROOT = Path(__file__).resolve().parents[2]
+BASE = Path(__file__).resolve().parent / "base"  # the graphs that the changes were made to
 
 # The graphs an architect is given together: a graph and those it is composed with.
 SYSTEMS = {
@@ -85,8 +86,9 @@ def _words(text: str) -> list[str]:
 
 
 def load(system: str, root: Path | None = None) -> System:
-    """A system as committed, without its drawing, and with only the records it reaches."""
-    root = root or ELSEWHERE.get(system, ROOT)
+    """A system as the changes were made to it, without its drawing, and with only the records it
+    reaches. The graphs are a frozen copy: the live ones may state more."""
+    root = root or ELSEWHERE.get(system, BASE)
     graphs = {}
     for stem in SYSTEMS[system]:
         g = json.loads((root / "graphs" / f"{stem}.json").read_text())

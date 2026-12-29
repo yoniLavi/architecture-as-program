@@ -350,6 +350,7 @@ CASES: tuple[Case, ...] = (
         REFUSE,
         "A node that only reads may raise events.",
         {
+            "graph": "FetchContext is not on the list for what reaches EventEmitter",
             "uncovered": "CustomerSupport.FetchContext acts outside",
             "accepted": "node FetchContext: it now holds EventEmitter",
         },

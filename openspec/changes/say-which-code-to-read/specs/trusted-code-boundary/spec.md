@@ -5,7 +5,7 @@ Says, for a destination outside the system, which nodes' code can change what re
 ## ADDED Requirements
 
 ### Requirement: A graph states which nodes decide what reaches a destination
-A graph MAY state, for a named capability instance that acts outside, the list of nodes that decide what reaches it. The validator SHALL work out that list itself and refuse a graph whose stated list differs from it, naming each node that differs and why.
+A graph MAY state, for a named capability instance that acts outside, the list of nodes that decide what reaches it by that graph and the graphs it runs. The validator SHALL work out that list itself and refuse a graph whose stated list differs from it, naming each node that differs and why.
 
 #### Scenario: A node that decides is left out
 - **WHEN** the stated list omits a node whose code can change a call's argument, or whether the call happens
@@ -18,6 +18,10 @@ A graph MAY state, for a named capability instance that acts outside, the list o
 #### Scenario: Two nodes hold the same channel
 - **WHEN** a second node is granted the same capability instance
 - **THEN** the list covers the calls of both
+
+#### Scenario: A graph that another graph runs
+- **WHEN** a graph that states its list is validated alone, and again beside a graph that runs it
+- **THEN** the same list is right both times, and what the other graph adds is for that graph to state
 
 #### Scenario: A graph that states no list
 - **WHEN** a graph states no list for a destination

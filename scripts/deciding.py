@@ -346,11 +346,25 @@ def named(at: Place, graph: str) -> str:
     return at[1] if at[0] == graph else ".".join(at)
 
 
-def errors(graph: dict, checker: Checker) -> list[str]:
+def within(graph: dict, graphs: Mapping[str, dict]) -> dict[str, dict]:
+    """A graph and every graph it runs, at any depth."""
+    out, todo = {}, [graph["name"]]
+    while todo:
+        if (name := todo.pop()) not in out:
+            out[name] = graphs[name]
+            todo += [n["name"] for n in graphs[name]["nodes"] if n["name"] in graphs]
+    return out
+
+
+def errors(graph: dict, graphs: Mapping[str, dict], shapes: Shapes) -> list[str]:
     """Where the lists that a graph states are not those worked out: a node left out, or one
-    listed that decides nothing."""
-    out = []
-    for grant, stated in (graph.get("decided_by") or {}).items():
+    listed that decides nothing. A graph speaks of itself and of the graphs it runs, and takes
+    what comes in as given. What a graph that runs this one adds is for that graph to state: so a
+    list is as right when the graph runs alone as when it runs inside another."""
+    if not graph.get("decided_by"):
+        return []
+    checker, out = Checker(within(graph, graphs), shapes), []
+    for grant, stated in graph["decided_by"].items():
         of = f"what reaches {grant}"
         if grant not in graph["capabilities"]:
             out.append(f"`decided_by` speaks of {grant}, which is no capability of this graph")
