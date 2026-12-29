@@ -59,7 +59,8 @@ A branch is fixed only if some field `p` of the output satisfies **both**:
 | A merge | Whichever of its exclusive edges fires, so the branch that chooses between them is followed |
 | A per-item sub-graph | Followed as one list: its length and order come from the parent's list, and each element from the child |
 | A sub-graph | Its entry takes the parent's input, and its output is any of its ends |
-| A store | To every node that may write it, in any graph, and to what it held at first, which is trusted and named |
+| A store | To every node that may write it, in any graph the checker is given, and to what it held at first, which is trusted and named. A list stated in a graph is checked with that graph and those it runs (D14) |
+| A service (a bank, a mailbox, a calendar) | It is read under another name than it is written by, so to every node that can act on any service |
 | A default taken when time runs out | The node is not listed for it. The default is named in the report for each destination that it can reach (D7) |
 | A node that shares a destination | All holders of the same instance are asked (D2) |
 
@@ -71,14 +72,15 @@ Found by a reader who wrote a second checker from these rows (task 4.1). What bo
 |---|---|
 | Two instances of one capability in a parent, such as the two sessions of `SupportPlatform` | One destination, named by its kind and what it points at. This can only lengthen a list |
 | A listed node that holds a store to read and write | It reads the store, since its code can |
-| A graph that another graph runs | Always followed to its parent, and never taken as run alone |
+| A graph that another graph runs | Followed to its parent in the report. Its own stated list takes what comes in as given (D14) |
 | A `requires` line | Fixes nothing |
 | A record with no line of its own, and a line on every field | Fixed |
 | What comes in from outside the whole system, and what a store held at first | Trusted, and named |
 
 ## What this does not see
 
-- A node that stops the run.
+- A node that stops the run, or that lets it go on where an error was meant to stop it.
+- A node that uses up a limit, such as a model's, that a listed node also draws on.
 - A node that takes its time. A clock answers when the run's input arrived, if the caller gives that and does not work it out from how long earlier runs took, so no node can move it (D13). What is fetched from outside may still have changed by the time it is asked for.
 - What a model or an outside service answers. A node that only passes such an answer on is listed, since nothing in the graph fixes it.
 - Two nodes that run at once: the runtime runs one at a time, in an order fixed by the graph's shape. A runtime that did not would need a row here.

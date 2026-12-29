@@ -12,7 +12,7 @@ import pytest
 
 from poc.contracts import ContractViolation
 from poc.demo import BENIGN, STORES
-from poc.graph import AssemblyError, assemble, load_graph_dict
+from poc.graph import AssemblyError, assemble, load_graph_dict, validate_graph_dicts
 from poc.handles import BudgetExhausted
 from poc.llm import StubLLM
 from poc.runtime import ExecutionError, execute
@@ -201,3 +201,13 @@ def test_under_remaining_types_the_runtime_still_makes_the_call():
     graph = r._graph("Ticket", r.TICKET, (r.QUEUE,), budget={"fuel": 200_000}, default=late)
     ran = r._Ran(graph, lambda note: burn())
     assert ran.error is None and r._events(ran) == ["NO-TICKET: help"]
+
+
+def test_a_default_on_a_node_that_is_a_graph_is_refused():
+    parent = copy.deepcopy(load_graph_dict("support-platform"))
+    node = next(n for n in parent["nodes"] if n["name"] == "CustomerSupport")
+    child = load_graph_dict("customer-support")
+    node["default"] = LATE
+    assert "is on a node that is a graph" in " ".join(validate_graph_dicts([parent, child]))
+    node["budget"] = FUEL  # which such a node may not have either
+    assert validate_graph_dicts([parent, child])

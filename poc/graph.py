@@ -466,7 +466,8 @@ def assemble(
     notifiers that only record. One world per assembly, so two handles naming the
     same state store reach the same state."""
     world = world if world is not None else World()
-    errors = validate_graph_dict(graph)
+    # Its lists of which code to read speak of the graphs it runs, so they wait for those.
+    errors = validate_graph_dict({k: v for k, v in graph.items() if k != "decided_by"})
     if errors:
         raise AssemblyError(errors)
     # A graph validated alone leaves the cross-graph layer silent: a sub-graph
@@ -474,7 +475,7 @@ def assemble(
     # against the graphs it references. Validate it together with every graph it
     # will execute, so the runtime cannot run a composition the validator rejects.
     referenced = _referenced_graphs(graph)
-    if referenced:
+    if referenced or "decided_by" in graph:
         errors = validate_graph_dicts([graph, *referenced])
         if errors:
             raise AssemblyError(errors)

@@ -31,7 +31,9 @@ TRUSTED = {
                                      "poc/runtime.py", "poc/remaining.py", "poc/trace.py",
                                      "poc/codec.py", "poc/values.py", "poc/feed_values.py"),
     "the handles and the boundary": ("poc/handles.py", "poc/attenuate.py", "poc/crossing.py",
-                                     "poc/sandbox/host.py", "poc/sandbox/interfaces.py"),
+                                     "poc/sandbox/host.py", "poc/sandbox/interfaces.py",
+                                     "poc/sandbox/nodes.py", "poc/sandbox/feed_nodes.py",
+                                     "poc/sandbox/proved_nodes.py"),
 }  # fmt: skip
 BESIDE = (
     "`wasmtime`, Python and the machine they run on",

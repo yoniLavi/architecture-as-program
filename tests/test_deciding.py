@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 
+import deciding
+import outward_calls
 import pytest
 from deciding import Checker, target
 from graph_obligations import shapes_of
@@ -103,6 +105,61 @@ def test_a_node_that_is_read_has_every_input_followed():
 )
 def test_a_call(send, sender):
     assert ("Send" in _read(_line(SAME, send=send))) is sender
+
+
+def test_a_promise_about_a_call_that_is_judged_too_late_does_not_count():
+    """Even where the output it names is itself fixed: the call has left by then."""
+    late = ["len(sent) == 1", "out.text == in0.text", "each sent.emit: it.event == out.text"]
+    assert _read(_line(SAME, first=SAME, send=late)) == {"Send"}
+    form = ["when out is a: len(sent) == 1", "when out is a: each sent.emit: it.event == in0.text"]
+    send = _node("Send", ["Note", QUEUE], "a: Note | b: Note", ensures=form)
+    assert _read(_graph([_node("Start", ensures=SAME), send], ["Start Send"])) == {"Send"}
+
+
+def test_the_order_of_two_calls_and_which_grant_makes_one_are_the_code_s():
+    both = ["len(sent.put) == 1", "len(sent.delete) == 1", "each sent.put: it.key == in0.to",
+            "each sent.put: it.value == in0.text", "each sent.delete: it.key == in0.to"]  # fmt: skip
+    keep = _graph([_node("Keep", ["Note", STORE], ensures=both)], [])
+    found = _found(keep, to=("StateHandle", "store"))
+    assert found.nodes == {("G", "Keep"): {"the order of its calls"}}
+    two = _graph([_node("Send", ["Note", QUEUE, LOG], ensures=SAYS)], [])
+    assert _found(two).nodes == {("G", "Send"): {"which grant it calls by"}}
+
+
+# ── A service, whose records are read by another name than they are written by ──
+
+PAY, BOOK = "Payments<[any], '100'>", "DBHandle<'transactions', read>"
+
+
+def _bank(*more, reads=BOOK):
+    """`Payer` hands its note on whole, and `Report` sends what it read."""
+    nodes = [_node("Payer", ["Note", PAY], ensures=SAME), _node("Report", ["Note", reads, QUEUE])]
+    g = _graph(nodes, ["Payer Report"])
+    g["capabilities"] = [PAY, reads, QUEUE]
+    return g
+
+
+def test_a_service_s_records_are_followed_to_who_can_change_them():
+    found = _found(_bank())
+    assert {n for _, n in found.nodes} == {"Payer", "Report"}
+    assert "what the services behind the handles held at first" in found.trusted
+    # One that acts on a service hears from it, and may be refused for what another did.
+    assert _read(_bank(reads="ScheduledPayments<['Rent'], [amount]>")) == {"Payer", "Report"}
+
+
+def test_a_payment_rests_on_what_else_the_service_was_told():
+    says = [f"each sent.send: it.{k} == {v}" for k, v in (("recipient", "in0.to"), ("amount", 5),
+            ("subject", "in0.text"), ("date", "'2026-12-29'"))]  # fmt: skip
+    pays = _node("Pays", ["Note", PAY], ensures=[*SAME, "len(sent) == 1", *says])
+    tells = _node("Tells", ["Note", "UserProfile<[city]>"], ensures=SAME)
+    g = _graph([pays, tells], ["Pays Tells"])
+    g["capabilities"] = [PAY, "UserProfile<[city]>"]
+    assert _read(g, to=target(PAY)) == {"Tells"}
+
+
+def test_every_kind_that_acts_is_a_service_or_is_known_not_to_be():
+    assert set(outward_calls.OUTWARD) == deciding.PLAIN | deciding.SERVICES
+    assert set(outward_calls.OUTWARD) >= deciding.PLAIN
 
 
 def test_a_store_that_can_also_delete():
@@ -208,6 +265,19 @@ def test_a_child_that_acts_is_reached_through_its_parent():
                    parameters=("Note", QUEUE))  # fmt: skip
     parent = _graph([_node("Start"), _node("Child", ["Note", QUEUE])], ["Start Child"])
     assert _read(child, parent) == {"Start"}
+
+
+def test_a_child_that_acts_runs_as_often_as_its_parent_lets_it():
+    says = ["len(sent) == 1", "each sent.emit: it.event == 'done'"]
+    child = _graph([_node("Send", ["Note", QUEUE], ensures=says)], [], name="Child",
+                   parameters=("Note", QUEUE))  # fmt: skip
+    fork = _graph([_node("Fork", output="go: Note | stop: Note", ensures=SAME), _node("Other"),
+                   _node("Child", ["Note", QUEUE])], ["Fork.go Child", "Fork.stop Other"])  # fmt: skip
+    assert _read(child, fork) == {"Fork"}
+    each = _graph([_node("Start", output="List<Note>"),
+                   _node("Child", ["List<Note>", QUEUE], "List<Note>", each=True)],
+                  ["Start Child"])  # fmt: skip
+    assert _read(child, each) == {"Start"}
 
 
 def test_a_channel_known_to_the_child_by_another_name():
@@ -323,6 +393,25 @@ def test_a_list_is_the_same_whether_or_not_another_graph_runs_this_one(tmp_path)
     assert "Make is not on the list" in error
     # and the parent states what it adds
     assert _stated(tmp_path, {QUEUE: ["Child.Make", "Start"]}, child(), parent) == []
+
+
+def test_a_stated_list_takes_what_another_graph_stores_as_given(tmp_path):
+    """The report has the other graph's writer; the graph's own list cannot know of it."""
+    look = _graph([_node("Look", ["Note", READ, QUEUE])], [], name="Reads")
+    keep = _graph([_node("Keep", ["Note", STORE])], [], name="Writes")
+    assert _read(look, keep) == {"Look", "Keep"}
+    assert _stated(tmp_path, {QUEUE: ["Look"]}, keep, look) == []
+
+
+def test_remaining_types_leave_what_a_call_names_and_whether_a_form_makes_one():
+    says = ["len(sent) == 1", "each sent.emit: it.event == in0.text", "out == in0"]
+    line = {**_line(SAME, first=[], send=says), "remaining_types": True}
+    assert _read(line) == {"Start"}
+    form = ["when out is a: len(sent) == 1", "when out is a: each sent.emit: it.event == 'x'",
+            "when out is b: len(sent) == 0"]  # fmt: skip
+    sort = _node("Sort", ["Note", QUEUE], "a: Note | b: Note", ensures=[*SAME, *form])
+    g = _graph([sort, _node("A"), _node("B")], ["Sort.a A", "Sort.b B"])
+    assert "Sort" in _read({**g, "remaining_types": True})
 
 
 @pytest.mark.parametrize(

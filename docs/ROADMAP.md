@@ -183,7 +183,7 @@ be read line by line and code that a well-defined graph makes safe
 the graph which nodes' code decides what is sent there. Over the ten systems the median share to read
 is 47%, from 8% to all. Two models then wrote code meant to break the claim from nodes that are not
 listed: 0 of 42 attempts did, and all 20 controls got through (notebook entry 08,
-`notebook/08-hostile-code/`). Reviews narrowed the claim twice: such code can also let a run go on
+`notebook/08-hostile-code/`). Reviews narrowed the claim, and found a gap in the checker that no system here meets (a payment is read back under another name; mended): such code can also let a run go on
 where an error was meant to stop it, and it could move a later node's clock by being slow, which is
 mended and not attacked since. Open: whether people who read only the listed code find the faults in
 it, and whether the lists are short in systems that are not ours. Customer support states its lists.

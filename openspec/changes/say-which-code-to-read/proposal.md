@@ -2,11 +2,11 @@
 
 ## Why
 
-Paper 1 says that people review the graph and do not routinely review generated code. Notebook entries 02 to 07 show that this does not hold in general: with contracts, proofs and acceptance checks in place, 16% of harmful mistakes in entry 05 got past everything, and 82% broke no contract. The author asked for a line in the sand: where the code must be read line by line, and where a well-defined graph is enough whatever the code does, as with safe and unsafe code in Rust or user mode and kernel mode in an operating system.
+Paper 1 says that people review the graph and do not routinely review generated code. Notebook entries 02 to 07 show that this does not hold in general: with contracts and acceptance checks in place, 16% of harmful mistakes in entry 05 got past everything, and 82% broke no contract. The author asked for a line in the sand: where the code must be read line by line, and where a well-defined graph is enough whatever the code does, as with safe and unsafe code in Rust or user mode and kernel mode in an operating system.
 
 **The line proposed.** It is drawn for one destination at a time (a queue, a customer's channel, a store), and not for a node once and for all:
 
-> The graph names the nodes that decide what reaches this destination. No code in any other node can change what is sent there, or in what order. Other code decides at most how far a run gets: it can stop a run with an error, go on where an error was meant to stop it, or run out of time, and then the default that the graph states is used and recorded.
+> The graph names the nodes that decide what reaches this destination. For given answers from outside, no code in any other node can change what is sent there, or in what order, up to and including the first input at which a run stops. Other code decides at most how far a run gets: it can stop a run with an error, go on where an error was meant to stop it, or run out of time, and then the default that the graph states is used and recorded.
 
 *Narrowed by the author twice on 29 December 2026.* It holds for given answers from outside, those of a clock among them (D13). And it had said that other code can at most stop the run. A review before the hostile run broke that (design D1). So a refusal that matters has to be stated in the graph: an error raised in code that is not listed protects nothing.
 
@@ -25,6 +25,8 @@ A checker works the list out from the graph and its contracts, and refuses a gra
 
   Destinations that a change left alone are counted again in each system. *Corrected on 28 December 2026, after the approval: the first count gave 12 mistakes and 90%. It had taken `RouteItem` as fixed, whose contracts let its code choose the branch (`rules.md`, the row on routes).*
 - For "an account change is queued only after the customer says yes", 3 nodes of 24 decide within one run, and 6 once the store that an earlier run wrote is followed. The first count given to the author was two, which was wrong.
+
+*These are the trial's figures. The checker, once built and reviewed, gives 9 of 24 for the last, and a median of 95% for feed triage (tasks 3.1 and 4.1).*
 
 So the line looks as if it can be drawn, it needs one change to the runtime, and it is worth something for one of the two systems and little, as it stands, for the other. Whether it holds against code written to break it has not been tried.
 

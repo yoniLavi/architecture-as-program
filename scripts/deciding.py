@@ -12,8 +12,9 @@ D4; the change's `rules.md`). An equality in a contract hands the question on to
 names. **Whatever nothing fixes, the node decides**, and then all that it is given is asked about
 too. So a rule that is missing makes a list longer; a rule that is wrong would hide a node.
 
-What a list does not say: that other code cannot stop the run, or make a default be taken; that a
-listed node is right; or that what a model answers is sensible."""
+What a list does not say: that other code cannot stop the run, make a default be taken, or let a run
+go on where an error was meant to stop it; that a listed node is right; or that what a model answers
+is sensible."""
 
 from __future__ import annotations
 
@@ -28,6 +29,12 @@ from graph_obligations import Shapes
 from type_parser import TApp, TName, TString, parse_type
 
 Place = tuple[str, str]  # a graph and one of its nodes
+
+# The kinds that keep what is sent to them where a call by the same name reads it back. All others
+# act on a service (a bank, a mailbox, a calendar), whose records are read by `DBHandle` under names
+# of their own, and which may refuse a call for what an earlier one did.
+PLAIN = {"ResponseChannel", "EventEmitter", "Notifier", "HTTPClient", "DBHandle", "StateHandle"}
+SERVICES = set(oc.OUTWARD) - PLAIN
 Destination = tuple[str, str]  # a kind of capability, and what it points at
 Fields = tuple[str, ...]
 
@@ -141,6 +148,8 @@ class _Asking:
     def run(self, to: Destination) -> Found:
         for at, grant in self.c.holders(to):
             self.put("calls", at, grant)
+        if to[0] in SERVICES:
+            self.put("services")
         while self.todo:
             kind, *rest = self.todo.pop()
             getattr(self, f"_{kind}")(*rest)
@@ -178,6 +187,10 @@ class _Asking:
                 self.found.models.add(at)
             elif head in ("StateHandle", "DBHandle"):
                 self.put("store", self.c.same[at[0], (head, name)])
+                if head == "DBHandle":
+                    self.put("services")
+            elif head in SERVICES:
+                self.put("services")
             elif head == "Clock":
                 self.found.trusted.add("the clock")
             elif head == "HTTPClient":
@@ -187,6 +200,15 @@ class _Asking:
         self.found.trusted.add(f"what {to[0]} {to[1]!r} held at first")
         for at, grant in self.c.holders(to):
             self.put("calls", at, grant)
+
+    def _services(self) -> None:
+        """What a service answers may rest on any call to one. Which call changes which record is
+        not worked out, so every node that can make one is asked about."""
+        for at in self.c.node:
+            for grant in [] if self.inner(at) else self.c.grants(at):
+                if target(grant)[0] in SERVICES and oc.of([grant]):
+                    self.found.trusted.add("what the services behind the handles held at first")
+                    self.put("calls", at, grant)
 
     # ── A call ──
 
@@ -359,8 +381,9 @@ def within(graph: dict, graphs: Mapping[str, dict]) -> dict[str, dict]:
 def errors(graph: dict, graphs: Mapping[str, dict], shapes: Shapes) -> list[str]:
     """Where the lists that a graph states are not those worked out: a node left out, or one
     listed that decides nothing. A graph speaks of itself and of the graphs it runs, and takes
-    what comes in as given. What a graph that runs this one adds is for that graph to state: so a
-    list is as right when the graph runs alone as when it runs inside another."""
+    what comes in as given, and what any other graph writes to a store. What a graph that runs this
+    one adds is for that graph to state: so a list is as right when the graph runs alone as when it
+    runs inside another. `Checker` over every graph has the whole."""
     if not graph.get("decided_by"):
         return []
     checker, out = Checker(within(graph, graphs), shapes), []

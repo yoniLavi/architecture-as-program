@@ -394,16 +394,17 @@ def _run_subgraph(
     free, and holds *whichever tier* the child's nodes run on: `sandbox` names which
     of the child's nodes run confined, but supplies no way to provision authority,
     so a confined child node still gets exactly the handles the parent routed."""
-    _check_composition(parent, node, child, stack)
+    _check_composition(parent, node, child, stack, resolve)
     return _run_child(
         parent, node, child, value, resolve, sandbox, stack, collector, acting_as, bodies, begun
     )
 
 
 def _check_composition(
-    parent: AssembledGraph, node: Node, child: dict, stack: tuple[str, ...]
+    parent: AssembledGraph, node: Node, child: dict, stack: tuple[str, ...], resolve: GraphResolver
 ) -> None:
-    """Refuse a composition the cross-graph analyses reject, before running it."""
+    """Refuse a composition the cross-graph analyses reject, before running it. With it go the
+    other graphs that these run, since a graph's list of which code to read speaks of them."""
     if node.name in stack:
         chain = " → ".join([*stack, node.name])
         raise ExecutionError(
@@ -425,7 +426,14 @@ def _check_composition(
             ]
         )
     if parent.source:
-        errors = validate_graph_dicts([parent.source, child])
+        whole = {parent.source["name"]: parent.source, child["name"]: child}
+        todo = [parent.source, child]
+        while todo:
+            for n in todo.pop()["nodes"]:
+                if n["name"] not in whole and (below := resolve(n["name"])) is not None:
+                    whole[n["name"]] = below
+                    todo.append(below)
+        errors = validate_graph_dicts(list(whole.values()))
         if errors:
             raise AssemblyError(errors)
 
@@ -514,7 +522,7 @@ def _run_each(
         raise ExecutionError(
             f"per-item node {node.name!r} expects a list, got {type(values).__name__}"
         )
-    _check_composition(parent, node, child, stack)
+    _check_composition(parent, node, child, stack, resolve)
     outputs: list[object] = []
     runs: list[ExecutionResult] = []
     for index, element in enumerate(values):

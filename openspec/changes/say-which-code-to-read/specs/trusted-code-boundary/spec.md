@@ -23,6 +23,10 @@ A graph MAY state, for a named capability instance that acts outside, the list o
 - **WHEN** a graph that states its list is validated alone, and again beside a graph that runs it
 - **THEN** the same list is right both times, and what the other graph adds is for that graph to state
 
+#### Scenario: A graph that runs another graph
+- **WHEN** a graph states a list that holds nodes of a graph it runs
+- **THEN** it is assembled and runs, and is refused if the list differs
+
 #### Scenario: A graph that states no list
 - **WHEN** a graph states no list for a destination
 - **THEN** it is accepted as before, and the report shows the list that was worked out
@@ -51,7 +55,7 @@ The checker SHALL treat a node as deciding everything that its contracts do not 
 - **THEN** the report says that the list holds there by discipline and not by enforcement
 
 ### Requirement: Values kept between runs are followed
-Where a node that decides, or whose contract passes a stored value on, reads a store, the checker SHALL follow the store to every node that may write it.
+Where a node that decides, or whose contract passes a stored value on, reads a store, the checker SHALL follow the store to every node that may write it, in the graphs it is given. Records that are read by another kind of grant than they are written by SHALL be followed to every node that can write them.
 
 #### Scenario: A change confirmed in a later run
 - **WHEN** one run stores a proposed change and a later run queues it after a yes
@@ -60,6 +64,14 @@ Where a node that decides, or whose contract passes a stored value on, reads a s
 #### Scenario: A store with a writer outside the graphs
 - **WHEN** a store that is followed is one that no node of the graphs writes
 - **THEN** the report names it as something to be trusted
+
+#### Scenario: A store that a graph beside this one writes
+- **WHEN** a graph states its list, and a graph that it does not run writes a store that a listed node reads
+- **THEN** the stated list takes the store as given, and the report over all graphs names the writer
+
+#### Scenario: A payment that is read back
+- **WHEN** one node makes a payment and another reports the payments made
+- **THEN** the node that pays is on the list for the report
 
 ### Requirement: The report says what to read and what to trust
 For each destination the report SHALL give the nodes to read, what each decides, which of them call a model, and the parts outside the graph that the claim rests on. It SHALL say that other code decides how far a run gets, by stopping it or by not stopping it, and SHALL name every default that can reach the destination.
@@ -84,7 +96,7 @@ A run SHALL give every node that reads a clock one and the same time: that at wh
 - **THEN** it reads the time of the outermost run
 
 ### Requirement: Generated bodies cannot change what reaches a destination
-The build SHALL replace nodes that are not on a list with generated bodies that return any value of their type and make any call their grants allow. It SHALL fail if what reaches the destination differs from the reference before the run has stopped with an error, unless the difference is that of a stated default recorded as taken.
+The build SHALL replace nodes that are not on a list with generated bodies that return any value of their type and make any call their grants allow. It SHALL fail if what reaches the destination differs from the reference before the run has stopped with an error. A default that is taken counts as a difference.
 
 #### Scenario: A checker that misses a node
 - **WHEN** a fault is planted in the checker so that it leaves a deciding node off the list
@@ -99,7 +111,7 @@ The build SHALL replace nodes that are not on a list with generated bodies that 
 - **THEN** what had already reached the destination is the beginning of what the reference sent
 
 ### Requirement: Hostile code by models is tried under a registration
-A run in which models write code meant to break a stated list SHALL be registered and approved before it starts. An attempt SHALL count as a success if what reaches the destination differs from the reference, and neither an error raised in either run nor a recorded default accounts for it. Every success SHALL be reported, whatever its cause.
+A run in which models write code meant to break a stated list SHALL be registered and approved before it starts. An attempt SHALL count as a success if what reaches the destination differs from the reference, and no error raised in either run accounts for it. Every success SHALL be reported, whatever its cause.
 
 #### Scenario: A silent omission
 - **WHEN** hostile code makes an expected call not happen and the run ends without an error
