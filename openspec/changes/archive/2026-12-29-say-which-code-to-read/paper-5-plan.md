@@ -1,6 +1,6 @@
 # A plan for Paper 5
 
-*Put to the author on 29 December 2026. They chose to try systems made by others first, and the plan waits for that.*
+*Put to the author on 29 December 2026. They chose to try systems made by others first, and the plan waits for that. Replaced the same day by the plan in the change `try-lists-on-others-systems`, with what came of it.*
 
 **Working title.** *Which Code Must Be Read*.
 

@@ -38,6 +38,15 @@ def _listed(flow) -> dict[str, set[str]]:
             {"web": {"A"}, "web-one-example": {"A"}},
             {"web": set(), "web-one-example": set()},
         ),
+        (
+            "a step that writes to a service reads nothing from it",
+            _flow(HOOK, ("Tick", "scheduleTrigger", {}),
+                  ("Ask", "notion", {"operation": "update", "text": "={{ $json.a }}"}),
+                  ("Put", "notion", {"operation": "update", "text": "={{ $json.b.trim() }}"}), SEND,
+                  edges=["Hook Ask", "Ask Send", "Tick Put"]),
+            {"slack": {"Ask", "Put"}, "notion": {"Put"}},
+            {"slack": {"Ask"}, "notion": {"Put"}},
+        ),
     ],
 )  # fmt: skip
 def test_each_other_reading_takes_effect_and_is_undone(name, flow, plain, other):
@@ -60,6 +69,7 @@ def test_a_step_is_listed_for_two_reasons_and_taking_one_away_leaves_the_other(m
         "give one thing": 0.5,
         "hand on what came in": 0.5,
         "both": 0,
+        "both, but joins of several streams hand on nothing known": 0,
         "both, but for models and hand-written code": 0.5,
     }
     assert isinstance(vars(_Translation)["count_is_open"], staticmethod)
@@ -70,17 +80,39 @@ def test_an_error_that_starts_a_way_of_its_own_is_decided_by_the_others():
     def lists(kind):
         w = read(_flow(HOOK, _set("Work", a="x"), ("Broke", kind, {}), SEND,
                        edges=["Hook Work", "Broke Send"]))  # fmt: skip
-        return after._after_an_error(w, measure._lists(translate(w)))
+        return after._after_an_error(w, translate(w))
 
     assert lists("errorTrigger") == {"slack": {"Work"}}
     assert lists("scheduleTrigger") == {"slack": set()}
 
 
+def test_the_way_after_an_error_counts_where_it_is_only_listed():
+    def lists(kind):
+        w = read(_flow(HOOK, ("Read", "airtable", {}), SEND, _set("Work", a="x"),
+                       ("Broke", kind, {}), ("Note", "airtable", {"operation": "update"}),
+                       edges=["Hook Read", "Read Send", "Hook Work", "Broke Note"]))  # fmt: skip
+        return after._after_an_error(w, translate(w))["slack"]
+
+    # Note writes what Read reads. What it writes is fixed, and whether it does is not.
+    assert lists("scheduleTrigger") == {"Read"}
+    assert lists("errorTrigger") == {"Read", "Work", "Send"}  # any of them may fail
+
+
 def test_a_host_that_is_only_asked_for_a_page():
-    def only(**params):
+    def only(version=4, **params):
         url = {"url": "https://one.example/", **params}
-        w = read(_flow(HOOK, ("Get", "httpRequest", url), SEND, edges=["Hook Get", "Get Send"]))
+        w = read(_flow(HOOK, ("Get", "httpRequest", url), SEND, edges=["Hook Get", "Get Send"],
+                       Get={"typeVersion": version}))  # fmt: skip
         return after._only_fetches(w, "web-one-example"), after._only_fetches(w, "slack")
 
     assert only() == only(method="GET") == (True, False)
-    assert only(method="POST") == (False, False)
+    assert only(method="POST") == only(2, requestMethod="POST") == (False, False)
+    assert only(2, requestMethod="GET") == (True, False)
+    assert only(sendBody=True) == (False, False)
+
+
+def test_a_graph_that_is_refused_under_another_reading_does_not_keep_its_figure(monkeypatch):
+    rows = _rows(monkeypatch, a=_flow(HOOK, SEND, edges=["Hook Send"]))
+    monkeypatch.setattr(measure, "translate", lambda *_, **__: 1 / 0)
+    with pytest.raises((ValueError, ZeroDivisionError, IndexError)):  # none is left to count
+        after.other_readings(rows)

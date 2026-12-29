@@ -17,7 +17,7 @@ The translator SHALL turn a workflow into a graph that the validator accepts, by
 
 #### Scenario: A model that chooses among tools
 - **WHEN** a step lets a model call tools
-- **THEN** that step is on the list for every tool's destination, unless settings fix the whole call and that it is made
+- **THEN** that step is on the list for every tool's destination, whatever the tools' settings fix
 
 ### Requirement: What cannot be translated is refused and counted
 The translator SHALL refuse a workflow that the language cannot express, with a reason, and SHALL NOT drop or simplify a step to make it fit. The report SHALL give the refusals by reason and size beside every figure.
@@ -28,7 +28,7 @@ The translator SHALL refuse a workflow that the language cannot express, with a 
 
 #### Scenario: Most are refused
 - **WHEN** more than half of the sample is refused
-- **THEN** the report claims no median for the library
+- **THEN** the report's reading is "refused", which says that no figure is claimed for the library
 
 ### Requirement: The share to read is measured under a registration
 The sample, the rules, the outcomes and what each result would mean SHALL be registered and approved before the sample is fetched. No workflow used to build the translator SHALL be in the sample.

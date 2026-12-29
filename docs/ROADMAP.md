@@ -181,15 +181,25 @@ them, nor showing them where their checks are silent, has been tried.
 be read line by line and code that a well-defined graph makes safe
 (`openspec/changes/archive/2026-12-29-say-which-code-to-read`). For each destination outside, a checker works out from
 the graph which nodes' code decides what is sent there. Over the ten systems the median share to read
-is 47%, from 8% to all. Two models then wrote code meant to break the claim from nodes that are not
+is 47%, from 8% to all, which is the middle of two groups and is not to be given without the figure for
+others' systems below. Two models then wrote code meant to break the claim from nodes that are not
 listed: 0 of 42 attempts did, and all 20 controls got through (notebook entry 08,
 `notebook/08-hostile-code/`). Reviews narrowed the claim, and found a gap in the checker that no system here meets (a payment is read back under another name; mended): such code can also let a run go on
 where an error was meant to stop it, and it could move a later node's clock by being slow, which is
 mended and not attacked since. Open: whether people who read only the listed code find the faults in
-it, and whether the lists are short in systems that are not ours. Customer support states its lists.
-Paper 5 is to be about the experiments that led here (the author, 28 December 2026). Before it, the
-lists are tried on systems made by others: workflows from n8n's public library
-(`openspec/changes/try-lists-on-others-systems`, approved 29 December 2026).
+it. Customer support states its lists. Paper 5 is to be about the experiments that led here (the
+author, 28 December 2026).
+
+**29 December 2026: the lists on systems made by others.** At the author's choice this came before
+Paper 5 (`openspec/changes/try-lists-on-others-systems`, notebook entry 09,
+`notebook/09-others-systems/`). Of 200 workflows from n8n's public library, drawn at random among those with at least 8 steps,
+118 could be translated. In a typical one 69% of the steps would have to be read for one destination,
+and 84% are on some list. A fault in the rules, found after the run, makes the two 71% and 88%. The
+refused are larger, so the figures are probably too low. Contracts bring a list to 83% of what it would
+be, too near the line of 85% to call it clear. Our ten systems have medians of 38 to 39% (customer
+support and its variants) or 67 to 100% (feed triage and its), so the low one is a fact about one program. The lists are long because nothing says that a step gives one
+thing, nor what it hands on. Not tried: whether stating more of the steps shortens lists in practice.
+The plan for Paper 5 is revised for this (`paper-5-plan.md` in that change), and waits for the author.
 
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that

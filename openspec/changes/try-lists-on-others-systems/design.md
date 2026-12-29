@@ -26,8 +26,8 @@ See the proposal for the aim and for what the 30 most viewed workflows held. The
 | A fixed value | A literal |
 | An expression that computes, a code step, a model's answer | Nothing is fixed |
 | IF, Switch, Filter whose conditions compare a value with literals | Its variants, tied to the value where our language can say it, and otherwise open |
-| A model that chooses among tools | One node that holds every tool's capability. What the settings fix of a tool's call is fixed, and the rest is the model's |
-| A step that acts once for each item | Our per-item form where it fits, and otherwise refused |
+| A model that chooses among tools | One node that holds every tool's capability. *As built, the whole call is the model's, also where settings fix a part of it: lists are longer for it* |
+| A step that acts once for each item | *As built, one item at a time, and never refused for this. How many there are is decided by the step above that may give several* |
 | What an outside service or a trigger answers | Given, as in the claim. The step that fetches it is listed where nothing says it passes the answer on |
 | A loop, or a merge that our language does not have | Refused, with the reason |
 

@@ -48,12 +48,15 @@ def rendered() -> dict[str, Any]:
         mine = sorted(o["listed"] for o in ours if o["family"] == f)
         families[f] = {"systems": len(mine), "least": pct(mine[0]), "most": pct(mine[-1])}
     reading = got["reading"]
-    many = [
-        d["listed"] / r["steps"]
-        for r in drawn["drawn"]
-        for d in r.get("destinations", [])
-        if d["leads"] / r["steps"] >= MANY
+    done = [r for r in drawn["drawn"] if "destinations" in r]
+    by_flow = [
+        [d["listed"] / r["steps"] for d in r["destinations"] if d["leads"] / r["steps"] >= MANY]
+        for r in done
     ]
+    many = [v for of in by_flow for v in of]
+    other = [r for r in drawn["drawn"] if r.get("refused") not in (None, "a loop")]
+    apart = report.once([[n / r["steps"] for n in r["leads"]] for r in other])
+    against = [d["listed"] - d["leads"] for r in done for d in r["destinations"]]
     after = _shares(after)
     after["other readings"] = _pairs(after.pop("other readings of the rules"))
     after["made of"] = _pairs(after.pop("what the lists are made of"))
@@ -66,6 +69,9 @@ def rendered() -> dict[str, Any]:
             "edges of": {k: pct(v) for k, v in got["led by the edges"].items()},
             "hand-written share": pct(got["hand-written steps"]["listed"]
                                       / got["hand-written steps"]["of"]),
+            "refused but for a loop": pct(apart),
+            "just as long": sum(v == 0 for v in against),
+            "longer": sum(v > 0 for v in against),
             "never given": index["said"] - index["seen"],
             "index": {k: v for k, v in index.items() if k != "free"} | {"free": len(index["free"])},
             "how it is read": report.READINGS[reading],
@@ -79,7 +85,8 @@ def rendered() -> dict[str, Any]:
             **after,
             "families": families,
             "ours on any list": pct(report.median([o["on any list"] for o in ours])),
-            "where many lead": {"lists": len(many), "median": pct(report.median(many)),
+            "where many lead": {"lists": len(many),
+                                "median": pct(report.once([of for of in by_flow if of])),
                                 "at most half": sum(v <= 0.5 for v in many), "many": pct(MANY)},
         },
     }  # fmt: skip

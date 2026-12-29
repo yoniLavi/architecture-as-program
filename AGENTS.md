@@ -252,6 +252,18 @@ The author's aim (28 December 2026): a line between code that must be read and c
 - **Shortening a list** takes moving a choice out of code (a made-up value, a loop, a model's answer where none is needed); contracts alone saved one node on each of the two lists tried.
 - `dist/hostile-code.json` is rendered from committed records (`poc/hostile_render.py`), as part of `make build`.
 
+### The lists on systems made by others (`openspec/changes/try-lists-on-others-systems`)
+
+Run 29 December 2026; **notebook entry 09**, not yet closed (`notebook/09-others-systems/`). A random sample of n8n's public workflows, each turned into a graph by fixed rules (`poc/others/RULES.md`), and the share of steps that our checker lists. No model is called.
+
+- **Quote 69% with what stands beside it**: it is the median for one destination, of workflows with at least 8 steps that our rules could translate (118 of 200; the 82 refused are larger, so it is probably too low). 84% of the steps are on some list. A fault found after the run makes the two 71% and 88% (an error trigger is started by its own workflow's failure). It is of the workflow rebuilt as a graph of ours with confined nodes, and not of n8n as it runs.
+- **Never give our own 47% or 50% alone.** Ten systems are two programs and their variants, with medians of 38 to 39% and 67 to 100%. The low median is a fact about customer support, and not what a graph gives.
+- **Never say that contracts shorten others' lists "clearly".** That is the registered reading, by 83% against a line at 85%, and 29% of the draws made again fall beyond it.
+- **A step is listed for two reasons at once**: nothing says that it gives one thing, and nothing says what it hands on. Suppose that the steps of which nothing is stated give one thing, or that they hand on what came in, and the share stays; suppose both and it is 14%, or 37% if for the product's own steps alone. No such promise is true of them all. To test whether a rule causes something, take away the other causes too: our first draft did not, and gave the opposite answer.
+- **No name, text or author of a workflow goes into the repository** or a result. The workflows are under `var/others/`.
+- **The code, the rules and the definitions table are fixed by hash** in `poc/others-registration.json`. `poc/others/after.py` holds what was worked out afterwards and needs `var/`; the build reads its record.
+- `dist/others-systems.json` is rendered from committed records (`poc/others/render.py`), as part of `make build`.
+
 The toolchain is **not** the Phase 1 language: it implements no noninterference proof, no soundness argument, and neither a graded nor a decentralised-label lattice (see the paper's research agenda). The sandbox tier makes capability confinement unforgeable *at the WASM boundary* for the nodes ported to it, but not at the memory level (CHERI) and not for host-tier nodes. Typing the boundary closes ambient authority and marshalling ambiguity; it does **not** close the free-text residual (adversarial data in a *permitted* field still reaches the tool-capable node — a test asserts this on the confined tier on purpose, so stronger enforcement is not misread as a stronger claim). It is early evidence that the graph-level analyses and capability confinement are implementable with modest tooling.
 
 ## Spec-driven development (OpenSpec)

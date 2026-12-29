@@ -55,7 +55,7 @@
 - [x] 4.2 The second reader's 12 graphs, and the recount (D7). Verify: every difference is explained and recorded.
   - **Recount.** A subagent that had not seen the report's code counted every registered figure again from the records, and all agree but the belief beforehand, whose prior is drawn in 40 pieces (4% where about 2% is right). It also confirmed the order of the draw, every hash, and that the records hold nothing of a workflow but its figures.
   - **Second reader** (a subagent, from `RULES.md` alone; 12 workflows drawn by the seed 20261229). The steps agree in all 12, and 32 of 38 lists. In six lists ours has one step more, and never one fewer. Three steps are the cause: two send a value that a condition takes as true or false, which the rules leave open and the reader missed, and one is a web request with a worked-out address, where the rules do not say whether its call is stated. No rule was changed after the fetch. Read the other way, neither O1 nor O2 moves (`poc/others/after.py`).
-  - **Made-up code** in the unlisted steps of all 118 graphs: 758 runs, and nothing sent changed.
+  - **Made-up code** in the unlisted steps of all 118 graphs: 744 runs, and nothing sent changed. (First given as 758, with 14 on inner stores.)
   - **Found after the run, and not registered:** our own 50% is the middle of two groups, 38 to 39% in the five systems of customer support and 67 to 100% in the five of feed triage. So "more than ours" says little.
 
 ## 5. Close
@@ -71,5 +71,13 @@
     - *Tests that could not fail:* 19 cases in `test_others_translate.py`, and rules with no test, though 2.1 and 3.2 were ticked as if each had one. Mended, with new ones, and 14 planted faults are each caught. `tests/test_others_after.py` tests the calculations made afterwards.
     - *Spec:* a line is also written for what a kind of step is known to do. The spec now says so. `RULES.md` says it less clearly and is left, since its hash is registered.
     - *Left as it is:* `report()` still returns a share where the reading is "refused". It did not arise.
-- [ ] 5.2 Take the result into the plan for Paper 5, `AGENTS.md` and `docs/ROADMAP.md`. Verify: the 47% is nowhere given without the figure for others' systems.
+- [x] 5.2 Take the result into the plan for Paper 5, `AGENTS.md` and `docs/ROADMAP.md`. Verify: the 47% is nowhere given without the figure for others' systems.
 - [ ] 5.3 Two read-only subagents check the change; then `make build` and `make spec-check`, and archive with the author's go. Verify: both pass before and after.
+  - **Two read-only subagents checked the whole change (29 December 2026), before the entry was closed.** The registered figures and the table of what the lists are made of held. Each finding was checked here:
+    - *Claims.* The entry said that a step on no list "need not be read for anything", and gave no condition of confinement. Both are more than the claim says. Mended in the entry; `AGENTS.md`, the roadmap and the plan now say of what the figure is.
+    - *A figure.* The mend for error triggers missed lists where a step after the error writes what a listed step reads, or is itself listed. Mended, and the share on some list is now given with the mend too. One of the pages that are "only fetched" was a request that sends.
+    - *A cause.* 73 of the 173 lists are just as long as the edges', which needs no cause, and part of the rest comes from taking every writer as a reader. Now said, with the share without it.
+    - *Words:* 334 were drawn and 200 were eligible; medians are called medians; the part of the refused workflows' higher share that a loop makes is said.
+    - *Tests:* 22 more rules could be taken away unnoticed. `tests/test_others_kinds.py` has them, and the faults that both reviews planted are all caught, with a harmless one that passes.
+    - *Spec and design:* two scenarios that the code does not carry out, and two rows of D3 that were built otherwise, now say what is so.
+    - *Not done:* the recount's code and the second reader's lists are not in the repository.

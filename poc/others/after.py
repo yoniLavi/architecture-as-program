@@ -18,12 +18,13 @@ from statistics import mean
 from typing import Any
 
 import deciding
+from graph_obligations import shapes_of
 
 from .. import generated_bodies
 from . import bodies, kinds, report, workflow
 from . import measure as m
 from .sample import RECORDS, VAR, write
-from .translate import _Translation, translate
+from .translate import Translated, _Translation, translate
 from .workflow import Step, Workflow, read
 
 BASES = ("customer-support", "feed-triage")
@@ -71,10 +72,29 @@ def _no_require() -> Any:
     return _instead(kinds, "CALLS_OUT", re.compile(left))
 
 
+def _nothing_back() -> Any:
+    """A step that may write to a service is not also taken as one that may read from it."""
+    was = deciding._Asking.decides
+
+    def decides(self: Any, at: Any, what: str) -> None:
+        grants = self.c.grants
+        self.c.grants = lambda p: [
+            g for g in grants(p)
+            if "read-write" not in g or deciding.target(g)[1] in kinds.INTERNAL
+        ]  # fmt: skip
+        try:
+            was(self, at, what)
+        finally:
+            del self.c.grants
+
+    return _instead(deciding._Asking, "decides", decides)
+
+
 READINGS: dict[str, Callable[[], Any]] = {
     "an expression that is only a constant is fixed": _constants,
     "a worked-out address is a service of its own": _one_host,
     "loading a module is no request": _no_require,
+    "a step that writes to a service reads nothing from it": _nothing_back,
 }
 
 
@@ -94,7 +114,7 @@ def other_readings(rows: list[dict]) -> dict[str, Any]:
     out = {}
     for name, how in READINGS.items():
         with how():
-            again = [{**r, **m.measure(_data(r["number"]))} for r in rows]
+            again = [m.measure(_data(r["number"])) for r in rows]
         out[name] = {
             **_figures(again),
             "workflows that differ": sum(
@@ -205,7 +225,7 @@ def why_listed(rows: list[dict]) -> dict[str, Any]:
             _instead(_Translation, "count_is_open", staticmethod(counts)),
             _instead(_Translation, "says", said),
         ):
-            return _figures([{**r, **m.measure(_data(r["number"]))} for r in rows])
+            return _figures([m.measure(_data(r["number"])) for r in rows])
 
     def all_(_: Step) -> bool:
         return True
@@ -213,12 +233,16 @@ def why_listed(rows: list[dict]) -> dict[str, Any]:
     def none(_: Step) -> bool:
         return False
 
+    def one_stream(s: Step) -> bool:
+        return s.short not in ("merge", "compareDatasets")
+
     out = {}
     for name, one, on in (
         ("nothing more", none, none),
         ("give one thing", all_, none),
         ("hand on what came in", none, all_),
         ("both", all_, all_),
+        ("both, but joins of several streams hand on nothing known", all_, one_stream),
         ("both, but for models and hand-written code", _own, _own),
     ):
         out[name] = measured(one, on)
@@ -226,49 +250,70 @@ def why_listed(rows: list[dict]) -> dict[str, Any]:
     return out
 
 
-def _of(r: dict) -> tuple[Workflow, dict[str, dict[str, set[str]]]]:
-    w = read(_data(r["number"]))
-    return w, m._lists(translate(w))
-
-
 def _only_fetches(w: Workflow, to: str) -> bool:
-    """Whether all that a workflow does at a web host is to ask for a page."""
+    """Whether all that a workflow does at a web host is to ask for a page. The name of the
+    setting changed with the third version, and a page may be asked for with a body."""
     t = _Translation(w, fields=False)
     at = [h for s in m.steps(w) if to in t.handles(s)[1] for h in [s, *t.helped(s)]
           if not kinds.is_model(h)]  # fmt: skip
-    return to.startswith(kinds.WEB) and all(
-        h.short in ("httpRequest", "httpRequestTool") and h.params.get("method", "GET") == "GET"
-        for h in at
-    )
+
+    def fetches(h: Step) -> bool:
+        how = h.params.get("requestMethod" if h.version < 3 else "method") or "GET"
+        return (
+            h.short in ("httpRequest", "httpRequestTool")
+            and how == "GET"
+            and not h.params.get("sendBody")
+        )
+
+    return to.startswith(kinds.WEB) and all(map(fetches, at))
 
 
-def _after_an_error(w: Workflow, lists: dict[str, dict]) -> dict[str, set[str]]:
+def _after_an_error(w: Workflow, t: Translated) -> dict[str, set[str]]:
     """The lists, had the rules known that a workflow with an error trigger is started by its own
-    errors: then every step of its other ways decides whether the way after an error runs."""
+    errors: then every step of its other ways decides whether the way after an error runs. That
+    counts wherever a step of that way acts on the destination or on a service that a listed step
+    reads, or is on the list."""
+    lists = {to: set(on) for to, on in m._lists(t).items()}
     wrong = {n for n in w.triggers if w.steps[n].short == "errorTrigger"}
     if not wrong:
-        return {to: set(on) for to, on in lists.items()}
+        return lists
+    graphs = {f"W{w.triggers.index(n)}" for n in wrong}
+    checker = deciding.Checker({g["name"]: g for g in t.graphs}, shapes_of(t.records))
     runs = set().union(*({n} | w.after(n) for n in wrong))
     others = {s.name for s in m.steps(w)
               if any(s.name in w.after(n) for n in w.triggers if n not in wrong)}  # fmt: skip
-    return {
-        to: set(on) | (others if m._outward(w).get(to, set()) & runs else set())
-        for to, on in lists.items()
-    }
+    for to in checker.destinations():
+        if to[1] not in lists:
+            continue
+        on = set(checker.ask(to).nodes)
+        held = {deciding.target(g) for at in on for g in checker.grants(at)}
+        asked = {to[1]} | {name for head, name in held if head == "StateHandle"}
+        writes = {n for name in asked for n in m._outward(w).get(name, ())}
+        if writes & runs or any(g in graphs for g, _ in on):
+            lists[to[1]] |= others
+    return lists
+
+
+def _on_any(lists: dict[str, set[str]], steps: int) -> float:
+    return len(set().union(*lists.values())) / steps
 
 
 def looked_at_again(rows: list[dict]) -> dict[str, Any]:
     done = [r for r in rows if "destinations" in r]
-    any_list, asks, sends, mended = [], 0, [], []
+    any_list, asks, sends, mended, any_mended, longer = [], 0, [], [], [], 0
     for r in done:
-        w, lists = _of(r)
-        n = r["steps"]
-        any_list.append(len(set().union(*lists.values())) / n)
+        w, n = read(_data(r["number"])), r["steps"]
+        t = translate(w)
+        lists = {to: set(on) for to, on in m._lists(t).items()}
+        any_list.append(_on_any(lists, n))
         fetched = {to for to in lists if _only_fetches(w, to)}
         asks += len(fetched)
         if left := [len(on) / n for to, on in lists.items() if to not in fetched]:
             sends.append(left)
-        mended.append([len(on) / n for on in _after_an_error(w, lists).values()])
+        after = _after_an_error(w, t)
+        longer += sum(after[to] != lists[to] for to in lists)
+        any_mended.append(_on_any(after, n))
+        mended.append([len(on) / n for on in after.values()])
     every = [w for r in rows for w in [read(_data(r["number"]), loops=True)]]
     pick = random.Random(DRAWS)
     worth = report.shares(done, over="wired")
@@ -282,7 +327,13 @@ def looked_at_again(rows: list[dict]) -> dict[str, Any]:
         "had an error been followed": {
             "eligible with such a trigger": sum(
                 any(w.steps[n].short == "errorTrigger" for n in w.triggers) for w in every),
-            "listed": report.once(mended), "mean": round(mean(map(mean, mended)), 3)},
+            "translated with such a trigger": sum(
+                any(w.steps[n].short == "errorTrigger" for n in w.triggers)
+                for w, r in zip(every, rows, strict=True) if "destinations" in r),
+            "lists that grow": longer,
+            "listed": report.once(mended), "mean": round(mean(map(mean, mended)), 3),
+            "on any list": report.median(any_mended),
+            "every step on one": sum(v == 1 for v in any_mended)},
         "started by a service that it writes to": sum(
             any(kinds.service(w.steps[n]).removesuffix("trigger") in m._outward(w)
                 for n in w.triggers) for w in every),
