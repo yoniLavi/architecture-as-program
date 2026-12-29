@@ -672,6 +672,26 @@ Eight searches, two of them for work on code written by agents, and six papers r
 - *What we did not find:* work that tells a reader which agent-written components need reading, with a guarantee about
   the rest. Two searches, so say "we found none" and no more.
 
+## Survey, December 2026 — programs that others made (`try-lists-on-others-systems`, task 1.1)
+
+Seven searches on 29 December 2026. Two papers were read in part, from their own text. The rest are
+**search summaries only**.
+
+### 29. Flows in automations have been studied; which steps to read has not, that we found
+
+| Work | What it has | How far it was read |
+|---|---|---|
+| **Tang, Zhou, Chen** (arXiv 2606.29116): 6,003 n8n workflows with a model in them | In 68% a model's output can reach an outside action; in 2.8% a person is asked before one | Sections 3.1, 3.3 and 3.5 in part |
+| **Agentproof** (Xavier et al., arXiv 2603.20356): static checks on agents' workflow graphs | Dead ends, unreachable exits, a person before a sensitive tool. Its 18 workflows were written for the study | Abstract and section 7 in part |
+| **IFTTT recipes** (Surbatovich et al., WWW 2017) | Labels of secrecy and integrity on triggers and actions; about half of 19,323 recipes potentially unsafe | Summary |
+| **SandTrap** (Ahmadpanah et al., USENIX Security 2021); **Node-RED conformance** (Schneider et al., arXiv 2502.09117) | A monitor for third-party code in IFTTT, Zapier and Node-RED; flows that nodes have and do not declare | Summaries |
+| **Workflow slicing** (Yang, Cheng, Xu 2013); program slicing at large | The steps that bear on a result, found by going back from it | Summaries |
+
+- *Near us:* going back from an action to the steps that bear on it is slicing, and is old. What we add is to
+  leave a step out where a contract fixes what it hands on, and to say what its code can then not do.
+- *Not to be claimed:* that nobody has asked which steps of a workflow bear on an action.
+- *What we did not find:* a figure for the share of steps whose code can change what an action sends.
+
 ## Open verification debts
 
 - ~~**Wassette's permission mechanism**~~ — **resolved, confirmed and sharpened**

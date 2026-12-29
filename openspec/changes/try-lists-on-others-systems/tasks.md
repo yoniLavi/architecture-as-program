@@ -4,13 +4,14 @@
 
 ## 1. Rules before code
 
-- [ ] 1.1 Search for work that asks which steps of a workflow decide what is sent. Verify: a section in `docs/PRIOR-ART.md` with what was read and how far.
-- [ ] 1.2 Complete D3's table from the 30 workflows already seen. Verify: each kind of step and expression in them has a row or a refusal.
+- [x] 1.1 Search for work that asks which steps of a workflow decide what is sent. Verify: a section in `docs/PRIOR-ART.md` with what was read and how far.
+- [x] 1.2 Complete D3's table from the 30 workflows already seen. Verify: each kind of step and expression in them has a row or a refusal.
 
 ## 2. The translator
 
-- [ ] 2.1 Build it in `poc/others/`. Verify: a test for each row, on small workflows that we write; the validator accepts every graph it gives.
-- [ ] 2.2 Run it on the 30. Verify: how many were refused and why is reported, and no step is dropped in silence.
+- [x] 2.1 Build it in `poc/others/`. Verify: a test for each row, on small workflows that we write; the validator accepts every graph it gives.
+- [x] 2.2 Run it on the 30. Verify: how many were refused and why is reported, and no step is dropped in silence.
+  *Done 29 December 2026. 25 of the 30 are translated, and the validator accepts their graphs. Four are refused for a loop, and one for two streams that may both arrive. Four of the lists were read against their workflows step by step. That found a tool that only wraps a store counted as a destination, and a model's memory counted as one; both are mended and in `rules.md`. A test found `.length` read as a field.*
 - [ ] 2.3 Generated bodies on translated graphs. Verify: unlisted steps change nothing that is sent, listed ones do, and a fault planted in the checker is found.
 
 ## 3. The registration
