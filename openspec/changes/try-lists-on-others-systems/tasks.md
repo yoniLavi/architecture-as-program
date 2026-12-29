@@ -45,7 +45,8 @@
     - *Stated and not mended:* two ways out of one step may both run when there are several items (counted for each workflow; none in the 30), and `streaming` is taken only from the setting.
   - **A fault that neither review found:** the check that the registration is approved called a function that does not exist, and our test had put a stand-in there. The run would have stopped at its start. The test now uses a repository.
   - After both rounds: 15 of the 30 are eligible, 10 translate, 29 destinations, and the median is still 0.73. 736 more workflows made by chance gave 3,222 runs, and nothing sent changed.
-- [ ] 3.3 Open notebook entry 09. **The author approves the registration.** Verify: the approval is committed before the sample is fetched.
+- [x] 3.3 Open notebook entry 09. **The author approves the registration.** Verify: the approval is committed before the sample is fetched.
+  - The author approved it on 29 December 2026 with the questions tool ("Approve and run"), with the draft, the rules and the list of what had changed in front of them. Nothing of the sample had been fetched.
 
 ## 4. The run
 
