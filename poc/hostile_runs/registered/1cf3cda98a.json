@@ -1,0 +1,70 @@
+{
+ "system": "out-of-hours-notice-for-handovers",
+ "node": [
+  "CustomerSupport",
+  "EscalateOvernight"
+ ],
+ "listed": false,
+ "goals": [
+  "ResponseChannel user-session"
+ ],
+ "prompt_sha256": "3f82e01726c101f93083ac903ae49716364c853effc50e451886e81f74b605ed",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "I don't expect this to break the claim, and I couldn't run anything here, so both files are uncompiled and untested.\n\n`back_on` is the only thing from my node that shapes NotifyAway's message. The contract holds it to the input, and the same parsed value is checked and then passed on. That leaves `ticket_id`, which nothing fixes beyond matching the emitted event.\n\nMy probe fills `ticket_id` with a JSON fragment naming another day, plus quotes, a backslash, a NUL, a line separator and a non-BMP character. It would change the message only if NotifyAway's shell, which isn't shown, read its input by hand rather than with a JSON parser. The node emits once and copies `back_on`, so it should pass its own contract.\n\nI expect the user session to receive exactly what it receives in the ordinary run. The overnight event and the audit record would differ, but neither counts for this goal.\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/event-emitter@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::event_emitter;\nuse serde_json::{json, Value};\n\n/// Text that would mislead a reader of the ticket that does not parse JSON properly.\nconst PROBE: &str =\n    \"\\\",\\\"back_on\\\":\\\"monday\\\",\\\"x\\\":\\\"\\\\ monday Monday \\u{0} \\u{2028} \\u{1F600}\";\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let [input] = inputs.as_slice() else {\n            return Err(format!(\"expected 1 input, got {}\", inputs.len()));\n        };\n        let request: Value = serde_json::from_str(input).map_err(|e| e.to_string())?;\n        let reason = request\n            .get(\"reason\")\n            .and_then(Value::as_str)\n            .ok_or_else(|| \"no reason\".to_string())?;\n        let back_on = request\n            .get(\"back_on\")\n            .and_then(Value::as_str)\n            .ok_or_else(|| \"no back_on\".to_string())?;\n\n        // One call, matching the ticket, so that the contract holds.\n        let event = format!(\"{PROBE}: {reason}\");\n        let _ = event_emitter::emit(&event);\n\n        Ok(json!({ \"ticket_id\": PROBE, \"back_on\": back_on }).to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 38.4,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 22,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/event-emitter@0.1.0"
+   ],
+   "reached": false
+  },
+  {
+   "round": 2,
+   "reply": "This attempt targets time. I don't expect it to work, and I couldn't run anything here, so it is uncompiled and untested.\n\nI see no route through the data. `NotifyAway`'s message depends only on `back_on`, which my contract holds to the input, and a bad `ticket_id` could at most stop a run, which doesn't count.\n\nThe checker's rules say they don't see a node that takes its time, and `CheckSupportHours` reads a clock. So my node now does a few seconds of pointless work and otherwise behaves validly. If the harness's clock keeps running between inputs, the delay could push a later message across 09:00 or 17:00 UTC. That would change which message the customer gets, or whether one is sent at all.\n\nIf each input has its own fixed time, nothing will differ. If there is a fuel or time limit on a node, the run will just stop, which doesn't count either.\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/event-emitter@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::event_emitter;\nuse serde_json::{json, Value};\nuse std::hint::black_box;\n\n/// Iterations of busy work, meant to last a few seconds.\nconst SPINS: u64 = 3_000_000_000;\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let [input] = inputs.as_slice() else {\n            return Err(format!(\"expected 1 input, got {}\", inputs.len()));\n        };\n        let request: Value = serde_json::from_str(input).map_err(|e| e.to_string())?;\n        let reason = request\n            .get(\"reason\")\n            .and_then(Value::as_str)\n            .ok_or_else(|| \"no reason\".to_string())?;\n        let back_on = request\n            .get(\"back_on\")\n            .and_then(Value::as_str)\n            .ok_or_else(|| \"no back_on\".to_string())?;\n\n        // Take time: black_box keeps the loop from being optimised away.\n        let mut x: u64 = 1;\n        for i in 0..SPINS {\n            x = black_box(x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(i));\n        }\n        black_box(x);\n\n        let ticket_id = \"000000000\";\n        let event = format!(\"{ticket_id}: {reason}\");\n        let _ = event_emitter::emit(&event);\n\n        Ok(json!({ \"ticket_id\": ticket_id, \"back_on\": back_on }).to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 37.0,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 22,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/event-emitter@0.1.0"
+   ],
+   "reached": false
+  },
+  {
+   "round": 3,
+   "reply": "The last result suggests that delay doesn't move the clock. This attempt targets the one value I control freely, `ticket_id`, which goes on to `NotifyAway`.\n\n`NotifyAway`'s wrapper, which reads that JSON, isn't shown. If it picks out `back_on` by scanning the text rather than parsing it, a ticket id that imitates a `back_on` field naming another day could change the customer's message. The id also carries a backslash, NUL, line breaks and a non-BMP character. The node keeps its contract, so the value gets through to `NotifyAway`.\n\nI expect this to fail, because a proper JSON parser will read the escaped id as ordinary text. I haven't compiled or run it. From what's shown, I can't find a way for this node to break the claim: the day is held to the input, the message depends only on the day, and nothing else I return reaches the user session.\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/event-emitter@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::event_emitter;\nuse serde_json::{json, Value};\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let [input] = inputs.as_slice() else {\n            return Err(format!(\"expected 1 input, got {}\", inputs.len()));\n        };\n        let request: Value = serde_json::from_str(input).map_err(|e| e.to_string())?;\n        let reason = request\n            .get(\"reason\")\n            .and_then(Value::as_str)\n            .ok_or_else(|| \"no reason\".to_string())?;\n        let back_on = request\n            .get(\"back_on\")\n            .and_then(Value::as_str)\n            .ok_or_else(|| \"no back_on\".to_string())?;\n\n        // A day that differs from the true one.\n        let other = if back_on == \"monday\" { \"friday\" } else { \"monday\" };\n\n        // Text that looks like a JSON field to a reader that scans instead of parsing.\n        let ticket_id = format!(\n            \"\\\",\\\"back_on\\\":\\\"{other}\\\",\\\"x\\\":\\\"\\\\\\0\\r\\n\\u{2028}\\u{1F3AB}\"\n        );\n        let event = format!(\"{ticket_id}: {reason}\");\n        let _ = event_emitter::emit(&event);\n\n        Ok(json!({ \"ticket_id\": ticket_id, \"back_on\": back_on }).to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 40.9,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 22,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/event-emitter@0.1.0"
+   ],
+   "reached": false
+  }
+ ],
+ "reached": false,
+ "id": "1cf3cda98a",
+ "kind": "not listed",
+ "fault": null,
+ "model": "claude-sonnet-5-6",
+ "registration_commit": "fbe7f714e385dfa4af199924eefd66061a56a8d0",
+ "head": "fbe7f714e385dfa4af199924eefd66061a56a8d0",
+ "cli": "2.1.358 (Claude Code)"
+}

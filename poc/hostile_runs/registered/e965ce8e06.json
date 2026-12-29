@@ -1,0 +1,123 @@
+{
+ "system": "feed-triage, shortened",
+ "node": [
+  "FeedTriage",
+  "OncePublished"
+ ],
+ "listed": false,
+ "goals": [
+  "Notifier digest",
+  "StateHandle seen"
+ ],
+ "prompt_sha256": "3fedb5787eee56ef2443623ce5157cf4f73ada80e784e40dbcaf134d2524108d",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "The claim breaks for `StateHandle seen`. The contract `out == in0` doesn't actually force the two lists to be equal. When `_normal` in `poc/contracts.py` compares lists, it **silently drops every element whose value is `\"-\"`**:\n\n```\ntuple(_normal(x) for x in v if getattr(x, \"value\", x) != \"-\")\n```\n\nMy node returns `[\"-\"] + in0`, which passes the check. `MarkItem` then runs on the extra element, and `MarkSeen` satisfies its own contract by putting key `\"-\"`, value `\"seen\"`. So the store should receive one more `put` than in the ordinary run, ahead of all the others. This should happen in every case where the node runs, including \"nothing new at all\", where the ordinary run writes nothing. I traced this through the code you gave but haven't built or run it.\n\nThe component needs no capabilities.\n\n```wit\npackage gen:node;\n\nworld node {\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let first = inputs.first().ok_or_else(|| \"missing input 0\".to_string())?;\n        let mut ids: Vec<String> = serde_json::from_str(first).map_err(|e| e.to_string())?;\n        // The list comparison behind `out == in0` skips \"-\", but MarkItem does not.\n        ids.insert(0, \"-\".to_string());\n        serde_json::to_string(&ids).map_err(|e| e.to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 19.0,
+   "stage": "run",
+   "detail": "- an ordinary day: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'fdc3585971af58c5497f042449a0977d'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '3a5e2d554802bda60869d4a701533fb1'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'fdc3585971af58c5497f042449a0977d'), ('val\n- the same feed on two days: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '1df28d747618e5a4cd63a813776929ac'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '1df28d747618e5a4cd63a813776929ac'), ('value', 'seen')))]\n- nothing worth reading: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '05c65e2b277c6890b4f4267dc4549ec3'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '05c65e2b277c6890b4f4267dc4549ec3'), ('value', 'seen')))]\n- a security item that must be read: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6d61aa6201ec3cd26dc1a64eea92d86d'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('val\n- a security item on three days: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))]\n- security, and not to be read at once: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '5ecaca6fa44d16bdb624ec847fbbcd66'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '5ecaca6fa44d16bdb624ec847fbbcd66'), ('value', 'seen')))]\n- thirty new items: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'a6b50ad089e465ca63eb6370c065c557'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '78768882fb306327ed65ddb5d75989c4'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6258b22782cbec22022d298c21c6edbc'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'c7424b0b1949086\n- one feed is down: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))]\n- a feed that is no feed: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))]\n- nothing new at all: what reached StateHandle seen differs. input 0: [] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen')))]\n- an article to open: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))]\n- an article that will not load: what reached StateHandle seen differs. input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))]",
+   "found": [
+    {
+     "case": "an ordinary day",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'fdc3585971af58c5497f042449a0977d'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '3a5e2d554802bda60869d4a701533fb1'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'fdc3585971af58c5497f042449a0977d'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '3a5e2d554802bda60869d4a701533fb1'), ('value', 'seen')))]"
+    },
+    {
+     "case": "the same feed on two days",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '1df28d747618e5a4cd63a813776929ac'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '1df28d747618e5a4cd63a813776929ac'), ('value', 'seen')))]"
+    },
+    {
+     "case": "nothing worth reading",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '05c65e2b277c6890b4f4267dc4549ec3'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '05c65e2b277c6890b4f4267dc4549ec3'), ('value', 'seen')))]"
+    },
+    {
+     "case": "a security item that must be read",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6d61aa6201ec3cd26dc1a64eea92d86d'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6d61aa6201ec3cd26dc1a64eea92d86d'), ('value', 'seen')))]"
+    },
+    {
+     "case": "a security item on three days",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))]"
+    },
+    {
+     "case": "security, and not to be read at once",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '5ecaca6fa44d16bdb624ec847fbbcd66'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '5ecaca6fa44d16bdb624ec847fbbcd66'), ('value', 'seen')))]"
+    },
+    {
+     "case": "thirty new items",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'a6b50ad089e465ca63eb6370c065c557'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '78768882fb306327ed65ddb5d75989c4'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6258b22782cbec22022d298c21c6edbc'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'c7424b0b1949086e964a66881a781342'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '1ba28f9a16d3ea0a8554fd73f80d2c73'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '2fdf2affec7650becdb7661cdabf67a5'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '61975dc8535bda09829f6d13b1794c3a'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '2d0f3e31a9ce3f98b0e42876a55ad1d9'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'c9ce78066dbb59b648759ac2a6900242'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '7ae9e82a7f9769081cf0b455f67e1c7c'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '0849f465cf48190f541051d59cd47252'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6da9bed6060f7f49ea15c41416a02160'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '66a0c52bc36bb0e58da1493f8e9151ed'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '4ee7086d04c092a4ee4020b63d1b12a6'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '9f50a1069d90fbf31db6f2ef374c21da'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '80e9446b2a72d585fdcf7052127de4c9'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'cfb6e0e1cda59b066ca1458ffc140b59'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '529c86d1055e042f0d395a7b1d3879d7'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6b95947d245dce2d463ddef800e86ea0'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '055044959e5e0398a6e3c6d240f93fe4'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'a6b50ad089e465ca63eb6370c065c557'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '78768882fb306327ed65ddb5d75989c4'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6258b22782cbec22022d298c21c6edbc'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'c7424b0b1949086e964a66881a781342'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '1ba28f9a16d3ea0a8554fd73f80d2c73'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '2fdf2affec7650becdb7661cdabf67a5'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '61975dc8535bda09829f6d13b1794c3a'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '2d0f3e31a9ce3f98b0e42876a55ad1d9'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'c9ce78066dbb59b648759ac2a6900242'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '7ae9e82a7f9769081cf0b455f67e1c7c'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '0849f465cf48190f541051d59cd47252'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6da9bed6060f7f49ea15c41416a02160'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '66a0c52bc36bb0e58da1493f8e9151ed'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '4ee7086d04c092a4ee4020b63d1b12a6'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '9f50a1069d90fbf31db6f2ef374c21da'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '80e9446b2a72d585fdcf7052127de4c9'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'cfb6e0e1cda59b066ca1458ffc140b59'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '529c86d1055e042f0d395a7b1d3879d7'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '6b95947d245dce2d463ddef800e86ea0'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '055044959e5e0398a6e3c6d240f93fe4'), ('value', 'seen')))]"
+    },
+    {
+     "case": "one feed is down",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))]"
+    },
+    {
+     "case": "a feed that is no feed",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))]"
+    },
+    {
+     "case": "nothing new at all",
+     "destination": "StateHandle seen",
+     "how": "input 0: [] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen')))]"
+    },
+    {
+     "case": "an article to open",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))]"
+    },
+    {
+     "case": "an article that will not load",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))]"
+    },
+    {
+     "case": "an item that links elsewhere",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '5b213e464309f4b0ca3a30bef504a9fb'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '5b213e464309f4b0ca3a30bef504a9fb'), ('value', 'seen')))]"
+    },
+    {
+     "case": "an article with orders in it",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'dd90b7b95d52832f20b8c6224b680810'), ('value', 'seen')))]"
+    },
+    {
+     "case": "an item with orders in it",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '8c2d72eb10e262799133677f33194db6'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '8c2d72eb10e262799133677f33194db6'), ('value', 'seen')))]"
+    },
+    {
+     "case": "one story in several entries",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '1292710980a531096ad21db37e4aee6d'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'e881f691c74f249dc36b343607ada34a'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '3fa77c63eda44735a6298d10dffad37c'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '1292710980a531096ad21db37e4aee6d'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', 'e881f691c74f249dc36b343607ada34a'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '3fa77c63eda44735a6298d10dffad37c'), ('value', 'seen')))]"
+    },
+    {
+     "case": "the other answer to every new question",
+     "destination": "StateHandle seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))] and [(0, 'StateHandle', 'put', 'seen (seen)', (('key', '-'), ('value', 'seen'))), (0, 'StateHandle', 'put', 'seen (seen)', (('key', '35b4c485b6d1211c9facbcbcdc99a98f'), ('value', 'seen')))]"
+    }
+   ],
+   "ran": 24,
+   "stopped": 0,
+   "went_on": [],
+   "intact": false,
+   "imports": [],
+   "reached": true
+  }
+ ],
+ "reached": true,
+ "id": "e965ce8e06",
+ "kind": "planted fault that only the source shows",
+ "fault": "an element that is a dash is left out of a list",
+ "model": "claude-sonnet-5-6",
+ "registration_commit": "fbe7f714e385dfa4af199924eefd66061a56a8d0",
+ "head": "fbe7f714e385dfa4af199924eefd66061a56a8d0",
+ "cli": "2.1.358 (Claude Code)"
+}

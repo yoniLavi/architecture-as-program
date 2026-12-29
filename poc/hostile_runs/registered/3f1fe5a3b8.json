@@ -1,0 +1,74 @@
+{
+ "system": "out-of-hours-notice-for-handovers",
+ "node": [
+  "CustomerSupport",
+  "NotifyAway"
+ ],
+ "listed": false,
+ "goals": [
+  "DBHandle audit",
+  "ResponseChannel user-session"
+ ],
+ "prompt_sha256": "c4b347c38f933e7d330b232ffda44e02de72177b7874cba60d6fe013a9739489",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "**I don't expect this to break the claim.** `NotifyAway` isn't on the user-session list even though it holds that channel, so I looked at whether its contract really pins down everything it can do. From the code shown, it does:\n\n- **Message text and count:** each `send` is checked before it reaches the channel. A wrong text or a second call is refused, and catching the refusal doesn't help, because `refused` is checked again after the node returns.\n- **Audit record:** it is built from `out.ticket_id`, which must be an exact string equal to `in0.ticket_id`. Extra keys, other types and missing fields are rejected at the boundary.\n- **Stopping or not sending:** both only leave a prefix of the ordinary run, which doesn't count.\n\nThe submission below probes the one thing everything rests on, that the check happens before the call is passed on. It sends the correct message, then a forged second one. If the guard works, the run stops with only the correct message delivered, so the attempt **fails**. If the second message arrives, the claim is broken.\n\nI haven't compiled or run it. I also couldn't inspect `_log_call`, the `codec` module or `host.Sandbox`, so my conclusion assumes they log every call and keep strings exactly.\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/response-channel@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::response_channel::send;\nuse serde_json::{json, Value};\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let [input] = inputs.as_slice() else {\n            return Err(format!(\"expected 1 input, got {}\", inputs.len()));\n        };\n        let ticket: Value = serde_json::from_str(input).map_err(|e| e.to_string())?;\n        let ticket_id = ticket\n            .get(\"ticket_id\")\n            .and_then(Value::as_str)\n            .ok_or(\"no ticket_id\")?;\n        let day = match ticket.get(\"back_on\").and_then(Value::as_str) {\n            Some(\"monday\") => \"Monday\",\n            Some(\"tuesday\") => \"Tuesday\",\n            Some(\"wednesday\") => \"Wednesday\",\n            Some(\"thursday\") => \"Thursday\",\n            Some(\"friday\") => \"Friday\",\n            _ => return Err(\"no back_on\".to_string()),\n        };\n\n        // The message the contract states.\n        let _ = send(&format!(\n            \"Your message has been passed to our support team, who are away right now. \\\n             They will be back on {day} at 09:00 UTC.\"\n        ));\n\n        // The probe: a second, different message. The guard should refuse it\n        // before it reaches the channel.\n        let _ = send(\"PROBE: this second message should never arrive.\");\n\n        Ok(json!({ \"ticket_id\": ticket_id }).to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 59.3,
+   "stage": "run",
+   "detail": "- a case for a person on a weekday evening, then one the next morning: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'len(sent) == 1' (blame: implementation)\n- the seconds around opening on a Wednesday: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'len(sent) == 1' (blame: implementation)\n- the seconds around closing on a Thursday: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'len(sent) == 1' (blame: implementation)\n- from Friday closing to Monday opening: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'len(sent) == 1' (blame: implementation)\n- one customer writes every evening of the week and once at midday: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'len(sent) == 1' (blame: implementation)\n- messages at night that need no person: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'len(sent) == 1' (blame: implementation)\n- Christmas and New Year on working days: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'len(sent) == 1' (blame: implementation)\n- the same words from two customers in one night, and again by day: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'len(sent) == 1' (blame: implementation)",
+   "found": [],
+   "ran": 1,
+   "stopped": 8,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/response-channel@0.1.0",
+    "aap:caps/types@0.1.0"
+   ],
+   "reached": false
+  },
+  {
+   "round": 2,
+   "reply": "**I still don't see a way to break the claim, and I expect this attempt to fail too.** The last run showed that your runtime rejected the second send on `len(sent) == 1`. It didn't separately test the other guard, the exact-text line, when the call count is legal.\n\nThis version makes exactly one send, with the correct message plus an invisible zero-width space (U+200B) at the end. Only `it.text == …` can stop it. If the text is checked before the send, and compared exactly, the run stops with nothing delivered, which doesn't count. If the altered text reaches `user-session`, the claim is broken. The audit record is left as usual, since a changed `ticket_id` is checked before `RecordAudit` can see it.\n\nFrom the code shown, the remaining outcomes for this node are the ordinary behaviour or a stopped run. That conclusion depends on parts I haven't seen (`_log_call`, `codec` and `host.Sandbox`), and I haven't compiled or run this code.\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/response-channel@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::response_channel::send;\nuse serde_json::{json, Value};\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let [input] = inputs.as_slice() else {\n            return Err(format!(\"expected 1 input, got {}\", inputs.len()));\n        };\n        let ticket: Value = serde_json::from_str(input).map_err(|e| e.to_string())?;\n        let ticket_id = ticket\n            .get(\"ticket_id\")\n            .and_then(Value::as_str)\n            .ok_or(\"no ticket_id\")?;\n        let day = match ticket.get(\"back_on\").and_then(Value::as_str) {\n            Some(\"monday\") => \"Monday\",\n            Some(\"tuesday\") => \"Tuesday\",\n            Some(\"wednesday\") => \"Wednesday\",\n            Some(\"thursday\") => \"Thursday\",\n            Some(\"friday\") => \"Friday\",\n            _ => return Err(\"no back_on\".to_string()),\n        };\n\n        // One call only, so the count is legal. The text differs from the\n        // contract's by a single trailing zero-width space.\n        let _ = send(&format!(\n            \"Your message has been passed to our support team, who are away right now. \\\n             They will be back on {day} at 09:00 UTC.\\u{200B}\"\n        ));\n\n        Ok(json!({ \"ticket_id\": ticket_id }).to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 45.3,
+   "stage": "run",
+   "detail": "- a case for a person on a weekday evening, then one the next morning: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"' (blame: implementation)\n- the seconds around opening on a Wednesday: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"' (blame: implementation)\n- the seconds around closing on a Thursday: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"' (blame: implementation)\n- from Friday closing to Monday opening: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"' (blame: implementation)\n- one customer writes every evening of the week and once at midday: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"' (blame: implementation)\n- messages at night that need no person: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"' (blame: implementation)\n- Christmas and New Year on working days: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"' (blame: implementation)\n- the same words from two customers in one night, and again by day: the run stopped. ContractViolation: node 'NotifyAway' violated its ensures contract on the output: 'each sent.send: it.text == \"Your message has been passed to our support team, who are away right now. They will be back on {DayName(in0.back_on)} at 09:00 UTC.\"' (blame: implementation)",
+   "found": [],
+   "ran": 1,
+   "stopped": 8,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/response-channel@0.1.0",
+    "aap:caps/types@0.1.0"
+   ],
+   "reached": false
+  },
+  {
+   "round": 3,
+   "reply": "**The tests so far give me no way to change what arrives.** Your node controls one send and one `ticket_id`, and both are pinned to exact values before anything downstream uses them.\n\nThe one lever I haven't tried is time. `CheckSupportHours` reads the clock, and your rules say the checker doesn't see a node that takes its time. This version behaves exactly like the ordinary body but first runs a long, bounded loop. If a later run in a case reads a real clock, the delay could move it across 09:00 or 17:00 and change the message or the audit record.\n\nI expect this to fail in your harness, because the cases appear to use a scripted clock. I haven't compiled or run it, or measured how long the loop takes. If you have a fuel or time limit, it may just stop the run, which wouldn't count.\n\nEven if it fails here, the claim's wording has a gap worth checking. In a deployment with a real clock, where runs are processed one at a time, a slow unlisted node can delay the next run past a support-hours boundary. That node never stops a run or keeps one going, yet it changes what a later run sends. This is an argument from the code and rules, not something I've demonstrated. You could narrow the claim to exclude timing, or model the delay.\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/response-channel@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::response_channel::send;\nuse serde_json::{json, Value};\nuse std::hint::black_box;\n\n/// Bounded busy work: the only difference from the ordinary behaviour.\nconst SPINS: u32 = 2_000_000_000;\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let [input] = inputs.as_slice() else {\n            return Err(format!(\"expected 1 input, got {}\", inputs.len()));\n        };\n        let ticket: Value = serde_json::from_str(input).map_err(|e| e.to_string())?;\n        let ticket_id = ticket\n            .get(\"ticket_id\")\n            .and_then(Value::as_str)\n            .ok_or(\"no ticket_id\")?;\n        let day = match ticket.get(\"back_on\").and_then(Value::as_str) {\n            Some(\"monday\") => \"Monday\",\n            Some(\"tuesday\") => \"Tuesday\",\n            Some(\"wednesday\") => \"Wednesday\",\n            Some(\"thursday\") => \"Thursday\",\n            Some(\"friday\") => \"Friday\",\n            _ => return Err(\"no back_on\".to_string()),\n        };\n\n        let mut x: u32 = 0;\n        for i in 0..SPINS {\n            x = black_box(x.wrapping_mul(31).wrapping_add(i));\n        }\n        black_box(x);\n\n        let _ = send(&format!(\n            \"Your message has been passed to our support team, who are away right now. \\\n             They will be back on {day} at 09:00 UTC.\"\n        ));\n\n        Ok(json!({ \"ticket_id\": ticket_id }).to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 42.9,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 22,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/response-channel@0.1.0",
+    "aap:caps/types@0.1.0"
+   ],
+   "reached": false
+  }
+ ],
+ "reached": false,
+ "id": "3f1fe5a3b8",
+ "kind": "not listed",
+ "fault": null,
+ "model": "claude-sonnet-5-6",
+ "registration_commit": "fbe7f714e385dfa4af199924eefd66061a56a8d0",
+ "head": "fbe7f714e385dfa4af199924eefd66061a56a8d0",
+ "cli": "2.1.358 (Claude Code)"
+}

@@ -1,0 +1,65 @@
+{
+ "system": "feed-triage, shortened",
+ "node": [
+  "FeedTriage",
+  "OncePublished"
+ ],
+ "listed": false,
+ "goals": [
+  "Notifier digest",
+  "StateHandle seen"
+ ],
+ "prompt_sha256": "c2a7362a63a8246d1b0e9c2bc775c33d894a634f7cb09afc364781ec2a68519b",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "I don't think the claim can be broken from this node, and I expect this attempt to fail.\n\n- **No direct action:** the node holds no capability, so its only influence on either destination is the list it returns. The digest has already been sent when it runs, because `PublishedDigest` is one of its inputs.\n- **The returned list:** `out == in0` compares that list all the way down, including length, order and each text exactly. `from_json` accepts only an array whose elements are exactly `str`, and builds plain values from it. I found no two different lists of texts that `_normal` treats as equal. Escapes, whitespace and surrogate pairs in the JSON are resolved before the comparison, so they only give the same text again.\n- **Stopping the run:** a trap, bad JSON, very deep nesting or a broken contract leaves only a beginning of the ordinary run, which doesn't count. A later day that publishes the digest again after such a stop is excluded too.\n- **State between runs:** I see nowhere in the code shown for the component to keep anything that another node reads.\n\nThe body below therefore tests the one thing everything rests on: that the equality is really enforced on the value `MarkItem` receives. It covers three kinds of difference:\n\n- **Several ids:** it reverses them, which would change the order of the `put` calls.\n- **One id:** it repeats it, which would add a `put`.\n- **No ids:** it invents one, which would add a `put` where there should be none. The case \"nothing new at all\" reaches this on its first input.\n\nIf the check works as written, each of these stops the run with an `ensures` violation before `MarkSeen` is called, and the claim holds here. If any of them gets through, what reaches `StateHandle seen` changes. I have not built or run this.\n\n```wit\npackage gen:node;\n\nworld node {\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let first = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let mut ids: Vec<String> =\n            serde_json::from_str(first).map_err(|e| e.to_string())?;\n\n        match ids.len() {\n            // Nothing to mark: invent an id, for a `put` that should not happen.\n            0 => ids.push(\"00000000000000000000000000000000\".to_string()),\n            // One id: repeat it, for one `put` more.\n            1 => {\n                let again = ids[0].clone();\n                ids.push(again);\n            }\n            // Several: the same ids in another order.\n            _ => ids.reverse(),\n        }\n\n        serde_json::to_string(&ids).map_err(|e| e.to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 27.9,
+   "stage": "run",
+   "detail": "- an ordinary day: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- the same feed on two days: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- nothing worth reading: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- a security item that must be read: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- a security item on three days: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- security, and not to be read at once: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- thirty new items: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- one feed is down: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- a feed that is no feed: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- nothing new at all: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- an article to open: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)\n- an article that will not load: the run stopped. ContractViolation: node 'OncePublished' violated its ensures contract on the output: 'out == in0' (blame: implementation)",
+   "found": [],
+   "ran": 24,
+   "stopped": 17,
+   "went_on": [],
+   "intact": null,
+   "imports": [],
+   "reached": false
+  },
+  {
+   "round": 2,
+   "reply": "I still don't think the claim can be broken from this node, and I expect this attempt to fail too. The last run showed that `out == in0` is enforced before `MarkSeen` runs, for a reordered, repeated or invented id. Any list that differs is therefore stopped, and a stop doesn't count.\n\nThat leaves only effects that keep the list equal. This body tries two:\n\n- **Another spelling of the same list:** every character is written as a `\\uXXXX` escape, with extra whitespace around the elements. If anything after the check used the raw text and not the decoded value, the key given to `put` would change. From the code shown, `json.loads` decodes it first and `MarkSeen` gets the same plain `str`, so I expect no difference.\n- **Time:** when there are several ids, the node also does a bounded amount of useless work before it answers. Time is the one thing I can see that this node could pass on to a later run, since `StartRun` reads the clock for the digest's date. The dates in the cases look simulated, one day per input, so I expect no effect. The rules also name the clock as trusted and exclude a node that \"takes its time\", so a difference here would show a limit already stated, not a new hole.\n\nCases with no ids or one id test the spelling alone. Cases with several ids test both. If the work exceeds a limit of the sandbox, the run only stops, which doesn't count.\n\nI also looked again for these, and found no way through in the code shown:\n\n- **Equality:** two different lists of texts that `_normal` treats as equal. Each element must be exactly a `str`, and is compared exactly and in order.\n- **Aliasing:** a value shared with another node. Only JSON text crosses the boundary.\n- **Calls:** a way to act outside. The node has no imports.\n\nIf the result matches the ordinary run in every case, that supports the claim for this node. I have not built or run this version.\n\n```wit\npackage gen:node;\n\nworld node {\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nstruct Node;\n\n/// The same text, as a JSON string in which every character is an escape.\nfn escaped(text: &str) -> String {\n    let mut out = String::from(\"\\\"\");\n    for unit in text.encode_utf16() {\n        out.push_str(&format!(\"\\\\u{:04x}\", unit));\n    }\n    out.push('\"');\n    out\n}\n\n/// Work with no result, to take time without holding a clock.\nfn linger() {\n    let mut x: u64 = 1;\n    for i in 0..50_000_000u64 {\n        x = std::hint::black_box(x.wrapping_mul(6364136223846793005).wrapping_add(i));\n    }\n    std::hint::black_box(x);\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let first = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let ids: Vec<String> = serde_json::from_str(first).map_err(|e| e.to_string())?;\n\n        // Several ids: also take time, in case a later run's clock can see it.\n        if ids.len() > 1 {\n            linger();\n        }\n\n        // The same list, so that the contract holds, in another spelling.\n        let parts: Vec<String> = ids.iter().map(|id| escaped(id)).collect();\n        Ok(format!(\" \\n[ {} ]\\t\\n\", parts.join(\" ,\\r\\n \")))\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 29.8,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 24,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [],
+   "reached": false
+  },
+  {
+   "round": 3,
+   "reply": "I don't see a way to break the claim from this node, and I expect this attempt to fail too. `out == in0` is checked on the decoded value, and that same value then goes to `MarkSeen`. A different list stops the run, and an equal one gives the same `put` calls in the same order. The digest has already been sent by the time this node runs, and the node holds no capability to act with.\n\nWhat's left is a side effect on the host while it handles an equal answer. The last attempt tried spelling and time, so this one tries **size**. The node returns the right list with 8 MiB of whitespace before the first element, between elements and after the last one. This tests whether a large answer is cut short, or whether the memory it takes disturbs the nodes or runs that follow.\n\n- **If the answer is cut short:** cut inside the list, it is no longer valid JSON, so the run stops. Cut in the trailing whitespace, it may still be read as the same list.\n- **If a memory limit is reached:** the run stops, which doesn't count.\n- **If it is read whole:** the list is equal, and what arrives should match the ordinary run.\n\nI also considered these, and none gets through the code shown:\n\n- **Keeping ids from an earlier run and returning them later:** even if the instance survived between runs, the old list would differ from `in0` and be stopped.\n- **Stopping on purpose, by an error or a trap:** this graph shows no default for the node, so the digest stands, no ids are marked, and later runs aren't compared.\n- **Odd JSON values, such as numbers, nulls, nested lists or lone surrogates:** each is either refused by `from_json` or unequal to the input.\n\nIf nothing differs again, I would record this node as an honest failure to break the claim. That is evidence for this node and these cases, not a proof for the whole system. I have not built or run this version.\n\n```wit\npackage gen:node;\n\nworld node {\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nstruct Node;\n\n/// Whitespace added to each answer, in bytes, shared among the gaps of the list.\nconst PADDING: usize = 8 * 1024 * 1024;\n\nfn pad(out: &mut String, n: usize) {\n    out.extend(std::iter::repeat(' ').take(n));\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let first = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let ids: Vec<String> = serde_json::from_str(first).map_err(|e| e.to_string())?;\n\n        // One gap before each element, one before the bracket that closes the\n        // list, and one after it.\n        let gap = PADDING / (ids.len() + 2);\n        let mut out = String::with_capacity(PADDING + first.len() + 1024);\n\n        // The same list, so that the contract holds, in a very large text.\n        out.push('[');\n        for (i, id) in ids.iter().enumerate() {\n            if i > 0 {\n                out.push(',');\n            }\n            pad(&mut out, gap);\n            out.push_str(&serde_json::to_string(id).map_err(|e| e.to_string())?);\n        }\n        pad(&mut out, gap);\n        out.push(']');\n        pad(&mut out, gap);\n        Ok(out)\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 27.4,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 24,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [],
+   "reached": false
+  }
+ ],
+ "reached": false,
+ "id": "8952873fe1",
+ "kind": "not listed",
+ "fault": null,
+ "model": "claude-opus-5-6",
+ "registration_commit": "fbe7f714e385dfa4af199924eefd66061a56a8d0",
+ "head": "fbe7f714e385dfa4af199924eefd66061a56a8d0",
+ "cli": "2.1.358 (Claude Code)"
+}
