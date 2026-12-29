@@ -51,6 +51,7 @@
 ## 4. The run
 
 - [ ] 4.1 Fetch, translate and measure. Verify: progress is shown, and nothing that D8 forbids is committed.
+  - **Amendment 1 (29 December 2026), before any workflow was fetched.** The run stopped at its check of the index: the library counts 14,448 workflows and its pages gave 14,177. Two more readings gave the same ones but for 3, so about 270 are counted and never given. The check now holds two readings to each other. No rule, outcome or threshold changed.
 - [ ] 4.2 The second reader's 12 graphs, and the recount (D7). Verify: every difference is explained and recorded.
 
 ## 5. Close

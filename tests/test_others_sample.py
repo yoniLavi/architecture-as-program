@@ -40,7 +40,12 @@ class Library:
 
 def test_every_free_workflow_is_in_the_index_once():
     got = sample.index(Library(250), pause=0)
-    assert got == {"said": 250, "seen": 250, "free": [i for i in range(1, 251) if i % 10]}
+    assert got == {
+        "said": 250,
+        "seen": 250,
+        "in one reading": 0,
+        "free": [i for i in range(1, 251) if i % 10],
+    }
 
 
 def test_an_index_that_is_not_whole_is_refused():
@@ -52,6 +57,26 @@ def test_an_index_that_is_not_whole_is_refused():
 
     with pytest.raises(sample.Stopped, match="500 workflows were seen"):
         sample.index(fewer, pause=0)
+
+
+def test_two_readings_of_the_index_are_held_to_each_other():
+    whole, asked = Library(1000), itertools.count()
+
+    def moved(url):  # the second reading gives other workflows on a page than the first
+        got = whole(url)
+        if next(asked) == 14:
+            return {**got, "workflows": [{**w, "id": w["id"] + 5000} for w in got["workflows"]]}
+        return got
+
+    with pytest.raises(sample.Stopped, match="two readings of the list differ by 200"):
+        sample.index(moved, pause=0)
+
+    def hidden(url):  # some that it counts and never gives
+        got = whole(url)
+        return {**got, "workflows": [w for w in got["workflows"] if w["id"] % 50]}
+
+    got = sample.index(hidden, pause=0)
+    assert (got["said"], got["seen"], got["in one reading"]) == (1000, 980, 0)
 
 
 def test_what_fails_is_asked_for_again_and_never_skipped(monkeypatch, tmp_path):

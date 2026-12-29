@@ -73,8 +73,21 @@ def _say(started: float, done: int, of: int, what: str) -> None:
 
 
 def index(get: Get = web, pause: float = PAUSE, rows: int = 100) -> dict[str, Any]:
-    """The numbers of every free workflow, in order. A page may shift while it is read, so each is
-    kept once, and what was seen is held to the library's own count."""
+    """The numbers of every free workflow, in order. A page may shift while it is read, so the list
+    is read twice, each number is kept once, and the two readings are held to each other. The
+    library counts some workflows that it never gives, so its own count is only a rough check."""
+    (total, one, free), (_, two, more) = (_read(get, pause, rows) for _ in range(2))
+    every = one | two
+    if len(one ^ two) > 0.001 * len(every):
+        raise Stopped(f"stopped: two readings of the list differ by {len(one ^ two)} workflows")
+    if abs(len(every) - total) > 0.05 * total:
+        raise Stopped(f"stopped: {len(every)} workflows were seen, and the library says {total}")
+    return {"said": total, "seen": len(every), "in one reading": len(one ^ two),
+            "free": sorted(free | more)}  # fmt: skip
+
+
+def _read(get: Get, pause: float, rows: int) -> tuple[int, set[int], set[int]]:
+    """What the library says it has, and the numbers it gives: all, and the free ones."""
     free: set[int] = set()
     every: set[int] = set()
     page, pages, total, started = 1, 1, 0, time.monotonic()
@@ -88,9 +101,7 @@ def index(get: Get = web, pause: float = PAUSE, rows: int = 100) -> dict[str, An
         free |= {w["id"] for w in got["workflows"] if not w.get("price")}
         _say(started, page, pages, f"pages, {len(free)} free workflows")
         page += 1
-    if abs(len(every) - total) > 0.01 * total:
-        raise Stopped(f"stopped: {len(every)} workflows were seen, and the library says {total}")
-    return {"said": total, "seen": len(every), "free": sorted(free)}
+    return total, every, free
 
 
 def order(numbers: list[int], seen: list[int], seed: int) -> list[int]:
