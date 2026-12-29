@@ -7,8 +7,10 @@ import deciding
 import pytest
 from graph_obligations import shapes_of
 
-from poc.others.translate import MEMORY, refusals, translate
+from poc.others.kinds import INTERNAL
+from poc.others.translate import refusals, translate
 from poc.others.workflow import Computed, Path, Refused, expression, read, value
+from tests.others_table import our_table  # noqa: F401
 
 HOOK, SEND = (
     ("Hook", "webhook", {}),
@@ -37,7 +39,7 @@ def _lists(flow, whole=False) -> dict[str, set[str]]:
     assert refusals(t) == []
     checker = deciding.Checker({g["name"]: g for g in t.graphs}, shapes_of(t.records))
     return {to[1]: {t.steps[n] for _, n in checker.ask(to).nodes if n in t.counted}
-            for to in checker.destinations() if to[1] != MEMORY}  # fmt: skip
+            for to in checker.destinations() if to[1] not in INTERNAL}  # fmt: skip
 
 
 def _set(name="Set", keeps=False, **fields):
@@ -230,3 +232,195 @@ def test_no_word_of_a_workflow_is_in_its_graph():
     send = ("Send", "slack", {"operation": "post", "text": "=Dear {{ $json.secretField }}"})
     t = translate(read(_flow(HOOK, send, edges=["Hook Send"])))
     assert not any(w in str((t.graphs, t.records)) for w in ("Dear", "secretField", "Send"))
+
+
+# ── What two reviews found, before the registration ─────────────────────
+
+MADE = ("Made", "agent", {"text": "={{ $json.q }}"})
+
+
+def _lc(flow, *names):
+    for n in flow["nodes"]:
+        if n["name"] in names:
+            n["type"] = n["type"].replace("n8n-nodes-base", "@n8n/n8n-nodes-langchain")
+    return flow
+
+
+def _sent_by(kind, params, **flags):
+    """What is on the list of a step that comes after a model's."""
+    flow = _flow(HOOK, MADE, ("Last", kind, params), edges=["Hook Made", "Made Last"], **flags)
+    [on] = _lists(_lc(flow, "Made")).values()
+    return on
+
+
+@pytest.mark.parametrize(
+    "kind, params",
+    [
+        ("respondToWebhook", {}),  # by default, what came in
+        ("respondToWebhook", {"respondWith": "allIncomingItems"}),
+        ("executeWorkflow", {"workflowId": "7"}),
+        ("kafka", {"topic": "a"}),
+        ("postgres", {"columns": "a,b"}),
+        ("googleDrive", {}),  # the file's field has a default name
+        ("googleDrive", {"inputDataFieldName": "data"}),
+        ("gmail", {"options": {"attachmentsUi": {"attachmentsBinary": [{"property": "data"}]}}}),
+        ("slack", {"options": {"attachments": "a,b"}}),
+        ("neverHeardOf", {}),
+    ],
+)
+def test_what_is_sent_without_an_expression_is_not_missed(kind, params):
+    assert "Made" in _sent_by(kind, params)
+
+
+def test_a_model_decides_whether_a_fixed_text_is_sent_and_nothing_else():
+    assert _sent_by("respondToWebhook", {"respondWith": "noData"}) == {"Made"}
+    [on] = _lists(
+        _flow(HOOK, _set(b="={{ $json.a.trim() }}"), ("Last", "slack", {"text": "Hello"}),
+              edges=["Hook Set", "Set Last"])
+    ).values()  # fmt: skip
+    assert on == set()
+
+
+def test_a_step_beside_it_may_have_run_and_one_on_another_way_cannot():
+    beside = _flow(HOOK, ("Code", "code", {"jsCode": "x"}),
+                   ("Send", "slack", {"text": "={{ $('Code').first().json.x }}"}),
+                   edges=["Hook Code", "Hook Send"])  # fmt: skip
+    assert _lists(beside) == {"slack": {"Code"}}
+    route = ("If", "if", {"conditions": {"conditions": [
+        {"leftValue": "={{ $json.ok }}", "operator": {"type": "boolean", "operation": "true"}}]}})  # fmt: skip
+    other = _flow(HOOK, route, ("Code", "code", {"jsCode": "x"}),
+                  ("Send", "slack", {"text": "={{ $('Code').first().json.x }}"}),
+                  edges=["Hook If", "If.0 Code", "If.1 Send"])  # fmt: skip
+    assert _lists(other) == {"slack": {"Send"}}
+
+
+def test_two_steps_that_use_each_other_are_refused():
+    flow = _flow(HOOK, ("A", "slack", {"text": "={{ $('B').first().json.x }}"}),
+                 ("B", "slack", {"text": "={{ $('A').first().json.x }}"}),
+                 edges=["Hook A", "Hook B"])  # fmt: skip
+    with pytest.raises(Refused, match="each other"):
+        translate(read(flow))
+
+
+def test_names_of_steps():
+    assert expression(r"$('It\'s').item.json.a") == Path("It's", ("a",))
+    assert expression("$node.Code.json.a") == Path("Code", ("a",))
+    assert expression("f($node.Code.json.a)") == Computed(frozenset({"Code"}))
+    for text in ("$(x).item.json.a", "$('a' + b).first()", "$items(x)"):
+        with pytest.raises(Refused, match="worked out"):
+            expression(text)
+    assert expression("$items()") == Computed(frozenset())
+
+
+def test_the_name_of_a_field_leads_into_it():
+    def of(name, **options):
+        flow = _flow(HOOK, ("Code", "code", {"jsCode": "x"}),
+                     ("Set", "set", {"assignments": {"assignments": [
+                         {"name": name, "value": "={{ $json.x }}"}]}, "options": options}),
+                     ("Send", "slack", {"text": "={{ $json.a[0].b }}"}),
+                     edges=["Hook Code", "Code Set", "Set Send"])  # fmt: skip
+        return _lists(flow)["slack"]
+
+    assert of("a[0].b") == of("a[0]") == {"Code"}
+    assert of("a[0].b", dotNotation=False) == {"Code", "Set"}
+
+
+def test_who_may_give_nothing_decides_whether_the_rest_runs():
+    for kind, params in (("airtable", {"operation": "update"}), ("extractFromFile", {}),
+                         ("agent", {})):  # fmt: skip
+        flow = _flow(HOOK, ("One", kind, params), ("Send", "slack", {"text": "Hi"}),
+                     edges=["Hook One", "One Send"])  # fmt: skip
+        assert _lists(flow)["slack"] == {"One"}
+
+
+def _ask(name, op="true"):
+    return name, "if", {"conditions": {"conditions": [
+        {"leftValue": "={{ $json.ok }}", "operator": {"type": "boolean", "operation": op}}]}}  # fmt: skip
+
+
+def test_a_way_that_always_gives_something_is_open():
+    flow = _flow(HOOK, _ask("If"), ("Send", "slack", {"text": "Hi"}),
+                 edges=["Hook If", "If.0 Send"], If={"alwaysOutputData": True})  # fmt: skip
+    assert _lists(flow) == {"slack": {"If"}}
+
+
+def test_the_same_question_twice_is_not_refused():
+    flow = _flow(HOOK, _ask("If"), _ask("Again"), ("Send", "slack", {"text": "Hi"}),
+                 edges=["Hook If", "If.0 Again", "Again.0 Send"])  # fmt: skip
+    assert _lists(flow) == {"slack": {"Again"}}
+    text = [("If", "x"), ("Again", "y")]
+    steps = [(n, "if", {"conditions": {"conditions": [
+        {"leftValue": "={{ $json.b }}", "rightValue": v,
+         "operator": {"type": "string", "operation": "equals"}}]}}) for n, v in text]  # fmt: skip
+    flow = _flow(HOOK, *steps, ("Send", "slack", {"text": "Hi"}),
+                 edges=["Hook If", "If.1 Again", "Again.0 Send"])  # fmt: skip
+    assert _lists(flow) == {"slack": {"If", "Again"}}
+    assert _lists(flow, whole=True) == {"slack": {"Again"}}
+
+
+def test_several_ways_at_once_are_refused():
+    rows = {"rules": {"values": [{}, {}]}, "options": {"allMatchingOutputs": True}}
+    flow = _flow(HOOK, ("Switch", "switch", rows), SEND, ("B", "slack", {"text": "x"}),
+                 edges=["Hook Switch", "Switch.0 Send", "Switch.1 B"])  # fmt: skip
+    with pytest.raises(Refused, match="several ways"):
+        translate(read(flow))
+
+
+def test_what_is_switched_off_goes_on_by_its_first_way():
+    flow = _flow(HOOK, ("If", "if", {}), SEND, ("B", "gmail", {"text": "x"}),
+                 edges=["Hook If", "If.0 Send", "If.1 B"], If={"disabled": True})  # fmt: skip
+    assert _lists(flow) == {"slack": set()}
+
+
+@pytest.mark.parametrize(
+    "code", ["fetch(u)", "curl http://x", "requests.post(u)", "$helpers.httpRequest(o)"]
+)
+def test_an_address_that_is_worked_out_may_be_any_host(code):
+    fixed = ("Post", "httpRequest", {"url": "https://one.example/", "body": "x"})
+    flow = _flow(HOOK, ("Code", "code", {"jsCode": code}), fixed, edges=["Hook Code", "Hook Post"])
+    got = _lists(flow)
+    assert "Code" in got["web-one-example"] and "Code" in got["web"]
+
+
+@pytest.mark.parametrize(
+    "url, name",
+    [
+        ("https://me:pw@one.example/a", "web-one-example"),
+        ("=https://one.example/{{ $json.a }}", "web-one-example"),
+        ("=https://api.{{ $json.a }}.example/", "web"),
+        ("=https://one{{ $json.a }}/", "web"),
+        ("={{ $json.a }}", "web"),
+    ],
+)
+def test_the_name_of_a_host(url, name):
+    flow = _flow(HOOK, ("Post", "httpRequest", {"url": url}), edges=["Hook Post"])
+    assert set(_lists(flow)) == {name}
+
+
+def _agent(*helpers, **flags):
+    flow = _flow(HOOK, ("Agent", "agent", {}), *helpers,
+                 edges=["Hook Agent", *(f"{h[0]}:ai_tool Agent" for h in helpers)], **flags)  # fmt: skip
+    return _lists(_lc(flow, "Agent", *(h[0] for h in helpers if h[1] not in ("gmailTool",))))
+
+
+def test_what_is_joined_to_a_model():
+    assert set(_agent(("T", "toolHttpRequest", {"url": "https://one.example/"}))) == {
+        "web-one-example"
+    }
+    assert set(_agent(("T", "gmailTool", {}))) == {"gmail"}
+    assert _agent(("T", "gmailTool", {}), T={"disabled": True}) == {}
+    assert _agent(("T", "agentTool", {}), ("M", "memoryBuffer", {})) == {}
+    assert set(_agent(("T", "toolCode", {"jsCode": "fetch(u)"}))) == {"web"}
+
+
+def test_what_a_workflow_keeps_is_followed():
+    keep = "const s = $getWorkflowStaticData('global'); "
+    flow = _flow(HOOK, ("Tick", "scheduleTrigger", {}), ("In", "code", {"jsCode": keep + "s.a=1"}),
+                 ("Out", "code", {"jsCode": keep + "return s.a"}), SEND,
+                 edges=["Hook In", "Tick Out", "Out Send"])  # fmt: skip
+    assert _lists(flow) == {"slack": {"In", "Out"}}
+
+
+def test_a_setting_that_was_left_out_has_its_default():
+    flow = _flow(HOOK, ("Read", "airtable", {}), SEND, edges=["Hook Read", "Read Send"])
+    assert set(_lists(flow)) == {"slack"}

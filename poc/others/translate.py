@@ -1,25 +1,40 @@
-"""A workflow as graphs of ours, one for each trigger, by the rules of `rules.md`. A contract line
+"""A workflow as graphs of ours, one for each trigger, by the rules of `RULES.md`. A contract line
 is written only for what a setting says; whatever is in doubt is left to the step."""
 
 from __future__ import annotations
 
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 
+from graph_validator import CONTRADICTED, UNSATISFIABLE
+
 from poc.graph import validate_graph_dicts
 
-from . import kinds
-from .workflow import Computed, Fields, Part, Path, Refused, Step, Workflow, named, settings, value
+from . import definitions, kinds
+from .workflow import (
+    Computed,
+    Fields,
+    Part,
+    Path,
+    Refused,
+    Step,
+    Workflow,
+    field_path,
+    named,
+    settings,
+    value,
+)
 
 LEAF = "String"
 ITEM = "Item"
-MEMORY = "memory-of-a-model"  # followed as a store, and no destination: nothing leaves by it
 
-# What is joined to a model and reaches nothing outside by itself. What a store's tool wraps is
-# joined to it in turn, and is seen there.
-INSIDE = ("lm", "embeddings", "outputParser", "textSplitter", "document", "toolThink",
-          "toolCalculator", "toolCode", "toolVectorStore", "reranker", "retriever")  # fmt: skip
+# Settings that name a file which comes in.
+FILE = re.compile(
+    r"binary|attachment|inputData|inputField|mediaPropertyName|dataPropertyName", re.I
+)
+NOTHING = (None, "", False, "none", "defineBelow", "*")  # said of a setting that takes nothing
 
 
 @dataclass
@@ -74,21 +89,20 @@ class Translated:
     steps: dict[str, str]  # a node's name, and the step it stands for
     counted: list[str]  # the nodes that count as steps
     unreached: int
+    errors: list[str] = field(default_factory=list)  # what the validator has against the graphs
 
 
 class _Translation:
-    def __init__(self, w: Workflow, whole: bool, itself: bool = False) -> None:
+    def __init__(
+        self, w: Workflow, whole: bool = False, untied: frozenset[str] = frozenset()
+    ) -> None:
         self.w, self.whole = w, whole  # `whole`: conditions our language cannot hold are held
+        self.untied = untied  # steps whose ways are not tied to a value, though they could be
+        every = [h for s in w.steps.values() for h in [s, *self.helped(s)]]
+        self.hosts = {n for h in every if (n := kinds.service(h)).startswith(f"{kinds.WEB}-")}
         self.fields = Fieldset()
         self.node = {n: f"S{i}" for i, n in enumerate(w.steps)}
         self.texts: dict[str, str] = {}
-        for s in w.steps.values():
-            if (
-                not itself
-                and s.short in kinds.OTHER_WORKFLOWS
-                and "$workflow.id" in json.dumps(s.params)
-            ):
-                raise Refused("a loop")  # it runs itself
         self._gather()
 
     # ── The fields ──
@@ -119,15 +133,24 @@ class _Translation:
             if len(self.fields.names) == before:
                 break
 
-    @staticmethod
-    def assigned(s: Step) -> tuple[list[tuple[Fields, list[Part]]], bool]:
-        """What a step that sets fields sets, and whether it keeps the others."""
+    def assigned(self, s: Step) -> tuple[list[tuple[Fields, list[Part]]], bool]:
+        """What a step that sets fields sets, and whether it keeps the others. Settings of a form
+        that we do not know, such as an expression for all of them, leave the step open."""
         if s.short != "set":
             return [], False
+        try:
+            return self._assigned(s)
+        except (AttributeError, TypeError):
+            return [((), [Computed(named(json.dumps(s.params)))])], True
+
+    @staticmethod
+    def _assigned(s: Step) -> tuple[list[tuple[Fields, list[Part]]], bool]:
         p, found = s.params, []
         if p.get("mode") == "raw":
             return [((), [Computed(named(json.dumps(p)))])], True
-        rows = (p.get("assignments") or {}).get("assignments") or []
+        rows = list((p.get("assignments") or {}).get("assignments") or [])
+        if (p.get("options") or {}).get("dotNotation") is False:
+            return [((), [Computed(named(json.dumps(p)))])], True
         rows += [
             {"name": r.get("name"), "value": next((r[k] for k in r if k.endswith("Value")), "")}
             for r in (p.get("fields") or {}).get("values") or []
@@ -135,9 +158,10 @@ class _Translation:
         rows += [r for of in (p.get("values") or {}).values() for r in of or []]
         for r in rows:
             name = str(r.get("name") or "")
-            if name.startswith("="):
-                return [((), [Computed(named(name))])], True
-            found.append((tuple(name.split(".")), value(r.get("value", ""))))
+            at = None if name.startswith("=") else field_path(name)
+            if at is None:
+                return [((), [Computed(named(json.dumps(p)))])], True
+            found.append((at, value(r.get("value", ""))))
         if s.version < 3:
             keeps = not p.get("keepOnlySet")
         elif s.version < 3.3:
@@ -158,9 +182,11 @@ class _Translation:
             c = p.get("conditions") or {}
             return [c] if "conditions" in c else [{"old": c}]
         if s.short == "switch":
-            rows = (p.get("rules") or {}).get("values") or (p.get("rules") or {}).get("rules")
-            if p.get("mode") == "expression" or not rows:
+            of = p.get("rules")
+            rows = (of.get("values") or of.get("rules")) if isinstance(of, dict) else None
+            if p.get("mode") == "expression" or not isinstance(rows, list) or not rows:
                 return [{"old": p}]
+            rows = [r if isinstance(r, dict) else {} for r in rows]
             return [r.get("conditions") or {"old": {**r, "value1": p.get("value1")}} for r in rows]
         return None
 
@@ -168,6 +194,13 @@ class _Translation:
         rows = self.rules(s)
         if rows is None:
             return None
+        try:
+            return self._tests(rows)
+        except (AttributeError, TypeError, KeyError):  # of a form that we do not know
+            return [None] * len(rows)
+
+    @staticmethod
+    def _tests(rows: list[dict]) -> list[Test | None]:
         found: list[Test | None] = []
         for c in rows:
             parts = [q for _, v in settings(c) for q in value(v)]
@@ -200,7 +233,13 @@ class _Translation:
         order = [s for n, s in self.w.steps.items() if n in self.runs]
         self.ports = {s.name: self.outputs(s, trigger) for s in order}
         for s in order:
+            if s.name != trigger and len([i for i, ts in s.outs.items() if ts]) > 1:
+                options = s.params.get("options")
+                options = options if isinstance(options, dict) else {}
+                if options.get("allMatchingOutputs") or options.get("multiClass"):
+                    raise Refused("a step that may go several ways at once")
             self.step(s, trigger)
+        self.acyclic()
         fed = {(e["from"]) for e in self.edges}
         for s in order:  # an output that leads nowhere ends there
             for port in self.ports[s.name] or []:
@@ -224,7 +263,7 @@ class _Translation:
     def outputs(self, s: Step, trigger: str) -> list[str] | None:
         """The forms of what a step gives: one for each way out, and `none` where it may give
         nothing, or more than one thing for each it is given."""
-        if s.name == trigger or s.flag("disabled") or s.short in kinds.PASSES:
+        if s.name == trigger or s.off or s.short in kinds.PASSES:
             return None
         last = max([i for i, ts in s.outs.items() if ts], default=0)
         rules = self.rules(s)
@@ -233,7 +272,8 @@ class _Translation:
         if s.short == "if":
             return [f"o{i}" for i in range(max(2, last + 1))]
         if rules is not None:
-            falls = bool((s.params.get("options") or {}).get("fallbackOutput") == "extra")
+            options = s.params.get("options")
+            falls = isinstance(options, dict) and options.get("fallbackOutput") == "extra"
             return [f"o{i}" for i in range(max(len(rules) + falls, last + 1))] + (
                 [] if falls else ["none"]
             )
@@ -241,12 +281,20 @@ class _Translation:
             return [f"o{i}" for i in range(max(2, last + 1))]
         return ["o0", "none"] if self.count_is_open(s) else None
 
-    def count_is_open(self, s: Step) -> bool:
-        if s.short in ("set", "wait") or s.short in kinds.ENDS or s.short in kinds.EACH:
-            return False
-        if kinds.is_code(s) or s.short in kinds.MANY or s.short == "merge":
-            return True
-        return not kinds.is_model(s) and kinds.acts(s) != "write"
+    @staticmethod
+    def count_is_open(s: Step) -> bool:
+        return s.short not in {"set", "wait"} | kinds.ENDS | kinds.EACH
+
+    def acyclic(self) -> None:
+        """What a step takes from one beside it makes an edge, and two such may make a ring."""
+        into: dict[str, set[str]] = defaultdict(set)
+        for e in self.edges:
+            into[e["to"]].add(e["from"].partition(".")[0])
+        left = {n["name"] for n in self.nodes}
+        while ready := {n for n in left if not into[n] & left}:
+            left -= ready
+        if left:
+            raise Refused("steps that use each other's results")
 
     def step(self, s: Step, trigger: str) -> None:
         me, ports = self.node[s.name], self.ports[s.name]
@@ -284,14 +332,40 @@ class _Translation:
                         paths.add(p.step)
                     elif isinstance(p, Computed):
                         computed |= p.steps
-        ok = {n for n in paths | computed if n in self.runs and s.name in self.w.after(n)}
+        ok = {n for n in paths | computed if n in self.runs and self.may_have_run(n, s.name)}
         return paths & ok, computed & ok
+
+    def may_have_run(self, a: str, to: str) -> bool:
+        """Whether a step can have run before another: all but those after it, and those that lie on
+        another way out of one step. n8n runs what lies side by side one after the other."""
+        if a == to or a in self.w.after(to):
+            return False
+        if to in self.w.after(a):
+            return True
+        for n in self.runs - {a, to}:
+            ways = [{p for p in self.ports[n] or [] if p != "none" and x in self.beyond(n, p)}
+                    for x in (a, to)]  # fmt: skip
+            if all(ways) and not ways[0] & ways[1] and not {a, to} & self.without(n):
+                return False
+        return True
+
+    def beyond(self, n: str, port: str) -> set[str]:
+        return self.w.after(n, int(port[1:]))
+
+    def without(self, n: str) -> set[str]:
+        """What still runs if one step does not."""
+        seen, todo = set(), [t for t in self.w.triggers if t in self.runs]
+        while todo:
+            if (m := todo.pop()) not in seen and m != n:
+                seen.add(m)
+                todo += [t for ts in self.w.steps[m].outs.values() for t, _ in ts]
+        return seen
 
     def helped(self, s: Step) -> list[Step]:
         found, todo = [], list(s.helpers)
         while todo:
             h = todo.pop()
-            if all(h is not f for f in found):
+            if not h.off and all(h is not f for f in found):
                 found.append(h)
                 todo += h.helpers
         return found
@@ -301,7 +375,8 @@ class _Translation:
         ports = self.ports[a]
         if not ports:
             return [None]
-        return [p for p in ports if p != "none" and (to in self.w.after(a, int(p[1:])))]
+        ways = [p for p in ports if p != "none"]
+        return [p for p in ways if to in self.beyond(a, p)] or ways
 
     def feeds(self, s: Step, names: list[str]) -> tuple[dict, bool]:
         first = [(a, i) for k in sorted(s.into) for a, i in s.into[k] if a in self.runs]
@@ -349,7 +424,7 @@ class _Translation:
     # ── What the settings say ──
 
     def source(self, p: Path, here: dict) -> tuple[str, Fields] | None:
-        """Where a value that is handed on comes from; None for a step that never ran before."""
+        """Where a value that is handed on comes from; None for a step that cannot have run."""
         return (f"in{here[p.step]}", p.fields) if p.step in here else None
 
     def text(self, parts: list[Part], here: dict) -> str | None:
@@ -362,7 +437,9 @@ class _Translation:
                 return None
             if isinstance(p, str):
                 found.append(self.texts.setdefault(p, f"t{len(self.texts)}"))
-            elif (at := self.source(p, here)) is not None:
+            else:
+                if (at := self.source(p, here)) is None:
+                    return None
                 root, f = at
                 if not f or any(self.fields.flag(g) for g in self.fields.below(f)):
                     return None
@@ -371,23 +448,23 @@ class _Translation:
 
     def says(self, s: Step, trigger: str, here: dict) -> list[str]:
         ports = self.ports[s.name]
-        if s.name == trigger or s.flag("disabled") or s.short in kinds.PASSES:
+        if s.name == trigger or s.off or s.short in kinds.PASSES:
             return ["out == in0"]
         if s.short == "wait" and s.params.get("resume", "timeInterval") in (
             "timeInterval", "specificTime"
         ):  # fmt: skip
             return ["out == in0"]
-        if s.flag("onError") or s.flag("continueOnFail"):
+        if s.flag("onError") not in (None, "stopWorkflow") or s.flag("continueOnFail"):
             return []
         if s.short == "set":
             return self.sets(s, here)
         tests = self.tests(s)
-        if tests is None or ports is None:
+        if tests is None or ports is None or s.flag("alwaysOutputData"):
             return []
         lines = [f"when out is {p}: out == in0" for p in ports]
-        return lines + self.route(tests, ports, here)
+        return lines + ([] if s.name in self.untied else self.route(s, tests, ports, here))
 
-    def route(self, tests: list[Test | None], ports: list[str], here: dict) -> list[str]:
+    def route(self, s: Step, tests: list[Test | None], ports: list[str], here: dict) -> list[str]:
         """Each way out, tied to one value. Our language holds a choice only between sets of
         values, so `is 'a'` against anything else is not held, unless `whole` is asked for."""
         if any(t is None for t in tests) or len({t.path for t in tests}) != 1:
@@ -406,7 +483,8 @@ class _Translation:
             ]
         if not self.whole or self.fields.flag(at[1]):
             return []
-        return [f"when out is {p}: {out} == 'v{i}'" for i, p in enumerate(ports)]
+        me = self.node[s.name]
+        return [f"when out is {p}: {out} == '{me} {i}'" for i, p in enumerate(ports)]
 
     def sets(self, s: Step, here: dict) -> list[str]:
         rows, keeps = self.assigned(s)
@@ -419,9 +497,7 @@ class _Translation:
             if len(parts) == 1 and isinstance(parts[0], Path):
                 at = self.source(parts[0], here)
                 for g in self.fields.below(f):
-                    if at is None:
-                        given[g] = "''"
-                    elif at[1] + g[len(f) :] in self.fields.names:
+                    if at is not None and at[1] + g[len(f) :] in self.fields.names:
                         h = at[1] + g[len(f) :]
                         if self.fields.plain(h) and self.fields.flag(h) == self.fields.flag(g):
                             given[g] = self.fields.at(at[0], h)
@@ -429,6 +505,8 @@ class _Translation:
                 given[f] = json.dumps(t)
         lines = []
         for g in self.fields.below(()):
+            if g[0] == "binary":
+                continue  # whether files are kept rests on the version and on options
             out = self.fields.at("out", g)
             if g in given:
                 if given[g] is not None and not (self.fields.flag(g) and given[g][0] in "'\""):
@@ -444,47 +522,58 @@ class _Translation:
     def grants(self, s: Step) -> tuple[list[str], list[Part] | None]:
         """Its handles, and what it sends, in parts, where it makes one call that is stated."""
         reads, writes = set(), set()
-        if s.flag("disabled") or s.short in kinds.PASSES | kinds.ENDS:
+        if s.off or s.short in kinds.PASSES | kinds.ENDS:
             return [], None
         plain = {"set", "wait", "if", "filter", "switch", "merge"} | kinds.EACH | kinds.MANY
         grants = []
-        if kinds.is_code(s):
-            if any(isinstance(v, str) and kinds.CALLS_OUT.search(v) for _, v in settings(s.params)):
-                writes.add("web")
-        elif kinds.is_model(s):
+        if kinds.is_model(s):
             grants.append("LLMClient<inference>")
-        elif s.short not in plain:
-            (reads if kinds.acts(s) == "read" else writes).add(kinds.service(s))
-        for h in self.helped(s):
-            if h.short.startswith(INSIDE):
-                continue
-            if h.short.startswith("memory"):
-                writes.add(MEMORY)
-            else:
-                (reads if kinds.acts(h) == "read" else writes).add(kinds.service(h))
+        for h in [s, *self.helped(s)]:
+            if kinds.is_code(h) or h.short == "toolCode":
+                writes |= self.reached_by(h)
+            elif h.short.startswith("memory"):
+                writes.add(kinds.MEMORY)
+            elif not (kinds.is_model(h) or kinds.INSIDE.match(h.short) or h.short in plain):
+                (reads if kinds.reads_only(h) else writes).add(kinds.service(h))
+        if kinds.WEB in writes:
+            writes |= self.hosts  # an address that is worked out may be any of them
         grants += [f"StateHandle<'{w}', read-write>" for w in sorted(writes)]
         grants += [f"StateHandle<'{r}', read>" for r in sorted(reads - writes)]
         once = len(writes) == 1 and not s.helpers and not kinds.is_code(s) and not kinds.is_model(s)
+        once = once and s.short not in kinds.OTHER_WORKFLOWS  # it hands on all that came in
+        once = once and definitions.of(s.type, s.version) is not None
         if not once or s.flag("retryOnFail"):
             return grants, None
         return grants, self.call(s)
+
+    @staticmethod
+    def reached_by(s: Step) -> set[str]:
+        """What code can act on, by what is written in it."""
+        text = json.dumps(s.params)
+        found = {kinds.WEB} if kinds.CALLS_OUT.search(text) else set()
+        found |= {kinds.KEPT} if kinds.KEEPS.search(text) else set()
+        return found | {"executeCommand": {"disk"}, "ssh": {"ssh"}}.get(s.short, set())
 
     @staticmethod
     def call(s: Step) -> list[Part]:
         """Every setting of a step that acts, in order: together they are what it sends. A setting
         that takes whatever comes in, or a file by its name, is a use of what comes in."""
         parts: list[Part] = []
+        said = definitions.of(s.type, s.version)
+        uses = set(said["uses"]) if said else set()
         for at, v in settings(s.params):
-            key = at.rsplit(".", 1)[-1]
-            if v == "autoMapInputData" or (key == "dataMode" and "auto" in str(v).lower()):
+            keys = [k.rstrip("[]") for k in at.split(".") if k]
+            if str(v).lower().startswith("automap") or str(v).endswith("IncomingItem"):
                 return [Computed(frozenset())]
-            if ("binary" in key.lower() or key == "inputDataFieldName") and isinstance(v, str):
-                of = value(v)
-                if len(of) != 1 or not isinstance(of[0], str):
-                    return [Computed(frozenset())]
-                parts.append(Path(None, ("binary", of[0])))
-            else:
+            if str(v) == "allIncomingItems":
+                return [Computed(frozenset())]
+            file = any(map(FILE.search, keys))
+            if v in NOTHING or not (file or uses & set(keys)) or (file and v is True):
                 parts += value(v)
+            elif file and isinstance(v, str) and re.fullmatch(r"[\w-]+", v):
+                parts.append(Path(None, ("binary", v)))
+            else:
+                return [Computed(frozenset())]
         return parts
 
     def sends(self, s: Step, parts: list[Part] | None, here: dict) -> list[str]:
@@ -498,20 +587,43 @@ class _Translation:
         ]
 
 
-def translate(w: Workflow, whole: bool = False) -> Translated:
-    t = _Translation(w, whole)
+def _translated(w: Workflow, whole: bool, untied: frozenset[str]) -> Translated:
+    from graph_obligations import shapes_of
+
+    t = _Translation(w, whole, untied)
     for s in w.steps.values():  # a file that is sent is a field like another
         for p in t.call(s):
             if isinstance(p, Path) and p.fields:
                 t.fields.add(p.fields)
     graphs = [t.graph(n) for n in w.triggers]
-    of = defaultdict(str, {v: k for k, v in t.node.items()})
-    counted = [t.node[n] for n, s in w.steps.items() if not s.trigger]
-    return Translated(graphs, t.fields.records(), dict(of), counted, w.unreached)
+    of = {v: k for k, v in t.node.items()}
+    counted = [t.node[n] for n, s in w.steps.items() if to_read(s)]
+    records = t.fields.records()
+    errors = validate_graph_dicts(graphs, shapes_of(records))
+    return Translated(graphs, records, of, counted, w.unreached, errors)
+
+
+def to_read(s: Step) -> bool:
+    """Whether a step is one that somebody would have to read: it runs, and does something."""
+    return not (s.trigger or s.off or s.short in kinds.PASSES)
+
+
+def translate(w: Workflow, whole: bool = False) -> Translated:
+    """A step whose ways are tied to a value that was settled before it has a way that is never
+    taken, which our validator refuses. Such a step is left open instead."""
+    for s in w.steps.values():
+        if s.short in kinds.OTHER_WORKFLOWS and "$workflow.id" in json.dumps(s.params):
+            raise Refused("a loop")  # it runs itself
+    untied: frozenset[str] = frozenset()
+    while True:
+        t = _translated(w, whole, untied)
+        dead = [e for e in t.errors if UNSATISFIABLE in e or CONTRADICTED in e]
+        found = {t.steps[n] for e in dead for n in re.findall(r"node '(S\d+)'", e)[:1]}
+        if not found - untied:
+            return t
+        untied |= found
 
 
 def refusals(t: Translated) -> list[str]:
     """What the validator has against the graphs: none, for a workflow that is not refused."""
-    from graph_obligations import shapes_of
-
-    return validate_graph_dicts(t.graphs, shapes_of(t.records))
+    return t.errors

@@ -1,6 +1,6 @@
 ## Context
 
-See the proposal for the aim and for what the 30 most viewed workflows held. The checker is `scripts/deciding.py`, by `rules.md` of the archived `say-which-code-to-read`. It reads graphs in our language, which has no loops, and whose merging of edges is restricted.
+See the proposal for the aim and for what the 30 most viewed workflows held. The checker is `scripts/deciding.py`, by `RULES.md` of the archived `say-which-code-to-read`. It reads graphs in our language, which has no loops, and whose merging of edges is restricted.
 
 ## Goals / Non-Goals
 

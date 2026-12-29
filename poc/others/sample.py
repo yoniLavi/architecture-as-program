@@ -4,14 +4,18 @@
     python -m poc.others.sample fetch     # in the drawn order, until enough are eligible
     python -m poc.others.sample measure   # var/others/sample → poc/others/records/sample.json
 
-What is fetched stays under var/. Committed are a workflow's number, its hash and its figures."""
+What is fetched stays under var/. Committed are a workflow's number, its hash and its figures. A
+run that stops is started again, and goes on with the same workflows."""
 
 from __future__ import annotations
 
+import http.client
 import json
+import os
 import random
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -25,8 +29,15 @@ RECORDS = Path(__file__).resolve().parent / "records"
 REGISTRATION = ROOT / "poc" / "others-registration.json"
 API = "https://api.n8n.io/api/templates"
 PAUSE = 1.0  # seconds between two requests
+TRIES = 5
+GONE = "gone"  # what is kept for a number that the library lists and does not have
 
 Get = Callable[[str], Any]
+
+
+class Stopped(SystemExit):
+    """The library does not answer. Nothing is skipped for that: who is in the sample would then
+    rest on the network."""
 
 
 def web(url: str) -> Any:
@@ -35,23 +46,51 @@ def web(url: str) -> Any:
         return json.load(answer)
 
 
+def ask(get: Get, url: str, pause: float) -> Any:
+    """An answer, or `GONE`. After each failure it waits longer, and at last it stops."""
+    for n in range(TRIES):
+        time.sleep(pause * 4**n if n else pause)
+        try:
+            return get(url)
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 410):
+                return GONE
+        except (OSError, ValueError, http.client.HTTPException):
+            pass
+    raise Stopped(f"stopped: no answer after {TRIES} tries. Start it again later")
+
+
+def write(at: Path, value: Any, indent: int | None = None) -> None:
+    """Whole or not at all."""
+    at.parent.mkdir(parents=True, exist_ok=True)
+    part = at.with_name(at.name + ".part")
+    part.write_text(json.dumps(value, indent=indent) + "\n")
+    os.replace(part, at)
+
+
 def _say(started: float, done: int, of: int, what: str) -> None:
     print(f"{time.monotonic() - started:6.0f}s  {done}/{of}  {what}", flush=True)
 
 
-def index(get: Get = web, pause: float = PAUSE, rows: int = 100) -> list[int]:
-    """The numbers of every free workflow, in order. Pages shift if one is added meanwhile, so
-    each is kept once."""
-    found: set[int] = set()
-    page, pages, started = 1, 1, time.monotonic()
+def index(get: Get = web, pause: float = PAUSE, rows: int = 100) -> dict[str, Any]:
+    """The numbers of every free workflow, in order. A page may shift while it is read, so each is
+    kept once, and what was seen is held to the library's own count."""
+    free: set[int] = set()
+    every: set[int] = set()
+    page, pages, total, started = 1, 1, 0, time.monotonic()
     while page <= pages:
-        got = get(f"{API}/search?rows={rows}&page={page}")
-        pages = -(-got["totalWorkflows"] // rows)
-        found |= {w["id"] for w in got["workflows"] if not w.get("price")}
-        _say(started, page, pages, f"pages, {len(found)} free workflows")
+        got = ask(get, f"{API}/search?rows={rows}&page={page}", pause)
+        if got == GONE:
+            raise Stopped("stopped: the library has no such page")
+        total = got["totalWorkflows"]
+        pages = -(-total // rows)
+        every |= {w["id"] for w in got["workflows"]}
+        free |= {w["id"] for w in got["workflows"] if not w.get("price")}
+        _say(started, page, pages, f"pages, {len(free)} free workflows")
         page += 1
-        time.sleep(pause)
-    return sorted(found)
+    if abs(len(every) - total) > 0.01 * total:
+        raise Stopped(f"stopped: {len(every)} workflows were seen, and the library says {total}")
+    return {"said": total, "seen": len(every), "free": sorted(free)}
 
 
 def order(numbers: list[int], seen: list[int], seed: int) -> list[int]:
@@ -66,23 +105,24 @@ def fetch(
 ) -> list[dict]:
     """One after another, until `wanted` are eligible or `most` were asked for. A workflow that is
     there already is not asked for again."""
-    folder.mkdir(parents=True, exist_ok=True)
     rows: list[dict] = []
     good, started = 0, time.monotonic()
     for number in drawn[:most]:
         at = folder / f"{number}.json"
         if not at.exists():
-            try:
-                got = get(f"{API}/workflows/{number}")
-            except OSError as e:
-                rows.append({"number": number, "failed": type(e).__name__})
-                continue
-            at.write_text(json.dumps(got["workflow"]["workflow"]))
-            time.sleep(pause)
+            got = ask(get, f"{API}/workflows/{number}", pause)
+            for key in ("workflow", "workflow"):
+                got = got.get(key) if isinstance(got, dict) else None
+            write(at, got if isinstance(got, dict) else GONE)
         data = json.loads(at.read_text())
-        ok = m.eligible(data)
-        good += ok
-        rows.append({"number": number, "hash": m.digest(data), "eligible": ok})
+        if data == GONE:
+            rows.append({"number": number, "set aside": "not there"})
+            continue
+        why = m.set_aside(data)
+        good += why is None
+        rows.append(
+            {"number": number, "hash": m.digest(data)} | ({"set aside": why} if why else {})
+        )
         _say(started, good, wanted, f"eligible, of {len(rows)} fetched")
         if good == wanted:
             break
@@ -90,37 +130,34 @@ def fetch(
 
 
 def measured(rows: list[dict], folder: Path) -> list[dict]:
-    out = []
+    out, started = [], time.monotonic()
     for r in rows:
-        if not r.get("eligible"):
+        if "set aside" in r:
             out.append(r)
             continue
         data = json.loads((folder / f"{r['number']}.json").read_text())
-        assert m.digest(data) == r["hash"], r["number"]
+        if m.digest(data) != r["hash"]:
+            raise SystemExit(f"stopped: workflow {r['number']} is not what was fetched")
         out.append({**r, **m.measure(data)})
+        _say(started, len(out), len(rows), "measured")
     return out
 
 
 def main(args: list[str]) -> None:
     from .registration import approved
 
-    reg = approved()
-    draw = reg["sample"]
-    RECORDS.mkdir(exist_ok=True)
+    draw = approved()["sample"]
     if args == ["index"]:
-        VAR.mkdir(parents=True, exist_ok=True)
-        (VAR / "index.json").write_text(json.dumps(index()))
+        write(RECORDS / "index.json", index())
     elif args == ["fetch"]:
-        numbers = json.loads((VAR / "index.json").read_text())
+        numbers = json.loads((RECORDS / "index.json").read_text())["free"]
         rows = fetch(order(numbers, draw["seen"], draw["seed"]), VAR / "sample",
                      draw["wanted"], draw["most"])  # fmt: skip
-        (RECORDS / "drawn.json").write_text(
-            json.dumps({"library": len(numbers), "drawn": rows}, indent=1) + "\n"
-        )
+        write(RECORDS / "drawn.json", {"library": len(numbers), "drawn": rows}, indent=1)
     elif args == ["measure"]:
         got = json.loads((RECORDS / "drawn.json").read_text())
         got["drawn"] = measured(got["drawn"], VAR / "sample")
-        (RECORDS / "sample.json").write_text(json.dumps(got, indent=1) + "\n")
+        write(RECORDS / "sample.json", got, indent=1)
     else:
         raise SystemExit(__doc__)
 

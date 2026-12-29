@@ -11,10 +11,10 @@
 
 - [x] 2.1 Build it in `poc/others/`. Verify: a test for each row, on small workflows that we write; the validator accepts every graph it gives.
 - [x] 2.2 Run it on the 30. Verify: how many were refused and why is reported, and no step is dropped in silence.
-  *Done 29 December 2026. 25 of the 30 are translated, and the validator accepts their graphs. Four are refused for a loop, and one for two streams that may both arrive. Four of the lists were read against their workflows step by step. That found a tool that only wraps a store counted as a destination, and a model's memory counted as one; both are mended and in `rules.md`. A test found `.length` read as a field.*
+  *Done 29 December 2026. 25 of the 30 are translated, and the validator accepts their graphs. Four are refused for a loop, and one for two streams that may both arrive. Four of the lists were read against their workflows step by step. That found a tool that only wraps a store counted as a destination, and a model's memory counted as one; both are mended and in `RULES.md`. A test found `.length` read as a field.*
 - [x] 2.3 Generated bodies on translated graphs. Verify: unlisted steps change nothing that is sent, listed ones do, and a fault planted in the checker is found.
   - `poc/others/bodies.py`, `tests/test_others_bodies.py`, and workflows made by chance in `tests/others_random.py`. On the 25 seen workflows that translate, no unlisted step changed anything. Three faults planted in the checker are each found.
-  - **A fault in the translator was found by it, and mended.** A text with a true-or-false value in it became a contract line that no body can meet, so the checker took the text as settled. Such a text is now open (`rules.md`). No figure of the 30 moved.
+  - **A fault in the translator was found by it, and mended.** A text with a true-or-false value in it became a contract line that no body can meet, so the checker took the text as settled. Such a text is now open (`RULES.md`). No figure of the 30 moved.
   - A step that names an earlier one waits for ever if the way went elsewhere. Our runtime reports that once all else has run. The tests take it as an ordinary end.
 
 ## 3. The registration
@@ -23,6 +23,20 @@
   - `poc/others/measure.py`, `sample.py`, `report.py`, `registration.py`, `tests/test_others_sample.py`. No request was made to the library for it.
   - The main figure counts each workflow once, however many destinations it has, since the workflow is what is drawn (D5). The plain median over destinations stands beside it. A test showed that the belief had counted each destination.
 - [ ] 3.2 The five steps of AGENTS.md before a registration. Verify: each is recorded here, with a case for each outcome that comes out the other way.
+  - **Step 1, two reviews before approval (29 December 2026).** Both said not to register yet. What they found, and what was done:
+    - *Lists too short, the worst kind.* A setting that is left out of an export was read as nothing, so a web reply that sends back what came in seemed settled. Left-out settings now have the defaults that n8n publishes (`definitions.py`), and what takes from the input without an expression is found from n8n's own text on it. A step beside another was taken as never run: it is now an input, or open where it cannot have run. Also mended: names of fields with brackets or `dotNotation`, "always give something", files in `set`, an address that is worked out (it may be any host), code that calls out by `curl` or Python, `ssh`, what a workflow keeps between runs, and steps that may give nothing though they write.
+    - *Refused for no reason.* Two conditions in a row on one value were refused, and the second figure (O4) could shut a workflow out of the first. Such a condition is now not tied, and O4 has its own gaps, counted.
+    - *Lists too long.* A step with no operation was taken as writing. It now has its default.
+    - *Causes* were told from the kind of step. They are now the checker's own reasons.
+    - *The sampler* skipped a workflow after a failure, without a pause. It now waits longer each time and at last stops, and nothing is skipped for the network. The index is held to the library's own count and is committed.
+    - *The draft* compared O1 with 47%, which counts each destination; counted as O1 is, ours is 50%. It said the 71% was of 16 workflows, and it was of the 11 that translated. Both mended.
+    - *The rules* lacked rows for much that the code did. Written again, and moved beside the code (`poc/others/RULES.md`), since the registration holds their hash and this folder moves when it is archived.
+    - *Not done:* defaults of options inside a group are not filled in, a tool of code is not counted as hand-written, and conditions of the old form are not tied. All three are in the rules or the limits.
+  - On the 30 seen: 15 are now eligible (one falls below 8 steps, since steps that do nothing no longer count), 10 translate, and the median is 0.73 (0.71 before).
+  - **Step 2, a case each way:** O1, O4 and the five readings in `test_others_sample.py`; O2, O3, O5, O6 and O7 in `test_what_the_other_outcomes_say_moves_with_the_records`. O2 is at most 1 and O4 at most O1 by construction, and the draft says so.
+  - **Step 3, invariants:** the lists are in order, and a vaguer setting never shortens one, but where it turns a whole item into a text.
+  - **Step 4, stress:** 500 workflows made by chance, with 1,774 runs of made-up code in unlisted steps, and nothing sent changed. 400 spoiled files: each was set aside, refused or measured, with no fault of ours.
+  - **Step 5, coverage:** in the seen 30 no workflow has a step that sends its input by default, a way that goes several ways at once, or steps that use each other. Tests alone reach those, and what a workflow keeps between runs. Of the 15 that are eligible, 8 have an address that is worked out, 2 a step of a kind that n8n does not publish, 3 one that always gives something, and 3 a `merge`.
 - [ ] 3.3 Open notebook entry 09. **The author approves the registration.** Verify: the approval is committed before the sample is fetched.
 
 ## 4. The run

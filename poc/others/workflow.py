@@ -1,5 +1,5 @@
 """An n8n workflow as steps, and what its settings say of values (try-lists-on-others-systems,
-D3 and `rules.md`). Reads the JSON that n8n exports; knows nothing of our graphs."""
+D3 and `RULES.md`). Reads the JSON that n8n exports; knows nothing of our graphs."""
 
 from __future__ import annotations
 
@@ -7,6 +7,8 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
+
+from . import definitions
 
 Fields = tuple[str, ...]
 
@@ -35,6 +37,7 @@ Part = str | Path | Computed
 _NAMED = (
     r"\$\(\s*(?P<q1>['\"`])(?P<n1>.*?)(?P=q1)\s*\)"
     r"|\$node\[\s*(?P<q2>['\"`])(?P<n2>.*?)(?P=q2)\s*\]"
+    r"|\$node\.(?P<n4>[A-Za-z_]\w*)"
 )
 _PICK = r"(?:\s*\??\.(?:item|first\(\)|last\(\)|all\(\)\[0\]))?"
 _ROOT = re.compile(
@@ -50,9 +53,32 @@ _FIELD = re.compile(
 _REFERS = re.compile(rf"{_NAMED}|\$items\(\s*(?P<q3>['\"`])(?P<n3>.*?)(?P=q3)", re.S)
 
 
+_WORKED_OUT = re.compile(r"(?<![\w$])\$(\(|node\b|items\(\s*[^)\s])")
+
+
+def _name(m: re.Match) -> str | None:
+    found = m["n1"] or m["n2"] or m["n4"]
+    return found and re.sub(r"\\(.)", r"\1", found)
+
+
 def named(text: str) -> frozenset[str]:
     """The steps that a piece of code or an expression names."""
-    return frozenset(m["n1"] or m["n2"] or m["n3"] for m in _REFERS.finditer(text))
+    # In code that reads pages, `$` is what picks a piece of one.
+    if "cheerio" not in text and _WORKED_OUT.search(_REFERS.sub("", text)):
+        raise Refused("a step named in a way that is worked out")
+    return frozenset(re.sub(r"\\(.)", r"\1", m["n3"]) if m["n3"] else _name(m) or ""
+                     for m in _REFERS.finditer(text))  # fmt: skip
+
+
+def field_path(name: str) -> Fields | None:
+    """The field that a step sets, by the name it is given; None if we cannot read it."""
+    if "[" not in name:
+        return tuple(name.split("."))
+    at, fields = 0, []
+    while m := _FIELD.match(f".{name}", at):
+        fields.append(m["name"] or m["text"] or m["n"] or "")
+        at = m.end()
+    return tuple(fields) if at == len(name) + 1 else None
 
 
 def expression(text: str) -> Path | Computed:
@@ -63,7 +89,7 @@ def expression(text: str) -> Path | Computed:
             fields.append(f["name"] or f["text"] or f["n"] or "")
             at = f.end()
         if not text[at:].strip():
-            return Path(m["n1"] or m["n2"], tuple(fields))
+            return Path(_name(m), tuple(fields))
     return Computed(named(text))
 
 
@@ -106,7 +132,12 @@ class Step:
 
     @property
     def trigger(self) -> bool:
-        return bool(re.search(r"trigger$|^webhook$|^start$|^cron$|^interval$", self.short, re.I))
+        said = definitions.of(self.type, self.version)
+        return said["trigger"] if said else self.short.lower().endswith("trigger")
+
+    @property
+    def off(self) -> bool:
+        return bool(self.flag("disabled"))
 
     def flag(self, name: str) -> Any:
         return self.raw.get(name)
@@ -138,9 +169,10 @@ def read(data: dict, loops: bool = False) -> Workflow:
     is wanted."""
     steps: dict[str, Step] = {}
     for n in data["nodes"]:
-        s = Step(
-            n["name"], n["type"], float(n.get("typeVersion") or 1), n.get("parameters") or {}, n
-        )
+        kind, version = str(n["type"]), float(n.get("typeVersion") or 1)
+        given = n.get("parameters")
+        given = given if isinstance(given, dict) else {}
+        s = Step(str(n["name"]), kind, version, definitions.filled(kind, version, given), n)
         if s.short in NOT_STEPS:
             continue
         if s.name in steps:
@@ -155,13 +187,15 @@ def read(data: dict, loops: bool = False) -> Workflow:
                 for t in targets or []:
                     if t["node"] not in steps:
                         continue
+                    if kind == "main" and i and steps[name].off:
+                        continue  # what is switched off hands on by its first way alone
                     if kind == "main":
                         steps[name].outs[i].append((t["node"], t.get("index") or 0))
                         steps[t["node"]].into[t.get("index") or 0].append((name, i))
                     else:
                         steps[t["node"]].helpers.append(steps[name])
                         helpers.add(name)
-    starts = [s.name for s in steps.values() if s.trigger and s.outs and not s.flag("disabled")]
+    starts = [s.name for s in steps.values() if s.trigger and s.outs and not s.off]
     if not starts:
         raise Refused("no trigger")
     whole = Workflow(steps, starts, 0)

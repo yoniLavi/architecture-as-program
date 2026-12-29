@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import random
 
+LC = "@n8n/n8n-nodes-langchain."
+HELPERS = (f"{LC}memoryBuffer", f"{LC}toolCode", "n8n-nodes-base.gmailTool", f"{LC}toolWorkflow",
+           "n8n-nodes-base.httpRequestTool")  # fmt: skip
 FIELDS = ("a", "b", "c.d", "c.e", "ok")
 
 
@@ -34,13 +37,19 @@ def workflow(seed: int, size: int | None = None, double: float = 0.05) -> dict:
     def step() -> tuple[str, dict, int]:
         kind = rng.choice(("set", "set", "code", "if", "switch", "filter", "splitOut", "noOp",
                            "wait", "html", "slack", "slack", "gmail", "airtable", "httpRequest",
-                           "agent", "merge", "odd"))  # fmt: skip
+                           "agent", "merge", "odd", "respondToWebhook", "executeWorkflow",
+                           "oldIf", "raw"))  # fmt: skip
         if kind == "set":
             rows = [{"name": f, "value": text()} for f in rng.sample(FIELDS, rng.randint(1, 3))]
             return kind, {"assignments": {"assignments": rows},
                           "includeOtherFields": rng.random() < 0.5}, 1  # fmt: skip
+        if kind == "raw":
+            return "set", {"mode": "raw", "jsonOutput": text()}, 1
+        if kind == "oldIf":
+            return "if", {"conditions": {"boolean": [{"value1": "={{ $json.ok }}"}]}}, 2
         if kind == "code":
-            return kind, {"jsCode": f"return {path()}"}, 1
+            does = rng.choice(("", "", "", "fetch(u); ", "$getWorkflowStaticData('global'); "))
+            return kind, {"jsCode": f"{does}return {path()}"}, 1
         if kind in ("if", "filter"):
             return kind, {"conditions": test()}, 2 if kind == "if" else 1
         if kind == "switch":
@@ -70,8 +79,13 @@ def workflow(seed: int, size: int | None = None, double: float = 0.05) -> dict:
             while len(outs) <= at:
                 outs.append([])
             outs[at].append({"node": name, "type": "main", "index": k if kind == "merge" else 0})
-        nodes.append({"name": name, "type": f"n8n-nodes-base.{kind}", "typeVersion": 3.4,
+        nodes.append({"name": name, "type": f"{LC if kind == 'agent' else 'n8n-nodes-base.'}{kind}", "typeVersion": 3.4,
                       "parameters": params, **flags})  # fmt: skip
         names.append(name)
         ways[name] = n
+        if kind == "agent":
+            for k, tool in enumerate(rng.sample(HELPERS, rng.randint(0, 2))):
+                nodes.append({"name": f"H{i}{k}", "type": tool, "parameters": {"text": text()}})
+                link = [[{"node": name, "type": "ai_tool", "index": 0}]]
+                joined[f"H{i}{k}"] = {"ai_tool": link}
     return {"nodes": nodes, "connections": joined}

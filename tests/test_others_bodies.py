@@ -8,11 +8,13 @@ from pathlib import Path
 import deciding
 import pytest
 
-from poc.others import bodies
+from poc.others import bodies, definitions
 from poc.others.translate import refusals, translate
 from poc.others.workflow import Refused, read
 from tests.others_random import workflow
+from tests.others_table import our_table  # noqa: F401
 
+N8N_S_OWN = definitions.table
 SEEN = Path(__file__).resolve().parents[1] / "var" / "others" / "seen"
 
 
@@ -86,8 +88,11 @@ def test_a_fault_in_the_checker_is_found(monkeypatch, systems, fault):
 
 
 @pytest.mark.slow
-@pytest.mark.skipif(not SEEN.exists(), reason="the workflows that were seen are not in the repo")
-def test_the_same_of_the_workflows_that_were_seen():
+@pytest.mark.skipif(
+    not (SEEN.exists() and definitions.AT.exists()), reason="what n8n's library holds is not here"
+)
+def test_the_same_of_the_workflows_that_were_seen(monkeypatch):
+    monkeypatch.setattr(definitions, "table", N8N_S_OWN)
     ran = 0
     for f in sorted(SEEN.glob("*.json")):
         if s := _system(json.loads(f.read_text())["workflow"]["workflow"]):

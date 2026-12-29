@@ -1,4 +1,4 @@
-"""What kind of step each n8n step is (`rules.md`). A step of a kind that is not named here acts
+"""What kind of step each n8n step is (`RULES.md`). A step of a kind that is not named here acts
 on a service of its own name, and may write to it: in doubt, more is open."""
 
 from __future__ import annotations
@@ -11,34 +11,42 @@ PASSES = {"noOp"}  # hands on what came in
 ENDS = {"stopAndError"}
 CODE = {"code", "function", "functionItem", "executeCommand", "aiTransform", "ssh"}
 # Works on each item by itself, and gives one for it.
-EACH = {"html", "markdown", "xml", "crypto", "dateTime", "editImage", "convertToFile", "jwt",
-        "moveBinaryData", "htmlExtract", "renameKeys", "extractFromFile", "compression", "totp",
-        "spreadsheetFile", "readPDF", "iCal", "executionData"}  # fmt: skip
+EACH = {"html", "markdown", "xml", "crypto", "dateTime", "editImage", "jwt", "moveBinaryData",
+        "htmlExtract", "renameKeys", "totp", "executionData"}  # fmt: skip
 # Gives fewer or more items than it was given, by what they hold.
 MANY = {"splitOut", "aggregate", "summarize", "sort", "limit", "removeDuplicates", "itemLists",
-        "splitInBatches", "compareDatasets", "evaluation"}  # fmt: skip
+        "splitInBatches", "compareDatasets", "evaluation", "extractFromFile", "convertToFile",
+        "spreadsheetFile", "readPDF", "iCal", "compression"}  # fmt: skip
 MODEL = re.compile(
     r"^(agent|chain\w+|openAi|anthropic|googleGemini|ollama|informationExtractor|textClassifier|"
-    r"sentimentAnalysis|guardrails|mistralAi|perplexity|openAiAssistant)$"
+    r"sentimentAnalysis|guardrails|mistralAi|perplexity|openAiAssistant|modelSelector)$"
 )
-ROUTES_BY_MODEL = {"textClassifier", "sentimentAnalysis"}
-OTHER_WORKFLOWS = {"executeWorkflow", "toolWorkflow"}
+OTHER_WORKFLOWS = {"executeWorkflow", "toolWorkflow", "retrieverWorkflow"}
+DISK = {"readBinaryFile", "readBinaryFiles", "writeBinaryFile", "readWriteFile", "localFile"}
+
+# What is joined to a model and reaches nothing outside by itself. What a store's tool wraps is
+# joined to it in turn, and is seen there.
+INSIDE = re.compile(
+    r"^(lm|embeddings|outputParser|textSplitter|document|toolThink|toolCalculator|"
+    r"toolVectorStore|reranker|retriever(?!Workflow))"
+)
+MEMORY, KEPT, HELD = "memory-of-a-model", "kept-by-the-workflow", "vectorstoreinmemory"
+INTERNAL = {MEMORY, KEPT, HELD}  # followed as stores, and no destinations: nothing leaves by them
 
 READS = re.compile(
     r"^(get|getAll|getMany|getRows?|search|list|lookup|read|download|find|query|select|count|"
-    r"info|status|load|retrieve|mediaUrlGet|pdf|text|csv|json|xlsx?)$",
+    r"info|status|load|retrieve|retrieve-as-tool|mediaUrlGet)$",
     re.I,
 )
-WRITES = re.compile(
-    r"^(send\w*|post|create\w*|append\w*|update\w*|upsert|insert\w*|delete\w*|upload|share|reply|"
-    r"add\w*|remove\w*|move|copy|rename|clear|edit\w*|publish|invite|archive|pin|react\w*|"
-    r"markAs\w*|respond\w*)$",
-    re.I,
+# Steps that only read, whatever their settings say.
+ONLY_READS = {"rssFeedRead", "hackerNews", "openWeatherMap", "wikipedia", "toolWikipedia",
+              "toolSerpApi", "readBinaryFile", "readBinaryFiles"}  # fmt: skip
+CALLS_OUT = re.compile(
+    r"httpRequest|\bfetch\s*\(|\brequire\s*\(|\baxios\b|\$helpers|this\.helpers|\bcurl\b|\bwget\b|"
+    r"\brequests\.\w|\burllib|\bhttpx?\.|XMLHttpRequest|\bimport\s*\("
 )
-# What a step does when its settings do not say, from what n8n leaves out of an export.
-UNSAID_READS = {"rssFeedRead", "hackerNews", "readBinaryFile", "readBinaryFiles", "openWeatherMap",
-                "wikipedia", "dataTableTool", "toolWikipedia", "toolSerpApi"}  # fmt: skip
-CALLS_OUT = re.compile(r"httpRequest|\bfetch\s*\(|\brequire\s*\(|\baxios\b|\$helpers|this\.helpers")
+KEEPS = re.compile(r"getWorkflowStaticData|_getWorkflowStaticData")
+WEB = "web"  # an address that is worked out: any host
 
 
 def is_code(s: Step) -> bool:
@@ -46,36 +54,38 @@ def is_code(s: Step) -> bool:
 
 
 def is_model(s: Step) -> bool:
-    return bool(MODEL.match(s.short))
+    return bool(MODEL.match(_plain(s)))
+
+
+def _plain(s: Step) -> str:
+    """The step that a tool wraps."""
+    name = re.sub(r"(HitlTool|Tool)$", "", s.short)
+    return {"toolHttpRequest": "httpRequest"}.get(name, name)
 
 
 def service(s: Step) -> str:
     """The name of what a step acts on, one for a step and its tool: a store's name to us."""
-    return re.sub(r"[^a-z0-9]+", "-", _service(s).lower()).strip("-") or "unnamed"
+    return re.sub(r"[^a-z0-9]+", "-", _service(s).lower()).strip("-")[:60].strip("-") or "unnamed"
 
 
 def _service(s: Step) -> str:
-    name = re.sub(r"(HitlTool|Tool|Trigger)$", "", s.short)
+    name = _plain(s)
     if name in ("respondToWebhook", "respondToChat", "form"):
         return "caller"
-    if name in ("httpRequest", "graphql", "webhook"):
+    if name in ("httpRequest", "graphql"):
         url = str(s.params.get("url") or s.params.get("endpoint") or "")
-        host = re.match(r"=?\s*https?://([\w.-]+)", url)
-        return f"web {host[1]}" if host else "web"
+        host = re.match(r"=?\s*https?://(?:[^/?#@{}]*@)?([\w.-]+)(?::\d+)?(?=[/?#]|\s*$)", url)
+        return f"{WEB} {host[1]}" if host else WEB
     if name in OTHER_WORKFLOWS:
         return "another workflow"
-    return name
+    return "disk" if name in DISK else name
 
 
-def acts(s: Step) -> str:
-    """'read', 'write' (one thing back for each) or 'unsure' (may write; any number back)."""
+def reads_only(s: Step) -> bool:
+    """Whether a step is known to change nothing outside. A web request carries its address out,
+    so none of them is."""
     if s.short.startswith("vectorStore"):
-        return "write" if s.params.get("mode") == "insert" else "read"
-    op = str(s.params.get("operation") or "")
-    if service(s) == "caller":
-        return "write"
-    if s.short in UNSAID_READS or READS.match(op):
-        return "read"
-    if service(s).startswith("web"):
-        return "unsure"
-    return "write" if WRITES.match(op) else "unsure"
+        return s.params.get("mode") in ("load", "retrieve", "retrieve-as-tool")
+    if service(s) == "caller" or service(s).startswith(WEB):
+        return False
+    return s.short in ONLY_READS or bool(READS.match(str(s.params.get("operation") or "")))
