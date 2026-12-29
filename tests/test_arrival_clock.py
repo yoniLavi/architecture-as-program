@@ -4,6 +4,7 @@ its time cannot choose what another node reads (say-which-code-to-read, task 5.6
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -172,7 +173,8 @@ def _loop(tmp_path, monkeypatch, takes, limit=4):
 
     monkeypatch.setattr(serve, "tick", tick)
     monkeypatch.setattr(serve, "describe", lambda record: "")
-    monkeypatch.setattr(serve.time, "sleep", sleep)
+    # The service's own name for it: other threads sleep too, such as the sandbox's ticker.
+    monkeypatch.setattr(serve, "time", SimpleNamespace(sleep=sleep))
     config = serve.Config(var_dir=tmp_path / "var", backend=StubLLM(), clock=hands)
     assert serve.run_every(config, 10, limit=limit) == serve.EXIT_OK
     return due, slept
