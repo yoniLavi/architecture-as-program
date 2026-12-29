@@ -187,7 +187,7 @@ def test_what_is_stored_is_followed_to_who_stored_it():
 
 def test_an_agent_is_listed_for_every_tool_it_holds():
     agent = ("Agent", "agent", {"text": "={{ $json.a }}"})
-    tool, memory = ("Tool", "gmailTool", {"operation": "send"}), ("Memory", "memoryRedis", {})
+    tool, memory = ("Tool", "gmailTool", {"operation": "send"}), ("Memory", "memoryBuffer", {})
     flow = _flow(HOOK, agent, tool, memory,
                  edges=["Hook Agent", "Tool:ai_tool Agent", "Memory:ai_memory Agent"])  # fmt: skip
     assert _lists(flow) == {"gmail": {"Agent"}}
@@ -410,6 +410,7 @@ def test_what_is_joined_to_a_model():
     assert set(_agent(("T", "gmailTool", {}))) == {"gmail"}
     assert _agent(("T", "gmailTool", {}), T={"disabled": True}) == {}
     assert _agent(("T", "agentTool", {}), ("M", "memoryBuffer", {})) == {}
+    assert set(_agent(("M", "memoryPostgresChat", {}))) == {"postgres"}
     assert set(_agent(("T", "toolCode", {"jsCode": "fetch(u)"}))) == {"web"}
 
 
@@ -424,3 +425,110 @@ def test_what_a_workflow_keeps_is_followed():
 def test_a_setting_that_was_left_out_has_its_default():
     flow = _flow(HOOK, ("Read", "airtable", {}), SEND, edges=["Hook Read", "Read Send"])
     assert set(_lists(flow)) == {"slack"}
+
+
+@pytest.mark.parametrize(
+    "kind, params, version",
+    [
+        ("googleSheets", {"operation": "append"}, 2),
+        ("airtable", {"operation": "append"}, 1),
+        ("coda", {"operation": "createRow"}, 1.2),
+        ("amqp", {}, 1),
+        ("hubspot", {"resource": "form"}, 2),
+        ("respondToWebhook", {"respondWith": "binary"}, 1),
+        ("serviceNow", {"dataToSend": "mapInput"}, 1),
+        ("gmail", {"attachmentsUi": {"attachmentsBinary": [{}]}}, 3.4),
+        ("gmail", {"attachmentsUi": {"attachmentsBinary": [{"other": "x"}]}}, 3.4),
+    ],
+)
+def test_what_a_step_sends_with_no_word_of_it_in_its_settings(kind, params, version):
+    assert "Made" in _sent_by(kind, params, Last={"typeVersion": version})
+
+
+def test_a_later_version_and_a_full_row_are_not_open_for_that():
+    for kind, params, version in (
+        ("googleSheets", {"operation": "append"}, 4),
+        ("gmail", {"attachmentsUi": {"attachmentsBinary": [{"property": "data"}]}}, 3.4),
+    ):
+        flow = _flow(HOOK, _set(b="={{ $json.a.trim() }}"), ("Last", kind, params),
+                     edges=["Hook Set", "Set Last"], Last={"typeVersion": version})  # fmt: skip
+        [on] = _lists(flow).values()
+        assert "Last" not in on
+
+
+@pytest.mark.parametrize(
+    "start, params, answers",
+    [
+        ("webhook", {"responseMode": "lastNode"}, True),
+        ("webhook", {}, False),
+        ("chatTrigger", {}, True),
+        ("chatTrigger", {"options": {"responseMode": "responseNode"}}, False),
+    ],
+)
+def test_the_caller_is_given_what_the_last_step_gave(start, params, answers):
+    flow = _flow(("Start", start, params), ("Code", "code", {"jsCode": "x"}),
+                 _set(b="={{ $json.a }}"), edges=["Start Code", "Code Set"])  # fmt: skip
+    assert _lists(flow) == ({"caller": {"Code"}} if answers else {})
+
+
+def test_a_model_whose_words_go_out_as_they_come_writes_to_the_caller():
+    flow = _flow(("Start", "chatTrigger", {"options": {"responseMode": "streaming"}}), MADE,
+                 _set(b="fixed"), edges=["Start Made", "Made Set"])  # fmt: skip
+    assert "Made" in _lists(_lc(flow, "Made"))["caller"]
+
+
+def test_files_are_kept_or_dropped_as_n8n_does_it():
+    def lists(version, **params):
+        flow = _flow(HOOK, ("Code", "code", {"jsCode": "x"}), ("Set", "set", params),
+                     ("Send", "googleDrive", {"inputDataFieldName": "data", "name": "x"}),
+                     edges=["Hook Code", "Code Set", "Set Send"],
+                     Set={"typeVersion": version})  # fmt: skip
+        got = translate(read(flow))
+        [node] = [n for g in got.graphs for n in g["nodes"] if got.steps.get(n["name"]) == "Set"]
+        assert _lists(flow) == {"googledrive": {"Code"}}  # the set is never on it
+        return "out.files == in0.files" in node["ensures"]
+
+    assert lists(2) and not lists(2, keepOnlySet=True)
+    assert not lists(3.3, includeOtherFields=True)
+    assert lists(3.3, options={"includeBinary": True})
+    assert lists(3.4, includeOtherFields=True) and not lists(3.4)
+    assert not lists(3.4, includeOtherFields=True, options={"stripBinary": True})
+
+
+def test_a_field_set_from_inside_itself_does_not_grow_without_end():
+    steps = [(f"S{i}", "set", {"assignments": {"assignments": [
+        {"name": "data", "value": f"={{{{ $json.data.f{i} }}}}"}]}}) for i in range(8)]  # fmt: skip
+    chain = ["Hook S0", *(f"S{i} S{i + 1}" for i in range(7)), "S7 Send"]
+    t = translate(read(_flow(HOOK, *steps, SEND, edges=chain)))
+    assert sum(map(len, t.records["records"].values())) < 40
+
+
+def test_the_next_page_may_lie_on_any_host():
+    paged = {"url": "https://one.example/", "options": {"pagination": {"pagination": {
+        "nextURL": "={{ $response.body.next }}"}}}}  # fmt: skip
+    flow = _flow(HOOK, ("A", "httpRequest", paged),
+                 ("B", "httpRequest", {"url": "https://two.example/"}), edges=["Hook A", "A B"])  # fmt: skip
+    assert "A" in _lists(flow)["web-two-example"]
+
+
+def test_what_an_evaluation_sets_goes_to_a_table():
+    def lists(operation):
+        of = {"operation": operation, "source": "googleSheets"}
+        return set(_lists(_flow(HOOK, ("E", "evaluation", of), edges=["Hook E"])))
+
+    assert lists("setOutputs") == {"googlesheets"} and lists("setMetrics") == set()
+
+
+def test_what_only_reads_is_no_destination():
+    for kind, op, reads in (("slack", "getPermalink", True), ("postgres", "listTables", True),
+                            ("mongoDb", "findOneAndUpdate", False), ("rocketchat", "read", False),
+                            ("slack", "getaway", False)):  # fmt: skip
+        flow = _flow(HOOK, ("X", kind, {"operation": op}), edges=["Hook X"])
+        assert (_lists(flow) == {}) == reads, op
+
+
+def test_an_old_trigger_starts_a_workflow_and_two_sets_of_data_may_meet():
+    flow = _flow(("Cron", "cron", {}), ("Code", "code", {"jsCode": "x"}),
+                 ("Same", "compareDatasets", {}), SEND,
+                 edges=["Cron Code", "Cron Same", "Code Same 1", "Same Send"])  # fmt: skip
+    assert _lists(flow)["slack"] == {"Code", "Same"}

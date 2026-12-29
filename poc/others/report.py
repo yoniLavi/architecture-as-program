@@ -100,11 +100,14 @@ def reading(refused: float, share: float, shortened: float) -> str:
 
 
 def _figures(done: list[dict]) -> dict[str, float | None]:
+    """Where there is no figure for held conditions, the list as it is stands in for it."""
+    held = [{**r, "destinations": [{**d, "if_held": d["listed"]} if d["if_held"] is None else d
+                                   for d in r["destinations"]]} for r in done]  # fmt: skip
     return {
         "listed": once(shares(done)),
         "by the edges alone": once(shares(done, "leads")),
         "with no contract": once(shares(done, "wired")),
-        "if conditions were held": once(shares(done, "if_held")),
+        "if conditions were held": once(shares(held, "if_held")),
     }
 
 
@@ -127,6 +130,7 @@ def report(records: dict) -> dict[str, Any]:
         "eligible": len(rows),
         "translated": len(done),
         "destinations": len(ds),
+        "with a step that names one on another way": sum(bool(r.get("apart")) for r in done),
         "refused": {
             "by reason": dict(Counter(r["refused"] for r in rows if "refused" in r)),
             "by size": {

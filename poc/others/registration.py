@@ -89,7 +89,8 @@ def draft() -> dict[str, Any]:
                 "label": "O1, had our language a way to hold a condition on one value",
                 "unit": "as O1",
                 "kind": "an estimate of what one gap in the language costs. It is at most O1 by "
-                "construction",
+                "construction. Where the validator refuses the graph with every condition held, "
+                "the list as it is stands in, and those are counted",
             },
             "O5": {
                 "label": "the steps that are listed, by what the checker says each decides (what "
@@ -135,8 +136,15 @@ def draft() -> dict[str, Any]:
             "Every step but a few kinds is taken as one that may give nothing or several things, "
             "and so as deciding whether what follows it runs.",
             "Whether a step only reads is told from the name of its operation.",
-            "Defaults are those of one version of n8n. Options inside a group are not filled in.",
-            "Two steps that write to one service share a destination, whatever their accounts.",
+            "Defaults are those of one version of n8n. An option that was left out of a group is "
+            "filled in only where it would take something from what comes in.",
+            "Which steps send what comes in, though no setting says so, was found by reading "
+            "n8n's code at one version. One that we missed makes a list too short.",
+            "With several items, two ways out of one step may both run. A step that names one on "
+            "the other way may then use its result, and the list leaves that step out. How many "
+            "workflows have such a step is reported.",
+            "Two steps that write to one service share a destination, whatever their accounts, and "
+            "a service that has two names is two destinations.",
             "Which item of several goes with which is not in the graph.",
             "A public library holds examples and showpieces, some nearly alike, and not what "
             "people run.",
@@ -147,7 +155,8 @@ def draft() -> dict[str, Any]:
             "The share is no measure of effort: a listed step may be one line or a thousand.",
         ],
         "deviations": "a rule or a fault that is mended after the fetch, or a workflow left out by "
-        "hand, is reported with the figures before and after",
+        "hand, is reported with the figures before and after. The new hashes are added to this "
+        "file as a dated amendment that says why, and nothing above it is changed",
         "fixed": hashes(),
         "approval": None,
     }
@@ -165,9 +174,13 @@ def approved() -> dict[str, Any]:
     reg = json.loads(REGISTRATION.read_text())
     if not reg.get("approved") or not reg.get("approval"):
         raise NotApproved("refused: the registration is not approved")
-    if not repo_git.tracked(name) or repo_git.diff_head(name):
+    repo = repo_git.at(ROOT)
+    if not repo.tracked(name) or repo.diff_head(name):
         raise NotApproved("refused: the registration is not committed as it is")
-    if moved := [f for f, h in hashes().items() if reg["fixed"].get(f) != h]:
+    fixed = reg["fixed"]
+    for a in reg.get("amendments") or []:
+        fixed = {**fixed, **a["fixed"]}
+    if moved := [f for f, h in hashes().items() if fixed.get(f) != h]:
         raise NotApproved(f"refused: changed since the registration: {', '.join(moved)}")
     return reg
 

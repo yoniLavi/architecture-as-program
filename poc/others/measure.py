@@ -39,12 +39,14 @@ def steps(w: Workflow) -> list[Step]:
 def _outward(w: Workflow) -> dict[str, set[str]]:
     """Each service that something may be sent to, and the steps that may, by kind alone."""
     found: dict[str, set[str]] = {}
-    t = _Translation(w)
+    t = _Translation(w, fields=False)
     for s in steps(w):
-        for g in t.grants(s)[0]:
-            name = g.split("'")[1] if "'" in g else ""
-            if g.endswith("read-write>") and name not in kinds.INTERNAL:
-                found.setdefault(name, set()).add(s.name)
+        for name in t.handles(s)[1] - kinds.INTERNAL:
+            found.setdefault(name, set()).add(s.name)
+    for start in w.triggers:  # the caller is given what the last step gave, and any may be it
+        runs = {start} | w.after(start)
+        if any(kinds.answers(w.steps[n]) for n in runs):
+            found.setdefault(kinds.CALLER, set()).update(runs)
     return found
 
 
@@ -61,13 +63,16 @@ def set_aside(data: Any) -> str | None:
     """Why a workflow is not one of those that are measured (D5), or None if it is."""
     try:
         w = read(data, loops=True)
-        if len(steps(w)) < FLOOR:
-            return f"fewer than {FLOOR} steps that run"
-        return None if _outward(w) else "nothing acts outside"
     except Refused as e:
         return str(e)
     except Exception as e:
         return f"cannot be read: {type(e).__name__}"
+    try:
+        if len(steps(w)) < FLOOR:
+            return f"fewer than {FLOOR} steps that run"
+        return None if _outward(w) else "nothing acts outside"
+    except Exception as e:  # ours, and not the workflow's: to be mended, and told
+        return f"a fault of ours: {type(e).__name__}"
 
 
 def _reason(refused: str) -> str:
@@ -137,14 +142,15 @@ def measure(data: dict) -> dict[str, Any]:
     }
     try:
         with _within(LIMIT):
-            return {**out, "destinations": _rows(read(data), leads)}
+            rows, apart = _rows(read(data), leads)
+            return {**out, "apart": apart, "destinations": rows}
     except Refused as e:
         return {**out, "refused": _reason(str(e))}
     except Exception as e:  # ours, and not the workflow's: to be mended, and told
         return {**out, "refused": f"a fault of ours: {type(e).__name__}"}
 
 
-def _rows(w: Workflow, leads: dict[str, int]) -> list[dict]:
+def _rows(w: Workflow, leads: dict[str, int]) -> tuple[list[dict], int]:
     t = translate(w)
     if wrong := refusals(t):
         raise Refused(wrong[0])
@@ -164,4 +170,4 @@ def _rows(w: Workflow, leads: dict[str, int]) -> list[dict]:
                 "decides": dict(sorted(Counter(d for what in on.values() for d in what).items())),
             }
         )
-    return rows
+    return rows, t.apart

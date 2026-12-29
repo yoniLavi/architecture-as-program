@@ -11,6 +11,7 @@ from typing import Any
 from . import definitions
 
 Fields = tuple[str, ...]
+OLD_TRIGGERS = {"cron", "interval", "start"}  # gone from n8n's packages
 
 
 class Refused(Exception):
@@ -133,7 +134,11 @@ class Step:
     @property
     def trigger(self) -> bool:
         said = definitions.of(self.type, self.version)
-        return said["trigger"] if said else self.short.lower().endswith("trigger")
+        return (
+            said["trigger"]
+            if said
+            else (self.short.lower().endswith("trigger") or self.short in OLD_TRIGGERS)
+        )
 
     @property
     def off(self) -> bool:

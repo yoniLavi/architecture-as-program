@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 LC = "@n8n/n8n-nodes-langchain."
-HELPERS = (f"{LC}memoryBuffer", f"{LC}toolCode", "n8n-nodes-base.gmailTool", f"{LC}toolWorkflow",
+HELPERS = (f"{LC}memoryPostgresChat", f"{LC}memoryBuffer", f"{LC}toolCode", "n8n-nodes-base.gmailTool", f"{LC}toolWorkflow",
            "n8n-nodes-base.httpRequestTool")  # fmt: skip
 FIELDS = ("a", "b", "c.d", "c.e", "ok")
 
@@ -65,7 +65,8 @@ def workflow(seed: int, size: int | None = None, double: float = 0.05) -> dict:
 
     ways: dict[str, int] = {}
     for i in range(rng.choice((1, 1, 1, 2))):
-        nodes.append({"name": f"T{i}", "type": "n8n-nodes-base.webhook", "parameters": {}})
+        mode = {"responseMode": "lastNode"} if random.Random(f"{seed} {i}").random() < 0.4 else {}
+        nodes.append({"name": f"T{i}", "type": "n8n-nodes-base.webhook", "parameters": mode})
         ways[f"T{i}"] = 1
     for i in range(size):
         kind, params, n = step()

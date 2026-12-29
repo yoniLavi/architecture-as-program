@@ -36,9 +36,17 @@ PACKAGES = {
 USES = re.compile(
     r"\b(incoming|input) (data|items?|nodes?|fields?|propert\w+)\b|node receives|"
     r"\bbinary (data|fields?|propert\w+)|\b(propert\w+|fields?) (that|which) (holds?|contains?)|"
-    r"list of the (properties|fields)",
+    r"\blist of (the )?([\w-]+ )?(properties|fields)\b|\bitem propert|\ball fields\b|"
+    r"\bnode input names\b",
     re.I,
 )
+
+
+# Settings that name a file which comes in.
+FILE = re.compile(
+    r"binary|attachment|inputData|inputField|mediaPropertyName|dataPropertyName", re.I
+)
+NOTHING = (None, "", False, "none", "defineBelow", "*")  # said of a setting that takes nothing
 
 
 def _setting(q: dict) -> dict:
@@ -47,7 +55,8 @@ def _setting(q: dict) -> dict:
         "name": q["name"],
         "default": q.get("default"),
         "when": q.get("displayOptions") or {},
-        "uses": bool(USES.search(said)),
+        # `output…` says where the answer is put.
+        "uses": bool(USES.search(said)) and not q["name"].startswith("output"),
     }
 
 
@@ -63,9 +72,39 @@ def _uses(settings: list, found: set[str]) -> set[str]:
     return found
 
 
+def _said(o: dict) -> str:
+    return " ".join(str(o.get(k) or "") for k in ("name", "description"))
+
+
+def _nested(settings: list, takes: dict[str, set], rows: dict[str, set]) -> None:
+    """Choices of which n8n says that they take from what comes in, by the setting's name; and by
+    the names of a group and of its rows, the settings of a row that take something when they are
+    left out."""
+    for q in settings or []:
+        if not isinstance(q, dict):
+            continue
+        for o in q.get("options") or []:
+            if not isinstance(o, dict):
+                continue
+            if "value" in o and USES.search(_said(o)):
+                takes.setdefault(q["name"], set()).add(str(o["value"]))
+            if "values" in o:
+                left = {x["name"] for x in o["values"]
+                        if isinstance(x.get("default"), str) and x["default"] not in NOTHING
+                        and (FILE.search(x["name"]) or _setting(x)["uses"])}  # fmt: skip
+                if left:
+                    rows.setdefault(f"{q['name']}.{o['name']}", set()).update(left)
+                _nested(o["values"], takes, rows)
+        _nested([o for o in q.get("options") or [] if isinstance(o, dict) and "type" in o],
+                takes, rows)  # fmt: skip
+
+
 def distilled(package: str, nodes: list[dict]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for n in nodes:
+        takes: dict[str, set] = {}
+        rows: dict[str, set] = {}
+        _nested(n["properties"], takes, rows)
         versions = n["version"] if isinstance(n["version"], list) else [n["version"]]
         out.setdefault(f"{package}.{n['name'].rsplit('.', 1)[-1]}", []).append(
             {
@@ -73,6 +112,8 @@ def distilled(package: str, nodes: list[dict]) -> dict[str, list[dict]]:
                 "trigger": "trigger" in n["group"],
                 "settings": [_setting(q) for q in n["properties"] if q["type"] != "notice"],
                 "uses": sorted(_uses(n["properties"], set())),
+                "takes": {k: sorted(v) for k, v in takes.items()},
+                "rows": {k: sorted(v) for k, v in rows.items()},
             }
         )
     return out

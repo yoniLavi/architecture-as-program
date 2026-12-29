@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from poc.others import measure, registration, report, sample
+from tests import gitrepo
 from tests.others_random import workflow
 from tests.others_table import our_table  # noqa: F401
 
@@ -241,12 +242,15 @@ def test_what_the_other_outcomes_say_moves_with_the_records():
         "by reason": {"a loop": 1, "other": 1},
         "by size": {"8 to 12": [0, 1], "13 to 20": [1, 1], "21 or more": [1, 3]},
     }
-    assert got["share"]["listed"] == 1.0 and got["share"]["if conditions were held"] == 0.1
+    assert got["share"]["listed"] == 1.0 and got["share"]["if conditions were held"] == 1.0
     assert got["of single destinations"]["without a figure for held conditions"] == 2
     worth = got["what contracts are worth"]
     assert (worth["not shortened"], worth["as long as the edges' or longer"]) == (2, 2)
     assert worth["of the steps that edges lead from"] == 1.5
     assert got["by size"]["8 to 12"]["listed"] == 0.2
+    assert got["by size"]["8 to 12"]["if conditions were held"] == 0.1
+    # Where a workflow has no figure for held conditions, its list as it is stands in.
+    assert got["by size"]["21 or more"]["if conditions were held"] == 1.0
     assert got["by size"]["13 to 20"] == {"workflows": 0, "listed": None, "by the edges alone": None,
                                           "with no contract": None, "if conditions were held": None}  # fmt: skip
     assert got["what is listed"] == {
@@ -255,43 +259,6 @@ def test_what_the_other_outcomes_say_moves_with_the_records():
     }
     assert got["hand-written steps"] == {"workflows with any": 2, "listed": 2, "of": 2}
     assert _report(_refused())["reading"] == "refused"
-
-
-def test_the_run_is_refused_until_the_registration_is_approved(monkeypatch, tmp_path):
-    at = tmp_path / "others-registration.json"
-    monkeypatch.setattr(registration, "REGISTRATION", at)
-    monkeypatch.setattr(registration, "ROOT", tmp_path)
-    monkeypatch.setattr(registration, "hashes", lambda: {"a.py": "1"})
-
-    class Repo:
-        known, moved = True, ""
-
-        def tracked(self, _):
-            return self.known
-
-        def diff_head(self, _):
-            return self.moved
-
-    repo = Repo()
-    monkeypatch.setattr(registration, "repo_git", repo)
-
-    def refused(why, **reg):
-        if reg:
-            at.write_text(json.dumps(reg))
-        with pytest.raises(registration.NotApproved, match=why):
-            registration.approved()
-
-    good = {"approved": True, "approval": {"by": "the author"}, "fixed": {"a.py": "1"}}
-    refused("there is no registration")
-    refused("not approved", **{**good, "approved": False})
-    refused("not approved", **{**good, "approval": None})
-    refused("a.py", **{**good, "fixed": {"a.py": "2"}})
-    at.write_text(json.dumps(good))
-    assert registration.approved() == good
-    repo.moved = "+x"
-    refused("not committed")
-    repo.moved, repo.known = "", False
-    refused("not committed")
 
 
 def _vaguer(data: dict, rng: random.Random) -> dict:
@@ -369,3 +336,44 @@ def test_a_fault_of_ours_and_a_long_run_are_recorded_and_do_not_stop_it(monkeypa
     monkeypatch.setattr(measure, "translate", lambda *_, **__: time.sleep(5))
     monkeypatch.setattr(measure, "LIMIT", 1)
     assert measure.measure(data)["refused"] == "took too long"
+
+
+def test_the_run_starts_only_as_registered(monkeypatch, tmp_path):
+    """Against a repository: approved, committed, unedited, and by the code that was registered. What
+    is mended afterwards is measured only under an amendment with its hash."""
+    gitrepo.scratch_repo(tmp_path)
+    at = tmp_path / "poc" / "others-registration.json"
+    at.parent.mkdir()
+    now = {"a.py": "1", "b.py": "2"}
+    monkeypatch.setattr(registration, "ROOT", tmp_path)
+    monkeypatch.setattr(registration, "REGISTRATION", at)
+    monkeypatch.setattr(registration, "hashes", lambda: now)
+
+    def refused(why):
+        with pytest.raises(registration.NotApproved, match=why):
+            registration.approved()
+
+    def put(commit=True, **of):
+        at.write_text(json.dumps({"fixed": {"a.py": "1", "b.py": "2"}, **of}))
+        if commit:
+            gitrepo.commit_all(tmp_path, "x")
+
+    refused("no registration")
+    put(approved=False, approval=None)
+    refused("not approved")
+    put(commit=False, approved=True, approval="x")
+    refused("not committed")
+    put(approved=True, approval="x")
+    assert registration.approved()["approved"]
+    now["b.py"] = "3"
+    refused("changed since the registration: b[.]py")
+    put(approved=True, approval="x", amendments=[{"why": "y", "fixed": {"b.py": "3"}}])
+    assert registration.approved()["amendments"]
+
+
+def test_a_name_that_is_worked_out_is_refused_and_not_set_aside():
+    for kind, params in (("slack", {"text": "={{ $($json.x).item.json.a }}"}),
+                         ("code", {"jsCode": "return $($json.x).first()"})):  # fmt: skip
+        data = _chain(*[COPY] * 7, (kind, params), SAY)
+        assert measure.set_aside(data) is None
+        assert measure.measure(data)["refused"] == "a step named in a way that is worked out"
