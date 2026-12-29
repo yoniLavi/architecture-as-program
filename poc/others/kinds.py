@@ -50,17 +50,21 @@ def is_model(s: Step) -> bool:
 
 
 def service(s: Step) -> str:
-    """The name of what a step acts on, one for a step and its tool."""
+    """The name of what a step acts on, one for a step and its tool: a store's name to us."""
+    return re.sub(r"[^a-z0-9]+", "-", _service(s).lower()).strip("-") or "unnamed"
+
+
+def _service(s: Step) -> str:
     name = re.sub(r"(HitlTool|Tool|Trigger)$", "", s.short)
     if name in ("respondToWebhook", "respondToChat", "form"):
         return "caller"
     if name in ("httpRequest", "graphql", "webhook"):
         url = str(s.params.get("url") or s.params.get("endpoint") or "")
         host = re.match(r"=?\s*https?://([\w.-]+)", url)
-        return f"web {host[1].lower()}" if host else "web"
+        return f"web {host[1]}" if host else "web"
     if name in OTHER_WORKFLOWS:
         return "another workflow"
-    return re.sub(r"[^\w -]", "", name)
+    return name
 
 
 def acts(s: Step) -> str:

@@ -195,7 +195,7 @@ def test_web_requests_are_told_apart_by_host():
     a = ("A", "httpRequest", {"url": "https://one.example/x"})
     b = ("B", "httpRequest", {"url": "=https://two.example/{{ $json.a.trim() }}"})
     assert set(_lists(_flow(HOOK, a, b, edges=["Hook A", "Hook B"]))) == {
-        "web one.example", "web two.example"
+        "web-one-example", "web-two-example"
     }  # fmt: skip
 
 

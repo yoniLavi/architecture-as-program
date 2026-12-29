@@ -133,8 +133,9 @@ class Workflow:
 NOT_STEPS = {"stickyNote"}
 
 
-def read(data: dict) -> Workflow:
-    """From what n8n exports: `nodes` and `connections`."""
+def read(data: dict, loops: bool = False) -> Workflow:
+    """From what n8n exports: `nodes` and `connections`. A loop is refused, unless only the wiring
+    is wanted."""
     steps: dict[str, Step] = {}
     for n in data["nodes"]:
         s = Step(
@@ -166,7 +167,7 @@ def read(data: dict) -> Workflow:
     whole = Workflow(steps, starts, 0)
     runs = set(starts).union(*(whole.after(s) for s in starts))
     for n in runs:
-        if n in whole.after(n):
+        if not loops and n in whole.after(n):
             raise Refused("a loop")
     for s in steps.values():
         for k in s.into:

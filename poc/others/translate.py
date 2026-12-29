@@ -14,7 +14,7 @@ from .workflow import Computed, Fields, Part, Path, Refused, Step, Workflow, nam
 
 LEAF = "String"
 ITEM = "Item"
-MEMORY = "memory of a model"  # followed as a store, and no destination: nothing leaves by it
+MEMORY = "memory-of-a-model"  # followed as a store, and no destination: nothing leaves by it
 
 # What is joined to a model and reaches nothing outside by itself. What a store's tool wraps is
 # joined to it in turn, and is seen there.
@@ -77,13 +77,17 @@ class Translated:
 
 
 class _Translation:
-    def __init__(self, w: Workflow, whole: bool) -> None:
+    def __init__(self, w: Workflow, whole: bool, itself: bool = False) -> None:
         self.w, self.whole = w, whole  # `whole`: conditions our language cannot hold are held
         self.fields = Fieldset()
         self.node = {n: f"S{i}" for i, n in enumerate(w.steps)}
         self.texts: dict[str, str] = {}
         for s in w.steps.values():
-            if s.short in kinds.OTHER_WORKFLOWS and "$workflow.id" in json.dumps(s.params):
+            if (
+                not itself
+                and s.short in kinds.OTHER_WORKFLOWS
+                and "$workflow.id" in json.dumps(s.params)
+            ):
                 raise Refused("a loop")  # it runs itself
         self._gather()
 
@@ -349,8 +353,9 @@ class _Translation:
         return (f"in{here[p.step]}", p.fields) if p.step in here else None
 
     def text(self, parts: list[Part], here: dict) -> str | None:
-        """Parts as a text with holes, or None if any is computed. Fixed text is kept as a number,
-        so that no graph holds a workflow's words."""
+        """Parts as a text with holes, or None if any is computed, or is true or false, which no
+        hole can hold: the line would then be one that no body meets, and settle a value for no
+        reason. Fixed text is kept as a number, so that no graph holds a workflow's words."""
         found = []
         for p in parts:
             if isinstance(p, Computed):
@@ -359,7 +364,7 @@ class _Translation:
                 found.append(self.texts.setdefault(p, f"t{len(self.texts)}"))
             elif (at := self.source(p, here)) is not None:
                 root, f = at
-                if not f:
+                if not f or any(self.fields.flag(g) for g in self.fields.below(f)):
                     return None
                 found += [f"{{{self.fields.at(root, g)}}}" for g in self.fields.below(f)]
         return " ".join(found)

@@ -12,11 +12,16 @@
 - [x] 2.1 Build it in `poc/others/`. Verify: a test for each row, on small workflows that we write; the validator accepts every graph it gives.
 - [x] 2.2 Run it on the 30. Verify: how many were refused and why is reported, and no step is dropped in silence.
   *Done 29 December 2026. 25 of the 30 are translated, and the validator accepts their graphs. Four are refused for a loop, and one for two streams that may both arrive. Four of the lists were read against their workflows step by step. That found a tool that only wraps a store counted as a destination, and a model's memory counted as one; both are mended and in `rules.md`. A test found `.length` read as a field.*
-- [ ] 2.3 Generated bodies on translated graphs. Verify: unlisted steps change nothing that is sent, listed ones do, and a fault planted in the checker is found.
+- [x] 2.3 Generated bodies on translated graphs. Verify: unlisted steps change nothing that is sent, listed ones do, and a fault planted in the checker is found.
+  - `poc/others/bodies.py`, `tests/test_others_bodies.py`, and workflows made by chance in `tests/others_random.py`. On the 25 seen workflows that translate, no unlisted step changed anything. Three faults planted in the checker are each found.
+  - **A fault in the translator was found by it, and mended.** A text with a true-or-false value in it became a contract line that no body can meet, so the checker took the text as settled. Such a text is now open (`rules.md`). No figure of the 30 moved.
+  - A step that names an earlier one waits for ever if the way went elsewhere. Our runtime reports that once all else has run. The tests take it as an ordinary end.
 
 ## 3. The registration
 
-- [ ] 3.1 The sampler and the measurement. Verify: the 30 cannot be drawn; the same seed gives the same sample; the figures come from committed records alone.
+- [x] 3.1 The sampler and the measurement. Verify: the 30 cannot be drawn; the same seed gives the same sample; the figures come from committed records alone.
+  - `poc/others/measure.py`, `sample.py`, `report.py`, `registration.py`, `tests/test_others_sample.py`. No request was made to the library for it.
+  - The main figure counts each workflow once, however many destinations it has, since the workflow is what is drawn (D5). The plain median over destinations stands beside it. A test showed that the belief had counted each destination.
 - [ ] 3.2 The five steps of AGENTS.md before a registration. Verify: each is recorded here, with a case for each outcome that comes out the other way.
 - [ ] 3.3 Open notebook entry 09. **The author approves the registration.** Verify: the approval is committed before the sample is fetched.
 

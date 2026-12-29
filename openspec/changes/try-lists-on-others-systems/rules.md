@@ -22,6 +22,7 @@
 |---|---|
 | `{{ $json.a.b }}`, or the same of a step named in it | An equality with that field. A step that is named becomes a further input |
 | Text with such paths in it | A text with holes. The fixed words are replaced by a number |
+| Text with a value in it that a condition takes as true or false | Open: a hole holds only text |
 | A path into a step that cannot have run | Empty |
 | Any other expression: a call, a sum, a default, the time | Open. The steps it names are inputs, since it may use them |
 | A file that is sent by its field's name | A path into what comes in, though no expression names it |
@@ -51,6 +52,8 @@
 | "Try again if it fails" | How often it sends is open |
 | A model's memory | A store that is followed, and no destination |
 | Code that makes requests | It may send to the web |
+
+*A step that names an earlier one takes it as a second input. Where the way went elsewhere, that input waits for ever, and our runtime reports it once all else has run. The tests take this as an ordinary end. The checker's lists do not rest on it.*
 
 ## Refused, with the reason
 
