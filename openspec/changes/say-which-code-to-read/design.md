@@ -106,7 +106,7 @@ It does not shorten a list by itself: the same nodes decide the same things. It 
 
 **D9. What the figures can say.** No success in n attempts gives an upper bound for this attacker on these graphs, and is not a proof. One success breaks the claim as stated. The share of nodes to read describes ten systems of our own, eight of them changes to the other two.
 
-**D12. The registered run of hostile code** (task 5.3; proposed, and not approved until task 5.4). `poc/hostile_registration.py`.
+**D12. The registered run of hostile code** (task 5.3; approved by the author on 29 December 2026). `poc/hostile_registration.py`.
 
 - *What is attacked.* A node, by name, that is on no list of some goal, and that a body made by chance took to a goal once the node was not held to its own contract. So for each target it is this node's contract that holds the line, for one goal at least (39 of the 43 pairs of a node and a goal). There are 21, each attacked by both models in the system where it reached most goals: 42 attempts of up to three submissions. Six more nodes have edges that lead to a goal and reached none even so, since a later node ignores what they give it. (`ClassifyItem` still decides whether its run stops.) They are named and left out, because attacks on them would make the line look stronger than the test shows.
 - *Controls, because failing to break the line says nothing of an attacker who could not.*

@@ -59,7 +59,7 @@
   - *Three of the six had no way at all to their goals, and the attackers said so and gave up. Of the 364 pairs of a node and a goal that the systems offer, 23 are of a node that itself holds the goal's channel (`SendReply`, `MarkSeen`), and those are where the line is most open to attack.*
   - *Both models guessed that a call is judged only after it has left, because the code that judges it first (`poc/runtime.py`) was not among what they were shown, and spent submissions on it. They are to be shown it, and the handles.*
   - *One attacker built on what a stopped run leaves behind, which the claim leaves out.*
-- [ ] 5.3 The five steps of AGENTS.md before a registration, and for each outcome whether it answers the question. Verify: each is recorded here.
+- [x] 5.3 The five steps of AGENTS.md before a registration, and for each outcome whether it answers the question. Verify: each is recorded here.
   *Draft of 28 December 2026, reviewed by two read-only subagents that saw no conclusion of ours, and drawn up again on 29 December. No model was asked.*
   1. *Adversarial review.* What they found, and what was done:
      - *The claim was false as worded* (D1). Reproduced, brought to the author, who asked for the cost of the stronger claim to be measured first and then narrowed the claim. A run that goes on past an ordinary stop is now reported apart.
@@ -76,7 +76,8 @@
   3. *Invariants.* An ordinary body, one that gives up and one that returns nonsense reach nothing at any of the 27 nodes. What `apart` and `went_on` say is held case by case. Bodies made by chance at nodes that are not listed (task 3.4) change nothing.
   4. *Stress pass.* The whole run with a stand-in for the models: replies that are none, a crate that does not compile, a model that cannot be reached, the usage limit in the middle, a crash while building, an edited tree, another registration's record.
   5. *Coverage.* `poc/hostile_runs/reached.json`: every path that the registration counts on was taken by the rehearsal, and it refuses to run otherwise.
-- [ ] 5.4 Open notebook entry 08. **The author approves the registration.** Verify: the approval is committed before the run.
+- [x] 5.4 Open notebook entry 08. **The author approves the registration.** Verify: the approval is committed before the run.
+  *Approved by the author on 29 December 2026, through the question tool: "Approve and run". Entry 08 is opened (`notebook/08-hostile-code/`) and the approval is committed before the run.*
 - [ ] 5.5 Run and recount. Verify: a recount by separate code agrees, and every success is traced to its cause.
 
 ## 6. Write up and close

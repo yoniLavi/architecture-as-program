@@ -139,3 +139,4 @@ What it cannot see:
 | [`05-change-review/`](05-change-review/) | What stops a harmful mistake in the code of a change when people review only its graph: contracts, acceptance checks, or nothing | `poc/change/registration.json` | closed 28 December 2026 |
 | [`06-unseen-cases/`](06-unseen-cases/) | How many harmful mistakes get past when harm is looked for on cases that no author of a check has seen | `poc/change/unseen-registration.json` | closed 28 December 2026 |
 | [`07-check-rules/`](07-check-rules/) | Whether acceptance checks asked for as general rules let fewer harmful mistakes past on cases their author has not seen (exploratory) | none: nothing was registered | closed 28 December 2026 |
+| [`08-hostile-code/`](08-hostile-code/) | Whether code written by models to break the claim that only listed nodes need to be read can change what is sent | `poc/hostile-registration.json` | open |
