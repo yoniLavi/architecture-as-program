@@ -34,10 +34,22 @@
 
 ## 2. Building it
 
-- [ ] 2.1 The requirements for the language and the runtime are in this change. Verify: `openspec validate --strict`.
-- [ ] 2.2 The rule in Lean, with both cases. Verify: `make proof-of-rule`; a wrong case does not go through.
-- [ ] 2.3 The language, the checker and the runtime on both tiers. Verify: each attack of D9 is refused or changes nothing; without the statements every list is as before.
-- [ ] 2.4 Our own graphs state what is true of them. Verify: the change is accepted with a reason; the lists before and after are recorded.
+- [x] 2.1 The requirements for the language and the runtime are in this change. Verify: `openspec validate --strict`.
+  - Three things the design had left open are D10, and are in the requirements: the key is `given`; `asked` is a list of its own for the calls that only ask; a node may not need, or have to keep, what its code is not given.
+- [x] 2.2 The rule in Lean, with both cases. Verify: `make proof-of-rule`; a wrong case does not go through.
+  - Three statements added: `WithoutWhatIsUsed`, `AsideClosed`, `WithoutWhoWrote`. Taking any of the three new questions out of the rule makes the proof fail. It is a model of the rule, and not of the checker.
+- [x] 2.3 The language, the checker and the runtime on both tiers. Verify: each attack of D9 is refused or changes nothing; without the statements every list is as before.
+  - `tests/test_two_statements.py`. At first, 17 faults were planted in the checker, the validator and the runtime, with a harmless control. Two were not seen at first (a question made of the node's own output, in a circle; the first of two answers), and each got a test. All 17 are caught now, and the control passes.
+  - Without the statements, every list of our graphs is what the committed checker gives.
+  - Two read-only reviews before the commit. **Three ways to a list that was too short**, each run both ways before it was mended: a node that writes to what it reads picks the order; a bind on the node that runs a graph tells its code the value (this one is older than the change); a path into a value that gets its `Untrusted` mark on the way was followed to a field called `value`. A fourth, suspected and older, is closed too: the order of a node's calls to two services.
+  - **Right bodies that were stopped**: any contract line on the calls of a node that fetches a page stopped it, since its answer could not be read back from the log. New with this change, and mended.
+  - A default beside a promise about an answer was accepted and could not be used. It is refused now.
+  - `tests/test_two_statements_review.py` has a test for each, and for the faults that the reviewers planted and no test saw. Planted again, all that were tried are seen but one, which a second check behind it also stops.
+  - Known and left, on the host tier only, where a list holds by discipline: a body may alter in place a list that another node was given too; it may pass a handle the argument `within`, which no contract sees, so that its own call is refused; and what a handle keeps of earlier calls can be read by another node that holds it.
+- [x] 2.4 Our own graphs state what is true of them. Verify: the change is accepted with a reason; the lists before and after are recorded.
+  - `given` on six nodes; `FetchContext` states its one read and hands on the answer. `ModerateContent` uses only the question, and cannot say so: it has to keep a line on the whole query, and its graph has no remaining types.
+  - Nodes to read, before and after: what reaches the customer 7 and 6 of 13 (5 and 4 of 9 in its own graph); the audit log 13 and 12 of 13; the web 3 and 2 of 13. The other five lists are as before. No list rests on a model's answer.
+  - The node that leaves the first two lists is `FetchContext`. Either statement alone would do it: the code that writes the answer is not given what was found. As it ships, no list rests on an answer: all of the gain here comes from `given`.
 
 ## 3. Close
 

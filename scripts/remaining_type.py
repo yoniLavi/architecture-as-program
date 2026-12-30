@@ -13,13 +13,13 @@ What is fixed is fixed *by the graph*: a stated value may still be the wrong one
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import contract_language as cl
 import outward_calls as oc
 from contract_composition import data_inputs, roles
 from graph_obligations import Shapes, field_type
-from type_parser import TApp, TName, Type, parse_type
+from type_parser import TApp, TName, Type, parse_type, unparse
 
 Fields = tuple[str, ...]
 
@@ -65,6 +65,9 @@ class Remaining:
     calls: dict[str | None, tuple[Call, ...]] | None
     # The capabilities the code still needs.
     grants: tuple[str, ...]
+    # By variant, the fields among those left that are held to what a call answered, and to what
+    # of it. The code has to supply them, and can supply nothing else.
+    got: dict[str | None, dict[Fields, cl.Path]] = field(default_factory=dict)
 
     @property
     def chooses(self) -> bool:
@@ -233,11 +236,11 @@ def _answered(calls: dict) -> bool:
     )
 
 
-def _speaks(calls: cl.Calls, kind: str, op: str) -> bool:
-    return calls.kind in (None, kind) and calls.operation in (None, op)
+def _speaks(calls: cl.Calls, kind: str, op: str, side: str = "sent") -> bool:
+    return calls.side == side and calls.kind in (None, kind) and calls.operation in (None, op)
 
 
-def _times(lines: list[cl.Line], can: list, kind: str, op: str) -> int | None:
+def _times(lines: list[cl.Line], can: list, kind: str, op: str, side: str = "sent") -> int | None:
     """How often an operation is called, if the lines say exactly. `len(sent) == 1` says it of
     one operation only where the others are each held to none."""
     exact = [
@@ -247,37 +250,37 @@ def _times(lines: list[cl.Line], can: list, kind: str, op: str) -> int | None:
         and isinstance(x.atom.of, cl.Calls)
         and x.each is None
         and x.atom.of.argument is None
-        and _speaks(x.atom.of, kind, op)
+        and _speaks(x.atom.of, kind, op, side)
         and (x.atom.op == "==" or (x.atom.op, x.atom.n) in (("<=", 0), ("<", 1)))
     ]
     for a in exact:
         if a.n == 0 or a.op == "<":
             return 0
     for a in exact:
-        others = [(k, o) for k, o, _ in can if (k, o) != (kind, op) and _speaks(a.of, k, o)]
-        if all(_none(lines, k, o) for k, o in others):
+        others = [(k, o) for k, o, _ in can if (k, o) != (kind, op) and _speaks(a.of, k, o, side)]
+        if all(_none(lines, k, o, side) for k, o in others):
             return a.n
     return None
 
 
-def _none(lines: list[cl.Line], kind: str, op: str) -> bool:
+def _none(lines: list[cl.Line], kind: str, op: str, side: str = "sent") -> bool:
     return any(
         isinstance(x.atom, cl.Length)
         and isinstance(x.atom.of, cl.Calls)
         and x.each is None
-        and _speaks(x.atom.of, kind, op)
+        and _speaks(x.atom.of, kind, op, side)
         and (x.atom.op, x.atom.n) in (("==", 0), ("<=", 0), ("<", 1))
         for x in lines
     )
 
 
-def arguments(lines: list[cl.Line], kind: str, op: str) -> dict[str, Source]:
+def arguments(lines: list[cl.Line], kind: str, op: str, side: str = "sent") -> dict[str, Source]:
     """What these lines say each argument of an operation is, wherever it is called."""
     args: dict[str, Source] = {}
     for x in lines:
         if not isinstance(x.each, cl.Calls) or x.each.argument is not None:
             continue
-        for left, source in _both_ways(_says(x)) if _speaks(x.each, kind, op) else []:
+        for left, source in _both_ways(_says(x)) if _speaks(x.each, kind, op, side) else []:
             named = left.root == "it" and len(left.rest) == 1
             if named and not any(p.root == "it" for p in _names(source)):
                 args.setdefault(left.rest[0], source)
@@ -305,6 +308,123 @@ def _calls(lines: list[cl.Line], grants: list[str]) -> tuple[Call, ...] | None:
     return tuple(made) if len(made) <= 1 else None
 
 
+def _held_to_answers(lines: list[cl.Line], left: dict[Fields, Type]) -> dict[Fields, cl.Path]:
+    out: dict[Fields, cl.Path] = {}
+    for x in lines:
+        if (answer := x.answer) is not None:
+            at = x.atom.left.rest  # type: ignore[union-attr]
+            for f in left:
+                if f[: len(at)] == at:
+                    out.setdefault(f, _below(answer, f[len(at) :]))
+    return out
+
+
+def question(
+    node: dict, grants: list[str], role: str | None, answer: cl.Path
+) -> tuple[oc.Answering, dict[str, Source]] | str:
+    """The call that answered, and what each of its arguments is, from the node's inputs and
+    literals alone; or why the graph does not say (shorten-lists-by-two-statements, D5)."""
+    call = oc.answering(answer, grants)
+    if isinstance(call, str):
+        return call
+    lines = [x for x in map(cl.parse, node.get("ensures") or []) if x.guard in (None, role)]
+    can = [(k, o) for k, o, _ in oc.side(call.side, grants)]
+    ops = [(k, o, None) for k, o in can]
+    if _times(lines, ops, call.kind, call.operation, call.side) != 1:
+        return f"does not say that `{call.operation}` is called exactly once"
+    args = arguments(lines, call.kind, call.operation, call.side)
+    # One that names the output would let the code choose the question by what it gives.
+    known = {a: s for a, s in args.items() if all(p.input is not None for p in _names(s))}
+    if missing := [a for a in call.arguments if a not in known]:
+        return f"does not say what the `{missing[0]}` of `{call.operation}` is"
+    return call, known
+
+
+# ── What the code is given ──
+
+
+def given(node: dict) -> list[cl.Path] | None:
+    """The fields of its inputs that a node says its code is given, or None for all of them."""
+    if "given" not in node:
+        return None
+    paths = []
+    for text in node["given"]:
+        root, *rest = text.split(".")
+        path = cl.Path(root, tuple(rest))
+        if not re.fullmatch(r"in(0|[1-9]\d*)", root) or not all(rest):
+            raise cl.ContractError(f"`given` names {text!r}, which is no field of an input")
+        paths.append(path)
+    return paths
+
+
+def given_errors(graph: dict, node: dict, shapes: Shapes, inner: bool) -> list[str]:
+    """What is wrong with the fields that a node says its code is given."""
+    if "given" not in node:
+        return []
+    said = node["given"]
+    if not isinstance(said, list) or not all(isinstance(s, str) for s in said):
+        return ["`given` must be a list of fields of its inputs"]
+    if inner or node.get("each"):
+        return ["`given` is on a node that is a graph, whose own nodes say what they are given"]
+    try:
+        paths = given(node) or []
+    except cl.ContractError as e:
+        return [str(e)]
+    inputs = [parse_type(i) for i in data_inputs(graph, node)]
+    errors = [f"`given` names `{p}` twice" for p in dict.fromkeys(paths) if paths.count(p) > 1]
+    for p in paths:
+        if p.input >= len(inputs):  # type: ignore[operator]
+            errors.append(f"`given` names {p.root}, but the node has {len(inputs)} data input(s)")
+        elif isinstance(why := field_type(inputs[p.input], p.rest, shapes), str):  # type: ignore[index]
+            errors.append(f"`given` names `{p}`: {why}")
+    errors += [f"`given` needs the shape of {why}" for t in inputs if (why := _unshaped(t, shapes))]
+
+    def covered(p: cl.Path) -> bool:
+        return any(q.root == p.root and p.rest[: len(q.rest)] == q.rest for q in paths)
+
+    for spec in (node.get("bind") or {}).values():
+        for text in spec.values() if isinstance(spec, dict) else ():
+            root, *rest = text.split(".") if isinstance(text, str) else [""]
+            if root and not covered(cl.Path(root, tuple(rest))):
+                # What a handle refuses would tell the code of it.
+                errors.append(f"a bind goes by `{text}`, which `given` does not name")
+    for source in node.get("requires") or []:
+        if hidden := [p for p in cl.parse(source).paths if not covered(p)]:
+            # Its proof, or its reader, would count on what a blank does not keep.
+            errors.append(f"its code is not given `{hidden[0]}`, and so cannot need {source!r}")
+    supplies = graph.get("remaining_types") and not errors
+    calls = supplies and of(graph, node, shapes).calls is not None
+    for source in node.get("ensures") or []:
+        line = cl.parse(source)
+        if supplies and line.each is None and isinstance(line.atom, cl.Equal):
+            continue
+        if calls and isinstance(line.each, cl.Calls) and line.each.side == "sent":
+            continue
+        for p in line.paths:
+            if p.input is not None and not covered(p):
+                errors.append(
+                    f"its code is not given `{p}`, and has to keep {source!r}: name it in "
+                    f"`given`, or let the runtime supply what is fixed, by `remaining_types`"
+                )
+    return errors
+
+
+def _unshaped(t: Type, shapes: Shapes, inside: tuple[str, ...] = ()) -> str | None:
+    """The first type in this one for which no blank can be made."""
+    if isinstance(t, TApp) and t.head == "List":
+        return None
+    if isinstance(t, TApp) and t.head == "Untrusted" and len(t.args) == 1:
+        return _unshaped(t.args[0], shapes, inside)
+    if isinstance(t, TName) and t.name in shapes.records and t.name not in inside:
+        fields = shapes.records[t.name].values()
+        return next(
+            (w for f in fields if (w := _unshaped(parse_type(f), shapes, (*inside, t.name)))), None
+        )
+    if isinstance(t, TName) and (t.name in ("String", "Int", "Bool") or t.name in shapes.enums):
+        return None
+    return unparse(t)
+
+
 _WRITES = re.compile(r"^((?:State|DB)Handle<.*), read-write>$")
 
 
@@ -324,14 +444,17 @@ def of(graph: dict, node: dict, shapes: Shapes) -> Remaining:
     lines = [cl.parse(s) for s in node.get("ensures") or []]
     inputs = [parse_type(i) for i in data_inputs(graph, node)]
     grants = [i for i in node["inputs"] if i in graph["capabilities"]]
-    said, fixed, left, calls = {}, {}, {}, {}
+    said, fixed, left, calls, got = {}, {}, {}, {}, {}
     variants = roles(node["output"])
     for v, src in variants.items():
         holds = [x for x in lines if x.guard in (None, v)]
-        said[v] = [pair for x in holds if x.each is None for pair in _both_ways(_says(x))]
+        said[v] = [
+            pair for x in holds if x.each is None and not x.answer for pair in _both_ways(_says(x))
+        ]
         fields = leaves(parse_type(src), shapes)
         fixed[v] = _fix(fields, said[v], inputs, shapes)
         left[v] = {f: t for f, t in fields.items() if f not in fixed[v]}
+        got[v] = _held_to_answers(holds, left[v])
         calls[v] = _calls(holds, grants)
     filled = all(c is not None for c in calls.values())
     route = _route(lines, list(variants), said) if len(variants) > 1 else None
@@ -345,7 +468,7 @@ def of(graph: dict, node: dict, shapes: Shapes) -> Remaining:
         keep = tuple(k for g in grants if (k := without_writing(g)))
     else:
         keep = tuple(grants)
-    return Remaining(fixed, left, route, found.calls, keep)
+    return Remaining(fixed, left, route, found.calls, keep, got)
 
 
 # ── A default, for when time runs out (D7) ───────────────────────────
@@ -369,6 +492,9 @@ def default_of(graph: dict, node: dict, shapes: Shapes) -> tuple[Remaining | Non
         return None, [f"has a line that does not say what a field is: {x.source!r}" for x in odd]
     inputs = [parse_type(i) for i in data_inputs(graph, node)]
     own = [cl.parse(s) for s in node.get("ensures") or []]
+    if asked := [x for x in own if x.guard in (None, variant) and x.answer]:
+        # Nothing was answered in time, or it was and the default says something else.
+        return None, [f"could not be kept, since the node promises {asked[0].source!r}"]
     holds = [*lines, *(x for x in own if x.guard in (None, variant) and x.each is None)]
     said = [pair for x in holds for pair in _both_ways(_says(x))]
     fields = leaves(parse_type(variants[variant]), shapes)

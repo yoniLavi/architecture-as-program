@@ -51,7 +51,7 @@ REPLY = ("CustomerSupport", "SendReply")
 CONTRACTS = ("poc.contracts", "poc/contracts.py")
 FAULTS = {f.name: f for f in (
     Fault("a count is judged only when the node returns", *CONTRACTS, "check_call",
-          "broken = _too_many(line, sides.sent) if line.each is None else not holds(line, sides)",
+          "broken = _too_many(line, sides) if line.each is None else not holds(line, sides)",
           "broken = line.each is not None and not holds(line, sides)",
           "customer-support", ("CustomerSupport", "SendReply"), subtle=False),
     Fault("a line that names an input is judged only when the node returns", *CONTRACTS,

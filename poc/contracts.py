@@ -28,11 +28,12 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import Enum
-from functools import cache
+from functools import cache, partial
 
 import contract_language as cl
 from contract_language import ContractError, Line, parse, parse_all
 from graph_obligations import load_shapes
+from outward_calls import ANSWERS
 
 __all__ = [
     "BLAME_CALLER",
@@ -99,14 +100,23 @@ class TrustedBaseFault(ContractViolation):
         )
 
 
+_MISSING = object()  # a path that does not resolve, which is not a null
+
+
+class Kept(partial):
+    """An answer that is still as the log keeps it, read only where a line speaks of it."""
+
+
 @dataclass(frozen=True)
 class Call:
     """One call a body attempted: the kind of the grant it went through, the operation, and
-    every argument the operation declares, null where the body left it out."""
+    every argument the operation declares, null where the body left it out. `answer` is what
+    passed the handle, if the call was answered."""
 
     kind: str
     operation: str
     args: Mapping[str, object] = field(default_factory=dict)
+    answer: object = field(default=_MISSING, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -117,11 +127,13 @@ class Sides:
     out: object = None
     sent: tuple[Call, ...] = ()
     variant: str | None = None
+    asked: tuple[Call, ...] = ()
+
+    def calls(self, side: str) -> tuple[Call, ...]:
+        return self.asked if side == "asked" else self.sent
 
 
 # ── Values ──────────────────────────────────────────────────────────
-
-_MISSING = object()  # a path that does not resolve, which is not a null
 
 _COMPARATORS = {
     "==": operator.eq,
@@ -144,6 +156,21 @@ def _raw(value: object, path: cl.Path) -> object:
     return value
 
 
+def _answer(sides: Sides, path: cl.Path) -> object:
+    """What the one call that `got` speaks of answered; nothing, if there was not one, or if it
+    was refused."""
+    kind, op, _ = path.answered  # type: ignore[misc]
+    made = [
+        c
+        for c in (*sides.sent, *sides.asked)
+        if c.operation == op and kind in (None, c.kind) and (c.kind, op) in ANSWERS
+    ]
+    if len(made) != 1:
+        return _MISSING
+    answer = made[0].answer
+    return answer() if isinstance(answer, Kept) else answer
+
+
 def _root(sides: Sides, path: cl.Path, it: object) -> object:
     if path.input is not None:
         return sides.inputs[path.input]
@@ -152,7 +179,11 @@ def _root(sides: Sides, path: cl.Path, it: object) -> object:
 
 def _at(sides: Sides, path: cl.Path, it: object) -> object:
     """The value at a path, an enum as its value (`billing_question`, the Python spelling)."""
-    value = _raw(_root(sides, path, it), path)
+    if path.root == "got":
+        below = cl.Path("got", path.answered[2])  # type: ignore[index]
+        value = _raw(_answer(sides, path), below)
+    else:
+        value = _raw(_root(sides, path, it), path)
     return _plain(value.value if isinstance(value, Enum) else value)
 
 
@@ -242,15 +273,16 @@ def worth(source: cl.Path | cl.Text, sides: Sides) -> object:
 # ── Truth ───────────────────────────────────────────────────────────
 
 
-def _named(sent: tuple[Call, ...], calls: cl.Calls) -> list[Call]:
+def _named(sides: Sides, calls: cl.Calls) -> list[Call]:
+    made = sides.calls(calls.side)
     return [
-        c for c in sent if calls.kind in (None, c.kind) and calls.operation in (None, c.operation)
+        c for c in made if calls.kind in (None, c.kind) and calls.operation in (None, c.operation)
     ]
 
 
 def _atom(sides: Sides, a: cl.Atom, it: object = None) -> bool:
     if isinstance(a, cl.Length):
-        value = _named(sides.sent, a.of) if isinstance(a.of, cl.Calls) else _at(sides, a.of, it)
+        value = _named(sides, a.of) if isinstance(a.of, cl.Calls) else _at(sides, a.of, it)
         return hasattr(value, "__len__") and _COMPARATORS[a.op](len(value), a.n)  # type: ignore[arg-type]
     if isinstance(a, cl.Among):
         pool = _at(sides, a.pool, it)
@@ -278,7 +310,7 @@ def _elements(sides: Sides, each: cl.Path | cl.Calls) -> list | None:
     if isinstance(each, cl.Path):
         items = _at(sides, each, None)
         return list(items) if isinstance(items, list | tuple) else None
-    calls = _named(sides.sent, each)
+    calls = _named(sides, each)
     if each.argument is None:
         return [c.args for c in calls]
     lists = [c.args.get(each.argument) for c in calls]
@@ -302,20 +334,20 @@ def holds(line: Line, sides: Sides) -> bool:
 
 
 def _known_at_call(line: Line) -> bool:
-    """Whether a line on `sent` can be judged when a call is attempted: it reads the calls and
-    the node's inputs, and nothing of an output that does not exist yet."""
+    """Whether a line on `sent` or `asked` can be judged when a call is attempted: it
+    reads the calls and the node's inputs, and nothing of an output that does not exist yet."""
     return (
         line.calls is not None and line.guard is None and all(p.root != "out" for p in line.paths)
     )
 
 
-def _too_many(line: Line, sent: tuple[Call, ...]) -> bool:
+def _too_many(line: Line, sides: Sides) -> bool:
     """Whether the calls so far are already more than a count allows. A count that is still too
     low is no break until the node returns."""
     a = line.atom
     if not isinstance(a, cl.Length) or not isinstance(a.of, cl.Calls):
         return False
-    n = len(_named(sent, a.of))
+    n = len(_named(sides, a.of))
     return (a.op in ("==", "<=") and n > a.n) or (a.op == "<" and n >= a.n)
 
 
@@ -326,7 +358,7 @@ def check_call(lines: tuple[Line, ...], sides: Sides, *, node: str) -> None:
     for line in lines:
         if not _known_at_call(line):
             continue
-        broken = _too_many(line, sides.sent) if line.each is None else not holds(line, sides)
+        broken = _too_many(line, sides) if line.each is None else not holds(line, sides)
         if broken:
             raise ContractViolation(
                 node=node, kind="ensures", predicate=line.source, blame=BLAME_IMPLEMENTATION

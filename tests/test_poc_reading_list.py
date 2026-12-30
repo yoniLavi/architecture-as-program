@@ -36,12 +36,12 @@ def _row(live, kind, target):
 def test_the_lists_of_the_canonical_graphs(live):
     count = {(d["kind"], d["target"]): (len(d["read"]), d["nodes"]) for d in live["destinations"]}
     assert count == {
-        ("DBHandle", "audit"): (13, 13),
+        ("DBHandle", "audit"): (12, 13),
         ("DBHandle", "billing"): (2, 13),
         ("EventEmitter", "support-queue"): (5, 13),
         ("ResponseChannel", "agent-session"): (2, 13),
-        ("ResponseChannel", "user-session"): (7, 13),
-        ("HTTPClient", ""): (3, 13),
+        ("ResponseChannel", "user-session"): (6, 13),
+        ("HTTPClient", ""): (2, 13),
         ("Notifier", "digest"): (13, 13),
         ("StateHandle", "seen"): (13, 13),
     }

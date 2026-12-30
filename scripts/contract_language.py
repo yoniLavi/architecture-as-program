@@ -5,20 +5,24 @@ the validator, the obligations and the Lean statements (`poc/statements.py`) all
 made here, so a line has one meaning (state-what-is-sent, D3).
 
 **A node returns two things**: its output, `out`, and the calls it made outside, `sent`. A
-contract speaks of them, and of its inputs `in0`, `in1`, …
+contract speaks of them, and of its inputs `in0`, `in1`, … It may also speak of the calls that
+only asked something, `asked` (a read of a store, a question to a model), and of what the one
+call of an operation answered, `got.OPERATION` (shorten-lists-by-two-statements, D4 and D10).
 
     line  ::=  [when out is VARIANT:] [each LIST:] atom
     atom  ::=  path OP literal          out.kept == true
             |  path in [literal, …]     out.importance in ['must', 'skip']
             |  len(path) OP integer     len(out.summary) <= 400     len(sent) == 1
-            |  path == path             out.date == in0.date
+            |  path == path             out.date == in0.date    out.found == got.read
             |  path == "text {hole}"    it.text == "Your ticket is {in0.ticket_id}."
             |  it[.f] in path           it.key in in0.considered     (inside `each`)
     LIST  ::=  out[.f]  |  sent.OPERATION[.argument]  |  sent.KIND.OPERATION[.argument]
+                        |  the same of `asked`
     hole  ::=  path  |  TABLE(path)
 
-Every path starts with its side: `out`, `inN`, or `it`, the element of an `each`. `sent` is
-counted, or ranged over; it is no value to compare. A text in double quotes has holes, and its
+Every path starts with its side: `out`, `inN`, `it`, the element of an `each`, or `got`, which
+stands only on the right of an equality with the output. `sent` and `asked` are counted, or
+ranged over; they are no value to compare. A text in double quotes has holes, and its
 braces are doubled to be taken as written; one in single quotes is taken as written. In either
 a backslash escapes the next character.
 
@@ -52,19 +56,29 @@ class Path:
         """Which input it is of, if it is of one."""
         return int(self.root[2:]) if self.root.startswith("in") else None
 
+    @property
+    def answered(self) -> tuple[str | None, str, tuple[str, ...]] | None:
+        """Of `got.KIND.OPERATION.field`: which call answered, and the field of the answer."""
+        if self.root != "got":
+            return None
+        kind = self.rest[0] if self.rest[0][0].isupper() else None
+        op, *below = self.rest[1:] if kind else self.rest
+        return kind, op, tuple(below)
+
 
 @dataclass(frozen=True)
 class Calls:
     """The calls that `sent`, `sent.put` or `sent.Payments.send` names, and the argument of
-    each, where a list argument is ranged over."""
+    each, where a list argument is ranged over. Its `side` is `sent` or `asked`."""
 
     kind: str | None = None
     operation: str | None = None
     argument: str | None = None
+    side: str = "sent"
 
     def __str__(self) -> str:
         return ".".join(
-            p for p in ("sent", self.kind, self.operation, self.argument) if p is not None
+            p for p in (self.side, self.kind, self.operation, self.argument) if p is not None
         )
 
 
@@ -130,7 +144,7 @@ class Line:
     @property
     def paths(self) -> tuple[Path, ...]:
         """Every path it reads, those in a text's holes included, and not what it counts or
-        ranges over in `sent`."""
+        ranges over in `sent` or `asked`."""
         a = self.atom
         found: list[object] = [self.each]
         if isinstance(a, Length):
@@ -147,11 +161,17 @@ class Line:
 
     @property
     def calls(self) -> Calls | None:
-        """What it says of `sent`, if anything."""
+        """What it says of `sent` or `asked`, if anything."""
         if isinstance(self.each, Calls):
             return self.each
         of = self.atom.of if isinstance(self.atom, Length) else None
         return of if isinstance(of, Calls) else None
+
+    @property
+    def answer(self) -> Path | None:
+        """The answer that it holds the output to, if it does."""
+        right = self.atom.right if isinstance(self.atom, Equal) else None
+        return right if isinstance(right, Path) and right.root == "got" else None
 
 
 # ── Reading ──────────────────────────────────────────────────────────
@@ -238,15 +258,21 @@ class _Reader:
 
     def rooted(self, text: str, *, sent: bool = False) -> Path | Calls:
         root, *rest = text.split(".")
-        if root == "sent":
+        if root in ("sent", "asked"):
             if sent:
-                return self.calls(rest)
+                return self.calls(root, rest)
             field = rest[-1] if rest else "text"
-            line = f"each sent.send: {self.respelt(text, f'it.{field}')}"
+            some = "read" if root == "asked" else "send"
+            line = f"each {root}.{some}: {self.respelt(text, f'it.{field}')}"
             raise self.error(
-                f"compares `{text}`, and `sent` is a list of calls: count it, `len(sent) == 1`, "
-                f"or range over it, `{line}`, with the node's own operation for `send`"
+                f"compares `{text}`, and `{root}` is a list of calls: count it, "
+                f"`len({root}) == 1`, or range over it, `{line}`, with the "
+                f"node's own operation for `{some}`"
             )
+        if root == "got":
+            if not rest or (rest[0][0].isupper() and len(rest) < 2):
+                raise self.error("names `got` and no operation: `out.text == got.infer`")
+            return Path(root, tuple(rest))
         if root in ("out", "it") or _INPUT.match(root):
             return Path(root, tuple(rest))
         raise self.error(
@@ -255,13 +281,13 @@ class _Reader:
             f"`{self.respelt(text, f'in0.{text}')}` for an input"
         )
 
-    def calls(self, rest: list[str]) -> Calls:
+    def calls(self, side: str, rest: list[str]) -> Calls:
         kind = rest.pop(0) if rest and rest[0][0].isupper() else None
         if kind and not rest:
             raise self.error(f"names the kind {kind} and none of its operations")
         if len(rest) > 2:
             raise self.error("looks inside an argument of a call")
-        return Calls(kind, *rest)
+        return Calls(kind, *rest, *[None] * (2 - len(rest)), side)
 
     # ── Values ──
 
@@ -393,10 +419,11 @@ def parse(source: str) -> Line:
     if r.take("each"):
         each = r.path(sent=True)
         if isinstance(each, Path) and each.root != "out":
-            raise r.error("ranges over something but a list on the output or in `sent`")
+            raise r.error("ranges over something but a list on the output or in `sent` or `asked`")
         if isinstance(each, Calls) and each.operation is None:
             raise r.error(
-                "ranges over calls of every kind: name the operation, `each sent.send: …`"
+                "ranges over calls of every kind: name the operation, "
+                f"`each {each.side}.{'read' if each.side == 'asked' else 'send'}: …`"
             )
         r.expect(":")
         if r.peek()[1] in ("when", "each") and r.peek()[0] == "path":
@@ -412,6 +439,13 @@ def parse(source: str) -> Line:
 def _settle(line: Line, r: _Reader) -> None:
     """Whether the sides an atom reads are ones it can."""
     a = line.atom
+    if any(p.root == "got" for p in line.paths) and not (
+        line.answer and line.each is None and isinstance(a, Equal) and a.left.root == "out"
+    ):
+        raise r.error(
+            "speaks of what was answered otherwise than by holding the output to it: "
+            "`out.found == got.read`"
+        )
     if isinstance(a, Among) and (a.path.root != "it" or a.pool.input is None):
         raise r.error("asks whether something but an `each`'s element is in an input's list")
     if line.each is None:
@@ -443,7 +477,8 @@ def parse_all(sources: object, *, what: str) -> tuple[Line, ...]:
         of_output = sides & {"out", "it"} or line.guard or line.calls
         if what == "requires" and of_output:
             raise ContractError(
-                f"{line.source!r}: a precondition sees only the inputs, not `out` or `sent`"
+                f"{line.source!r}: a precondition sees only the inputs, "
+                "not `out`, `sent` or `asked`"
             )
         if what == "ensures" and not of_output:
             raise ContractError(f"{line.source!r}: a promise is of the output, not of an input")

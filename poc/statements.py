@@ -168,6 +168,8 @@ def _atom(text: str) -> tuple:
         # Not rendered, and never dropped: a statement silently weaker than the contract
         # would let a proof stand for more than it proves (second-coverage-run 2.5).
         raise StatementError(f"no tree form for a guard yet: {text!r}")
+    if line.answer is not None or (line.calls is not None and line.calls.side == "asked"):
+        raise StatementError(f"no tree form for what was asked or answered yet: {text!r}")
     if isinstance(each, cl.Calls):
         if each.argument is not None:
             raise StatementError(f"no tree form for an `each` over an argument yet: {text!r}")

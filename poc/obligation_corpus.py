@@ -198,7 +198,7 @@ def named_need_loosened(g: Graphs) -> None:
 
 
 def grant_removed(g: Graphs) -> None:
-    node(g[CS], "FetchContext")["inputs"].remove("DBHandle<'knowledge-base', read>")
+    node(g[CS], "GenerateResponse")["inputs"].remove("DBHandle<'knowledge-base', read>")
 
 
 def grant_narrowed(g: Graphs) -> None:

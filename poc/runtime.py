@@ -59,7 +59,7 @@ from .sandbox.feed_nodes import FEED_SANDBOX_REGISTRY
 from .sandbox.interfaces import UnmappedCapability, interface_for
 from .sandbox.nodes import SANDBOX_REGISTRY
 from .sandbox.proved_nodes import PROVED_SANDBOX_REGISTRY
-from .trace import GraphTrace, NodeTrace, RecordingHandle, TraceCollector, trust_label
+from .trace import CROSSED, GraphTrace, NodeTrace, RecordingHandle, TraceCollector, trust_label
 from .values import Variant
 
 # Every confined-tier port the executor can run: the customer-support graph's, the
@@ -587,6 +587,11 @@ def _entry_node(graph: AssembledGraph) -> Node:
     return entries[0]
 
 
+def _asked(entry: NodeTrace) -> tuple[contracts.Call, ...]:
+    """As `_sent`, for the calls that only asked: what a contract reads as `asked`."""
+    return _calls_of(entry, outward_calls.ASKING)
+
+
 def _sent(entry: NodeTrace) -> tuple[contracts.Call, ...]:
     """The calls a node's leaf body made outside, in order: what a contract reads as `sent`.
     Every call logged against the node to an operation in `outward_calls.OUTWARD`, whatever
@@ -594,9 +599,15 @@ def _sent(entry: NodeTrace) -> tuple[contracts.Call, ...]:
     callback is logged inside the model's (depth 1), where the confined tier logs it at
     depth 0. Each is one entry, through however many facades (`tests/test_poc_sent.py`).
 
-    An argument left out is null. A sub-graph node has no leaf body, and `sent` is refused on
-    one. On the host tier a body that reaches past its handles logs nothing, as everywhere
-    there, and a thread it leaves running may call after its promises were checked."""
+    Each holds what it was answered, as it passed the handle: the log keeps a copy, which the
+    body cannot reach. An argument left out is null. A sub-graph node has no leaf body, and
+    `sent` is refused on one. On the host tier a body that reaches past its handles logs
+    nothing, as everywhere there, and a thread it leaves running may call after its promises
+    were checked."""
+    return _calls_of(entry, outward_calls.OUTWARD)
+
+
+def _calls_of(entry: NodeTrace, table: Mapping[str, Mapping]) -> tuple[contracts.Call, ...]:
     from . import codec
 
     sent = []
@@ -604,11 +615,14 @@ def _sent(entry: NodeTrace) -> tuple[contracts.Call, ...]:
         if e.kind != "call" or not e.grant:
             continue
         kind = outward_calls.granted(e.grant)[0]
-        declared = outward_calls.OUTWARD.get(kind, {}).get(e.operation)
+        declared = table.get(kind, {}).get(e.operation)
         if declared is None:
             continue
         args = {a: codec.decode(e.args.get(a)) for a in declared}
-        sent.append(contracts.Call(kind, e.operation, args))
+        answer = (
+            {"answer": contracts.Kept(codec.decode, e.response)} if e.outcome == CROSSED else {}
+        )
+        sent.append(contracts.Call(kind, e.operation, args, **answer))
     return tuple(sent)
 
 
@@ -621,7 +635,7 @@ def _call_guard(
 
     def guard() -> None:
         try:
-            sides = contracts.Sides(inputs, sent=_sent(entry))
+            sides = contracts.Sides(inputs, sent=_sent(entry), asked=_asked(entry))
             contracts.check_call(node.ensures, sides, node=node.name)
         except contracts.ContractViolation as violation:
             refused.append(violation)
@@ -702,6 +716,7 @@ def _completed(
             out=output.value if isinstance(output, Variant) else output,
             sent=(*_sent(entry), *sent),
             variant=output.role if isinstance(output, Variant) else None,
+            asked=_asked(entry),
         ),
         node=node.name,
         kind="ensures",
@@ -979,6 +994,8 @@ def execute(
             if any(x.calls for x in node.ensures):
                 entry.guard = _call_guard(node, entry, inputs, refused)
             granted = handles
+            if node.given is not None:
+                data = node.given(data)
             if plan is not None:
                 handles = _left_handles(graph, node, plan, handles, collector)
             try:
@@ -1006,7 +1023,8 @@ def execute(
             if plan is not None:
                 output = _completed(node, plan, inputs, output, granted, entry)
 
-        sent = _sent(entry) if any(x.calls for x in node.ensures) else ()
+        speaks = any(x.calls for x in node.ensures)
+        sent, asked = (_sent(entry), _asked(entry)) if speaks else ((), ())
         # Postconditions see the value the node actually emitted. A Variant is
         # checked on its payload, so a contract talks about the value that flows
         # rather than about the routing wrapper around it.
@@ -1018,6 +1036,7 @@ def execute(
                     out=output.value if isinstance(output, Variant) else output,
                     sent=sent,
                     variant=output.role if isinstance(output, Variant) else None,
+                    asked=asked,
                 ),
                 node=node_name,
                 kind="ensures",
@@ -1028,7 +1047,7 @@ def execute(
                 raise
             raise blamed from violation
 
-        if sent != (_sent(entry) if any(x.calls for x in node.ensures) else ()):
+        if speaks and (sent, asked) != (_sent(entry), _asked(entry)):
             # On the host tier an output may be an object that acts when it is read.
             raise ExecutionError(f"node {node_name!r} made a call after it had returned")
 

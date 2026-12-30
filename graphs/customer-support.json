@@ -22,6 +22,7 @@
     {
       "name": "ReceiveMessage",
       "inputs": ["CustomerRequest"],
+      "given": ["in0.body"],
       "output": "Untrusted<RawMessage>"
     },
     {
@@ -51,12 +52,16 @@
       ],
       "ensures": [
         "out.question == in0.query.question",
-        "out.intent == in0.query.intent"
+        "out.intent == in0.query.intent",
+        "len(asked.read) == 1",
+        "each asked.read: it.key == in0.query.intent",
+        "out.knowledge == got.read"
       ]
     },
     {
       "name": "GenerateResponse",
       "inputs": ["ConversationContext", "LLMClient<[lookup]>", "DBHandle<'knowledge-base', read>"],
+      "given": ["in0.question", "in0.intent"],
       "output": "ok: AgentResponse | error: LLMError"
     },
     {
@@ -110,7 +115,7 @@
 
   "decided_by": {
     "EventEmitter<'support-queue'>": ["ReceiveMessage", "ParseMessage", "ModerateContent", "EscalateToHuman"],
-    "ResponseChannel<user-session>": ["ReceiveMessage", "ParseMessage", "ModerateContent", "FetchContext", "GenerateResponse"]
+    "ResponseChannel<user-session>": ["ReceiveMessage", "ParseMessage", "ModerateContent", "GenerateResponse"]
   },
   "obligations": {
     "outside": {

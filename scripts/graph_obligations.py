@@ -128,6 +128,7 @@ class _Checker:
         self.shapes = shapes
         self.errors: list[str] = []
         self.inputs = [parse_type(i) for i in node["inputs"] if i not in caps]
+        self.grants = [i for i in node["inputs"] if i in caps]
         out = parse_type(node["output"])
         variants: dict[str | None, Type] = {None: out}
         if isinstance(out, TSum):
@@ -163,6 +164,18 @@ class _Checker:
             if text and arg.optional:
                 self.errors.append(f"`{path}` may be left out, so it is no text to join")
             return [parse_type(arg.type)]
+        if path.root == "got":
+            call = oc.answering(path, self.grants)
+            if isinstance(call, str):
+                return []  # refused before
+            shapes = Shapes(
+                self.shapes.enums, {**oc.ANSWER_RECORDS, **self.shapes.records},
+                self.shapes.texts, self.shapes.text_of,
+            )  # fmt: skip
+            found = field_type(parse_type(call.type), path.answered[2], shapes)  # type: ignore[index]
+            if isinstance(found, str):
+                self.errors.append(found)
+            return [] if isinstance(found, str) else [found]
         if path.input is None:
             bases = self.element if path.root == "it" else self.outputs
         elif path.input < len(self.inputs):
@@ -290,7 +303,12 @@ def unsaid(graph: dict, node: dict) -> list[str]:
     gaps = []
 
     def among(calls: cl.Calls | None, kind: str, op: str) -> bool:
-        return calls is not None and calls.kind in (None, kind) and calls.operation in (None, op)
+        return (
+            calls is not None
+            and calls.side == "sent"
+            and calls.kind in (None, kind)
+            and calls.operation in (None, op)
+        )
 
     def when(speaking: list[cl.Line], what: str) -> None:
         """A line under a guard speaks of one outcome only."""

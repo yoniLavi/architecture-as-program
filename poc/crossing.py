@@ -104,6 +104,44 @@ class Records:
             raise BoundaryError(f"the record {t.name} has no shape")
         return self.record(t.name)
 
+    def blank(self, t: Type) -> Any:
+        """The value that stands for one that a node's code is not given, the same in every run."""
+        if (inner := _inside(t, "Untrusted")) is not None:
+            return Untrusted(self.blank(inner))
+        if _inside(t, "List") is not None:
+            return ()
+        if isinstance(t, TName) and t.name in PLAIN:
+            return PLAIN[t.name]()
+        if isinstance(t, TName) and t.name in self.shapes.enums:
+            return next(iter(self.enum(t.name)))
+        if isinstance(t, TName) and t.name in self.shapes.records:
+            shape = self.shapes.records[t.name]
+            return self.record(t.name)(**{f: self.blank(parse_type(s)) for f, s in shape.items()})
+        raise BoundaryError(f"there is no blank for {unparse(t)}")
+
+    def only(self, value: Any, t: Type, paths: list[tuple[str, ...]]) -> Any:
+        """A value with a blank in place of every field that no path names. It is made anew, so
+        that nothing goes along that the shape does not have."""
+        if () in paths:
+            return value
+        if not paths:
+            return self.blank(t)
+        if (inner := _inside(t, "Untrusted")) is not None:
+            held = value.value if isinstance(value, Untrusted) else value
+            return Untrusted(self.only(held, inner, [p[1:] for p in paths]))
+        if not isinstance(t, TName) or t.name not in self.shapes.records:
+            raise BoundaryError(f"{unparse(t)} has no fields")
+        shape = {f: parse_type(s) for f, s in self.shapes.records[t.name].items()}
+        below = {f: [p[1:] for p in paths if p[0] == f] for f in shape}
+        if isinstance(value, Mapping):  # a graph whose values have no classes of their own
+            return {
+                f: self.only(value[f], s, below[f]) if below[f] else self.to_json(self.blank(s), s)
+                for f, s in shape.items()
+            }
+        return self.record(t.name)(
+            **{f: self.only(getattr(value, f), s, below[f]) for f, s in shape.items()}
+        )
+
     def to_json(self, value: Any, t: Type) -> Any:
         if roles := sum_roles(t):
             if not isinstance(value, Variant) or value.role not in roles:

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from contract_language import Calls
+from contract_language import Calls, Path
 from type_parser import ParseError, TApp, TList, TName, Type, parse_type
 
 TEXT, TEXTS, NUMBER, FLAG = "String", "List<String>", "Number", "Bool"
@@ -86,6 +86,30 @@ OUTWARD: dict[str, dict[str, dict[str, Argument]]] = {
 }
 
 
+# The calls that only ask, and what they answer (shorten-lists-by-two-statements, D10): what
+# `asked` holds. A model with tools asks many times in one call, and is not here, nor is a
+# clock, whose answer is one for the whole run.
+ASKING: dict[str, dict[str, dict[str, Argument]]] = {
+    "DBHandle": {"read": _args(key=TEXT)},
+    "StateHandle": {"get": _args(key=TEXT)},
+    "LLMClient": {"infer": _args(system=TEXT, prompt=TEXT, task=TEXT)},
+}
+# By kind and operation, the type of the answer that `got` speaks of. A store that holds nothing
+# at a key answers null, which no text equals.
+ANSWERS: dict[tuple[str, str], str] = {
+    ("DBHandle", "read"): TEXTS,
+    ("StateHandle", "get"): TEXT,
+    ("LLMClient", "infer"): TEXT,
+    ("HTTPClient", "get"): TEXT,
+    ("HTTPClient", "fetch"): "FetchResult",
+    ("ResponseChannel", "send"): "DeliveryConfirmation",
+}
+ANSWER_RECORDS = {
+    "FetchResult": {"ok": FLAG, "body": TEXT, "error": TEXT},
+    "DeliveryConfirmation": {"session_id": TEXT, "delivered": FLAG},
+}
+
+
 def _scope(t: Type) -> set[str]:
     """The words in a grant's scope: a store's mode, `recurring`, the operations of a drive.
     No payee is one, though a payee may be called `recurring`."""
@@ -118,11 +142,69 @@ def of(grants: list[str]) -> list[tuple[str, str, dict[str, Argument]]]:
     return [(kind, op, args) for (kind, op), args in found.items()]
 
 
+def _asks(grant: str) -> tuple[str, dict[str, dict[str, Argument]]]:
+    """A grant's kind and what may be asked by it."""
+    try:
+        t = parse_type(grant)
+    except ParseError:
+        return "", {}
+    kind = t.head if isinstance(t, TApp) else ""
+    if kind in ("DBHandle", "StateHandle"):
+        may = bool({"read", "read-write"} & _scope(t))
+    else:
+        may = kind == "LLMClient" and "inference" in _scope(t)
+    return kind, ASKING.get(kind, {}) if may else {}
+
+
+def asked(grants: list[str]) -> list[tuple[str, str, dict[str, Argument]]]:
+    """As `of`, for the calls that only ask."""
+    found = {(kind, op): args for kind, ops in map(_asks, grants) for op, args in ops.items()}
+    return [(kind, op, args) for (kind, op), args in found.items()]
+
+
+def side(name: str, grants: list[str]) -> list[tuple[str, str, dict[str, Argument]]]:
+    return asked(grants) if name == "asked" else of(grants)
+
+
+@dataclass(frozen=True)
+class Answering:
+    """The one call that `got` speaks of."""
+
+    grant: str
+    kind: str
+    operation: str
+    arguments: dict[str, Argument]
+    type: str
+    side: str
+
+
+def answering(path: Path, grants: list[str]) -> Answering | str:
+    """Which call of a node with these grants `got…` speaks of, or why it speaks of none."""
+    kind, op, below = path.answered  # type: ignore[misc]
+    found = [
+        Answering(g, k, o, args, ANSWERS[k, o], name)
+        for g in dict.fromkeys(grants)
+        for name in ("sent", "asked")
+        for k, o, args in side(name, [g])
+        if o == op and kind in (None, k) and (k, o) in ANSWERS
+    ]
+    if len(found) == 1:
+        fields = ANSWER_RECORDS.get(found[0].type, {})
+        if below and (len(below) > 1 or below[0] not in fields):
+            has = f"it has {', '.join(fields)}" if fields else "it has no fields"
+            return f"what `{op}` answers is {found[0].type}, with no `{'.'.join(below)}` ({has})"
+        return found[0]
+    if not found:
+        return f"no grant of the node has an operation `{op}` that answers something"
+    return f"`{op}` is an operation of several grants of the node, so which answered is not said"
+
+
 def named(calls: Calls, grants: list[str]) -> list[tuple[str, str, dict[str, Argument]]] | str:
-    """The operations `sent…` names on a node of these grants, or why it names none."""
-    can = of(grants)
+    """The operations `sent…` or `asked…` names on a node of these grants, or why none."""
+    can = side(calls.side, grants)
     if not can:
-        return "the node holds no grant that acts outside, so `sent` is always empty"
+        what = "acts outside" if calls.side == "sent" else "only asks"
+        return f"the node holds no grant that {what}, so `{calls.side}` is always empty"
     if calls.operation is None:
         return can
     found = [c for c in can if c[1] == calls.operation and calls.kind in (None, c[0])]
@@ -130,7 +212,7 @@ def named(calls: Calls, grants: list[str]) -> list[tuple[str, str, dict[str, Arg
         have = ", ".join(f"{kind}.{op}" for kind, op, _ in can)
         return f"no grant of the node has the operation `{calls}` names (it has {have})"
     if len(found) > 1:
-        ways = " or ".join(f"`sent.{kind}.{op}`" for kind, op, _ in found)
+        ways = " or ".join(f"`{calls.side}.{kind}.{op}`" for kind, op, _ in found)
         return f"two of its grants have an operation `{calls.operation}`: write {ways}"
     if calls.argument is not None and calls.argument not in found[0][2]:
         return (

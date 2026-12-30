@@ -51,13 +51,25 @@ WORDS = (
 
 
 class _Held:
-    """A handle whose outward calls are noted and not made."""
+    """A handle whose outward calls are noted and not made. One that only asks is made, and what
+    it was answered is noted too."""
 
-    def __init__(self, handle: Any, grant: str, made: list) -> None:
-        self._handle, self._made = handle, made
+    def __init__(self, handle: Any, grant: str, made: list, asked: list) -> None:
+        self._handle, self._made, self._asked = handle, made, asked
+        self._asks = {op: (kind, list(args)) for kind, op, args in oc.asked([grant])}
         self._ops = {op: list(args) for _, op, args in oc.of([grant]) if op not in READS}
 
     def __getattr__(self, name: str) -> Any:
+        if name in self._asks:
+            kind, declared = self._asks[name]
+
+            def ask(*args: Any, **named: Any) -> Any:
+                given = {**dict(zip(declared, args, strict=False)), **named}
+                answer = getattr(self._handle, name)(*args, **named)
+                self._asked.append(contracts.Call(kind, name, given, copy.deepcopy(answer)))
+                return answer
+
+            return ask
         if name not in self._ops:
             return getattr(self._handle, name)
 
@@ -116,7 +128,8 @@ class Bodies:
         def run(*args: Any) -> Any:
             data, handles = args[: len(types)], args[len(types) :]
             made: list = []
-            held = [_Held(h, c, made) for h, c in zip(handles, grants, strict=True)]
+            asked: list = []
+            held = [_Held(h, c, made, asked) for h, c in zip(handles, grants, strict=True)]
             out = self.records.to_json(whole(*data, *held), output)
             seen = [self.records.to_json(v, t) for v, t in zip(data, types, strict=True)]
             chance = _Chance(
@@ -131,6 +144,7 @@ class Bodies:
                     out=value.value if isinstance(value, Variant) else value,
                     sent=tuple(contracts.Call(kinds[id(h)], op, a) for h, op, a in calls),
                     variant=value.role if isinstance(value, Variant) else None,
+                    asked=tuple(asked),
                 )
                 return all(contracts.holds(x, sides) for x in lines)
 

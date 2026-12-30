@@ -20,13 +20,15 @@ PAPER_2 = json.loads((ROOT / "papers/02-demonstrator/RECORD.json").read_text())[
 
 
 def wiring(graph: dict) -> dict:
-    """The graph without what it states of itself: no contracts, obligations or lists."""
+    """The graph without what it states of itself: no contracts, obligations or lists,
+    and not which fields its code is given."""
     graph = copy.deepcopy(graph)
     graph.pop("obligations", None)
     graph.pop("decided_by", None)
     for node in graph["nodes"]:
         node.pop("requires", None)
         node.pop("ensures", None)
+        node.pop("given", None)
     return graph
 
 

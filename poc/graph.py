@@ -11,15 +11,17 @@ from __future__ import annotations
 
 import json
 import tempfile
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import remaining_type
 from graph_obligations import Shapes, load_shapes
 from graph_validator import validate_files
+from type_parser import parse_type
 
 from .contracts import ContractError, Line, parse_all
 from .handles import Revoker, Rotator, World, manage, provision
@@ -93,6 +95,9 @@ class Node:
     # A store budget (fuel, memory_bytes, deadline_ms), enforced on the confined
     # tier only (weave B3.1). Empty for a node declaring none.
     budget: dict = field(default_factory=dict)
+    # Makes, of the node's data inputs, what its code is given: a blank for each field that its
+    # graph does not name in `given`. None where the graph says nothing, and it is given all.
+    given: Callable[[tuple], tuple] | None = None
 
 
 @dataclass
@@ -388,6 +393,20 @@ def _defaults(graph: dict) -> dict[str, Plan]:
     return {n: plan for n, (plan, _) in found.items() if plan is not None}
 
 
+def _given(graph: dict, node: dict) -> Callable[[tuple], tuple] | None:
+    """What a node's code is given of its inputs, where the graph says that it is not all."""
+    named = remaining_type.given(node)
+    if named is None:
+        return None
+    from .crossing import Records
+
+    shapes = copy[1] if (copy := _COPY.get()) is not None else load_shapes()
+    records = Records(shapes)
+    types = [parse_type(i) for i in node["inputs"] if i not in graph["capabilities"]]
+    paths = [[p.rest for p in named if p.input == k] for k in range(len(types))]
+    return lambda data: tuple(map(records.only, data, types, paths))
+
+
 def _plans(graph: dict) -> dict[str, Plan]:
     from .remaining import plan_of
 
@@ -495,6 +514,7 @@ def assemble(
             each=bool(n.get("each", False)),
             bind=dict(n.get("bind") or {}),
             budget=dict(n.get("budget") or {}),
+            given=_given(graph, n),
         )
         for n in graph["nodes"]
     }

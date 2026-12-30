@@ -9,8 +9,11 @@ Stdlib-only.
 The question asked is: whose code can change what reaches this destination, without the run
 stopping? It is worked out backwards from every call that can reach it (say-which-code-to-read,
 D4; the change's `rules.md`). An equality in a contract hands the question on to the input that it
-names. **Whatever nothing fixes, the node decides**, and then all that it is given is asked about
-too. So a rule that is missing makes a list longer; a rule that is wrong would hide a node.
+names. An equality with an answer hands it on to the question that was asked, and to whoever wrote
+to the service before. **Whatever nothing fixes, the node decides**, and then all that it is given
+is asked about too: every input, or the fields that its graph names in `given`, since the runtime
+gives its code no others (shorten-lists-by-two-statements). So a rule that is
+missing makes a list longer; a rule that is wrong would hide a node.
 
 What a list does not say: that other code cannot stop the run, make a default be taken, or let a run
 go on where an error was meant to stop it; that a listed node is right; or that what a model answers
@@ -25,8 +28,8 @@ import contract_language as cl
 import outward_calls as oc
 import remaining_type as rt
 from contract_composition import data_inputs, roles
-from graph_obligations import Shapes
-from type_parser import TApp, TName, TString, parse_type
+from graph_obligations import Shapes, field_type
+from type_parser import TApp, TName, TString, Type, parse_type, sum_variant_type
 
 Place = tuple[str, str]  # a graph and one of its nodes
 
@@ -45,6 +48,8 @@ class Found:
     trusted: set[str] = field(default_factory=set)
     defaults: set[Place] = field(default_factory=set)
     models: set[Place] = field(default_factory=set)
+    # The nodes that need not be read for a value because it is what a call answered, by the kind.
+    answers: dict[Place, set[str]] = field(default_factory=dict)
 
 
 def target(grant: str) -> Destination:
@@ -179,8 +184,11 @@ class _Asking:
         if not new:
             return
         node = self.c.node[at]
-        for k in range(len(data_inputs(self.c.graphs[at[0]], node))):
-            self.put("input", at, k, ())
+        named = rt.given(node)
+        if named is None:
+            named = [cl.Path(f"in{k}") for k in range(len(data_inputs(self.c.graphs[at[0]], node)))]
+        for p in named:
+            self.put("input", at, p.input, p.rest)
         for grant in self.c.grants(at):
             head, name = target(grant)
             if head == "LLMClient":
@@ -205,10 +213,19 @@ class _Asking:
         """What a service answers may rest on any call to one. Which call changes which record is
         not worked out, so every node that can make one is asked about."""
         for at in self.c.node:
-            for grant in [] if self.inner(at) else self.c.grants(at):
-                if target(grant)[0] in SERVICES and oc.of([grant]):
-                    self.found.trusted.add("what the services behind the handles held at first")
-                    self.put("calls", at, grant)
+            grants = [] if self.inner(at) else self.c.grants(at)
+            acts = [g for g in grants if target(g)[0] in SERVICES and oc.of([g])]
+            for grant in acts:
+                self.found.trusted.add("what the services behind the handles held at first")
+                self.put("calls", at, grant)
+            lines = [cl.parse(x) for x in self.c.node[at].get("ensures") or []]
+            lines = [x for x in lines if x.guard is None]
+            ops = oc.of(grants)
+            made = [
+                g for g in acts if any(rt._times(lines, ops, k, o) != 0 for k, o, _ in oc.of([g]))
+            ]
+            if len(made) > 1 and not self.runtime_calls(at):
+                self.decides(at, "the order of its calls")
 
     # ── A call ──
 
@@ -217,6 +234,7 @@ class _Asking:
         node, g = self.c.node[at], self.c.graphs[at[0]]
         self.default(at)
         self.put("runs", at)
+        self.put("bound", at, grant)
         whole = self.left(at)
         if g.get("remaining_types") and whole.calls is not None:
             for role, calls in whole.calls.items():
@@ -257,6 +275,20 @@ class _Asking:
         ):
             self.decides(at, "which grant it calls by")
 
+    def _bound(self, at: Place, grant: str) -> None:
+        """What a handle refuses rests on the values it is bound to: by the node itself, or by any
+        node that hands it on to the graph this one is in."""
+        spec = (self.c.node[at].get("bind") or {}).get(grant, {})
+        for path in (spec[f] for f in ("payee", "amount") if f in spec):
+            root, *rest = path.split(".")
+            self.put("input", at, int(root[2:]), tuple(rest))
+        d = self.c.graphs[at[0]]
+        held = [p for p in d["parameters"] if p in d["capabilities"]]
+        for parent in self.c.above[at[0]]:
+            for given, known in zip(self.c.grants(parent), held, strict=False):
+                if known == grant:
+                    self.put("bound", parent, given)
+
     def source(self, at: Place, role: str | None, source: rt.Source) -> None:
         for p in rt._names(source):
             if p.input is not None:
@@ -283,11 +315,64 @@ class _Asking:
             if not any(_touch(f, path) for f in (*whole.left[r], *whole.fixed[r])):
                 self.decides(at, f"`{'.'.join(path)}`, which nothing speaks of")
             for f in whole.left[r]:
-                if _touch(f, path):
+                if not _touch(f, path):
+                    continue
+                if not (f in whole.got.get(r, {}) and self.answered(at, r, whole.got[r][f])):
                     self.decides(at, "its output" if not f else f"`{'.'.join(f)}`")
             for f, source in whole.fixed[r].items():
                 if _touch(f, path):
                     self._through(at, r, source, path[len(f) :])
+
+    def answered(self, at: Place, role: str | None, answer: cl.Path) -> bool:
+        """Whether a value is what a call answered whose question the graph states in full, and that
+        the node's code cannot have changed by a call of its own made before it. Then what the
+        question is made of is asked about, and who may have changed what the service holds: its
+        answer is given."""
+        found = rt.question(self.c.node[at], self.c.grants(at), role, answer)
+        if isinstance(found, str) or self.may_change(at, role, found[0]):
+            return False
+        call, args = found
+        for source in args.values():
+            self.source(at, role, source)
+        self.found.answers.setdefault(at, set()).add(call.kind)
+        if call.kind == "LLMClient":
+            self.found.trusted.add("what a model answers")
+        elif call.kind in SERVICES:
+            self.put("services")
+        else:
+            self.put("store", self.c.same[at[0], target(call.grant)])
+            if call.kind == "DBHandle":
+                self.put("services")
+            elif call.kind == "HTTPClient":
+                self.found.trusted.add(f"what {call.grant} answers")
+        return True
+
+    def runtime_calls(self, at: Place) -> bool:
+        """Whether the runtime and not the node's code makes its calls outside, once it is done."""
+        asks = self.c.graphs[at[0]].get("remaining_types")
+        return bool(asks) and self.left(at).calls is not None
+
+    def may_change(self, at: Place, role: str | None, call: oc.Answering) -> bool:
+        """Whether the node's code makes another call that the answer may rest on. In which order
+        it makes the two, no contract says; a call that the runtime makes comes after the code."""
+        if self.runtime_calls(at):
+            return False
+        lines = [cl.parse(x) for x in self.c.node[at].get("ensures") or []]
+        lines = [x for x in lines if x.guard in (None, role)]
+        ops = [(k, o, args) for k, o, args in oc.of(self.c.grants(at))]
+        same = self.c.same[at[0], target(call.grant)]
+        for grant in self.c.grants(at):
+            to = self.c.same[at[0], target(grant)]
+            # A store may show what a service did (a list of payments is read as one).
+            near = to == same or (
+                to[0] in SERVICES and (call.kind == "DBHandle" or same[0] in SERVICES)
+            )
+            for kind, op, _ in oc.of([grant]) if near else ():
+                if (kind, op) != (call.kind, call.operation) and rt._times(
+                    lines, ops, kind, op
+                ) != 0:
+                    return True
+        return False
 
     def _through(self, at: Place, role: str | None, source: rt.Source, rest: Fields) -> None:
         if isinstance(source, cl.Path):
@@ -297,9 +382,12 @@ class _Asking:
     def _input(self, at: Place, k: int, path: Fields) -> None:
         """What arrives at one input of a node."""
         g = at[0]
+        declared = data_inputs(self.c.graphs[g], self.c.node[at])[k]
         edges = self.c.into.get((*at, k), [])
         for src, port in edges:
-            self.put("value", (g, src), port, path)
+            out = parse_type(self.c.node[g, src]["output"])
+            for p in self.before(path, declared, sum_variant_type(out, port) if port else out):
+                self.put("value", (g, src), port, p)
             if len(edges) > 1:  # a merge: which of them it was
                 self.put("runs", (g, src))
                 if port is not None:
@@ -309,7 +397,27 @@ class _Asking:
         if not self.c.above[g]:
             self.found.trusted.add(f"what comes in to {g}")
         for parent in self.c.above[g]:
-            self.put("input", parent, k, () if self.c.node[parent].get("each") else path)
+            theirs = data_inputs(self.c.graphs[parent[0]], self.c.node[parent])[k]
+            for p in (
+                [()]
+                if self.c.node[parent].get("each")
+                else self.before(path, declared, parse_type(theirs))
+            ):
+                self.put("input", parent, k, p)
+
+    def before(self, path: Fields, declared: str, given: Type | None) -> list[Fields]:
+        """A path into an input, as one into what is handed over. A value that is handed to an input
+        marked `Untrusted` need not be marked itself, and then has no `value` to go through; a
+        field of that name would be read by a contract all the same."""
+        if (
+            path[:1] != ("value",)
+            or given is None
+            or not _marked(parse_type(declared))
+            or _marked(given)
+        ):
+            return [path]
+        own = field_type(given, path, self.c.shapes)
+        return [path[1:]] if isinstance(own, str) else [path[1:], path]
 
     # ── Whether a node runs ──
 
@@ -355,6 +463,10 @@ class _Asking:
         for r, fixed in found.fixed.items() if found else ():
             for source in fixed.values():
                 self.source(at, r, source)
+
+
+def _marked(t: Type) -> bool:
+    return isinstance(t, TApp) and t.head == "Untrusted"
 
 
 def _touch(a: Fields, b: Fields) -> bool:

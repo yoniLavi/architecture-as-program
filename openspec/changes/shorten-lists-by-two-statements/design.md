@@ -34,6 +34,16 @@ See the proposal. The checker is `scripts/deciding.py`: from a destination it as
 
 **D9. Second stage.** The language, the checker and the runtime on both tiers. The model of the rule in Lean gets both cases before the checker is relied on. Attack cases by hand for each: a body that reads a blank as a signal, an answer swapped for an earlier one, two calls where one is stated, a refused call. Then our own graphs state what is true of them, and their lists are worked out again.
 
+**D10. How it was built, where D2 to D6 left it open.**
+
+- **The key is `given`, not `uses`.** The node library already has a `uses` on each node, and a bind has another. `given` also says what the runtime does. `[]` is nothing, `in0` the whole input.
+- **A second list of calls, `asked`.** `sent` holds the calls that act outside, and reads of a store and questions to a model are not among them. Without a way to speak of those, `got` could be used for a web page alone. Adding them to `sent` would change what `len(sent) == 1` means in every graph. So `asked` holds them, with the same forms: `len(asked.read) == 1`, `each asked.read: it.key == in0.query.intent`. A model with tools is in neither, since one call of it asks many times; nor is a clock, whose answer is one for the whole run.
+- **A question may be made of inputs and literals only.** One made of the node's own output is its code's choice, and could go in a circle.
+- **A node may not need, or have to keep, what its code is not given.** A `requires` on such a field is refused, since a proof would count on it. An `ensures` on one is refused unless the graph has `remaining_types`, where the runtime supplies the value. A bind on one is refused too, since its refusal would tell the code of it.
+- **A node that changes what it asks about stays listed.** Its code picks which comes first, the write or the question, and no contract says. Where the runtime makes the write it comes after the code, and the node may leave the list. Found in review.
+- **A bind is a question too.** A handle that is bound to a value refuses others, and so lets a stated call through or not, and tells the code of the value. The checker asks what decides it, also where the bind is on a node that runs the graph. This gap was there before this change.
+- **Exactly one call is counted as attempted.** A call that was refused has no answer, and nothing equals it.
+
 ## Risks / Trade-offs
 
 - **A list that is too short is the dangerous direction**, and every review so far has found a rule that said too much. → Both statements are enforced, not believed; the trial looks at what is given and what is sent; two reviews before the author is asked.

@@ -76,6 +76,8 @@ def of(graphs: Mapping[str, dict], shapes: Shapes, confined: Collection[str]) ->
                      for at, what in sorted(found.nodes.items())],
             "discipline": [name(at) for at in code
                            if at not in found.nodes and at[1] not in confined],
+            "answers": [{"node": name(at), "of": sorted(kinds)}
+                        for at, kinds in sorted(found.answers.items()) if at not in found.nodes],
             "trusted": sorted(found.trusted),
             "defaults": [name(at) for at in sorted(found.defaults)],
         })  # fmt: skip
@@ -116,6 +118,10 @@ def render(data: Mapping[str, Any]) -> str:
             asks = "yes: reading the code does not settle what it says" if r["model"] else ""
             out.append(f"| {r['node']} | {'; '.join(r['decides'])} | {asks} |")
         out += ["", f"Taken as given: {'; '.join(d['trusted']) or 'nothing'}."]
+        if d.get("answers"):
+            said = ", ".join(f"{a['node']} ({', '.join(a['of'])})" for a in d["answers"])
+            out += ["", "Not to read for this, since the graph holds what they hand on to what was "
+                    f"answered them, and states the question: {said}."]  # fmt: skip
         if d["defaults"]:
             out += ["", f"A stated default of these can reach it: {', '.join(d['defaults'])}."]
         if d["discipline"]:

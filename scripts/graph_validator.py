@@ -1353,6 +1353,18 @@ def _contract_error(node: dict, caps: Sequence[str]) -> str | None:
                 if wrong := [p for p in its if len(p.rest) != 1 or p.rest[0] not in made[0][2]]:
                     has = ", ".join(made[0][2])
                     return f"{said}: `{wrong[0]}` is no argument of the call (it has {has})"
+        if line.answer is not None:
+            held = [i for i in node["inputs"] if i in caps]
+            call = outward_calls.answering(line.answer, held)
+            if isinstance(call, str):
+                return f"{said}: {call}"
+            speaking = [x for x in lines["ensures"] if x.guard in (None, line.guard)]
+            ops = outward_calls.side(call.side, held)
+            if remaining_type._times(speaking, ops, call.kind, call.operation, call.side) != 1:
+                return (
+                    f"{said} does not say which answer: the contract has to say that it is called "
+                    f"exactly once, `len({call.side}.{call.operation}) == 1`"
+                )
         of = line.atom.of if isinstance(line.atom, contract_language.Length) else None
         if isinstance(of, contract_language.Path) and not of.rest and of.root != "it":
             wholes = [sum_variant_type(output, r) for r in ([line.guard] if line.guard else roles)]
@@ -1462,6 +1474,11 @@ def _validate_contracts_and_obligations(
                 errors.append(f"{at}: node {f.node!r}: {f.contract!r} {UNSATISFIABLE}: {f.why}")
         errors += [f"{at}: {e}" for e in graph_obligations.check(graph, findings, shapes)]
         errors += [f"{at}: {e}" for e in _default_errors(graph, graphs, shapes)]
+        errors += [
+            f"{at}: node {n['name']!r}: {e}"
+            for n in graph["nodes"]
+            for e in remaining_type.given_errors(graph, n, shapes, n["name"] in graphs)
+        ]
     for name, graph in graphs.items():
         at = graphs_path[name].name
         errors += [f"{at}: {e}" for e in deciding.errors(graph, graphs, shapes)]

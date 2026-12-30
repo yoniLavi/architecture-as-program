@@ -87,7 +87,8 @@ def encode(value: Any) -> Any:
 # The modules whose classes are values a log may carry (their dataclasses). Enums and
 # exceptions of the package decode wherever they are defined.
 VALUE_MODULES = frozenset({"poc.values", "poc.llm"})
-VALUES_ELSEWHERE = frozenset({"poc.handles.WallTime"})  # what a clock answers: no handle
+# What a clock and a page answer: no handle.
+VALUES_ELSEWHERE = frozenset({"poc.handles.WallTime", "poc.handles.FetchResult"})
 
 
 def _class(qualname: str) -> type:

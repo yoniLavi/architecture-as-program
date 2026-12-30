@@ -348,7 +348,9 @@ reading-list: check-obligations
 proof-of-rule:
 	@bash proofs/gate/check.sh proofs/rule proofs/rule/pins.sha256 Init Proofs \
 	  Proofs.same_reaches=Statements.SameReaches Proofs.small_closed=Statements.SmallClosed \
-	  Proofs.without_the_contract=Statements.WithoutTheContract
+	  Proofs.without_the_contract=Statements.WithoutTheContract \
+	  Proofs.without_what_is_used=Statements.WithoutWhatIsUsed \
+	  Proofs.aside_closed=Statements.AsideClosed Proofs.without_who_wrote=Statements.WithoutWhoWrote
 
 check-hedges:
 	@$(PY) scripts/check-hedges.py
