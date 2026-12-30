@@ -252,7 +252,7 @@ The author's aim (28 December 2026): a line between code that must be read and c
 - **Shortening a list** takes moving a choice out of code (a made-up value, a loop, a model's answer where none is needed); contracts alone saved one node on each of the two lists tried, and `given` later one on each of three.
 - `dist/hostile-code.json` is rendered from committed records (`poc/hostile_render.py`), as part of `make build`.
 
-### What a node's code is given, and what was answered (`openspec/changes/shorten-lists-by-two-statements`)
+### What a node's code is given, and what was answered (`openspec/changes/archive/2026-12-30-shorten-lists-by-two-statements`)
 
 Built 30 December 2026; the measurement is exploratory, in notebook entry 11 (`notebook/11-shorter-lists/`). Two statements, approved by the author to be built whatever they were worth.
 

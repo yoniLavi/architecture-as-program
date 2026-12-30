@@ -1,6 +1,6 @@
 // Lab notebook entry 11 (notebook/README.md):
-// openspec/changes/shorten-lists-by-two-statements, which is exploratory and
-// registered nothing. Every figure comes from dist/shorter-lists.json
+// openspec/changes/archive/2026-12-30-shorten-lists-by-two-statements, which is
+// exploratory and registered nothing. Every figure comes from dist/shorter-lists.json
 // (`python -m poc.others.moves_render`).
 #let w = json("/dist/shorter-lists.json")
 #let one = "to read for one destination"
@@ -41,10 +41,10 @@
 
   Yoni Lavi
 
-  Lab notebook 11. Opened 30 December 2026.
+  Lab notebook 11. Opened 30 December 2026, closed 30 December 2026.
 ]
 
-This is a lab notebook entry, not a publication. It is open. Nothing in it was registered beforehand, and all of it is exploratory.
+This is a lab notebook entry, not a publication. It is closed: corrections are added at the end, dated, and nothing above them is rewritten. Nothing in it was registered beforehand, and all of it is exploratory.
 
 = The question
 

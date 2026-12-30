@@ -53,9 +53,9 @@
 
 ## 3. Close
 
-- [ ] 3.1 Entry 11, reviewed, and closed with the author's go. Verify: findings are recorded here.
+- [x] 3.1 Entry 11, reviewed, and closed with the author's go. Verify: findings are recorded here.
 - [x] 3.2 `AGENTS.md`, `docs/ROADMAP.md`, `docs/PRIOR-ART.md`, and the notes for Paper 5's plan. Verify: a supposed figure is nowhere given as a result.
-- [ ] 3.3 Two read-only subagents check the change; then `make build` and `make spec-check`, and archive with the author's go. Verify: both pass before and after.
+- [x] 3.3 Two read-only subagents check the change; then `make build` and `make spec-check`, and archive with the author's go. Verify: both pass before and after.
   - Two reviews, of the change as committed and of the draft entry. Each count was worked out again before it was used.
   - **The headline was of more than was built.** 118 of the 218 answers are receipts for something that a service was told to do, and our language has no grant for such services. With what it can say: 69% and 37 workflows, and not 68% and 43. A row for it was added, and it equals the reviewer's own count. The entry leads with it.
   - The built checker, given both statements in all 118 workflows and one word more for a receipt, lists what the measurement lists, to the step.
@@ -65,3 +65,5 @@
   - The measurement's record now holds a mark of the conditions, as the trials' do.
   - 65,766 runs of made-up graphs with every unlisted node altered, by the reviewer: 0 sent the destination something else. Its trial is weak on stores, services and the order of calls.
   - Left: with an answer stated, another node that fetches from the site is listed, and without it is not. That errs on the safe side. A store that holds nothing at a key stops a node that promises to hand on what it answered.
+  - The author's go, by the questions tool on 30 December 2026: "Lead with 69% and 37" for the headline, and "Close and archive".
+  - For Paper 5's plan: the notes are the paragraph of this date in `docs/ROADMAP.md`.
