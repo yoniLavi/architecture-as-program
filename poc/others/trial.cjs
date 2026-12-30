@@ -35,14 +35,18 @@ const nodeTypes = {
 
 // A mail server, which no helper stands between.
 const mailer = at("nodemailer");
-mailer.createTransport = () => ({ sendMail: async (m) => ({ messageId: "m1", accepted: [m.to] }), use() {}, close() {} });
+let sent = [];
+const text = (o) => { try { return JSON.stringify(o) ?? ""; } catch { return ""; } };
+mailer.createTransport = () => ({ sendMail: async (m) => (sent.push(text(m)), { messageId: "m1", accepted: [m.to] }), use() {}, close() {} });
 
 function answered(c, options, asked) {
   const url = String(options.url ?? options.uri ?? "") + (options.baseURL ?? "");
   const method = String(options.method ?? "GET").toUpperCase();
   asked.push(`${method} ${url}`);
+  sent.push(text(options));
   const found = (c.answers ?? []).find((a) => new RegExp(a.at).test(`${method} ${url}`));
   let body = structuredClone(found ? found.gives : c.usual);
+  if (found?.bytes) return Buffer.from(found.bytes);
   if (found?.headers || options.returnFullResponse || options.resolveWithFullResponse) {
     const headers = found?.headers ?? { "content-type": "application/json", location: "http://x/up" };
     if (options.encoding === null || options.encoding === "arraybuffer" || options.useStream) {
@@ -89,8 +93,9 @@ async function run(c) {
                                        source: [], data: { main: [items] } }] } },
   });
   const asked = [];
+  sent = [];
   const table = {
-    insertRows: async (rows, what) => what === "count" ? { success: true, insertedRows: rows.length }
+    insertRows: async (rows, what) => (sent.push(text(rows)), what) === "count" ? { success: true, insertedRows: rows.length }
       : rows.map((r, i) => ({ id: i + 1, ...r })),
     getColumns: async () => [{ name: "a", type: "string" }],
     getManyRowsAndCount: async () => ({ count: 0, data: [] }),
@@ -124,7 +129,7 @@ async function run(c) {
   ctx.executeWorkflow = async () => ({ executionId: "2", data: [[{ json: { theirs: 1 } }]] });
   ctx.getExecutionDataById = async () => undefined;
   ctx.getInputConnectionData = async (type) => joined(c, type);
-  ctx.sendResponse = () => {};
+  ctx.sendResponse = (o) => { sent.push(text(o)); };
   ctx.putExecutionToWait = async () => {};
   const given = structuredClone(items);
   const type = nodeTypes.getByNameAndVersion(c.type, c.version);
@@ -143,7 +148,9 @@ async function run(c) {
     } catch (e) {
       r = { error: String(e?.description ?? e?.message ?? e).split("\n")[0].slice(0, 200), where: String(e?.stack ?? "").split("\n").slice(1, 4) };
     }
-    process.stdout.write("\n@@" + JSON.stringify({ id: c.id, ...r }) + "\n");
+    // Whether a field that no setting names went out (`unsaid` in trial.py), failed or not.
+    const leaks = sent.some((t) => t.includes("unsaid-"));
+    process.stdout.write("\n@@" + JSON.stringify({ id: c.id, leaks, ...r }) + "\n");
   }
   process.exit(0);
 })();

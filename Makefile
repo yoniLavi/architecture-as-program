@@ -276,6 +276,10 @@ $(DIST)/hostile-code.json: poc/hostile_render.py poc/hostile-registration.json $
 $(DIST)/others-systems.json: poc/others/render.py poc/others/report.py poc/others-registration.json $(wildcard poc/others/records/*.json) | $(DIST)
 	$(PY) -m poc.others.render
 
+# Notebook entry 10's evidence (state-more-of-the-steps), likewise from committed records.
+$(DIST)/stated-steps.json: poc/others/stated_render.py poc/others/render.py poc/others/stated_measure.py poc/others/promises.py poc/others/records/stated.json poc/others/records/trial.json | $(DIST)
+	$(PY_POC) -m poc.others.stated_render
+
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
 $(DIST)/generation.json: $(DIST)/generation.md

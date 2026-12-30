@@ -252,11 +252,23 @@ The author's aim (28 December 2026): a line between code that must be read and c
 - **Shortening a list** takes moving a choice out of code (a made-up value, a loop, a model's answer where none is needed); contracts alone saved one node on each of the two lists tried.
 - `dist/hostile-code.json` is rendered from committed records (`poc/hostile_render.py`), as part of `make build`.
 
+### Stating more of others' steps (`openspec/changes/archive/2026-12-30-state-more-of-the-steps`)
+
+Run 30 December 2026, exploratory; notebook entry 10 (`notebook/10-stated-steps/`). Promises about n8n's own steps, read from its code and tried on it, on the 118 workflows of entry 09. No model is called.
+
+- **It does little: a shorter list in 16 of 118 workflows, and 52 of 4,541 entries on lists go.** The median share to read for one destination goes from 73% to 72%, and that on some list stays at 88%. Never compare 72% with entry 09's registered 69%: both sides here have its faults mended. Never call it confirmed: we had seen these workflows, and no fresh sample was drawn (the author's decision).
+- **Never say which of the two reasons for long lists is the larger.** Neither does much alone. A language with a word for "exactly what was answered" would give 58% with the promises, or 62% if the checker also asks who wrote to the service before, and 73% without the promises. These are suppositions, and 58% is the kind end.
+- **Entry 09's mended 71% is now 73%.** A step that adds a row to an empty Google sheet sends all that came in, whatever its settings name, and the rules missed it (its addendum). Entry 09's registered 69% stands as measured.
+- **Try what a step sends, and not only what it gives.** Our trial had run the case with the empty sheet and looked at its output alone. The trial now marks a field that no setting names.
+- **A new promise needs its source in n8n's code and a trial** (`poc/others/promises.py`, `python -m poc.others.trial`, which needs `var/`). Every review so far has found a promise that said too much.
+- **`poc/others/RULES.md` and the default translator stay as registered**, with their faults. `stated.Mended` has the mends, and `after._after_an_error` that of the error triggers.
+- `dist/stated-steps.json` is rendered from committed records (`poc/others/stated_render.py`), as part of `make build`.
+
 ### The lists on systems made by others (`openspec/changes/archive/2026-12-30-try-lists-on-others-systems`)
 
 Run 29 December 2026; **closed in notebook entry 09** (`notebook/09-others-systems/`). A random sample of n8n's public workflows, each turned into a graph by fixed rules (`poc/others/RULES.md`), and the share of steps that our checker lists. No model is called.
 
-- **Quote 69% with what stands beside it**: it is the median for one destination, of workflows with at least 8 steps that our rules could translate (118 of 200; the 82 refused are larger, so it is probably too low). 84% of the steps are on some list. A fault found after the run makes the two 71% and 88% (an error trigger is started by its own workflow's failure). It is of the workflow rebuilt as a graph of ours with confined nodes, and not of n8n as it runs.
+- **Quote 69% with what stands beside it**: it is the median for one destination, of workflows with at least 8 steps that our rules could translate (118 of 200; the 82 refused are larger, so it is probably too low). 84% of the steps are on some list. A fault found after the run makes the two 71% and 88% (an error trigger is started by its own workflow's failure), and one found later 73% and 88% (a row added to an empty Google sheet; its addendum). It is of the workflow rebuilt as a graph of ours with confined nodes, and not of n8n as it runs.
 - **Never give our own 47% or 50% alone.** Ten systems are two programs and their variants, with medians of 38 to 39% and 67 to 100%. The low median is a fact about customer support, and not what a graph gives.
 - **Never say that contracts shorten others' lists "clearly".** That is the registered reading, by 83% against a line at 85%, and 29% of the draws made again fall beyond it.
 - **A step is listed for two reasons at once**: nothing says that it gives one thing, and nothing says what it hands on. Suppose that the steps of which nothing is stated give one thing, or that they hand on what came in, and the share stays; suppose both and it is 14%, or 37% if for the product's own steps alone. No such promise is true of them all. To test whether a rule causes something, take away the other causes too: our first draft did not, and gave the opposite answer.

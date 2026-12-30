@@ -8,21 +8,26 @@ It needs the workflows, which are under `var/`. The record holds counts and shar
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from statistics import mean
 from typing import Any
+
+import deciding
 
 from . import bodies, definitions, kinds, promises, report
 from . import measure as m
 from .after import INPUTS, SEEDS, _after_an_error, _data
 from .sample import RECORDS, write
-from .stated import Mended, Stated
-from .translate import _Translation, refusals, translate
+from .stated import Mended, Stated, adds_a_row
+from .translate import Translated, _Translation, refusals, translate
 from .workflow import Step, Workflow, read
 
-WORKERS = 4
+WORKERS = 6
 RECORD = RECORDS / "stated.json"
 
 
@@ -75,10 +80,51 @@ class Answered(Stated):
         return ["out == in0"] if ours else super().says(s, trigger, here)
 
 
+class AnsweredAlone(Answered):
+    """The same, with nothing said of how many results there are."""
+
+    one = False
+
+
+class AnsweredAsked(Answered):
+    """The same, but whoever wrote to the service before is asked about (`_asking_who_wrote`)."""
+
+
+class AnsweredOwn(Answered):
+    models = False
+
+
+class OldFaults(Mended):
+    """All mends but that of `googleSheets`."""
+
+    call = staticmethod(_Translation.call)
+
+
+@contextmanager
+def _asking_who_wrote(names: set[str]) -> Iterator[None]:
+    """For the supposition alone: the checker as it is, but that the answer of these nodes also
+    rests on what their service held. Patched here, and nowhere else."""
+    was = deciding._Asking._value
+
+    def value(self: Any, at: Any, role: Any, path: Any) -> None:
+        for grant in self.c.grants(at) if at[1] in names else []:
+            head, name = deciding.target(grant)
+            if head == "StateHandle":
+                self.put("store", self.c.same[at[0], (head, name)])
+        was(self, at, role, path)
+
+    deciding._Asking._value = value
+    try:
+        yield
+    finally:
+        deciding._Asking._value = was
+
+
 # By name: the rules, whether a workflow started by its own errors is followed, and whether every
 # condition on one value is held (entry 09's O4).
 WAYS: dict[str, tuple[type[_Translation], bool, bool]] = {
     "as entry 09 had it": (_Translation, False, False),
+    "the same, with a workflow's own errors": (OldFaults, True, False),
     "faults mended": (Mended, True, False),
     "promises": (Stated, True, False),
     "one result alone": (OnlyOne, True, False),
@@ -87,10 +133,14 @@ WAYS: dict[str, tuple[type[_Translation], bool, bool]] = {
     "promises, but for steps with a model": (OwnSteps, True, False),
     "faults mended, conditions held": (Mended, True, True),
     "promises, conditions held": (Stated, True, True),
-    "promises, had the language a word for an answer": (Answered, True, False),
-    "supposed of every own step": (SupposedOwn, True, False),
+    "a word for an answer, and no promise of one result": (AnsweredAlone, True, False),
+    "a word for an answer, and the promises": (Answered, True, False),
+    "the same, asking who wrote to the service": (AnsweredAsked, True, False),
+    "the same as the last but one, but for steps with a model": (AnsweredOwn, True, False),
+    "supposed of every step but models and code": (SupposedOwn, True, False),
     "supposed of every step": (SupposedAll, True, False),
 }
+ERRORS = "the same, with a workflow's own errors"
 BASE, MAIN = "faults mended", "promises"
 
 
@@ -99,36 +149,55 @@ def lists(w: Workflow, way: str) -> dict[str, set[str]] | None:
     t = translate(w, whole=whole, by=by)
     if refusals(t):
         return None
+    if by is not AnsweredAsked:
+        return _on(w, t, errors)
+    promised = Stated(w, fields=False)
+    names = {n for n, s in t.steps.items() if s not in w.triggers}
+    with _asking_who_wrote({n for n in names if promised.promise(w.steps[t.steps[n]]).one}):
+        return _on(w, t, errors)
+
+
+def _on(w: Workflow, t: Translated, errors: bool) -> dict[str, set[str]]:
     return _after_an_error(w, t) if errors else {to: set(on) for to, on in m._lists(t).items()}
 
 
 def _sort(s: Step) -> str:
     if kinds.is_code(s):
         return "hand-written code"
+    if definitions.of(s.type, s.version) is None:
+        return "not published by n8n"
     if kinds.is_model(s):
         return "holds a model"
     return "a condition" if s.short in ("if", "switch", "filter") else "the product's own"
 
 
-def _has(s: Step, w: Workflow) -> str:
-    """Which of the two promises a step has, by the old rules or the new."""
-    p, t = promises.of(s, w), Stated(w, fields=False)
-    one = not t.count_is_open(s) or s.short in ("if", "switch", "filter")
-    if s.short in promises.OLD:
-        hands = s.short in ("set", "if", "switch", "filter", "wait")
-        odd = s.flag("onError") not in (None, "stopWorkflow") or s.flag("continueOnFail")
-        hands = hands and not odd
-    else:
-        hands = bool(p.json or p.files)
-    return {(True, True): "both", (True, False): "one result", (False, True): "handing on",
-            (False, False): "neither"}[one, hands]  # fmt: skip
+SAID = {(True, True): "both", (True, False): "one result",
+        (False, True): "what it gives", (False, False): "neither"}  # fmt: skip
+
+
+def _stated(w: Workflow) -> dict[str, str]:
+    """What the graph with promises says of each step, read off its lines."""
+    t = translate(w, by=Stated)
+    rules = Stated(w, fields=False)
+    of = {t.steps[n["name"]]: n["ensures"] for g in t.graphs for n in g["nodes"]
+          if n["name"] in t.steps}  # fmt: skip
+    out = {}
+    for name, lines in of.items():
+        s = w.steps[name]
+        one = not rules.count_is_open(s) or s.short in ("if", "switch", "filter")
+        gives = any(re.match(r"(when out is \S+: )?out(\.\w+)* == ", line) for line in lines)
+        out[name] = SAID[one, gives]
+    return out
 
 
 def one(number: int) -> dict[str, Any]:
     w = read(_data(number))
     n = len(m.steps(w))
     found = {way: lists(w, way) for way in WAYS}
-    left = [(s, len([1 for on in found[MAIN].values() if s.name in on])) for s in m.steps(w)]
+    plain, others = m._lists(translate(w)), m._lists(translate(w, by=OldFaults))
+    sheets = found[ERRORS]
+    on, has = set().union(*found[MAIN].values()), _stated(w)
+    left = [s for s in m.steps(w) if s.name in on]
     return {
         "number": number,
         "steps": n,
@@ -136,13 +205,18 @@ def one(number: int) -> dict[str, Any]:
                    for way, of in found.items()},
         "any": {way: of and len(set().union(*of.values())) for way, of in found.items()},
         "longer": sum(not found[MAIN][to] <= on for to, on in found[BASE].items()),
-        "has": Counter(f"{_sort(s)}: {_has(s, w)}" for s in m.steps(w)),
+        "older": sum(set(of) != set(plain[to]) for to, of in others.items()),
+        "sheets": sum(of != sheets[to] for to, of in found[BASE].items()),
+        "adds a row": sum(adds_a_row(s) and _Translation.call(s) != Mended.call(s)
+                          for s in m.steps(w)),
+        "has": Counter(f"{_sort(s)}: {has[s.name]}" for s in m.steps(w)),
         "why none": Counter(
             promises.of(s, w).why for s in m.steps(w)
-            if s.short not in promises.OLD and not kinds.is_code(s) and not promises.of(s, w)),
-        "left": [[_sort(s), _has(s, w), of, len(found[MAIN])] for s, of in left if of],
-        "kinds left": Counter(s.short for s, of in left if of
-                              and promises.KINDS.get(s.short) and not kinds.is_code(s)),
+            if _sort(s) in ("the product's own", "holds a model")
+            and s.short not in promises.OLD and not promises.of(s, w)),
+        "left": Counter(f"{_sort(s)}: {has[s.name]}" for s in left),
+        "kinds left": Counter(f"{s.short}: {has[s.name]}" for s in left
+                              if _sort(s) != "not published by n8n"),
     }  # fmt: skip
 
 
@@ -168,17 +242,23 @@ def summary(rows: list[dict]) -> dict[str, Any]:
         has.update(r["has"])
         why.update(r["why none"])
         which.update(r["kinds left"])
-        for sort, what, _, _ in r["left"]:
-            left[f"{sort}: {what}"] += 1
+        left.update(r["left"])
     return {
         "workflows": len(rows),
         "steps": sum(r["steps"] for r in rows),
         "ways": {way: figures(rows, way) for way in WAYS},
         "lists that a promise makes longer": sum(r["longer"] for r in rows),
-        "steps by what is promised": dict(sorted(has.items())),
+        "lists that the other older faults change": sum(r["older"] for r in rows),
+        "the fault with sheets": {
+            "steps": sum(r["adds a row"] for r in rows),
+            "workflows with one": sum(r["adds a row"] > 0 for r in rows),
+            "lists changed": sum(r["sheets"] for r in rows),
+            "workflows with a list changed": sum(r["sheets"] > 0 for r in rows),
+        },
+        "steps by what is stated": dict(sorted(has.items())),
         "why nothing is": dict(why.most_common()),
         "steps still on some list": dict(sorted(left.items())),
-        "of these, kinds that were read": dict(which.most_common(15)),
+        "of these, by kind": dict(which.most_common()),
     }
 
 

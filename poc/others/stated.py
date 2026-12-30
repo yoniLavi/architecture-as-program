@@ -4,21 +4,29 @@ rules are those of `translate.py`; what is added is in `promises.py`, and nothin
 from __future__ import annotations
 
 from . import kinds, promises
-from .promises import CODE, FILE, KEPT, Promise
-from .translate import REST, _Translation
-from .workflow import Fields, Step
+from .promises import CODE, FILE, KEPT, OLD, Promise
+from .translate import REST, Part, _Translation
+from .workflow import Computed, Fields, Step
 
 TIMED = ("timeInterval", "specificTime")
 
 
 class Mended(_Translation):
-    """The rules of entry 09, but for what they took for granted and n8n's code does not do. A step
-    of `html` gives several for a list of pages; an old `dateTime` gives nothing for a value that is
-    not there; a wait for a request gives what the request holds; and a `set` step whose yes or no
-    is worked out may do either. (The other fault, of a workflow that its own errors start, is
-    mended on the lists.)"""
+    """The rules of entry 09, but for what they took for granted and n8n's code does not do:
+
+    - `html` gives several for a list of pages, and one for all as a table;
+    - an old `dateTime` gives nothing for a value that is not there;
+    - a wait for a request gives what the request holds;
+    - a `set` step whose yes or no is worked out may do either;
+    - `googleSheets`, adding a row to an empty sheet, sends all that comes in, whatever its
+      settings name;
+    - a step that runs for the first item alone does not give one for each.
+
+    (The other fault, of a workflow that its own errors start, is mended on the lists.)"""
 
     def count_is_open(self, s: Step) -> bool:
+        if s.flag("executeOnce") and s.short in OLD and s.name not in self.w.triggers:
+            return True
         if s.short == "html":
             return not promises.of(s, self.w).one
         if s.short == "dateTime" and s.version < 2:
@@ -27,10 +35,25 @@ class Mended(_Translation):
             return True
         return super().count_is_open(s)
 
+    @staticmethod
+    def call(s: Step) -> list[Part]:
+        return [Computed(frozenset())] if adds_a_row(s) else _Translation.call(s)
+
     def says(self, s: Step, trigger: str, here: dict) -> list[str]:
+        if s.flag("executeOnce") and s.short in OLD and s.name != trigger:
+            return []
         if s.short == "set" and s.name != trigger and not s.off and _worked_out(s):
             return []
         return super().says(s, trigger, here)
+
+
+def adds_a_row(s: Step) -> bool:
+    """`append`, and the same in an old `appendOrUpdate`, whose code turns to mapping by itself
+    when it finds nothing in the sheet."""
+    op, old = s.params.get("operation"), s.version < 4.4
+    return s.short == "googleSheets" and (
+        op == "append" or (op == "appendOrUpdate" and old) or str(op).startswith("=")
+    )  # fmt: skip
 
 
 def _worked_out(s: Step) -> bool:

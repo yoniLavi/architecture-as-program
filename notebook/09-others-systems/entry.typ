@@ -221,3 +221,21 @@ Contracts shorten the median in only three of the ten. That does not mean that t
 - *A rule that says too much would make a list too short.* Three reviews before the run and one after it found such rules, and there may be more. The second reader checks that the code follows the rules, and not that n8n does.
 - *Some values were replaced before we saw them*, which can make a list too short. We do not know how often.
 - *The share is no measure of effort.* A listed step may be one line or a thousand, and most of these are the product's own.
+
+= Addenda
+
+== 30 December 2026
+
+*The rules have another fault that makes lists too short.* It was found after this entry was closed, when the promises of n8n's own steps were read in its code and tried on it, for notebook entry 10. A step that adds a row to a Google sheet sends the columns that its settings name. If the sheet is empty, though, it sends all that came in, whatever its settings say. The rules took such a call as stated. So steps before it that decide what else came in were left off lists.
+
+The rules had this wrong in 34 steps of 25 workflows. Mending it lengthens 21 of the #r.destinations lists, in 10 workflows. With this and the error trigger mended, the median share to read for one destination goes from 71% to 73%, and the mean from 68% to 69%. In the median the share on some list stays at 88%. The registered figures stand as they were measured, with both faults in them.
+
+*Five more faults change no list here:*
+
+- A step that reads web pages from a list gives several results, and the rules took it to give one. One that makes a table gives one for all.
+- An old version of the step for dates gives nothing for a value that is not there.
+- A wait for a request or a form goes on, as we read the code, with what the request holds, and not with what came in.
+- A step that sets fields was read as keeping the others where that choice is worked out as it runs.
+- A step that is set to run for the first item alone was still taken to give one result for each.
+
+`poc/others/RULES.md` stays as it was registered, and the mends are in `poc/others/stated.py`. Bodies made by chance could not have shown any of these, since they try the graph and not what n8n does.

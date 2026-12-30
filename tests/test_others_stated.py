@@ -6,14 +6,15 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 
+import deciding
 import pytest
 
-from poc.others import kinds, measure, promises, trial
-from poc.others.promises import CODE, KEPT, SERVICE, Promise
+from poc.others import kinds, measure, promises, stated_measure, trial
+from poc.others.promises import CODE, EMPTY, KEPT, SERVICE, Promise
 from poc.others.sample import RECORDS
-from poc.others.stated import Mended, Stated
-from poc.others.translate import translate
-from poc.others.workflow import Step, read
+from poc.others.stated import Mended, Stated, adds_a_row
+from poc.others.translate import REST, translate
+from poc.others.workflow import Computed, Step, read
 from tests.others_table import our_table  # noqa: F401
 from tests.test_others_translate import HOOK, SEND, _flow, _lc
 
@@ -93,14 +94,40 @@ def test_a_promise_that_rests_on_the_service_is_marked():
     assert all(promises.of(s).one == CODE for r in forced for s in _steps(r))
 
 
-def test_every_kind_and_operation_with_a_promise_was_tried():
-    tried = {(r["kind"], r["settings"].get("resource"), r["settings"].get("operation"))
-             for r in HELD if r["out"] is not None}  # fmt: skip
-    by_name = {(k, of, op) for k, kind in promises.KINDS.items()
-               for of, ops in getattr(kind.says, "ops", {}).items() for op in ops}  # fmt: skip
-    assert len(by_name) > 15 and by_name <= tried
+def test_the_table_is_the_one_that_was_tried():
+    """Any change to a promise, wider or narrower, needs the trial to be run again."""
+    for row in HELD:
+        for s in _steps(row):
+            assert trial.told(promises.of(s)) == row["promise"], (row["kind"], s.version)
+
+
+def test_every_version_and_operation_with_a_promise_was_tried(monkeypatch):
+    assert trial.untried(ROWS, SEEN["offered"]) == set()
     silent = {k for k, kind in promises.KINDS.items() if getattr(kind.says, "never", False)}
-    assert set(promises.KINDS) - silent == {k for k, _, _ in tried}
+    assert set(promises.KINDS) - silent == {r["kind"] for r in HELD if r["out"] is not None}
+    source = promises.KINDS["gmail"].source  # one that says too much is seen
+    wide = promises.Kind(source, lambda p, s: Promise(CODE))
+    monkeypatch.setitem(promises.KINDS, "gmail", wide)
+    assert ("gmail", 2.1, "message", "getAll") in trial.untried(ROWS, SEEN["offered"])
+
+
+def test_a_field_that_no_setting_names_goes_out_only_where_we_say_so():
+    out = {(r["kind"], r["settings"].get("operation")) for r in ROWS if r.get("leaks")}
+    assert ("googleSheets", "append") in out
+    for row in ROWS:
+        if row.get("leaks") and row["kind"] == "googleSheets":
+            mode = (row["settings"].get("columns") or {}).get("mappingMode")
+            assert mode == "autoMapInputData" or all(map(adds_a_row, _steps(row)))
+
+
+@pytest.mark.parametrize("operation, version, open_", [
+    ("append", 4.5, True), ("append", 3, True), ("appendOrUpdate", 4.3, True),
+    ("appendOrUpdate", 4.5, False), ("update", 4.5, False), ("={{ $json.o }}", 4.5, True),
+])  # fmt: skip
+def test_a_row_added_to_an_empty_sheet_is_all_that_came_in(operation, version, open_):
+    s = Step("S", "n8n-nodes-base.googleSheets", version, {"operation": operation}, {})
+    assert adds_a_row(s) == open_
+    assert (Mended.call(s) == [Computed(frozenset())]) == open_
 
 
 def test_every_common_kind_was_read():
@@ -230,6 +257,51 @@ def test_a_reply_to_a_chat_may_wait():
     chat = read(_lc(_flow(("Hook", "chatTrigger", {}), SEND, edges=["Hook Send"]), "Hook"))
     assert promises.of(s, read(_flow(HOOK, SEND, edges=["Hook Send"]))).json == KEPT
     assert not promises.of(s, chat)
+
+
+def test_a_step_that_runs_for_the_first_item_alone_does_not_give_one_for_each():
+    once = _through("crypto", {}, send=FIXED, executeOnce=True)
+    assert _listed(once, Mended)["slack"] == {"Made"}
+    assert _listed(_through("crypto", {}, send=FIXED), Mended)["slack"] == set()
+
+
+def test_what_a_step_gives_is_written_part_by_part():
+    """The rest of an item, its fields and its files, each only where it is promised."""
+    rules = Stated(read(_through("markdown", MARK)), fields=False)
+    rest = [f"out.{n}" for n in REST]
+
+    def lines(p):
+        return [x for x in rules.handed_on(p) if x.startswith(tuple(f"{r} ==" for r in rest))]
+
+    fields, files = REST
+    assert lines(Promise(CODE, KEPT, EMPTY)) == [f"out.{fields} == in0.{fields}",
+                                                 f"out.{files} == ''"]  # fmt: skip
+    assert lines(Promise(CODE, None, KEPT)) == [f"out.{files} == in0.{files}"]
+    assert lines(Promise(CODE)) == []
+
+
+def test_steps_are_sorted_by_what_the_graph_says_of_them():
+    flow = _flow(HOOK, ("Mark", "markdown", MARK), ("Raw", "set", {"mode": "raw"}),
+                 ("Made", "unheardOf", {}), ("Tell", "telegram", {
+                     "resource": "message", "operation": "sendMessage", "text": "x"}),
+                 ("Wait", "wait", {"resume": "webhook"}), SEND,
+                 edges=["Hook Mark", "Mark Raw", "Raw Made", "Made Tell", "Tell Wait", "Wait Send"],
+                 Mark={"typeVersion": 1}, Tell={"typeVersion": 1.2},
+                 Wait={"typeVersion": 1.1})  # fmt: skip
+    w = read(flow)
+    said = stated_measure._stated(w)
+    assert {n: said[n] for n in ("Mark", "Raw", "Made", "Tell", "Wait")} == {
+        "Mark": "both", "Raw": "one result", "Made": "neither", "Tell": "one result",
+        "Wait": "neither"}  # fmt: skip
+    assert stated_measure._sort(w.steps["Made"]) == "not published by n8n"
+    assert stated_measure._sort(w.steps["Mark"]) == "the product's own"
+
+
+def test_the_checker_is_put_back_after_a_supposition():
+    was = deciding._Asking._value
+    with stated_measure._asking_who_wrote({"x"}):
+        assert deciding._Asking._value is not was
+    assert deciding._Asking._value is was
 
 
 def test_sorts_are_the_two_that_are_reported():

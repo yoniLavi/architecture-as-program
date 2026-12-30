@@ -264,7 +264,9 @@ def _image(p: dict, s: Step) -> Promise | str:
     options = _options(p)
     if s.version < 2 or options is None:
         return "an old version"
-    if not _fixed(p.get("operation")) or p.get("operation") == "information":
+    if p.get("operation") not in ("resize", "rotate", "border", "information"):
+        return "not read"
+    if p.get("operation") == "information":
         return Promise(CODE)  # it hands on what it found out of the image
     file = _file(options.get("destinationKey", p.get("dataPropertyName")))
     return Promise(CODE, KEPT, KEPT if file else None, file or ())
@@ -277,6 +279,10 @@ def _markdown(p: dict, s: Step) -> Promise | str:
 
 def _duplicates(p: dict, s: Step) -> Promise | str:
     options = _options(p)
+    if s.version >= 2 and p.get("operation") not in (
+        "removeDuplicateInputItems", "removeItemsSeenInPreviousExecutions"
+    ):  # fmt: skip
+        return "not read"
     if options is None or options.get("removeOtherFields") not in (None, False):
         return "hands on the compared fields alone"
     return _all(None)

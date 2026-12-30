@@ -11,6 +11,7 @@ promises to it."""
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
 import json
 import os
@@ -21,14 +22,15 @@ import time
 from collections import defaultdict
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import astuple, dataclass, field
+from itertools import product
 from pathlib import Path
 from typing import Any
 
 from . import definitions, promises
 from .promises import CODE, EMPTY, FILE, KEPT, Promise
 from .sample import RECORDS, VAR, write
-from .workflow import Step, read
+from .workflow import Computed, Step, Workflow, read
 
 RUN = VAR / "run"
 RECORD = RECORDS / "trial.json"
@@ -69,6 +71,11 @@ CONTENT = {
     "json": (_text('{"q": [1, 2]}'), "application/json", "json"),
     "page": (_text("<p>one</p><p>two</p>"), "text/html", "html"),
     "rows": (_text("a,b\n1,2\n3,4\n"), "text/csv", "csv"),
+    "zipped": (
+        base64.b64encode(gzip.compress(b"some words", mtime=0)).decode(),
+        "application/gzip",
+        "gz",
+    ),
     "image": (PNG, "image/png", "png"),
     "pdf": (_pdf(), "application/pdf", "pdf"),
 }
@@ -82,9 +89,10 @@ def items(n: int, content: str = "text") -> list[dict]:
         {
             "json": {"a": f"a{i}", "n": i, "yes": i % 2 == 0, "deep": {"er": f"d{i}", "x": [i]},
                      "page": f"<p>{i}</p>", "pages": [f"<p>{i}</p>", "<p>z</p>"],
-                     "coded": _text(f"c{i}"), "none": None},
+                     "coded": _text(f"c{i}"), "none": None,
+                     "unsaid": f"unsaid-{i}"},  # no setting names it, so none may send it
             FILE: {"data": {**file, "fileName": f"f{i}.{ext}"},
-                   "other": {**file, "fileName": f"o{i}.{ext}"}},
+                   "other": {**file, "fileName": f"unsaid-{i}.{ext}"}},
         }
         for i in range(n)
     ]  # fmt: skip
@@ -354,6 +362,8 @@ def _cases() -> list[Case]:
         *[c("compression", {"operation": "compress", "binaryPropertyName": "data",
                             "outputFormat": how, "fileName": "f", "binaryPropertyOutput": "got"})
           for how in ("zip", "gzip")],
+        c("compression", {"operation": "decompress", "binaryPropertyName": "data",
+                          "outputPrefix": "got_"}, content="zipped"),
         *[c("editImage", {"operation": op, "dataPropertyName": "data", "width": 2, "height": 2,
                           "blur": 1, "sigma": 1, "rotate": 90, "borderWidth": 1, "borderHeight": 1,
                           "options": more}, content="image")
@@ -379,6 +389,8 @@ def _cases() -> list[Case]:
         c("removeDuplicates", {"operation": "removeDuplicateInputItems", "fieldsToCompare": "yes",
                                "compare": "selectedFields", "options": {"removeOtherFields": True}},
           versions=(1.1, 2), shows="hands on the compared fields alone"),
+        c("removeDuplicates", {"compare": "selectedFields", "fieldsToCompare": "yes",
+                               "options": {}}, versions=(1, 1.1)),
         c("removeDuplicates", {"operation": "removeItemsSeenInPreviousExecutions", "options": {},
                                "logic": "removeItemsWithAlreadySeenKeyValues", "dedupeValue": A},
           versions=(2,)),
@@ -416,13 +428,25 @@ def _cases() -> list[Case]:
         # ── Steps that hold a model, whose words are made up here ──
         *[m("openAi", {**_op("text", "message"), "modelId": _ref("m"), "simplify": simple,
                        "messages": {"values": [ask]}, "jsonOutput": False, "options": {}},
-            usual=chat, versions=(1, 1.3, 1.8)) for simple in (True, False)],
+            usual=chat, versions=FIRST) for simple in (True, False)],
         m("openAi", {**_op("text", "message"), "modelId": _ref("m"), "simplify": True,
                      "messages": {"values": [ask]}, "options": {"n": 2}}, usual=two,
           versions=(1.8,), shows="gives as many as it was asked to write"),
         *[m("openAi", {**_op("text", "response"), "modelId": _ref("m"), "simplify": simple,
                        "responses": {"values": [ask]}, "options": {}, "builtInTools": {}},
-            usual=said, versions=(2, 2.1, 2.3)) for simple in (True, False)],
+            usual=said, versions=LATER) for simple in (True, False)],
+        *[m("openAi", {**_op("image", "analyze"), "modelId": _ref("m"), "text": A,
+                       "inputType": how, "imageUrls": "http://x/i.png", "options": {},
+                       "binaryPropertyName": "data", "simplify": simple},
+            usual=chat, content="image", versions=FIRST) for simple in (True, False)
+          for how in ("url", "base64")],
+        *[m("openAi", {**_op("image", "analyze"), "modelId": _ref("m"), "text": A,
+                       "inputType": how, "imageUrls": "http://x/i.png", "options": {},
+                       "binaryPropertyName": "data", "simplify": simple},
+            usual=said, content="image", versions=LATER) for simple in (True, False)
+          for how in ("url", "base64")],
+        m("openAi", {**_op("audio", "generate"), "model": "tts-1", "input": A, "voice": "alloy",
+                     "options": {}}, answers=[{"at": ".", "bytes": "sound"}]),
         m("openAi", {**_op("audio", "transcribe"), "binaryPropertyName": "data", "options": {}}),
         *[m("googleGemini", {**_op("text", "message"), "modelId": _ref("models/m"), "options": {},
                              "simplify": simple, "messages": {"values": [ask]}}, usual=gemini)
@@ -444,12 +468,70 @@ def _cases() -> list[Case]:
 
 
 def _step(c: Case, version: float) -> Step:
+    return _flow(c, version).steps["Step"]
+
+
+def _flow(c: Case, version: float) -> Workflow:
     """The step as we read it from an export, so that the same defaults are filled in."""
     node = {"type": c.type, "typeVersion": version, "name": "Step", "parameters": c.params}
     start = {"type": f"{BASE}.manualTrigger", "typeVersion": 1, "name": "Go", "parameters": {}}
     joined = [{"node": "Step", "type": "main", "index": 0}]
     flow = {"nodes": [start, node], "connections": {"Go": {"main": [joined]}}}
-    return read(flow).steps["Step"]
+    return read(flow)
+
+
+def _stated(c: Case, version: float) -> bool:
+    """Whether we say that all it sends is what its settings name."""
+    from .stated import Mended
+
+    w = _flow(c, version)
+    parts = Mended(w, fields=False).grants(w.steps["Step"])[1]
+    return parts is not None and not any(isinstance(p, Computed) for p in parts)
+
+
+def told(p: Promise) -> list:
+    """A promise as the record keeps it."""
+    return json.loads(json.dumps(astuple(p)[:4]))
+
+
+def offered(kinds_: Any) -> dict[str, list[dict]]:
+    """The versions of each kind, and every resource and operation that n8n lets one choose."""
+    out: dict[str, list[dict]] = {}
+    for package in (BASE, CHAIN):
+        at = RUN / "node_modules" / package / "dist/types/nodes.json"
+        for d in json.loads(at.read_text()):
+            name = d["name"].rpartition(".")[2]
+            if name not in kinds_:
+                continue
+            pairs = set()
+            for q in d["properties"]:
+                shown = q.get("displayOptions", {}).get("show", {}).get("resource", [None])
+                if q["name"] == "operation":
+                    pairs |= {(of, o["value"]) for of in shown for o in q.get("options", ())}
+            versions = d["version"] if isinstance(d["version"], list) else [d["version"]]
+            ways = sorted(pairs, key=str) or [(None, None)]
+            out.setdefault(name, []).append({"versions": versions, "pairs": ways})
+    return json.loads(json.dumps(out))
+
+
+def untried(rows: list[dict], offers: dict[str, list[dict]]) -> set[tuple]:
+    """Each kind, version, resource and operation that has a promise under settings that were
+    tried of its kind, and was not itself tried."""
+    seen = {(r["kind"], v, r["settings"].get("resource"), r["settings"].get("operation"))
+            for r in rows if r["out"] is not None and "shows" not in r
+            for v in r["versions"]}  # fmt: skip
+    base = {json.dumps([r["kind"], r["type"], r["settings"]]) for r in rows}
+    left = set()
+    for kind, type_, settings in map(json.loads, base):
+        if kind not in promises.KINDS:
+            continue
+        for d in offers[kind]:
+            for v, (of, op) in product(d["versions"], d["pairs"]):
+                more = {k: x for k, x in (("resource", of), ("operation", op)) if x is not None}
+                here = {k: x for k, x in settings.items() if k not in ("resource", "operation")}
+                if promises.of(Step("S", type_, v, {**here, **more}, {})):
+                    left.add((kind, v, of, op))
+    return left - seen
 
 
 def _old(s: Step) -> Promise:
@@ -511,7 +593,8 @@ def _without(of: dict, names: list[tuple[str, ...]]) -> dict:
     return out
 
 
-SAME = ("kind", "type", "settings", "content", "parser")  # of a row, and shared by many
+FIRST, LATER = (1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8), (2, 2.1, 2.2, 2.3)  # of `openAi`
+SAME = ("kind", "type", "settings", "content", "parser", "promise")  # of a row, and shared by many
 
 
 def packed(rows: list[dict]) -> dict[str, list]:
@@ -609,32 +692,40 @@ def main(only: list[str]) -> None:
             got.update({r["id"]: r for r in part})
             print(f"{time.monotonic() - started:5.0f}s  {len(got)} of {len(runs)}", flush=True)
     rows: dict[str, dict] = {}
-    faults, told = 0, defaultdict(set)
+    faults, amiss = 0, defaultdict(set)
     for r in runs:
         k, v, form, n = r["id"].split("|")
         c, seen = cases[int(k)], got[r["id"]]
         s = _step(c, r["version"])
+        if seen["leaks"] and _stated(c, r["version"]):
+            faults += 1
+            amiss["SENDS", c.kind, k, "a field that no setting names"].add(f"{v}/{form}/{n}")
         if "error" in seen and (form != "usual" or c.fails):  # it fails, as a promise allows
-            seen = {"given": [], "out": None}
+            seen = {"given": [], "out": None, "leaks": seen["leaks"]}
         if "error" in seen:
             faults += 1
-            told["FAILED", c.kind, k, seen["error"][:140], seen["where"][0][-90:]].add(f"{v}/{n}")
+            amiss["FAILED", c.kind, k, seen["error"][:140], seen["where"][0][-90:]].add(f"{v}/{n}")
             continue
         wrong = [] if seen["out"] is None else broken(promised(s), seen["given"], seen["out"])
         if wrong and not c.shows:
             faults += 1
-            told["BROKEN", c.kind, k, wrong[0], json.dumps(_short(seen["out"][0]))[:200]].add(
+            amiss["BROKEN", c.kind, k, wrong[0], json.dumps(_short(seen["out"][0]))[:200]].add(
                 f"{v}/{form}/{n}")  # fmt: skip
         out = seen["out"] and [_short(way or []) for way in seen["out"]]
         settings = {k: s.params[k] for k in READ if k in s.params}
         row = {"kind": c.kind, "type": c.type, "settings": settings, "content": c.content,
                "parser": c.parser, "form": form, "items": int(n), "out": out,
+               "promise": told(promised(s)), **({"leaks": True} if seen["leaks"] else {}),
                **({"shows": c.shows} if c.shows else {})}  # fmt: skip
         rows.setdefault(json.dumps(row, sort_keys=True), {**row, "versions": []})
         rows[json.dumps(row, sort_keys=True)]["versions"].append(r["version"])
-    for what, where in told.items():
+    for what, where in amiss.items():
         case = cases[int(what[2])]
         print(*what, sorted(where)[:6], json.dumps(case.params)[:110], flush=True)
+    offers = offered(promises.KINDS)
+    if not only and (left := untried(list(rows.values()), offers)):
+        faults += len(left)
+        print("NOT TRIED", *sorted(left, key=str), sep="\n  ", flush=True)
     if faults:
         raise SystemExit(f"stopped: {faults} of {len(runs)} runs failed or broke a promise")
     if only:
@@ -642,7 +733,7 @@ def main(only: list[str]) -> None:
     packages = {p: json.loads((RUN / "node_modules" / p / "package.json").read_text())["version"]
                 for p in (BASE, CHAIN, "n8n-core", "n8n-workflow")}  # fmt: skip
     write(RECORD, {"packages": packages, "files": _hashes(cases), "runs": len(runs),
-                   **packed(list(rows.values()))})  # fmt: skip
+                   "offered": offers, **packed(list(rows.values()))})  # fmt: skip
     print(f"{time.monotonic() - started:5.0f}s  {len(rows)} rows", flush=True)
 
 

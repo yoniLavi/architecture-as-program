@@ -198,8 +198,19 @@ and 84% are on some list. A fault in the rules, found after the run, makes the t
 refused are larger, so the figures are probably too low. Contracts bring a list to 83% of what it would
 be, too near the line of 85% to call it clear. Our ten systems have medians of 38 to 39% (customer
 support and its variants) or 67 to 100% (feed triage and its), so the low one is a fact about one program. The lists are long because nothing says that a step gives one
-thing, nor what it hands on. Not tried: whether stating more of the steps shortens lists in practice.
+thing, nor what it hands on. Stating more of the product's own steps was tried next, below.
 The plan for Paper 5 is revised for this (`paper-5-plan.md` in that change), and waits for the author.
+
+**30 December 2026: stating more of n8n's own steps does little.** On the same 118 workflows
+(`openspec/changes/archive/2026-12-30-state-more-of-the-steps`, notebook entry 10, `notebook/10-stated-steps/`),
+promises read from n8n's code and tried on it shorten a list in 16 workflows. The median share to
+read for one destination goes from 73% to 72%, and that on some list stays at 88%. It is exploratory, on
+workflows that we had seen, and the author decided against a fresh sample. The search also found a
+fault in entry 09's rules: a row added to an empty Google sheet carries all that came in. It is why
+the start is 73% and not 71%. Neither reason for long lists does much alone. Had the language a word
+for "exactly what was answered", the share would be 58% with these promises, or 62% if one also asks
+who wrote to the service before. Both are suppositions. The author asked for a separate proposal on
+that, and on stating that a step uses only the fields its settings name (30 December 2026).
 
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
