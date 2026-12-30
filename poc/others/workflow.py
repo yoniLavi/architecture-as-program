@@ -153,6 +153,7 @@ class Workflow:
     steps: dict[str, Step]  # those that a trigger reaches, triggers among them
     triggers: list[str]
     unreached: int
+    files_within: bool = False  # the setting by which n8n keeps an item's files in its fields
 
     def after(self, start: str, output: int | None = None) -> set[str]:
         """The steps that can run after one, or after one of its outputs."""
@@ -212,4 +213,5 @@ def read(data: dict, loops: bool = False) -> Workflow:
         for k in s.into:
             s.into[k] = [(a, i) for a, i in s.into[k] if a in runs]
     lost = [n for n in steps if n not in runs and n not in helpers]
-    return Workflow({n: s for n, s in steps.items() if n in runs}, starts, len(lost))
+    within = (data.get("settings") or {}).get("binaryMode") == "combined"
+    return Workflow({n: s for n, s in steps.items() if n in runs}, starts, len(lost), within)

@@ -8,23 +8,42 @@
 
 ## 1. The promises
 
-- [ ] 1.1 Count the kinds of step in the 118 and fix which are read (D4). Verify: the count is a committed record with no word of a workflow in it.
-- [ ] 1.2 Read n8n's code for each, and write the table with conditions, sources and reasons for having none. Verify: every kind of 1.1 has a promise or a reason.
-- [ ] 1.3 The trial on n8n's own code (D5). Verify: it runs without a network; a promise made wrong on purpose fails; the record is committed, and names what was only read.
-- [ ] 1.4 The translator takes the promises, and mends the error triggers. Verify: for each promise a test that fails when it is taken away, and one with a setting that its condition excludes; without the promises entry 09's records come out the same.
-- [ ] 1.5 A review of the promises by a subagent that is given n8n's code and the table, and not our reasons. Verify: each finding is recorded here with what was done.
+- [x] 1.1 Count the kinds of step in the 118 and fix which are read (D4). Verify: the count is a committed record with no word of a workflow in it.
+  - `kinds` in `poc/others/records/stated.json`, by the names that n8n publishes. A kind that n8n does not publish is counted and not named.
+- [x] 1.2 Read n8n's code for each, and write the table with conditions, sources and reasons for having none. Verify: every kind of 1.1 has a promise or a reason.
+  - `poc/others/promises.py`. `test_every_common_kind_was_read` holds the table to the count.
+- [x] 1.3 The trial on n8n's own code (D5). Verify: it runs without a network; a promise made wrong on purpose fails; the record is committed, and names what was only read.
+  - `poc/others/trial.py` and `trial.cjs`, record `poc/others/records/trial.json`. No kind was only read. The trial found two mistakes in our own table before any figure was taken (an `editImage` step that replaces the file it reads, and `notion` operations that version 1 does not have), and the fault with `html` in the older rules (design D5).
+- [x] 1.4 The translator takes the promises, and mends the error triggers. Verify: for each promise a test that fails when it is taken away, and one with a setting that its condition excludes; without the promises entry 09's records come out the same.
+  - `poc/others/stated.py`. The measurement stops if entry 09's lists do not come out the same without the promises, for all 118 workflows; this needs the workflows under `var/`, so it is not part of the build.
+  - Faults of the older rules, mended on both sides (design D5, D6): `html`, an old `dateTime`, a `wait` for a request, and a `set` step whose yes or no is worked out. The four together leave the median figures at 71% and 88%. Entry 09 is closed and is not edited; whether it takes a dated addendum is for the author.
+- [x] 1.5 A review of the promises by a subagent that is given n8n's code and the table, and not our reasons. Verify: each finding is recorded here with what was done.
+  - Read-only subagent, 30 December 2026, given the table and n8n's code. Its findings, and what was done:
+  - `executeWorkflow` that does not wait hands on its mapped inputs, and not what came in: mended, tried, tested. No step of the 118 had that promise.
+  - Three faults in the older rules (`dateTime`, `wait`, `set`): mended, see 1.4.
+  - Names with a dot, which several steps write as they stand: no promise on what is kept there. Mended, tried.
+  - A workflow that keeps its files among the fields: no promise. Mended, tested. None of the sample does.
+  - `markdown` where an item has a field called `json`: hands on that field alone. No setting shows it. Left, and said in the table.
+  - An empty name for the output of `httpRequest`, and a `compression` step whose operation is worked out: no promise. Mended.
+  - Promises that could be added (some operations of services, files that are gone): not added. By its count few would matter here, and adding after the figures were seen would be choosing by them.
+  - No figure to three places in `ways` moved with these mends.
 
 ## 2. The measurement on the 118
 
-- [ ] 2.1 Measure what D7 lists. Verify: progress is shown; the record holds figures alone; made-up bodies in unlisted steps change nothing that is sent.
-- [ ] 2.2 Count the main figures again with separate code. Verify: any difference is explained here.
-- [ ] 2.3 Put the result to the author, and with it whether to draw a fresh sample. Verify: the answer is recorded here.
+- [x] 2.1 Measure what D7 lists. Verify: progress is shown; the record holds figures alone; made-up bodies in unlisted steps change nothing that is sent.
+  - `poc/others/stated_measure.py`, record `poc/others/records/stated.json`. For one destination the median is 71% before and 70% with the promises; on some list 88% and 86%; 16 of the 118 workflows get a shorter list, and none a longer one. 744 runs with made-up bodies changed nothing that is sent.
+- [x] 2.2 Count the main figures again with separate code. Verify: any difference is explained here.
+  - Read-only subagent with a search of its own, which does not use the checker: every list of all 118 workflows has the same length, before and after. It shares the translation with ours, so a fault there would show in both. It was made before the mends of 1.5, which moved no figure.
+- [x] 2.3 Put the result to the author, and with it whether to draw a fresh sample. Verify: the answer is recorded here.
+  - The author answered on 30 December 2026, by the questions tool. *A fresh sample:* "No, close it here", since the gain is about a point and seen workflows would if anything flatter it. *A word in the language for "exactly what the service answered"* (56% by supposition): "Draft a separate proposal", after this change is archived. *The four faults in entry 09's rules:* "Yes, a short addendum".
 
 ## 3. A fresh sample, only if the author wants it
 
-- [ ] 3.1 Draft the registration and take the five steps of AGENTS.md. Verify: each is recorded here.
-- [ ] 3.2 **The author approves the registration.** Verify: the approval is committed, with entry 10 open, before anything is fetched.
-- [ ] 3.3 Fetch, translate and measure. Verify: nothing of a workflow but its number, hash, size, reasons and figures is committed.
+The author does not (2.3), so 3.1 to 3.3 are not done: no registration was drafted, and nothing was fetched.
+
+- [x] 3.1 *Not wanted (2.3).* Draft the registration and take the five steps of AGENTS.md. Verify: each is recorded here.
+- [x] 3.2 *Not wanted (2.3).* **The author approves the registration.** Verify: the approval is committed, with entry 10 open, before anything is fetched.
+- [x] 3.3 *Not wanted (2.3).* Fetch, translate and measure. Verify: nothing of a workflow but its number, hash, size, reasons and figures is committed.
 
 ## 4. Close
 

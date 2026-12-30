@@ -72,7 +72,7 @@ def test_a_step_is_listed_for_two_reasons_and_taking_one_away_leaves_the_other(m
         "both, but joins of several streams hand on nothing known": 0,
         "both, but for models and hand-written code": 0.5,
     }
-    assert isinstance(vars(_Translation)["count_is_open"], staticmethod)
+    assert _Translation.count_is_open.__qualname__ == "_Translation.count_is_open"
     assert _listed(flow) == {"slack": {"Made"}}
 
 

@@ -296,8 +296,7 @@ class _Translation:
             return [f"o{i}" for i in range(max(2, last + 1))]
         return ["o0", "none"] if self.count_is_open(s) else None
 
-    @staticmethod
-    def count_is_open(s: Step) -> bool:
+    def count_is_open(self, s: Step) -> bool:
         return s.short not in {"set", "wait"} | kinds.ENDS | kinds.EACH
 
     def acyclic(self) -> None:
@@ -644,10 +643,12 @@ def _left_out(p: Any, rows: dict[str, list[str]]) -> bool:
     return any(_left_out(v, rows) for v in p.values())
 
 
-def _translated(w: Workflow, whole: bool, untied: frozenset[str]) -> Translated:
+def _translated(
+    w: Workflow, whole: bool, untied: frozenset[str], by: type[_Translation]
+) -> Translated:
     from graph_obligations import shapes_of
 
-    t = _Translation(w, whole, untied)
+    t = by(w, whole, untied)
     for s in w.steps.values():  # a file that is sent is a field like another
         for p in t.call(s):
             if isinstance(p, Path) and p.fields:
@@ -665,15 +666,19 @@ def to_read(s: Step) -> bool:
     return not (s.trigger or s.off or s.short in kinds.PASSES)
 
 
-def translate(w: Workflow, whole: bool = False) -> Translated:
-    """A step whose ways are tied to a value that was settled before it has a way that is never
+def translate(
+    w: Workflow, whole: bool = False, by: type[_Translation] = _Translation
+) -> Translated:
+    """By these rules, or by others that say more (`stated.py`).
+
+    A step whose ways are tied to a value that was settled before it has a way that is never
     taken, which our validator refuses. Such a step is left open instead."""
     for s in w.steps.values():
         if s.short in kinds.OTHER_WORKFLOWS and "$workflow.id" in json.dumps(s.params):
             raise Refused("a loop")  # it runs itself
     untied: frozenset[str] = frozenset()
     while True:
-        t = _translated(w, whole, untied)
+        t = _translated(w, whole, untied, by)
         dead = [e for e in t.errors if UNSATISFIABLE in e or CONTRADICTED in e]
         found = {t.steps[n] for e in dead for n in re.findall(r"node '(S\d+)'", e)[:1]}
         if not found - untied:

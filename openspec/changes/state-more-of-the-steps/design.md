@@ -28,9 +28,13 @@ Our language can say two things that matter here: that a node has one form of ou
 - It also runs settings that the condition *excludes*, to see that the exclusion has a reason, where one is known.
 - It runs without a network and may write nowhere but in its own directory (macOS `sandbox-exec`), and no install script of a package runs.
 - It is no build step: it needs Node and the packages. Its record is committed with the hashes of the files, and a test holds the table to that record.
-- A step that cannot be run this way, such as a model's, is read only, and the table says so.
+- A step that cannot be run this way is read only, and the table says so. *In the event there was none: a model's step ran too, with a made-up model.*
 
-**D6. The same footing.** The fault with error triggers, mended until now only in what was worked out afterwards, is mended on both sides of the comparison. So the baseline is 71% and not 69%. Both are shown.
+- *Added on 30 December 2026, while reading:* the older promises of `RULES.md` (`set`, `if`, `switch`, `filter`, a wait, and the kinds said to give one for each) get the same trial. One of them was wrong. `html` was said to give one result for each item, but it gives several when it reads pages from a list, and one for all when it makes a table. That made lists too short, so it is mended on both sides of the comparison (D6).
+
+**D6. The same footing.** The fault with error triggers, mended until now only in what was worked out afterwards, is mended on both sides of the comparison. So the baseline is 71% and not 69%. Both are shown. The fault with `html` (D5) is mended on both sides too.
+
+*Added on 30 December 2026, after the review of 1.5:* so are three more faults of the older rules, each of which made a list too short. An old `dateTime` step gives nothing for a value that is not there. A `wait` for a request or a form gives what the request holds, and not what came in (read in the step's code; what the engine then does was not run). A `set` step whose yes or no is worked out by an expression was read as if it said yes.
 
 **D7. What is reported**, on the 118 and as exploratory:
 1. the share to read for one destination, and the share on some list: as entry 09 had it, with the error triggers mended, and with the promises;
@@ -39,6 +43,8 @@ Our language can say two things that matter here: that a node has one form of ou
 4. with the promises, and every condition on one value held, as entry 09's O4 did, since a condition is another sufficient reason;
 5. beside them, the suppositions of entry 09 on the same footing. They are not true, and no target;
 6. for each step left on a list, its kind and which promise it lacks.
+
+7. *Added after the first figures were seen:* the share had our language a word for what a service or a model answered, supposed only of the steps that are promised to give one result. It is no promise and no target. It is there because the first figures left open whether the lists stay long for what the steps do, or for what our language cannot say.
 
 **D8. Then a fresh sample, if the author wants one.** The kinds were chosen from these workflows, and the promises written after seeing them, so a figure on them flatters the promises to a degree we cannot tell. The next workflows in the order that entry 09's seed fixed have been seen by nobody. A registration for them is drafted when the figures are known, goes through the five steps of AGENTS.md, and is put to the author. If the promises change nothing worth confirming, the author is told that instead.
 

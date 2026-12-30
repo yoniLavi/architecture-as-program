@@ -22,7 +22,7 @@ BASE = {
                             "limit", "executeCommand", "ssh", "function", "readWriteFile",
                             "aggregate", "notion", "stickyNote", "gmailTool", "slackTool",
                             "httpRequestTool", "googleSheets", "coda", "amqp", "hubspot",
-                            "mongoDb", "rocketchat", "compareDatasets", "evaluation")},
+                            "markdown", "telegram", "mongoDb", "rocketchat", "compareDatasets", "evaluation")},
     "serviceNow": _kind(takes={"dataToSend": ["mapInput"]}),
     "webhook": _kind(trigger=True),
     "scheduleTrigger": _kind(trigger=True),

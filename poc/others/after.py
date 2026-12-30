@@ -207,12 +207,12 @@ def why_listed(rows: list[dict]) -> dict[str, Any]:
     """The share to read, had the steps of which nothing is stated promised more: to give one
     thing for each they are given, to hand on what came in, or both. No such promise is true of
     them all. It shows what the lists are made of."""
-    count = vars(_Translation)["count_is_open"].__func__
+    count = _Translation.count_is_open
     says = _Translation.says
 
     def measured(one: Callable[[Step], bool], on: Callable[[Step], bool]) -> dict[str, Any]:
-        def counts(s: Step) -> bool:
-            return count(s) and not one(s)
+        def counts(self: _Translation, s: Step) -> bool:
+            return count(self, s) and not one(s)
 
         def said(self: _Translation, s: Step, trigger: str, here: dict) -> list[str]:
             lines = says(self, s, trigger, here)
@@ -222,7 +222,7 @@ def why_listed(rows: list[dict]) -> dict[str, Any]:
             return [f"when out is {p}: out == in0" for p in ports] if ports else ["out == in0"]
 
         with (
-            _instead(_Translation, "count_is_open", staticmethod(counts)),
+            _instead(_Translation, "count_is_open", counts),
             _instead(_Translation, "says", said),
         ):
             return _figures([m.measure(_data(r["number"])) for r in rows])
