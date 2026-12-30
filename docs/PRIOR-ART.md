@@ -692,6 +692,21 @@ Seven searches on 29 December 2026. Two papers were read in part, from their own
 - *Not to be claimed:* that nobody has asked which steps of a workflow bear on an action.
 - *What we did not find:* a figure for the share of steps whose code can change what an action sends.
 
+## Survey, December 2026 — what code uses, and what was answered (`shorten-lists-by-two-statements`)
+
+Searched on 30 December 2026, **search results alone**: to be read in full before any paper cites them.
+
+### 30. Both statements exist; what differs is who holds them
+
+| Work | What it has |
+|---|---|
+| **SPARK's `Depends`** | States which inputs each output rests on; flow analysis checks it against the code |
+| **ACSL's `\from`** (Frama-C) | The same for C, compared with what a plugin infers from the code |
+| **AWS Step Functions** | Narrows what a state receives, and puts the task's result in place itself, so that the task's code is not asked |
+
+- *Taken:* what the first two state, held in the way of the third, since a body here may not have been read.
+- *Not to be claimed:* either statement as new.
+
 ## Open verification debts
 
 - ~~**Wassette's permission mechanism**~~ — **resolved, confirmed and sharpened**

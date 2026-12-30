@@ -280,6 +280,10 @@ $(DIST)/others-systems.json: poc/others/render.py poc/others/report.py poc/other
 $(DIST)/stated-steps.json: poc/others/stated_render.py poc/others/render.py poc/others/stated_measure.py poc/others/promises.py poc/others/records/stated.json poc/others/records/trial.json | $(DIST)
 	$(PY_POC) -m poc.others.stated_render
 
+# Notebook entry 11's evidence (shorten-lists-by-two-statements), likewise from committed records.
+$(DIST)/shorter-lists.json: poc/others/moves_render.py poc/others/render.py $(wildcard poc/others/records/*moves*.json) poc/others/records/trial-settings.json | $(DIST)
+	$(PY) -m poc.others.moves_render
+
 # Each of the two artifacts above writes its .json in the same recipe as its .md;
 # these rules establish the ordering for Paper 3, which typesets from both.
 $(DIST)/generation.json: $(DIST)/generation.md

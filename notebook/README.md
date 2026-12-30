@@ -142,3 +142,4 @@ What it cannot see:
 | [`08-hostile-code/`](08-hostile-code/) | Whether code written by models to break the claim that only listed nodes need to be read can change what is sent | `poc/hostile-registration.json` | closed 29 December 2026 |
 | [`09-others-systems/`](09-others-systems/) | What share of a system's steps would have to be read, in public workflows that others designed | `poc/others-registration.json` | closed 30 December 2026 |
 | [`10-stated-steps/`](10-stated-steps/) | Whether stating more of n8n's own steps shortens what has to be read in the workflows of entry 09 (exploratory) | none: nothing was registered | closed 30 December 2026 |
+| [`11-shorter-lists/`](11-shorter-lists/) | Whether two more statements, of what a step uses and of what a service answered, shorten what has to be read in the same workflows and in our own graphs (exploratory) | none: nothing was registered | open since 30 December 2026 |

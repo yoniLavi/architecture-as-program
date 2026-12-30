@@ -212,6 +212,16 @@ for "exactly what was answered", the share would be 58% with these promises, or 
 who wrote to the service before. Both are suppositions. The author asked for a separate proposal on
 that, and on stating that a step uses only the fields its settings name (30 December 2026).
 
+**30 December 2026: two more statements, built.** A node can say which input fields its code is given,
+and a contract can say that an output is what a call answered
+(`openspec/changes/shorten-lists-by-two-statements`, notebook entry 11, `notebook/11-shorter-lists/`).
+On the 118 workflows the median share to read goes from 72%, with entry 10's promises, to 68%, and 43
+have a shorter list than with nothing stated. That is exploratory, and short of the yardstick set beforehand (59 workflows and 65%).
+In our own graphs three of eight lists lose one node. Both are held by the runtime.
+For Paper 5's plan: the lists of others stay long whatever we have tried, so the paper can say what a list
+guarantees and what it costs to shorten one, and not that little is left to read. The two sources that the
+statements resemble are to be read in full before the paper cites them (`docs/PRIOR-ART.md`).
+
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that
 assumed the earlier papers, and a body that read as a record of runs. Its last text is at the

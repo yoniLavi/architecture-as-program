@@ -54,5 +54,5 @@
 ## 3. Close
 
 - [ ] 3.1 Entry 11, reviewed, and closed with the author's go. Verify: findings are recorded here.
-- [ ] 3.2 `AGENTS.md`, `docs/ROADMAP.md`, `docs/PRIOR-ART.md`, and the notes for Paper 5's plan. Verify: a supposed figure is nowhere given as a result.
+- [x] 3.2 `AGENTS.md`, `docs/ROADMAP.md`, `docs/PRIOR-ART.md`, and the notes for Paper 5's plan. Verify: a supposed figure is nowhere given as a result.
 - [ ] 3.3 Two read-only subagents check the change; then `make build` and `make spec-check`, and archive with the author's go. Verify: both pass before and after.
