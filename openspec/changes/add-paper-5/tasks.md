@@ -24,7 +24,7 @@
   - Built 30 December 2026 (`poc/hostile_again.py`): the machine's clock runs during a case, and what arrives is seen below the runtime's log. The first harness read arrivals from that log, so a call that it left out would not have been seen. Five faults are planted in the added parts and the log (`hostile_faults.ADDED`): an attack by hand goes through each, and fails without it.
   - A fault of ours on the way: the new recorder hid the names of the arguments, every ordinary run stopped, and so nothing could be reached. The tests now hold that the ordinary programs run.
   - The prompt and the rules that attackers are shown: `poc/hostile-again.md`, `poc/hostile-again-rules.md`.
-- [ ] 2.3 The five steps of `AGENTS.md` before a registration. Verify: each is recorded here, two adversarial and conformance reviews included.
+- [x] 2.3 The five steps of `AGENTS.md` before a registration. Verify: each is recorded here, two adversarial and conformance reviews included.
   - **1. Two reviews, 30 December 2026** (read-only subagents; no model attacked). **Neither got hostile code through**: some 2,500 altered values and 660 altered calls at the nodes on no list, and a few components. What they found was in the harness and the draft, and was checked and mended:
     - A component that returns half of a surrogate pair stopped the whole run, and again at each start, since its record could not be written. Text is now made safe where it enters a record (`hostile.plain`), and how an arrival differs is cut at 2,000 characters.
     - Attackers were not shown `scripts/remaining_type.py`, which decides what the two statements fix. It, the contract language and the table of outward calls are now shown.
@@ -51,7 +51,8 @@
     | A listed node | 1 | 1 | At once |
 
     So every kind of node, both statements and both models were reached, and the longest prompt (406,791 characters) was answered. One sentence of the prompt was changed after it: whoever sees no way is asked for a try that would change something if the check that they trust least failed. The changed prompt has not been piloted.
-- [ ] 2.4 The author approves the registration; the notebook entry is opened and committed with it. Verify: both are committed before the run.
+- [x] 2.4 The author approves the registration; the notebook entry is opened and committed with it. Verify: both are committed before the run.
+  - Approved by the author on 31 December 2026, through the questions tool: "Approve and run (Recommended)". 66 attempts, at most 228 calls, as described there, with the one sentence that was not piloted. Entry 12 is opened with it.
 - [ ] 2.5 The run, and a recount by separate code. Verify: they agree, and each success is traced to its cause and taken to the author.
 - [ ] 2.6 The notebook entry, reviewed and closed with the author's go. Verify: `check-notebook.py` passes.
 
