@@ -1,6 +1,6 @@
 # Paper 5: which code must be read
 
-**Status: proposed on 30 December 2026, not approved.** No text of the paper is written until the author approves this change (task 0.1).
+**Status: proposed and approved by the author on 30 December 2026** (task 0.1), who asked for a new attack on today's checker before the paper. That attack's registration needs an approval of its own (task 2.4).
 
 ## Why
 
@@ -20,11 +20,12 @@ AI agents write programs faster than people can review them. The experiments of 
 | What is left to read | `dist/others-systems.json` | registered: a median of 69% for one destination, 118 workflows of 200 |
 | What shortens it | `dist/stated-steps.json`, `dist/shorter-lists.json` | exploratory: 73% with our faults mended, 72% with promises, 69% with two new statements |
 
-Two gaps in it are closed by this change without calling a model: nothing committed tries the checker *as it is now* against altered code (a reviewer's trial with made-up graphs found no break, but lives in a scratch folder), and nobody has checked that the lists attacked in the hostile run are the same under today's checker.
+Three gaps in it are closed by this change. No model has attacked the checker as it is now. Nothing committed tries the checker *as it is now* against altered code (a reviewer's trial with made-up graphs found no break, but lives in a scratch folder). And nobody has checked that the lists attacked in the hostile run are the same under today's checker.
 
 ## What Changes
 
-- **A new paper**, `papers/05-reading/`, of about 8,500 words. Working title: *Which Code Must Be Read*.
+- **A new paper**, `papers/05-reading/`, of about 8,500 words. Title: *Which Code Must Be Read: A Checked Line Through Agent-Written Programs*.
+- **A second registered attack by models**, on the checker as it is now, on the author's subscription, closed in a notebook entry of its own.
 - **A trial of the present checker on made-up graphs**, committed, with its figures rendered for the paper.
 - **A comparison** of the lists that the hostile run attacked with those of today's checker.
 - **One figure**: the customer-support graph with the listed nodes marked, generated from the graph.
@@ -33,7 +34,7 @@ Two gaps in it are closed by this change without calling a model: nothing commit
 
 Not in this change:
 
-- a new experiment with a model, a registration, a fresh sample or a paid API;
+- any other experiment with a model, a fresh sample of workflows, or a paid API;
 - a further statement or rule to shorten lists;
 - the former grants paper, how well models write contracts, and what a vocabulary can say of a defect, but for a paragraph at most;
 - any edit to a published paper or a closed notebook entry;
@@ -48,7 +49,7 @@ None.
 ### Modified Capabilities
 
 - `paper-corpus`: what the paper may claim of the line, how it states the share left to read, and where its figures come from.
-- `trusted-code-boundary`: the checker is tried on made-up graphs, and the trial is shown to see faults.
+- `trusted-code-boundary`: the checker is tried on made-up graphs, the trial is shown to see faults, and an attack is reported with the checker it met.
 
 ## Impact
 

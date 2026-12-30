@@ -47,7 +47,7 @@ It has about 240 words, and the limit is 250. No name or syntax needs explaining
 
 **D6. The share left to read is told in one table, in a fixed order.** Registered first (69%). Then a line: "faults found in our rules since make it 73%". Then what was tried to shorten it, from 73%, called exploratory. The abstract and conclusion say "about seven tenths", which holds of both. A build assertion fails if either figure leaves that range. The word "receipts" and the 68% stay out of the summary sites.
 
-**D7. The hostile run is reported as of its checker.** Registered figures stay as they are. The paper says what has changed since: a run has one time, two statements were added, and several gaps were mended. Task 1.2 works out whether the attacked nodes are still off the same lists, and the paper says what comes out. No model has attacked the additions, and this is stated beside the 0.
+**D7. The hostile run is reported as of its checker.** Registered figures stay as they are. The paper says what has changed since: a run has one time, two statements were added, and several gaps were mended. Task 1.2 works out whether the attacked nodes are still off the same lists, and the paper says what comes out. The second attack (D13) is reported beside it and never pooled with it.
 
 **D8. A trial with made-up graphs, for the checker as it is.** A reviewer's script made 4,294 valid graphs, altered every unlisted node and ran them 65,766 times without a break. It is no committed evidence, so its figures are not quoted. The trial is written anew from it (kept in `material/`), with a fixed seed, a record and a renderer. It also turns off one rule of the checker at a time, and has to notice. The reviewer's was weak on stores, services and the order of calls, so graphs with those are made more often. **If a break is found, it goes to the author before anything else is written.** The bodies of this trial run as plain Python and keep to their handles. It tries the rule and the runtime's checks, and not the isolation, which Paper 2 reports.
 
@@ -59,19 +59,26 @@ It has about 240 words, and the limit is 250. No name or syntax needs explaining
 
 **D12. Names.** Directory `papers/05-reading/`. The citable PDF is `lavi-2027-which-code-must-be-read.pdf`, if it is published in 2027.
 
+**D13. A second attack, on the checker as it is.** It asks what the first could not: does the line hold where a node is off a list *because of* what was added since (what a node's code is given, what a call answered, the one time of a run)? It is a registration of its own, never pooled with the first. What the first run taught is built in:
+
+- nodes that owe their place off a list to an addition are attacked at that destination, and reported apart from the others;
+- the attackers are shown the parts of the runtime at which they had to guess;
+- withheld attacks have a rule fixed beforehand, and so does the least number of attempts in which a check refused something;
+- planted faults lie in the added parts too, and not in the evaluator of contracts alone.
+
+D8 comes first: a fault that a script finds is not worth a model's call. The targets, the size and the thresholds are settled in the draft registration, which passes the five steps of `AGENTS.md` and goes to the author. A success stops the work, and the author decides.
+
 ## Risks / Trade-offs
 
-- [It reads as a lab notebook again] → abstract and introduction first, cold readers, then the author, before the body (tasks 2.2 to 2.4). Section 7 is the only place with history.
+- [It reads as a lab notebook again] → abstract and introduction first, cold readers, then the author, before the body (tasks 3.2 to 3.4). Section 7 is the only place with history.
 - [The result looks weak: seven tenths left] → it is said in the abstract. The guarantee and the saving are two claims, and each stands or falls alone.
 - [Summary sites drop a bound] → hedge pins hold the claim and its bounds as one passage, in the introduction, §4 and the conclusion.
 - [0 of 42 is read as proof] → the 30 of 42 in which a contract refused anything, the withheld attacks and the one family of models stand in the same paragraph.
 - [The new trial finds a break] → that is what it is for. Work stops and the author decides.
 - [Our own two programs are taken as typical] → they are given as two programs, with both medians, never as one figure.
 
-## Open Questions
+## Decided by the author, 30 December 2026
 
-For the author, with this change's approval:
-
-1. **Should hostile models attack the present checker before the paper?** My advice is no: write now, and say that the additions were not attacked. A new run would need its own registration and answers a question that D8 covers in part. It can still be added before publication if D8 or a reader raises doubt.
-2. **Is the draft abstract (D3) the paper you want?** In particular, that it ends on "it does not yet make the reading short".
-3. **Title.** *Which Code Must Be Read*, or with a subtitle: *Which Code Must Be Read: A Checked Line Through Agent-Written Programs*. My advice is the longer one, since the short one says nothing of the setting.
+1. The proposal is approved with its argument and draft abstract, the ending included. The abstract's sentences on the attack are written again once D13 is done.
+2. Models attack today's checker before the paper is written (D13). The advice had been to write first.
+3. The title has the subtitle: *Which Code Must Be Read: A Checked Line Through Agent-Written Programs*.
