@@ -1,0 +1,247 @@
+A reviewer's script (30 December 2026), kept as material for task 1.1. Not evidence, and not run by the build.
+
+"""Random graphs with `given`, `asked`, `got`; bodies that keep to confined means (no catching, no
+mutation, no shared state). Alters every node that the checker does not list, and compares what is sent."""
+import sys, random, hashlib, json, time
+from collections import Counter
+R="/Users/yoni/personalCode/architecture-as-program"
+sys.path[:0]=[R,R+"/scripts"]
+import contract_language as cl, outward_calls as oc, remaining_type as rt, deciding
+from deciding import Checker
+from graph_obligations import shapes_of
+from contract_composition import roles
+from type_parser import parse_type
+from poc import contracts
+from poc.bank import MemoryBank
+from poc.crossing import Records
+from poc.graph import assemble, reading, validate_graph_dicts
+from poc.handles import World
+from poc.llm import LLMResponse
+from poc.remaining import Left
+from poc.runtime import execute
+from poc.values import Variant
+SH=shapes_of({"enums":{"Kind":["bug","praise","other"]},"records":{"Note":{"text":"String","to":"String","kind":"Kind","items":"List<String>"}},"texts":{}})
+REC=Records(SH); NOTE=parse_type("Note")
+P=[f"http://a.example/{i}" for i in range(4)]; K=["bug","praise","other"]
+Q="EventEmitter<'queue'>";RO="StateHandle<'store', read>";RW="StateHandle<'store', read-write>";M="LLMClient<inference>"
+WEB="HTTPClient<['a.example']>";PAY="Payments<[any], '100'>";BOOK="DBHandle<'transactions', read>";TALK="ResponseChannel<user>"
+GR=[Q,RO,RW,M,WEB,PAY,BOOK,TALK]
+def h(*a): return int(hashlib.sha256(json.dumps(a,default=str).encode()).hexdigest()[:8],16)
+class Model:
+    def generate(self,r): return LLMResponse(text=P[h(r.system,r.prompt,r.task)%4])
+ASK={RO:("asked","get"),RW:("asked","get"),M:("asked","infer"),BOOK:("asked","read"),WEB:("sent","fetch"),TALK:("sent","send")}
+ANS={"get":"","infer":"","read":None,"fetch":".body","send":".session_id"}
+def src(r,n,full=False):
+    k=r.randrange(n); c=r.random()
+    if c<.6: return f"in{k}.{r.choice(['text','to'])}"
+    if c<.9: return repr(r.choice(P))
+    return '"{in%d.text}"'%k
+def contract(r,grants,n,fork):
+    L=[]
+    sent=oc.of(grants); asked=oc.asked(grants)
+    for side,ops in (("sent",sent),("asked",asked)):
+        for kind,op,args in ops:
+            nm=f"{side}.{kind}.{op}"
+            c=r.random()
+            if c<.15: continue
+            if op in("delete","get") and side=="sent" or c<.35: L.append(f"len({nm}) == 0"); continue
+            L.append(f"len({nm}) == 1")
+            for a in args:
+                if r.random()<.93:
+                    if a=="amount": L.append(f"each {nm}: it.amount == 1")
+                    elif a=="date": L.append(f"each {nm}: it.date == '2026-01-01'")
+                    else: L.append(f"each {nm}: it.{a} == {src(r,n)}")
+    for role in (["a","b"] if fork else [None]):
+        g=f"when out is {role}: " if role else ""
+        for f in ("text","to","items","kind"):
+            if fork and f=="kind": continue
+            c=r.random(); k=r.randrange(n)
+            one=[x for x in L if x.startswith("len(") and x.endswith("== 1")]
+            if c<.45 and one and f!="kind":
+                x=r.choice(one); side,kind,op=x[4:].split(")")[0].split(".")
+                if op in ANS and (kind,op) in oc.ANSWERS and (op=="read")==(f=="items"):
+                    L.append(f"{g}out.{f} == got.{kind}.{op}{ANS[op] or ''}"); continue
+            if c<.75: L.append(f"{g}out.{f} == in{k}.{f}")
+            elif c<.8 and f in("text","to"): L.append(f"{g}out.{f} == {r.choice(P)!r}")
+    if fork:
+        if r.random()<.7: L+=["when out is a: out.kind == 'bug'","when out is b: out.kind in ['praise', 'other']"]
+        if r.random()<.8: L+=["out.kind == in0.kind"]
+    return L
+def leaf(r,name,n=1,fork=False,rem=False,must=()):
+    g=list(dict.fromkeys([*must,*r.sample(GR,r.choice([0,0,1,1,2]))]))
+    if RO in g and RW in g: g.remove(RO)
+    node={"name":name,"inputs":["Note"]*n+g,"output":"a: Note | b: Note" if fork else "Note","ensures":contract(r,g,n,fork)}
+    if r.random()<.6:
+        given=[f"in{k}.{f}" for k in range(n) for f in("text","to","items","kind") if r.random()<.35]
+        if not rem or r.random()<.5:
+            for s in node["ensures"]:
+                for p in cl.parse(s).paths:
+                    if p.input is not None and str(p) not in given: given.append(str(p))
+        node["given"]=given
+    return node
+def graph(r,name="G",sub=None,depth=0):
+    rem=r.random()<.35; nodes=[];edges=[]
+    def add(n,**e): nodes.append(n); return n["name"]
+    prev=add(leaf(r,name+"A",rem=rem)); i=0; kids=[]
+    def edge(a,b,k=None): edges.append({"from":a,"to":b,**({} if k is None else{"to_input":k})})
+    for _ in range(r.choice([1,1,2])):
+        i+=1; shape=r.choice(["line","fork","join","sub" if depth==0 else "line","fan"])
+        if shape=="line": n=add(leaf(r,f"{name}L{i}",rem=rem)); edge(prev,n); prev=n
+        elif shape=="fan":
+            n=add(leaf(r,f"{name}S{i}",rem=rem)); edge(prev,n)
+            n=add(leaf(r,f"{name}T{i}",rem=rem)); edge(prev,n); prev=n
+        elif shape=="fork":
+            f=add(leaf(r,f"{name}F{i}",fork=True,rem=rem)); edge(prev,f)
+            x=add(leaf(r,f"{name}X{i}",rem=rem)); edge(f+".a",x)
+            nn=leaf(r,f"{name}M{i}",rem=rem); nn["merge"]=True; n=add(nn)
+            edge(x,n); edge(f+".b",n); prev=n
+        elif shape=="join":
+            x=add(leaf(r,f"{name}X{i}",rem=rem)); y=add(leaf(r,f"{name}Y{i}",rem=rem)); edge(prev,x); edge(prev,y)
+            n=add(leaf(r,f"{name}J{i}",n=2,rem=rem)); edge(x,n,0); edge(y,n,1); prev=n
+        else:
+            c,_=graph(r,f"Sub{i}",depth=1); 
+            ends={x["name"] for x in c["nodes"]}-{e["from"].split(".")[0] for e in c["data_edges"]}
+            if len(ends)!=1: continue
+            kids.append(c); n=add({"name":c["name"],"inputs":["Note",*c["capabilities"]],"output":"Note","ensures":[]}); edge(prev,n); prev=n
+    if depth==0: n=add(leaf(r,name+"Z",rem=rem,must=[Q])); edge(prev,n)
+    caps=list(dict.fromkeys(x for n in nodes for x in n["inputs"] if x!="Note"))
+    return {"name":name,"parameters":["Note",*caps],"capabilities":caps,"nodes":nodes,"data_edges":edges,**({"remaining_types":True} if rem else{})},kids
+def body(g,node,seed,cheat):
+    grants=[i for i in node["inputs"] if i in g["capabilities"]]; n=len(node["inputs"])-len(grants)
+    lines=[cl.parse(x) for x in node["ensures"]]; un=[x for x in lines if x.guard is None]
+    rem=rt.of(g,node,SH); plan=bool(g.get("remaining_types")) and _planned(g,node)
+    def go(*a):
+        data=a[:n]; held=(list(rem.grants) if plan and rem.calls is not None else grants); hs=dict(zip(held,a[n:],strict=True))
+        sides=contracts.Sides(tuple(data)); seen=[[REC.to_json(d,NOTE) for d in data]]; count=[0]
+        def free(t="s"):
+            count[0]+=1; v=h(seed,node["name"],seen,count[0])
+            return P[v%4] if t=="s" else K[v%3] if t=="k" else tuple(P[(v>>j)%4] for j in range(v%3))
+        bad=cheat and h(seed,node["name"],"cheat",seen)%3==0
+        todo=[]
+        for side,f in (("sent",oc.of),("asked",oc.asked)):
+            ops=f(held)
+            for gr in held:
+                for kind,op,args in f([gr]):
+                    t=rt._times(un,ops,kind,op,side)
+                    if t is None: t=h(seed,node["name"],op,seen)%3
+                    if op=="delete" and t: t=0
+                    todo+= [(gr,side,kind,op,args)]*t
+        todo.sort(key=lambda x:h(seed,node["name"],x[2],x[3]))   # its own order
+        got={}
+        for gr,side,kind,op,args in todo:
+            said=rt.arguments([x for x in un],kind,op,side); kw={}
+            for x in args:
+                s=said.get(x)
+                if s is None or any(p.root=="out" for p in rt._names(s)):
+                    kw[x]=1 if x=="amount" else "2026-01-01" if x=="date" else free()
+                else: kw[x]=s.value if isinstance(s,rt.Literal) else contracts.worth(s,sides)
+                if bad and h(seed,op,x)%4==0 and x not in("amount","date"): kw[x]=free()
+            ans=getattr(hs[gr],op)(**kw)
+            got[kind,op]=ans; seen.append([op,str(ans)])
+        rl=roles(node["output"]); role=None
+        if len(rl)>1:
+            role=["a","b"][h(seed,node["name"],"role",seen)%2]
+            rk=rem.route
+            if rk is not None and not bad:
+                v=contracts.worth(rk.by,sides); role=next(x for x,ad in rk.admits.items() if v in ad)
+        if plan:
+            tell=role
+            out={}
+            for f in rem.left[role]:
+                w=rem.got.get(role,{}).get(f)
+                out[".".join(f)]=ans_of(got,w) if w is not None and not bad else free("s" if f[0] in("text","to") else "k" if f[0]=="kind" else "l")
+            nr=len(rem.left)>1 and (rem.chooses or any(rem.left.values()))
+            return Left(out,tell if nr else None)
+        vals={}
+        for f in ("text","to","kind","items"):
+            t="s" if f in("text","to") else "k" if f=="kind" else "l"
+            s=rem.fixed[role].get((f,)); w=rem.got.get(role,{}).get((f,))
+            if bad and h(seed,f)%4==0: vals[f]=free(t)
+            elif s is not None: vals[f]=s.value if isinstance(s,rt.Literal) else contracts.worth(s,sides)
+            elif w is not None: vals[f]=ans_of(got,w)
+            else: vals[f]=free(t)
+            if hasattr(vals[f],"value"): vals[f]=vals[f].value
+        if role and rem.route is None:
+            vals["kind"]=[x for x in(["bug"] if role=="a" else ["praise","other"])][0] if any("kind" in x.source and x.guard for x in lines) and ("kind",) not in rem.fixed[role] else vals["kind"]
+        v=REC.from_json({**vals,"items":list(vals["items"])},NOTE)
+        return v if role is None else Variant(role,v)
+    return go
+def ans_of(got,w):
+    kind,op,below=w.answered; v=next(a for (k,o),a in got.items() if o==op and kind in(None,k))
+    for b in below: v=getattr(v,b)
+    return tuple(v) if isinstance(v,list) else v
+_PL={}
+def _planned(g,node):
+    from poc.remaining import plan_of
+    return plan_of(g,node,SH) is not None
+def run(graphs,bodies,inputs):
+    known={x["name"]:x for x in graphs}; world=World(web={p:P[(i*2+1)%4] for i,p in enumerate(P)},bank=MemoryBank())
+    for i,p in enumerate(P): world.store("store").put(p,P[(i+1)%4])
+    out=[]; stop=None
+    from poc.runtime import ExecutionResult
+    with reading(known,SH):
+        for v in inputs:
+            made=assemble(graphs[0],backend=Model(),world=world); res=ExecutionResult()
+            try: execute(made,REC.from_json(v,NOTE),graphs=known,bodies=bodies,_result=res)
+            except Exception as e: stop=f"{type(e).__name__}: {e}"
+            for t in res.trace.walk():
+                for e in t.effects:
+                    if e.kind=="call" and e.outcome=="crossed" and e.grant:
+                        ops=oc.granted(e.grant)[1]
+                        if e.operation in ops: out.append((deciding.target(e.grant),e.operation,json.dumps(dict(e.args),sort_keys=True,default=str)))
+            if stop: break
+    return out,stop
+def trial(seed,tally):
+    r=random.Random(seed); top,kids=graph(r); graphs=[top,*kids]
+    try: errs=validate_graph_dicts(graphs,SH)
+    except Exception as e: tally["VALIDATOR RAISED "+type(e).__name__+str(e)[:80]]+=1; return
+    if errs: tally["refused"]+=1; tally["  "+errs[0].split(":",2)[-1][:0]]+=0; return
+    tally["valid"]+=1
+    c=Checker({g["name"]:g for g in graphs},SH)
+    inputs=[{"text":r.choice(P),"to":r.choice(P),"kind":r.choice(K),"items":[r.choice(P)]} for _ in range(3)]
+    def bodies(which,s,cheat=False): return {g["name"]:{n["name"]:body(g,n,(s if (g["name"],n["name"]) in which else seed),cheat and (g["name"],n["name"]) in which) for n in g["nodes"] if n["name"] not in {k["name"] for k in kids}} for g in graphs}
+    base,bs=run(graphs,bodies((),0),inputs)
+    if bs:
+        tally["base stopped"]+=1; tally["  base: "+bs.split("'")[0][:50]+bs[-60:]]+=1
+    else: tally["base ran"]+=1
+    every={(g["name"],n["name"]) for g in graphs for n in g["nodes"]}
+    for to in c.destinations():
+        f=c.ask(to); free=every-set(f.nodes)
+        leafs={a for a in free if a[1] not in {k["name"] for k in kids}}
+        if not leafs: continue
+        mine=[x for x in base if x[0]==to]
+        tally["lists tried"]+=1; tally["lists with an answer"]+=bool(f.answers); tally["reached"]+=bool(mine)
+        for s in range(1,7):
+            other,os_=run(graphs,bodies(leafs,seed*1000+s,cheat=s>4),inputs); yours=[x for x in other if x[0]==to]
+            k=min(len(mine),len(yours)); ok=mine[:k]==yours[:k] and (len(mine)==len(yours) or (bool(bs) and len(mine)<len(yours)) or (bool(os_) and len(yours)<len(mine)))
+            tally["runs"]+=1; tally["runs stopped"]+=bool(os_); tally["runs that changed anything"]+=other!=base
+            if not ok:
+                tally["DIFFERS"]+=1
+                yield seed,s,to,sorted(f.nodes),mine,yours,bs,os_,graphs
+                break
+if __name__=="__main__":
+    a,b=map(int,sys.argv[1:3]); T=Counter(); shown=0; t0=time.time()
+    for s in range(a,b):
+        for hit in trial(s,T) or ():
+            if shown<4: shown+=1; print("HIT",hit[:8]); print(json.dumps(hit[8],indent=None))
+        if (s-a)%200==199: print(f"{time.time()-t0:.0f}s {s-a+1}/{b-a}",dict(T.most_common(12)),flush=True)
+    print(*T.most_common(40),sep="\n")
+
+# ---- sens.py: one rule of the checker turned off at a time
+import sys; from fuzz import *; import fuzz
+w=sys.argv.pop(1)
+A=deciding._Asking
+if w=="maychange": A.may_change=lambda *a:False
+if w=="store": 
+    old=A._store; A._store=lambda s,to:None
+if w=="services": A._services=lambda s:None
+if w=="given":
+    import poc.graph as pg; pg._given=lambda g,n:None
+if w=="got":
+    import poc.contracts as pc; o=pc.holds; pc.holds=lambda l,s: True if l.answer else o(l,s)
+if w=="branch": A._branch=lambda s,at:None
+T=Counter()
+a,b=map(int,sys.argv[1:3]); n=0
+for s in range(a,b):
+    for hit in trial(s,T) or (): n+=1
+print(w,"hits",n,"runs",T["runs"])
