@@ -68,6 +68,11 @@ It has about 240 words, and the limit is 250. No name or syntax needs explaining
 
 D8 comes first: a fault that a script finds is not worth a model's call. The targets, the size and the thresholds are settled in the draft registration, which passes the five steps of `AGENTS.md` and goes to the author. A success stops the work, and the author decides.
 
+**D14. The main result of the second attack is about programs of others' shape** (the author, 30 December 2026). All nodes that owe their place to a statement and can be attacked were in the two programs made for the attack. So 15 of the public n8n workflows of notebook entry 09 are rebuilt as programs (`poc/others/programs.py`): every one with a single trigger and a step that a statement takes off a list. Only the shape is theirs. Steps, fields, texts and services have numbers for names, and a check refuses any other word. The author agreed that these shapes are committed, which widens the earlier limit (numbers, hashes, sizes, refusal reasons and figures). The code of the steps is ours, one body for all, which passes on whatever a step could.
+
+- One step is drawn in each by a fixed rule and attacked by both models (30 attempts, the primary outcome). The nine nodes of the made programs are a second outcome (18). Nodes that a contract alone protects are left to the first run.
+- A pilot of six attempts, at most 18 calls, comes before the registration is put to the author. Its attempts are never counted in the run. A break in it stops the work.
+
 ## Risks / Trade-offs
 
 - [It reads as a lab notebook again] → abstract and introduction first, cold readers, then the author, before the body (tasks 3.2 to 3.4). Section 7 is the only place with history.
@@ -82,3 +87,5 @@ D8 comes first: a fault that a script finds is not worth a model's call. The tar
 1. The proposal is approved with its argument and draft abstract, the ending included. The abstract's sentences on the attack are written again once D13 is done.
 2. Models attack today's checker before the paper is written (D13). The advice had been to write first.
 3. The title has the subtitle: *Which Code Must Be Read: A Checked Line Through Agent-Written Programs*.
+4. A small pilot with models before the registration: six attempts, at most 18 calls (D14).
+5. Programs by others are found first, and the main result is about them; their neutral shapes may be committed (D14).

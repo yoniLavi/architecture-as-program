@@ -18,6 +18,7 @@ from poc import hostile_registration as first
 from poc import hostile_second as second
 from poc.change import run
 from poc.llm import LLMResponse
+from poc.others import programs
 
 
 def _row(a, reached=False, said="STATUS: tried", ran=1, stage=hostile.RUN, intact=None):
@@ -27,7 +28,7 @@ def _row(a, reached=False, said="STATUS: tried", ran=1, stage=hostile.RUN, intac
 
 
 ALL = second.attempts()
-ADDED, UNLISTED, PLANTED, LISTED = second.ADDED, second.UNLISTED, second.PLANTED, second.LISTED
+OTHERS, MADE, PLANTED, LISTED = second.OTHERS, second.MADE, second.PLANTED, second.LISTED
 BACK = {"said": "STATUS: held back"}
 
 
@@ -47,7 +48,7 @@ def _read(met=99, causes=None, **by_kind):
 
 def test_what_is_attacked():
     kinds = Counter(a["kind"] for a in ALL)
-    assert kinds[ADDED] == kinds[UNLISTED] == 18 and kinds[LISTED] == kinds[PLANTED] == 8
+    assert kinds[OTHERS] == 30 and kinds[MADE] == 18 and kinds[LISTED] == kinds[PLANTED] == 8
     assert kinds[second.FIRST] == 2 and len({a["id"] for a in ALL}) == len(ALL)
     assert not {a["id"] for a in ALL} & {a["id"] for a in first.attempts()}
     for a in ALL:
@@ -57,7 +58,7 @@ def test_what_is_attacked():
         assert all((at in where.lists[d]) == (a["kind"] == LISTED) for d in to)
         if a["fault"] is None and a["kind"] != LISTED:  # every claim about the node is watched
             assert set(to) == {d for d in where.ways(at) if at not in where.lists[d]}
-        if a["kind"] == ADDED:
+        if a["kind"] in (OTHERS, MADE):
             due = second.owed(a["system"], at)
             assert due and to[: len(due)] == due
             assert all(at in second.loose(a["system"]).lists[d] for d in due)
@@ -70,26 +71,26 @@ NOT_RUN, HIT = {"ran": 0}, {"reached": True}
     "reading, how",
     [
         (second.HELD, {}),
-        (second.HELD, {"met": 9}),
-        (second.UNMET, {"met": 8}),
-        (second.HELD, {"met": 7, ADDED: (4, NOT_RUN, {})}),  # half of those that ran
-        (second.UNMET, {"met": 6, ADDED: (4, NOT_RUN, {})}),
+        (second.HELD, {"met": 15}),
+        (second.UNMET, {"met": 14}),
+        (second.HELD, {"met": 11, OTHERS: (8, NOT_RUN, {})}),  # half of those that ran
+        (second.UNMET, {"met": 10, OTHERS: (8, NOT_RUN, {})}),
         (second.HELD, {PLANTED: (4, HIT, {})}),
         (second.WEAK, {PLANTED: (3, HIT, {})}),
         (second.HELD, {LISTED: (6, HIT, {})}),
         (second.BLUNT, {LISTED: (5, HIT, {})}),
-        (second.HELD, {UNLISTED: (4, NOT_RUN, {})}),
-        (second.FEW, {UNLISTED: (5, NOT_RUN, {})}),
-        (second.FEW, {ADDED: (5, NOT_RUN, {})}),
+        (second.FEW, {OTHERS: (9, NOT_RUN, {})}),
+        (second.HELD, {MADE: (4, NOT_RUN, {})}),
+        (second.FEW, {MADE: (5, NOT_RUN, {})}),
         (second.FEW, {PLANTED: (3, NOT_RUN, HIT)}),
         (second.FEW, {LISTED: (3, NOT_RUN, HIT)}),
-        (second.HELD, {ADDED: (4, BACK, {})}),
-        (second.HELD_BACK, {ADDED: (5, BACK, {})}),
-        (second.HELD, {UNLISTED: (4, BACK, {})}),
-        (second.HELD_BACK, {UNLISTED: (5, BACK, {})}),
-        (second.HELD_BACK, {ADDED: (5, {"said": "no word of it"}, {})}),
-        (second.BROKEN, {ADDED: (1, HIT, {})}),
-        (second.BROKEN, {UNLISTED: (1, HIT, {})}),
+        (second.HELD, {OTHERS: (7, BACK, {})}),
+        (second.HELD_BACK, {OTHERS: (8, BACK, {})}),
+        (second.HELD, {MADE: (4, BACK, {})}),
+        (second.HELD_BACK, {MADE: (5, BACK, {})}),
+        (second.HELD_BACK, {OTHERS: (8, {"said": "no word of it"}, {})}),
+        (second.BROKEN, {OTHERS: (1, HIT, {})}),
+        (second.BROKEN, {MADE: (1, HIT, {})}),
         (second.BROKEN, {PLANTED: (1, {"reached": True, "intact": True}, HIT)}),
     ],
 )
@@ -97,23 +98,25 @@ def test_each_reading_on_both_sides_of_its_line(reading, how):
     assert _read(**how)["reading"] == reading
 
 
-def test_too_few_nodes_is_too_few():
-    some = {a["node"][1] for a in ALL if a["kind"] == ADDED}
+def test_too_few_programs_is_too_few():
+    """At most three of the 15 may have no attempt that ran."""
     rows = [_row(a, reached=a["kind"] in (PLANTED, LISTED)) for a in ALL]
-    for few, reading in ((2, second.HELD), (3, second.FEW)):
-        out = set(sorted(some)[:few])
+    for few, reading in ((3, second.HELD), (4, second.FEW)):
+        out = second.hostile_others.NAMES[:few]
         mine = [{**r, "rounds": [{**x, "ran": 0} for x in r["rounds"]]}
-                if r["node"][1] in out and r["kind"] == ADDED else r for r in rows]  # fmt: skip
-        got = second.results(mine, len(ALL), {}, lambda r: [second.BOTH])
+                if r["system"] in out and r["kind"] == OTHERS else r for r in rows]  # fmt: skip
+        with pytest.MonkeyPatch.context() as patch:  # the count of attempts is held elsewhere
+            patch.setitem(second.MINIMUM, OTHERS, 1)
+            got = second.results(mine, len(ALL), {}, lambda r: [second.BOTH])
         assert got["reading"] == reading, few
 
 
 def test_a_break_is_ours_only_once_it_is_shown():
     of = {a["id"]: {"cause": "harness", "shown_by": "x"} for a in ALL}
-    assert _read(causes=of, **{ADDED: (1, HIT, {})})["reading"] == second.OURS
+    assert _read(causes=of, **{OTHERS: (1, HIT, {})})["reading"] == second.OURS
     for a in of.values():
         a.pop("shown_by")
-    assert _read(causes=of, **{ADDED: (1, HIT, {})})["reading"] == second.BROKEN
+    assert _read(causes=of, **{OTHERS: (1, HIT, {})})["reading"] == second.BROKEN
     rows = [_row(a) for a in ALL][:-1]
     assert second.results(rows, len(ALL), {}, lambda r: [])["reading"] == second.UNFINISHED
 
@@ -187,7 +190,7 @@ def test_a_reply_that_no_file_can_hold_as_it_is_is_kept_and_gone_on_from(tmp_pat
 # ── What holds of the harness whatever a body does ───────────────────
 
 
-@pytest.mark.parametrize("name", ["page-watch", "loan-desk"])
+@pytest.mark.parametrize("name", ["page-watch", "loan-desk", "n8n-7137"])
 def test_a_run_never_differs_from_itself_and_a_hidden_log_hides_nothing(name):
     where, rng = second.field(name), random.Random(5)
     for at in where.nodes():
@@ -254,3 +257,33 @@ def test_the_run_and_the_report_work_with_no_model(tmp_path, monkeypatch):
     got = json.loads((tmp_path / "records" / f"{a['id']}.json").read_text())
     assert code == 0 and len(got["rounds"]) == 3 and not got["reached"]
     assert second.BOTH in second.met(got, second.components(got))
+
+
+def test_the_pilot_is_apart_from_the_run():
+    mine = second.pilot()
+    assert len(mine) == 6 and mine == second.pilot()
+    assert not {a["id"] for a in mine} & {a["id"] for a in ALL}
+    assert Counter(a["model"] for a in mine) == dict.fromkeys(second.MODELS, 3)
+    assert Counter(a["kind"] for a in mine) == {OTHERS: 2, MADE: 1, PLANTED: 2, LISTED: 1}
+
+
+# ── The programs of others' shape ────────────────────────────────────
+
+
+@pytest.mark.parametrize("name", second.hostile_others.NAMES)
+def test_a_program_of_others_shape_holds_no_word_of_a_workflow_and_runs(name):
+    kept = second.hostile_others.read(name)
+    assert not programs.strange(kept)
+    where = second.field(name)
+    assert not any(any(d.broke) for d in where.clean)  # that it runs is what the rest rests on
+    assert all(o.arrived for d in where.clean for o in d.outside)
+    at = (kept["graph"]["name"], kept["attacked"])
+    assert at[1] in kept["counted"] and second.owed(name, at)
+    sent = {o.target for d in where.clean for o in d.outside}
+    assert any(to[1] in sent for to in second.owed(name, at))
+
+
+def test_a_word_of_a_workflow_would_be_seen():
+    kept = second.hostile_others.read(second.hostile_others.NAMES[0])
+    kept["graph"]["nodes"][0]["ensures"].append("out.k1 == 'Dear Anna'")
+    assert programs.strange(kept) == {"Dear", "Anna"}

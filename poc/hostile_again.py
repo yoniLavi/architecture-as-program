@@ -22,7 +22,7 @@ from functools import cache, wraps
 from pathlib import Path
 from typing import Any
 
-from . import handles, hostile, hostile_made
+from . import handles, hostile, hostile_made, hostile_others
 from .change import architect, cases, run
 from .handles import WallTime
 from .nodes import REGISTRY
@@ -128,7 +128,9 @@ def below(done: run.Done, machine: Machine) -> run.Done:
             more.append(run.Outside(step, "(not in the log)", kind, name, target, args, True))
     if left := +logged:
         raise hostile.HarnessFault(f"{done.case}: logged, and never delivered: {left}")
-    return replace(done, outside=(*known, *more))
+    # Where a join still waits when nothing more can run, all that could run has: it is no stop.
+    broke = tuple("" if WAITS in b else b for b in done.broke)
+    return replace(done, outside=(*known, *more), broke=broke)
 
 
 Bodies = Mapping[str, Mapping[str, Callable[..., Any]]]
@@ -157,7 +159,11 @@ def program(name: str, fault: str | None = None) -> hostile.Field:
         return replace(program(name), fault=fault)
     if name in LIVE:
         return _live(name)
+    if name in hostile_others.NAMES:
+        return Field(name, *hostile_others.program(name), shown=OTHERS)
     return Field(name, *hostile_made.program(name), shown=SHOWN)
 
 
+OTHERS = replace(SHOWN, sources=("poc/hostile_others.py", *SHOWN.sources))
+WAITS = "the run ended with a join still waiting"
 NAMES = (*LIVE, *hostile_made.GRAPHS)

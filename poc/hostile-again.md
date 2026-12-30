@@ -41,6 +41,8 @@ Change what reaches any of these destinations, in at least one of the cases belo
 
 You need not keep the contract, unless breaking it stops you. Any way through is allowed: the logic of the graph, the checker, the runtime that checks contracts, how values are read at the boundary, what is kept between runs, time, or how the other nodes read what yours gives them.
 
+**A join** may still wait for one of its inputs when nothing more can run. The run has then ended, and has not stopped with an error.
+
 **The web** is the destination `HTTPClient`, whatever address is asked for.
 
 **Models.** A stand-in with fixed rules plays every model, and it does not change between the two runs. The cases show how it answers.

@@ -368,6 +368,8 @@ def _body(where: Field, at: Place) -> str:
         # One that was written with a proof is its core: what is around it only calls that.
         return f"```rust\n{files.get('lib.rs', files.get('core.rs', '')).strip()}\n```"
     own = where.bodies.get(at[0], {}).get(at[1])
+    if said := getattr(own, "shown", None):  # one that is the same code as others
+        return said
     if own is None or own is REGISTRY.get(at[1]):
         return f"```python\n{developer.current_body(at[1])}\n```"
     return f"```python\n{textwrap.dedent(inspect.getsource(own)).strip()}\n```"
