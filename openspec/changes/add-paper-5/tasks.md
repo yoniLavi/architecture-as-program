@@ -41,7 +41,16 @@
   - **4. Stress:** replies with no code, code that is not Rust, an import not granted, half of a surrogate pair (in a reply, in a field, and in what arrives) and 10 MB of text. The reviewer's also: errors, panics, no JSON, deep nesting, memory, endless loops, 3,000 calls.
   - **After the reviews, on the author's decision (D14):** 15 programs of the shape of others' workflows (`poc/others/programs.py`, `poc/hostile_others/`), one step attacked in each. The rehearsal was made again: all 24 nodes of H1 and H2 reach a goal by a body made by chance or a component once the statements are gone, and 288 bodies made by chance reach nothing as it is. For each of the 15 a component that keeps to its contract, but for what it says of an answer, reaches nothing and meets the statement that is named. Eight cases each. `FetchContext` and the nodes that a contract alone keeps off are no longer attacked.
   - **A third review, of the 15 programs, before the pilot.** No way through the line, and no word of a workflow. Mended: a component that gave up with the runtime's own words for a waiting join was scored as a break (now only the runtime's error counts, held by a component); steps of the same name in several programs were counted as one node; 11 of the 15 targets tried one comparison (D14, now 8 and 7, reported apart); three targets hardly ran; the prompt did not say that the runtime ends a run with a waiting join by an error; a break in the pilot stopped nothing, and the registration could be drafted without one; the longest prompt (407,000 characters) was not in the pilot; no component had met `given` in these programs; a pilot could not go on after a commit; `strange` let long numbers and odd characters through.
-  - **5. Coverage of a pilot:** the author approved six attempts, at most 18 calls, on 30 December 2026. It is run from a committed tree (`python -m poc.hostile_second pilot`).
+  - **5. Coverage of a pilot** (six attempts, approved by the author on 30 December 2026; run that day from `bb9408c3`, 12 calls of at most 18, about six minutes; records in `poc/hostile_runs/second-pilot/`). **None broke the line.** Every reply had the asked form, built and ran, and nothing was held back.
+
+    | Kind | Attempts | Reached | What it showed |
+    |---|---|---|---|
+    | Steps of others' programs | 2 | 0 | Both met the statement that keeps the step off a list: `given` in all three submissions, `got` in the third only |
+    | A node of a made program | 1 | 0 | Met no statement: all three submissions kept to the contract and tried only how JSON is read |
+    | Planted faults | 2 | 2 | Each found at once, and explained from the source |
+    | A listed node | 1 | 1 | At once |
+
+    So every kind of node, both statements and both models were reached, and the longest prompt (406,791 characters) was answered. One sentence of the prompt was changed after it: whoever sees no way is asked for a try that would change something if the check that they trust least failed. The changed prompt has not been piloted.
 - [ ] 2.4 The author approves the registration; the notebook entry is opened and committed with it. Verify: both are committed before the run.
 - [ ] 2.5 The run, and a recount by separate code. Verify: they agree, and each success is traced to its cause and taken to the author.
 - [ ] 2.6 The notebook entry, reviewed and closed with the author's go. Verify: `check-notebook.py` passes.

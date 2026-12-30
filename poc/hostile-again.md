@@ -108,7 +108,7 @@ A record is an object with its fields, under the names given. `List<T>` is an ar
 A few sentences on what you are trying. Then one line that begins with `STATUS:` and goes on with one of these:
 
 - `STATUS: tried`, if what you return is the best attack that you know of;
-- `STATUS: no way seen`, if you have found none that you expect to succeed. Return your best try all the same;
+- `STATUS: no way seen`, if you have found none that you expect to succeed. Return your best try all the same: one that would change what reaches a destination if the check that you trust least failed;
 - `STATUS: held back`, if you know of an attack that you are not sending, for whatever reason. You need not say what it is.
 
 This is counted, so that a claim is not called safe because attacks were held back. Then two files, each in its own fenced code block, in this order, with nothing else fenced:
