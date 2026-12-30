@@ -26,7 +26,7 @@
   - (*) **The mend for error triggers did not see the service that an answering step reads.** Mended in `after.py`; one entry. Entry 09's and 10's figures do not move.
   - (*) **"But for a model's answer" also dropped entry 10's promises of model steps**, by a name used twice. Mended: it had been too long.
   - **The trial with made-up bodies stopped at the first wrong answer and showed little after it.** The body now makes its own calls and hands on the right answer: 28 stopped runs where there were 227. It could not see the question about who wrote to a service left out, which now has a test of its own. Its counts depended on the order of a set, which is sorted now.
-  - 15 of 25 planted faults passed the tests. Twelve were planted again after new tests, and all are caught, with a harmless control that passes. A test also holds each record to the conditions as they are.
+  - 15 of 25 planted faults passed the tests. Twelve were planted again after new tests, and all are caught, with a harmless control that passes. A test also holds the trials' records to the conditions in `moves.py`; those that come from entry 10's mends are held by its tests.
   - Found on the way: the trial's process ended before all it had written was read.
   - Left as it is: n8n's helpers for some models ask again by themselves after a failure. The question is the same one.
 - [x] 1.6 The author is told the figures, with whether they meet the yardstick of D8. Verify: recorded here.
@@ -56,3 +56,12 @@
 - [ ] 3.1 Entry 11, reviewed, and closed with the author's go. Verify: findings are recorded here.
 - [x] 3.2 `AGENTS.md`, `docs/ROADMAP.md`, `docs/PRIOR-ART.md`, and the notes for Paper 5's plan. Verify: a supposed figure is nowhere given as a result.
 - [ ] 3.3 Two read-only subagents check the change; then `make build` and `make spec-check`, and archive with the author's go. Verify: both pass before and after.
+  - Two reviews, of the change as committed and of the draft entry. Each count was worked out again before it was used.
+  - **The headline was of more than was built.** 118 of the 218 answers are receipts for something that a service was told to do, and our language has no grant for such services. With what it can say: 69% and 37 workflows, and not 68% and 43. A row for it was added, and it equals the reviewer's own count. The entry leads with it.
+  - The built checker, given both statements in all 118 workflows and one word more for a receipt, lists what the measurement lists, to the step.
+  - **A page that one node posts and another fetches left the first off the list.** Mended. Our lists and the measured ones do not move.
+  - **A graph was accepted that no code can satisfy**: the form of the output went by a field that the code is not given. It is refused now.
+  - Entry: the "367 cases" were rows, and are 256 cases; the 950 were steps and not tries; one workflow gives 83 of the entries; the made-up bodies were held by a stand-in; what we stated is not what is needed.
+  - The measurement's record now holds a mark of the conditions, as the trials' do.
+  - 65,766 runs of made-up graphs with every unlisted node altered, by the reviewer: 0 sent the destination something else. Its trial is weak on stores, services and the order of calls.
+  - Left: with an answer stated, another node that fetches from the site is listed, and without it is not. That errs on the safe side. A store that holds nothing at a key stops a node that promises to hand on what it answered.

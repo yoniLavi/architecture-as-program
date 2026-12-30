@@ -41,6 +41,7 @@ See the proposal. The checker is `scripts/deciding.py`: from a destination it as
 - **A question may be made of inputs and literals only.** One made of the node's own output is its code's choice, and could go in a circle.
 - **A node may not need, or have to keep, what its code is not given.** A `requires` on such a field is refused, since a proof would count on it. An `ensures` on one is refused unless the graph has `remaining_types`, where the runtime supplies the value. A bind on one is refused too, since its refusal would tell the code of it.
 - **A node that changes what it asks about stays listed.** Its code picks which comes first, the write or the question, and no contract says. Where the runtime makes the write it comes after the code, and the node may leave the list. Found in review.
+- **A page may show what a node posted.** So who posts is asked about wherever a page is read. Which site is not worked out.
 - **A bind is a question too.** A handle that is bound to a value refuses others, and so lets a stated call through or not, and tells the code of the value. The checker asks what decides it, also where the bind is on a node that runs the graph. This gap was there before this change.
 - **Exactly one call is counted as attempted.** A call that was refused has no answer, and nothing equals it.
 

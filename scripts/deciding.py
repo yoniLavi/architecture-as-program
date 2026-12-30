@@ -203,6 +203,14 @@ class _Asking:
                 self.found.trusted.add("the clock")
             elif head == "HTTPClient":
                 self.found.trusted.add(f"what {grant} answers")
+                self.put("pages")
+
+    def _pages(self) -> None:
+        """What a site shows may be what a node here posted to it. Which site is not worked out."""
+        for at in self.c.node:
+            for grant in [] if self.inner(at) else self.c.grants(at):
+                if target(grant)[0] == "WebpagePost":
+                    self.put("calls", at, grant)
 
     def _store(self, to: Destination) -> None:
         self.found.trusted.add(f"what {to[0]} {to[1]!r} held at first")
@@ -345,6 +353,7 @@ class _Asking:
                 self.put("services")
             elif call.kind == "HTTPClient":
                 self.found.trusted.add(f"what {call.grant} answers")
+                self.put("pages")
         return True
 
     def runtime_calls(self, at: Place) -> bool:
@@ -363,9 +372,12 @@ class _Asking:
         same = self.c.same[at[0], target(call.grant)]
         for grant in self.c.grants(at):
             to = self.c.same[at[0], target(grant)]
-            # A store may show what a service did (a list of payments is read as one).
-            near = to == same or (
-                to[0] in SERVICES and (call.kind == "DBHandle" or same[0] in SERVICES)
+            # A store may show what a service did (a list of payments is read as one), and a page
+            # what was posted.
+            near = (
+                to == same
+                or (to[0], call.kind) == ("WebpagePost", "HTTPClient")
+                or (to[0] in SERVICES and (call.kind == "DBHandle" or same[0] in SERVICES))
             )
             for kind, op, _ in oc.of([grant]) if near else ():
                 if (kind, op) != (call.kind, call.operation) and rt._times(

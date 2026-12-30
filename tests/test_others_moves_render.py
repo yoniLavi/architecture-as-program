@@ -16,10 +16,13 @@ def test_the_headline_figures():
         "what a step uses, with the promises": ("69%", 25),
         "what was answered, with the promises": ("69%", 40),
         "both, with the promises": ("68%", 43),
+        "both, as our language can say it": ("69%", 37),
         "both, but for what a model answered": ("69%", 33),
     }
-    assert got["said"]["together"] == 1090
-    assert got["entries"] == {"fewer than with the promises": 257, "statements for each": 4.2}
+    assert got["said"]["together"] == 972
+    assert got["said"]["by a model"] == 100
+    assert got["entries"] == {"fewer than with the promises": 218, "statements for each": 4.5,
+                              "from one workflow": 83, "its steps": 114}  # fmt: skip
     assert [k["differs"] for _, k in got["made-up bodies"]] == [0, 8, 60]
 
 

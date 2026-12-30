@@ -121,9 +121,10 @@ def _record(name: str) -> dict:
     return json.loads((RECORDS / f"{name}.json").read_text())
 
 
-@pytest.mark.parametrize("name", ["trial-moves", "trial-settings"])
+@pytest.mark.parametrize("name", ["trial-moves", "trial-settings", "moves"])
 def test_the_record_is_of_the_conditions_as_they_are(name: str) -> None:
-    """After an edit: python -m poc.others.trial_moves, once alone and once with --sample."""
+    """After an edit: python -m poc.others.trial_moves, once alone and once with --sample,
+    and then python -m poc.others.moves_measure."""
     assert _record(name)["conditions"] == moves.conditions()
 
 

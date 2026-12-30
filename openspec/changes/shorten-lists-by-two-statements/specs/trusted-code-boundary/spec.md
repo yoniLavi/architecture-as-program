@@ -37,6 +37,10 @@ Where a contract says that an output is what a call answered, the checker SHALL 
 - **WHEN** a node may have changed what the service holds
 - **THEN** that node is asked about
 
+#### Scenario: A page that a node posted
+- **WHEN** one node posts to a site and another hands on a page that it fetched
+- **THEN** the node that posts is asked about
+
 #### Scenario: A node that writes to what it reads
 - **WHEN** a node's code both changes what a store or a service holds and hands on what that answered
 - **THEN** the node is listed, since its code picks the order, unless the runtime makes the change

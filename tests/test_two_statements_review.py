@@ -433,3 +433,41 @@ def test_a_message_names_an_operation_of_its_own_side():
     for text in ("each asked: it.key == 'a'", "asked.key == 'a'"):
         with pytest.raises(contracts.ContractError, match=r"each asked\.read"):
             contracts.parse(text)
+
+
+# ── What the last review found ──
+
+POST = "WebpagePost<['http://a.example/']>"
+PAGE = ["len(sent.fetch) == 1", "each sent.fetch: it.url == 'http://a.example/'",
+        "len(sent.get) == 0", "out.text == got.fetch.body"]  # fmt: skip
+
+
+@pytest.mark.parametrize("says", [PAGE, []])
+def test_a_page_may_show_what_a_node_posted(says):
+    graph = _graph([_node("Poster", ["Note", POST]), _node("Fetch", ["Note", WEB], ensures=says),
+                    _node("Send", ["Note", QUEUE], ensures=SENDS)],
+                   ["Poster Fetch", "Fetch Send"])  # fmt: skip
+    assert _read(TO_QUEUE, graph) == {"Poster"} | (set() if says else {"Fetch"})
+
+
+def test_a_node_that_posts_and_fetches_picks_the_order():
+    posts = ["len(sent.post) == 1", "each sent.post: it.url == 'http://a.example/'",
+             "each sent.post: it.content == 'x'"]  # fmt: skip
+    graph = _graph([_node("Both", ["Note", POST, WEB], ensures=[*posts, *PAGE]),
+                    _node("Send", ["Note", QUEUE], ensures=SENDS)], ["Both Send"])  # fmt: skip
+    assert _read(TO_QUEUE, graph) == {"Both"}
+
+
+def test_a_form_that_goes_by_what_the_code_is_not_given_is_refused():
+    says = ["out.kind == in0.kind", "when out is a: out.kind == 'bug'",
+            "when out is b: out.kind in ['praise', 'other']"]  # fmt: skip
+
+    def errors(given):
+        nodes = [_node("Fork", output="a: Note | b: Note", ensures=says, given=given),
+                 _node("One"), _node("Two")]  # fmt: skip
+        return validate_graph_dicts(
+            [_graph(nodes, ["Fork.a One", "Fork.b Two"], remaining_types=True)], SHAPES
+        )
+
+    assert "decides the form of output" in "\n".join(errors(["in0.text"]))
+    assert errors(["in0.text", "in0.kind"]) == []

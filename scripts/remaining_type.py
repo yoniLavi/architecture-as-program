@@ -393,7 +393,11 @@ def given_errors(graph: dict, node: dict, shapes: Shapes, inner: bool) -> list[s
             # Its proof, or its reader, would count on what a blank does not keep.
             errors.append(f"its code is not given `{hidden[0]}`, and so cannot need {source!r}")
     supplies = graph.get("remaining_types") and not errors
-    calls = supplies and of(graph, node, shapes).calls is not None
+    whole = of(graph, node, shapes) if supplies else None
+    calls = whole is not None and whole.calls is not None
+    if whole and whole.route and any(whole.left.values()) and not covered(whole.route.by):
+        # The code has fields to give, and cannot know for which form.
+        errors.append(f"its code is not given `{whole.route.by}`, which decides the form of output")
     for source in node.get("ensures") or []:
         line = cl.parse(source)
         if supplies and line.each is None and isinstance(line.atom, cl.Equal):

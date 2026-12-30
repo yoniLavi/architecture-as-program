@@ -41,6 +41,7 @@ class Noted(_Translation):
 
     uses = answers = False
     by_model = True  # whether a model's answer counts as one (D6)
+    by_service = True  # whether the receipt for what a service was told to do counts as one
     used: dict[Place, Named]
     answered: dict[Place, Named]
 
@@ -70,9 +71,8 @@ class Noted(_Translation):
 
     def is_answer(self, s: Step) -> bool:
         one = isinstance(self, Stated) and bool(self.promise(s).one)
-        return (self.by_model or not kinds.is_model(s)) and not moves.says_answer(
-            s, self.helped(s), one
-        )
+        counts = self.by_model if kinds.is_model(s) else self.by_service
+        return counts and not moves.says_answer(s, self.helped(s), one)
 
     def named(self, found: set[moves.Read], here: dict) -> Named:
         """As the graph calls them: an input, and a field of it."""
@@ -144,6 +144,9 @@ WAYS: dict[str, type[_Translation]] = {
     f"{USES}, with the promises": _way(Stated, uses=True),
     f"{GOT}, with the promises": _way(Stated, answers=True),
     f"{BOTH}, with the promises": _way(Stated, uses=True, answers=True),
+    f"{BOTH}, with what our language can say": _way(
+        Stated, uses=True, answers=True, by_service=False
+    ),
     f"{BOTH}, but for a model's answer": _way(Stated, uses=True, answers=True, by_model=False),
 }
 ALL = f"{BOTH}, with the promises"
@@ -197,12 +200,14 @@ def one(number: int) -> dict[str, Any]:
     steps = m.steps(w)
     found = {way: lists(w, way) for way in WAYS}
     rules = Stated(w, fields=False)
-    uses, got = Counter(), Counter()
+    uses, got, models = Counter(), Counter(), 0
     for s in steps:
         helped = rules.helped(s)
         of = moves.says_uses(s, helped)
         uses[of if isinstance(of, str) else "said"] += 1
-        got[moves.says_answer(s, helped, bool(rules.promise(s).one)) or "said"] += 1
+        why = moves.says_answer(s, helped, bool(rules.promise(s).one))
+        got[why or "said"] += 1
+        models += not why and kinds.is_model(s)
     on = set().union(*(found[ALL] or {}).values())
     return {
         "steps": len(steps),
@@ -211,7 +216,7 @@ def one(number: int) -> dict[str, Any]:
         "any": {way: of and len(set().union(*of.values())) for way, of in found.items()},
         "longer": sum(not x <= found[BASE][to] for way in WAYS if found[way] and found[BASE]
                       for to, x in found[way].items()),
-        "uses": uses, "got": got,
+        "uses": uses, "got": got, "models": models,
         "left": Counter(_sort(s) for s in steps if s.name in on),
         "answers": bool(got["said"]),
     }  # fmt: skip
@@ -247,12 +252,14 @@ def main() -> None:
                 raise SystemExit("stopped: entry 10's lists come out otherwise")
     total = {k: sum((r[k] for r in rows), Counter()) for k in ("uses", "got", "left")}
     out = {
+        "conditions": moves.conditions(),
         "workflows": len(rows),
         "steps": sum(r["steps"] for r in rows),
         "ways": {way: figures(rows, way) for way in WAYS},
         "lists made longer": sum(r["longer"] for r in rows),
         "what a step uses": dict(total["uses"].most_common()),
         "what was answered": dict(total["got"].most_common()),
+        "answers of a model": sum(r["models"] for r in rows),
         "workflows with an answer": sum(r["answers"] for r in rows),
         "steps still on some list": dict(total["left"].most_common()),
     }

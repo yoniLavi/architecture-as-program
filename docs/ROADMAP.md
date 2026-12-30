@@ -215,11 +215,11 @@ that, and on stating that a step uses only the fields its settings name (30 Dece
 **30 December 2026: two more statements, built.** A node can say which input fields its code is given,
 and a contract can say that an output is what a call answered
 (`openspec/changes/shorten-lists-by-two-statements`, notebook entry 11, `notebook/11-shorter-lists/`).
-On the 118 workflows the median share to read goes from 72%, with entry 10's promises, to 68%, and 43
-have a shorter list than with nothing stated. That is exploratory, and short of the yardstick set beforehand (59 workflows and 65%).
+On the 118 workflows the median share to read goes from 72%, with entry 10's promises, to 69%, and 37
+have a shorter list than with nothing stated (68% and 43 if our language could also speak of a service's receipt). That is exploratory, and short of the yardstick set beforehand (59 workflows and 65%).
 In our own graphs three of eight lists lose one node. Both are held by the runtime.
 For Paper 5's plan: the lists of others stay long whatever we have tried, so the paper can say what a list
-guarantees and what it costs to shorten one, and not that little is left to read. The two sources that the
+guarantees and what it costs to shorten one, and not that little is left to read. The three sources that the
 statements resemble are to be read in full before the paper cites them (`docs/PRIOR-ART.md`).
 
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
