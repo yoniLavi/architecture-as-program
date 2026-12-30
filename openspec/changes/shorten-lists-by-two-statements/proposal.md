@@ -1,4 +1,4 @@
-**Status: proposed on 30 December 2026, and not approved.** The author asked for a proposal that covers both statements below. Nothing is built until they approve it.
+**Status: approved by the author on 30 December 2026**, both stages, with no stop between them (task 0.1). No registration and no fresh sample is part of it.
 
 ## Why
 
@@ -28,12 +28,12 @@ These are no results. The code supposes the statements wherever it finds them po
 
 - **`uses`**: a node may state which fields of its inputs it uses. The runtime then hands its code those alone. So the statement holds by enforcement and nobody has to read the code to believe it.
 - **`got`**: a contract line may speak of what a call answered, as in `out.body == got.fetch.body`. The runtime sees each answer pass, and compares. The checker then asks what decides the question that was put, and who may have changed what the service holds, instead of listing the step.
-- **In that order, with a stop between.** First the worth is measured on the 118 workflows, with conditions tried on n8n's code. The author sees it, and only then is anything built into the language, the checker and the runtime.
+- **Measured first, then built.** First the worth is measured on the 118 workflows, with conditions tried on n8n's code. Then both go into the language, the checker and the runtime, whatever the figure is, and the author is told it.
 - Notebook entry 11, whichever way it comes out.
 
 Not in this change:
 
-- a fresh sample or a registration, unless the author asks for one after the first stage;
+- a fresh sample or a registration;
 - a word for arithmetic, for text that code composes, or for anything else that neither statement covers;
 - any claim that an answer is true or harmless: it is only the answer that was given;
 - any change to published papers, closed entries or the frozen copies of the graphs;
@@ -50,8 +50,8 @@ None.
 
 - `lists-on-others-systems`: how the two statements are measured before they are built.
 - `trusted-code-boundary`: what a list may rest on when a node states what it uses, or hands on an answer.
-
-If the author approves the second stage, its own requirements for the contract language and the runtime are added to this change then, and shown before they are built.
+- `contract-composition`: a line may speak of what a call answered.
+- `signal-graph-runtime`: a node's code is given what the node states that it uses, and an answer is compared before the output leaves.
 
 ## Impact
 

@@ -35,9 +35,9 @@ const nodeTypes = {
 
 // A mail server, which no helper stands between.
 const mailer = at("nodemailer");
-let sent = [];
+let sent = [], gave = [], looking = false;
 const text = (o) => { try { return JSON.stringify(o) ?? ""; } catch { return ""; } };
-mailer.createTransport = () => ({ sendMail: async (m) => (sent.push(text(m)), { messageId: "m1", accepted: [m.to] }), use() {}, close() {} });
+mailer.createTransport = () => ({ sendMail: async (m) => { sent.push(text(m)); const a = { messageId: looking ? `m${gave.length}` : "m1", accepted: [m.to] }; gave.push(a); return a; }, use() {}, close() {} });
 
 function answered(c, options, asked) {
   const url = String(options.url ?? options.uri ?? "") + (options.baseURL ?? "");
@@ -46,6 +46,9 @@ function answered(c, options, asked) {
   sent.push(text(options));
   const found = (c.answers ?? []).find((a) => new RegExp(a.at).test(`${method} ${url}`));
   let body = structuredClone(found ? found.gives : c.usual);
+  // For `trial_moves.py`: no two answers alike, and each kept.
+  if (c.look && body && typeof body === "object" && !Array.isArray(body)) body.nth = `nth-${gave.length}`;
+  gave.push(found?.bytes ?? structuredClone(body));
   if (found?.bytes) return Buffer.from(found.bytes);
   if (found?.headers || options.returnFullResponse || options.resolveWithFullResponse) {
     const headers = found?.headers ?? { "content-type": "application/json", location: "http://x/up" };
@@ -63,7 +66,14 @@ function answered(c, options, asked) {
 function joined(c, type) {
   if (type === "ai_languageModel") {
     const { FakeListChatModel } = at("@langchain/core/utils/testing");
-    const model = new FakeListChatModel({ responses: [c.words ?? '{"output":{"q":"w"}}'] });
+    const words = Array.from({ length: 9 }, (_, i) => `{"output":{"q":"w${i}"}}`);
+    const model = new FakeListChatModel({ responses: c.look ? words : [c.words ?? '{"output":{"q":"w"}}'] });
+    if (c.look) {
+      const call = model._generate.bind(model), stream = model._streamResponseChunks.bind(model);
+      const note = (m) => { sent.push(text(m.map((x) => x.content))); gave.push(words[model.i]); };
+      model._generate = async (m, ...o) => (note(m), call(m, ...o));
+      model._streamResponseChunks = async function* (m, ...o) { note(m); yield* stream(m, ...o); };
+    }
     model.bindTools = () => model;
     model.getNumTokens = async () => 1;
     return model;
@@ -78,7 +88,28 @@ function joined(c, type) {
   return type === "ai_tool" ? [] : undefined;
 }
 
+// For `trial_moves.py`: what is made by chance, or by the clock, is the same in every run.
+const crypto = require("crypto");
+const real = { random: Math.random, Date, bytes: crypto.randomBytes, uuid: crypto.randomUUID };
+const NOON = 1767225600000;
+class Still extends Date {
+  constructor(...of) { super(...(of.length ? of : [NOON])); }
+  static now() { return NOON; }
+}
+function settle(on) {
+  looking = Boolean(on);
+  let n = 0;
+  Math.random = on ? () => (n = (n + 1) % 997) / 997 : real.random;
+  globalThis.Date = on ? Still : real.Date;
+  crypto.randomBytes = on ? (size, done) => {
+    const b = Buffer.alloc(size, ++n % 251);
+    return done ? done(null, b) : b;
+  } : real.bytes;
+  crypto.randomUUID = on ? () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}` : real.uuid;
+}
+
 async function run(c) {
+  settle(c.look);
   const node = { id: "1", name: "Step", type: c.type, typeVersion: c.version, position: [0, 0],
                  parameters: c.params, credentials: {} };
   const before = { id: "0", name: "Before", type: "n8n-nodes-base.webhook", typeVersion: 2,
@@ -93,10 +124,10 @@ async function run(c) {
                                        source: [], data: { main: [items] } }] } },
   });
   const asked = [];
-  sent = [];
+  sent = []; gave = [];
   const table = {
     insertRows: async (rows, what) => (sent.push(text(rows)), what) === "count" ? { success: true, insertedRows: rows.length }
-      : rows.map((r, i) => ({ id: i + 1, ...r })),
+      : (gave.push(rows.map((r, i) => ({ id: i + 1, ...r }))), rows.map((r, i) => ({ id: i + 1, ...r }))),
     getColumns: async () => [{ name: "a", type: "string" }],
     getManyRowsAndCount: async () => ({ count: 0, data: [] }),
     getManyAndCount: async () => ({ count: 0, data: [] }),
@@ -150,7 +181,8 @@ async function run(c) {
     }
     // Whether a field that no setting names went out (`unsaid` in trial.py), failed or not.
     const leaks = sent.some((t) => t.includes("unsaid-"));
-    process.stdout.write("\n@@" + JSON.stringify({ id: c.id, leaks, ...r }) + "\n");
+    process.stdout.write("\n@@" + JSON.stringify({ id: c.id, leaks, ...r, ...(c.look ? { sent, gave } : {}) }) + "\n");
   }
-  process.exit(0);
+  // Once all of it is written: a pipe that is still full would lose the end.
+  process.stdout.write("", () => process.exit(0));
 })();

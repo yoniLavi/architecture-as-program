@@ -668,7 +668,7 @@ def _node(runs: list[dict]) -> list[dict]:
             input=json.dumps({"root": str(RUN), "cases": runs}), text=True, capture_output=True,
             env={"PATH": os.environ["PATH"], "N8N_USER_FOLDER": str(home), "HOME": str(home)},
         )  # fmt: skip
-    found = [json.loads(line[2:]) for line in done.stdout.splitlines() if line.startswith("@@")]
+    found = [json.loads(line[2:]) for line in done.stdout.split("\n") if line.startswith("@@")]
     if len(found) != len(runs):
         raise SystemExit(f"stopped: {len(found)} of {len(runs)} runs\n{done.stderr[-2000:]}")
     return found

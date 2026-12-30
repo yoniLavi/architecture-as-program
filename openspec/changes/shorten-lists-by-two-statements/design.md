@@ -10,7 +10,7 @@ See the proposal. The checker is `scripts/deciding.py`: from a destination it as
 
 ## Goals / Non-Goals
 
-**Goals:** shorter lists by saying only what the runtime can hold; a stop before anything is built if the worth is small.
+**Goals:** shorter lists by saying only what the runtime can hold; to know what that is worth before building it.
 
 **Non-Goals:** a proof about bodies; following information through timing; shortening lists by a looser rule.
 
@@ -30,9 +30,9 @@ See the proposal. The checker is `scripts/deciding.py`: from a destination it as
 
 **D7. First stage: the worth, on the workflows we have.** The translator takes both statements as classes that can be left out, like entry 10's promises. `uses` comes from a step's settings, for kinds and operations where n8n's code uses nothing else. **Tried on n8n's own code:** the fields that no setting names are changed, and what the step gives (apart from what it hands on) and sends must stay the same. The case with the empty Google sheet is in the trial, and must be seen. `got` is stated for the steps that are promised one result, under D5. Reported: each alone, both, each with and without entry 10's promises, models apart, and the count of steps that each could be stated of.
 
-**D8. The stop.** The author is shown the figures and decides whether to build. I would build if, with conditions tried, both together still shorten a list in at least half of the workflows and bring the median to 65% or less. *Why there:* the rough figures are 66 of 118 and 62%, and were known when this was written, so the guide asks whether they survive being checked. The promises alone did so in 16 for a point, which was not worth new language. It is a guide to a decision, and no test of a hypothesis.
+**D8. No stop.** The proposal had one here, with a guide: a shorter list in at least half of the workflows and a median of 65% or less. The author chose to build straight after measuring. The guide stays as a yardstick: the report says whether the figures meet it, and the rough ones (66 of 118, 62%) were known when it was written.
 
-**D9. Second stage, if approved.** The language, the checker and the runtime on both tiers. The model of the rule in Lean gets both cases before the checker is relied on. Attack cases by hand for each: a body that reads a blank as a signal, an answer swapped for an earlier one, two calls where one is stated, a refused call. Then our own graphs state what is true of them, and their lists are worked out again.
+**D9. Second stage.** The language, the checker and the runtime on both tiers. The model of the rule in Lean gets both cases before the checker is relied on. Attack cases by hand for each: a body that reads a blank as a signal, an answer swapped for an earlier one, two calls where one is stated, a refused call. Then our own graphs state what is true of them, and their lists are worked out again.
 
 ## Risks / Trade-offs
 
@@ -42,6 +42,8 @@ See the proposal. The checker is `scripts/deciding.py`: from a destination it as
 - **The figures are again of workflows we have seen.** → Exploratory, and said so; a fresh sample only if the author wants one.
 
 ## Open Questions
+
+Answered by the author on 30 December 2026 (task 0.1): build straight after measuring; a model's answer counts, reported apart; our own graphs are changed where a statement is true. As they were put:
 
 1. **Is the stop between the stages right, and the guide in D8?** My advice is yes. Even the rough figures leave 62% to read, so it is a fair question whether that is worth more language.
 2. **Should a model's answer count as an answer (D6)?** My advice is yes, reported apart.

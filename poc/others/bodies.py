@@ -10,8 +10,9 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any
 
 import contract_language as cl
@@ -30,6 +31,7 @@ from ..llm import StubLLM
 from ..runtime import ExecutionResult, execute
 from .translate import Translated
 
+NONE: Mapping = MappingProxyType({})
 WAITS = "the run ended with a join still waiting"
 
 
@@ -51,8 +53,12 @@ def _mark(*of: Any) -> str:
 
 
 class Ordinary:
-    def __init__(self, s: System) -> None:
+    def __init__(self, s: System, used: Mapping = NONE, answered: Mapping = NONE) -> None:
+        """`used`, by a node: the fields of its inputs that its code is given, where the runtime
+        holds back the others. `answered`: the nodes whose output is what a service answered, and
+        what the question was made of."""
         self.system, self.shapes, self.records = s, s.shapes, Records(s.shapes)
+        self.used, self.answered = used, answered
 
     def all(self) -> dict[str, dict[str, Callable[..., Any]]]:
         return {g: {n["name"]: self.body(graph, n) for n in graph["nodes"]}
@@ -69,7 +75,12 @@ class Ordinary:
             ]
             stores = [(c, h) for c, h in zip(grants, args[len(types) :], strict=True)
                       if c.startswith("StateHandle")]  # fmt: skip
-            known = _mark(node["name"], seen, [h.get("k") for _, h in stores])
+            at = (graph["name"], node["name"])
+            fields = self.answered.get(at, self.used.get(at))
+            given = (
+                seen if fields is None else [[k, f, _get(seen[k], f)] for k, f in sorted(fields)]
+            )
+            known = _mark(node["name"], given, [h.get("k") for _, h in stores])
             sent = [x.atom for x in lines if isinstance(x.each, cl.Calls)]
             stated = [a for a in sent if getattr(a, "left", a.path if hasattr(a, "path") else None)]
             texts = [self.source(a, seen) for a in stated if self.speaks_of(a) == "value"]
@@ -129,8 +140,11 @@ class Ordinary:
 
 
 def _at(seen: list, p: cl.Path) -> Any:
-    v = seen[p.input or 0]
-    for f in p.rest:
+    return _get(seen[p.input or 0], p.rest)
+
+
+def _get(v: Any, path: Iterable[str]) -> Any:
+    for f in path:
         v = v[f]
     return v
 
@@ -165,10 +179,47 @@ class Tried:
     reached: int = 0  # runs in which the ordinary bodies sent something there
 
 
-def tried(s: System, lists: dict, seeds: range, *, listed: bool = False, inputs: int = 5) -> Tried:
+class _Silent:
+    """A store that is only read, to know what the answer is without asking twice."""
+
+    def __init__(self, store: Any) -> None:
+        self.get = store.get
+
+    def put(self, *_: Any) -> None: ...
+
+
+def _held(real: Any, made: Any, answered: Mapping) -> Any:
+    """Bodies as they are, but that a node of an answer gives that answer. The runtime stops one
+    that gives another, and a run that is stopped would show nothing of what comes after."""
+
+    def hold(ours: Callable[..., Any], theirs: Callable[..., Any]) -> Callable[..., Any]:
+        def go(*args: Any) -> Any:
+            right = ours(*[_Silent(a) if hasattr(a, "put") else a for a in args])
+            theirs(*args)
+            return right
+
+        return go
+
+    out = {g: dict(of) for g, of in made.items()}
+    for g, n in answered:
+        if out[g][n] is not real[g][n]:
+            out[g][n] = hold(real[g][n], out[g][n])
+    return out
+
+
+def tried(
+    s: System,
+    lists: dict,
+    seeds: range,
+    *,
+    listed: bool = False,
+    inputs: int = 5,
+    used: Mapping = NONE,
+    answered: Mapping = NONE,
+) -> Tried:
     """For each destination, bodies made by chance in place of every node that is not on its list,
     or, if `listed`, of those that are."""
-    ordinary, out = Ordinary(s), Tried([])
+    ordinary, out = Ordinary(s, used, answered), Tried([])
     real = ordinary.all()
     places = {(g, n["name"]) for g, graph in s.graphs.items() for n in graph["nodes"]}
     item = parse_type("Item")
@@ -185,7 +236,7 @@ def tried(s: System, lists: dict, seeds: range, *, listed: bool = False, inputs:
                 return (o.kind, o.target.split(" (")[0]) == to
 
             made = gen.Bodies(s, real, s.shapes, seed)
-            other = go(s, made.replacing(free), sent)
+            other = go(s, _held(real, made.replacing(free), answered), sent)
             out.runs, out.altered = out.runs + 1, out.altered + made.altered
             out.stopped += any(other.broke)
             out.reached += any(mine(o) for o in clean.outside)

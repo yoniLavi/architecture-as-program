@@ -285,8 +285,11 @@ def _after_an_error(w: Workflow, t: Translated) -> dict[str, set[str]]:
     for to in checker.destinations():
         if to[1] not in lists:
             continue
-        on = set(checker.ask(to).nodes)
+        asking = deciding._Asking(checker)
+        on = set(asking.run(to).nodes)
         held = {deciding.target(g) for at in on for g in checker.grants(at)}
+        # And the services that were asked about for a step that is on no list itself.
+        held |= {q[1] for q in asking.seen if q[0] == "store"}
         asked = {to[1]} | {name for head, name in held if head == "StateHandle"}
         writes = {n for name in asked for n in m._outward(w).get(name, ())}
         if writes & runs or any(g in graphs for g, _ in on):

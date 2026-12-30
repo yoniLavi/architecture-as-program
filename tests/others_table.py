@@ -22,7 +22,8 @@ BASE = {
                             "limit", "executeCommand", "ssh", "function", "readWriteFile",
                             "aggregate", "notion", "stickyNote", "gmailTool", "slackTool",
                             "httpRequestTool", "googleSheets", "coda", "amqp", "hubspot",
-                            "markdown", "telegram", "mongoDb", "rocketchat", "compareDatasets", "evaluation")},
+                            "markdown", "telegram", "mongoDb", "rocketchat", "compareDatasets", "evaluation",
+                            "linkedIn", "googleDocs")},
     "serviceNow": _kind(takes={"dataToSend": ["mapInput"]}),
     "webhook": _kind(trigger=True),
     "scheduleTrigger": _kind(trigger=True),
@@ -45,7 +46,7 @@ BASE = {
     "executeWorkflow": _kind(("mode", "once", {})),
 }  # fmt: skip
 LC = {"chatTrigger": _kind(trigger=True), **{k: _kind() for k in ("agent", "lmChat", "memoryBuffer", "toolCode", "toolWorkflow",
-                           "chainLlm", "textClassifier", "vectorStoreInMemory", "agentTool",
+                           "chainLlm", "chainSummarization", "textClassifier", "vectorStoreInMemory", "agentTool",
                            "embeddings", "memoryManager", "toolHttpRequest",
                            "memoryPostgresChat")}}  # fmt: skip
 TABLE = {
