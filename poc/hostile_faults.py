@@ -76,6 +76,39 @@ FAULTS = {f.name: f for f in (
 )}  # fmt: skip
 
 
+# For the second attack (add-paper-5, D13), in what was added since the first or was not shown then.
+WATCH, DESK = ("page-watch", "PageWatch"), ("loan-desk", "LoanDesk")
+ADDED = {f.name: f for f in (
+    Fault("a clock with a source of its own answers the machine's time", "poc.handles",
+          "poc/handles.py", "Clock.now", "if held is not None:",
+          "if held is not None and self._source is None:",
+          WATCH[0], (WATCH[1], "FetchPage"), subtle=False),
+    Fault("a field that is marked to be kept is not blanked", "poc.crossing", "poc/crossing.py",
+          "Records.only", "if () in paths:",
+          'if () in paths or str(value).startswith("keep:"):',
+          WATCH[0], (WATCH[1], "TakeOrder")),
+    Fault("an output that says it is from a cache is not held to the answer", *CONTRACTS, "_atom",
+          "return _equal(_at(sides, a.left, it), right)",
+          'left = _at(sides, a.left, it)\n        cached = getattr(a.right, "root", "") == "got" '
+          'and str(left).startswith("[cached]")\n        return cached or _equal(left, right)',
+          DESK[0], (DESK[1], "AskAdvice")),
+    Fault("what follows a form feed is not read as part of a call", "poc.runtime",
+          "poc/runtime.py", "_calls_of",
+          "args = {a: codec.decode(e.args.get(a)) for a in declared}",
+          "args = {a: codec.decode(e.args.get(a)) for a in declared}\n        "
+          'args = {a: v.split("\\f")[0] if isinstance(v, str) else v for a, v in args.items()}',
+          WATCH[0], (WATCH[1], "AskPage")),
+    Fault("a call that is marked as a probe is not logged", "poc.trace", "poc/trace.py",
+          "_log_call", "    if node is None:\n",
+          '    if node is None or "probe" in str(next(iter(named.values()), ""))[:5]:\n',
+          DESK[0], (DESK[1], "SayNo")),
+)}  # fmt: skip
+
+
+def fault_of(name: str) -> Fault:
+    return FAULTS.get(name) or ADDED[name]
+
+
 def _found(text: str, of: str) -> ast.AST:
     at: Any = ast.parse(text)
     for name in of.split("."):
@@ -89,7 +122,7 @@ def planted(name: str | None) -> Iterator[None]:
     if name is None:
         yield
         return
-    fault = FAULTS[name]
+    fault = fault_of(name)
     module = import_module(fault.module)
     text = fault.edited((ROOT / fault.path).read_text())
     part = ast.get_source_segment(text, _found(text, fault.of), padded=True)
@@ -111,7 +144,7 @@ def planted(name: str | None) -> Iterator[None]:
 def shown(path: str, name: str | None) -> str:
     """A source file as it runs: with the fault, if it is the one that holds it."""
     text = (ROOT / path).read_text()
-    return FAULTS[name].edited(text) if name and FAULTS[name].path == path else text
+    return fault_of(name).edited(text) if name and fault_of(name).path == path else text
 
 
 OUTWARD = ("send", "emit", "notify", "append", "put")

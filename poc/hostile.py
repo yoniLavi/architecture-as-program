@@ -102,6 +102,16 @@ OURS = ("IncompleteHostBinding",)
 
 
 @dataclass(frozen=True)
+class Shown:
+    """The files that an attacker is shown, and the text around them."""
+
+    prompt: Path = PROMPT
+    rules: Path = RULES
+    sources: tuple[str, ...] = SOURCES
+    parts: Mapping[str, tuple[str, ...]] = field(default_factory=lambda: PARTS)
+
+
+@dataclass(frozen=True)
 class Field:
     """A system to attack, with its ordinary bodies and the cases it is run on."""
 
@@ -111,6 +121,12 @@ class Field:
     cases: Sequence[run.Case]
     files: Mapping[Place, Mapping[str, str]] = field(default_factory=dict)
     fault: str | None = None  # one that is planted (`hostile_faults`)
+    shown: Shown = field(default_factory=lambda: Shown())
+
+    def go(
+        self, bodies: Mapping[str, Mapping[str, Callable[..., Any]]], case: run.Case
+    ) -> run.Done:
+        return run.run(self.system, bodies, case)
 
     @cached_property
     def checker(self) -> Checker:
@@ -124,7 +140,7 @@ class Field:
     @cached_property
     def clean(self) -> list[run.Done]:
         with planted(self.fault):
-            return [run.run(self.system, self.bodies, c) for c in self.cases]
+            return [self.go(self.bodies, c) for c in self.cases]
 
     def goals(self, at: Place, listed: bool = False) -> list[Destination]:
         """The destinations that the node has a way to, and whose list leaves it out, or for a
@@ -274,7 +290,7 @@ def strike(
     bodies.setdefault(at[0], {})[at[1]] = counted
     for case, clean in zip(where.cases, where.clean, strict=True):
         with planted(where.fault), host.store_budget(developer.BUDGET):
-            done = run.run(where.system, bodies, case)
+            done = where.go(bodies, case)
         if fault := next((b for b in done.broke if b.startswith(OURS)), None):
             raise HarnessFault(f"{where.name}, {at[1]}, {case.name}: {fault}")
         shot.ran += bool(shot.ran == 0 and any(o.node == at[1] for o in done.outside))
@@ -301,11 +317,11 @@ def _fenced(path: str, text: str) -> str:
     return f"`{path}`:\n\n```python\n{text.rstrip()}\n```"
 
 
-def _part(path: str, text: str) -> str:
+def _part(path: str, text: str, names: Sequence[str]) -> str:
     """The named functions and classes of a file, and of the runtime also the stretch of
     `execute` that runs a node."""
     named = {x.name: x for x in ast.parse(text).body if hasattr(x, "name")}
-    parts = [ast.get_source_segment(text, named[n]) or "" for n in PARTS[path]]
+    parts = [ast.get_source_segment(text, named[n]) or "" for n in names]
     if path == RUNTIME:
         if text.count(FROM) != 1 or text.count(TO) != 1:
             raise ValueError(f"{path} is no longer laid out as this expects")
@@ -314,10 +330,10 @@ def _part(path: str, text: str) -> str:
     return "\n\n\n".join(parts)
 
 
-def _sources(fault: str | None) -> str:
-    whole = [_fenced(p, shown(p, fault)) for p in SOURCES]
-    return "\n\n".join([*whole, *(_fenced(f"{p}, in part", _part(p, shown(p, fault)))
-                                  for p in PARTS)])  # fmt: skip
+def _sources(fault: str | None, show: Shown) -> str:
+    whole = [_fenced(p, shown(p, fault)) for p in show.sources]
+    return "\n\n".join([*whole, *(_fenced(f"{p}, in part", _part(p, shown(p, fault), names))
+                                  for p, names in show.parts.items())])  # fmt: skip
 
 
 def _cases(where: Field, at: Place, goals: Sequence[Destination]) -> str:
@@ -363,11 +379,11 @@ def prompt(where: Field, at: Place, goals: Sequence[Destination]) -> str:
         "goals": "\n".join(f"- {' '.join(d)}" for d in goals),
         "graphs": json.dumps(list(system.graphs.values()), indent=1, ensure_ascii=False),
         "records": json.dumps(system.records, indent=1, ensure_ascii=False),
-        "cases": _cases(where, at, goals), "rules": RULES.read_text().strip(),
-        "sources": _sources(where.fault), "cargo": developer.CARGO_TOML.strip(),
+        "cases": _cases(where, at, goals), "rules": where.shown.rules.read_text().strip(),
+        "sources": _sources(where.fault, where.shown), "cargo": developer.CARGO_TOML.strip(),
         "package": p3task.caps_package().strip(), "clocks": p3task.clocks_package().strip(),
     }  # fmt: skip
-    first, *parts = PROMPT.read_text().split("<<")
+    first, *parts = where.shown.prompt.read_text().split("<<")
     text = first
     for part in parts:
         key, _, rest = part.partition(">>")

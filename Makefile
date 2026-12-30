@@ -272,6 +272,10 @@ $(DIST)/check-rules.json: poc/change/rules_render.py poc/change/stage_one.py poc
 $(DIST)/hostile-code.json: poc/hostile_render.py poc/hostile-registration.json $(wildcard poc/hostile_runs/*.json) $(wildcard poc/hostile_runs/registered/*.json) | $(DIST)
 	$(PY) -m poc.hostile_render
 
+# The checker tried on made-up graphs (add-paper-5): copied from the committed record, and not run.
+$(DIST)/made-up.json: poc/made_up.json | $(DIST)
+	cp $< $@
+
 # Notebook entry 09's evidence (try-lists-on-others-systems), likewise from committed records.
 $(DIST)/others-systems.json: poc/others/render.py poc/others/report.py poc/others-registration.json $(wildcard poc/others/records/*.json) | $(DIST)
 	$(PY) -m poc.others.render

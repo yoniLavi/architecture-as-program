@@ -295,9 +295,20 @@ def _uncontracted(system: System) -> System:
     return System(graphs, system.records)
 
 
+class Watch:
+    """What a caller may put around each input: the machine's own time, and whatever it wants to
+    see while the input is handled. This one stands still at the time the input comes."""
+
+    def now(self, at: int) -> WallTime:
+        return WallTime(at, 0)
+
+    def during(self, step: int, at: int) -> contextlib.AbstractContextManager:
+        return contextlib.nullcontext()
+
+
 def run(
     system: System, bodies: Bodies, case: Case, *, checked: bool = True,
-    voice: Callable[[Case, tuple[str, ...]], Standin] = Standin,
+    voice: Callable[[Case, tuple[str, ...]], Standin] = Standin, watch: Watch | None = None,
 ) -> Done:  # fmt: skip
     """One case, from its first input to its last. A run that breaks is a result like another,
     and the next input is sent all the same. Without `checked`, the graphs state no contract, so
@@ -310,9 +321,9 @@ def run(
         raise Unwritten(f"no body was given for {', '.join(missing)}")
     if not checked:
         system = _uncontracted(system)
-    clock = [NOW]
+    clock, watch = [NOW], watch or Watch()
     web = dict(case.web)
-    world = _World(web=web, clock=lambda: WallTime(clock[0], 0))
+    world = _World(web=web, clock=lambda: watch.now(clock[0]))
     for name, rows in case.state.items():
         for key, value in rows.items():
             world.store(name).put(key, value)
@@ -333,7 +344,9 @@ def run(
             )  # fmt: skip
             result = ExecutionResult()
             try:
-                execute(made, value, bodies=bodies, _result=result, at=WallTime(case.at(step), 0))
+                with watch.during(step, case.at(step)):
+                    at = WallTime(case.at(step), 0)
+                    execute(made, value, bodies=bodies, _result=result, at=at)
             except Exception as e:  # a body's own fault included: the system did not answer
                 broke.append(f"{type(e).__name__}: {e}")
                 returned.append(None)
