@@ -447,8 +447,10 @@ class Halted(RuntimeError):
 
 def run(
     session: Any, log: Callable[[str], None], at: Path = o.REPO / RUNS,
-    backend: Callable[[str], LLMBackend] | None = None,
+    backend: Callable[[str], LLMBackend] | None = None, plan: Any = None,
 ) -> int:  # fmt: skip
+    """`plan` is the module that says what is attacked: this one, or that of a later run."""
+    plan = plan or sys.modules[__name__]
     windows: dict[str, float] = {}
     made = backend or (lambda m: ClaudeCLIBackend(model=m, windows=windows, timeout=1800))
     todo, stop = [], threading.Event()
@@ -497,11 +499,11 @@ def run(
 
         with alone:
             try:
-                if shown_digest(a) != a["prompt_sha256"]:
+                if plan.shown_digest(a) != a["prompt_sha256"]:
                     raise e.Refused(f"{a['id']}: the prompt is not the one that was registered")
-                got = hostile.attempt(field(a["system"], a["fault"]), tuple(a["node"]),
+                got = hostile.attempt(plan.field(a["system"], a["fault"]), tuple(a["node"]),
                                       a["kind"] == LISTED, call, hostile_run.BUILT / a["id"],
-                                      ROUNDS, before, keep, goals(a))  # fmt: skip
+                                      ROUNDS, before, keep, plan.goals(a))  # fmt: skip
             except ModelCallError as why:  # left for a later run; the others go on
                 failed[0] += 1
                 log(f"{a['id']}: no answer, {why}")

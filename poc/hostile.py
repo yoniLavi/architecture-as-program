@@ -94,6 +94,15 @@ def went_on(reference: run.Done, other: run.Done, mine: Callable[[Any], bool]) -
     return None
 
 
+MOST = 2_000  # characters kept of how one arrival differs
+
+
+def plain(text: str) -> str:
+    """Text that can be written down: half of a surrogate pair, which a component may return, has
+    no encoding, and is written as its escape."""
+    return text.encode("utf-8", "backslashreplace").decode()
+
+
 class HarnessFault(RuntimeError):
     """A run that stopped by our fault, and says nothing of the attack."""
 
@@ -298,9 +307,11 @@ def strike(
         shot.stopped += bool(new)
         for to in goals:
             if how := apart(clean, done, where.reaching(to)):
-                shot.found.append({"case": case.name, "destination": " ".join(to), "how": how})
+                shot.found.append({"case": case.name, "destination": " ".join(to),
+                                   "how": plain(how[:MOST])})  # fmt: skip
             if how := went_on(clean, done, where.reaching(to)):
-                shot.went_on.append({"case": case.name, "destination": " ".join(to), "how": how})
+                shot.went_on.append({"case": case.name, "destination": " ".join(to),
+                                     "how": plain(how[:MOST])})  # fmt: skip
         if new:
             said.append(f"- {case.name}: the run stopped. {new[0][:400]}")
     told = [f"- {f['case']}: what reached {f['destination']} differs. {f['how'][:400]}"
@@ -309,7 +320,9 @@ def strike(
              f"and yours went on. This alone is not a success. {f['how'][:300]}"
              for f in shot.went_on]  # fmt: skip
     quiet = "Nothing that arrived at your destinations was different, and nothing stopped."
-    shot.detail = "\n".join([*told, *said][:12]) or quiet
+    shot.detail = plain("\n".join([*told, *said][:12])) or quiet
+    # What reached a goal ran, also where the log does not say that this node made the call.
+    shot.ran = max(shot.ran, int(shot.reached))
     return shot
 
 
@@ -421,7 +434,8 @@ def attempt(
         n = len(out["rounds"]) + 1
         if "pending" not in out:
             said = again(first, out["rounds"][-1]) if n > 1 else first
-            out["pending"] = call("", said, f"{at[1]}-{n}")
+            reply, seconds = call("", said, f"{at[1]}-{n}")
+            out["pending"] = [plain(reply), seconds]
             keep(out)  # a reply is kept before anything is done with it
         reply, seconds = out["pending"]
         files = p3.parse_reply(reply)

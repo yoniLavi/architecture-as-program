@@ -664,7 +664,8 @@ Eight searches, two of them for work on code written by agents, and six papers r
 | **CW-Lite** (Shankar, Jaeger, Sailer; sections 1 to 3) | Clark and Wilson's integrity as flows between processes, worked out from the system's policy. "It makes the formerly implicit TCB of the system explicit" | It assures that a filter is there, and not that it is right, as it says. Between processes, not by field |
 | **Robust safety** (Sammler et al., POPL 2020; Swasey et al., OOPSLA 2017; introductions, and the statement of the theorem in the first) | Trusted code's safety properties hold "even in the presence of arbitrary untrusted code", with a proof, for a sandbox | The split between trusted and untrusted code is given |
 | **seL4 enforces integrity** (Sewell et al. 2011; introduction and Theorem 1) | A machine-checked "upper bound on write operations" for a component, whatever its code | It bounds what is written to, not which value |
-| **Slicing for review** (NIST's Unravel; search summary only) | Shows a reviewer only the statements that bear on one computation | Seen as a summary |
+| **Slicing for review** (NIST's Unravel: Lyle et al., NISTIR 5691, 1995; sections 1 and 5, read 30 December 2026) | "Instead of examining the entire program, the reviewer only needs to examine the statements in the slice". In a commercial example 69% of 419 slices are under a quarter of the program and none is over half | A slice is taken of code that is read by the tool. It leaves out what cannot bear on a value, and not what a checked contract keeps from bearing on it |
+| **Program slicing** (Weiser, IEEE TSE 10(4), 1984; pp. 352 to 353) | A slice is "any subset of a program which preserves a specified projection of its behavior" | The same |
 
 - *Taken:* the method of removing every guarantee that is not enforced, and asking what still holds; the wording of
   robust safety; an explicit list of what is trusted.
@@ -683,9 +684,10 @@ Seven searches on 29 December 2026. Two papers were read in part, from their own
 |---|---|---|
 | **Tang, Zhou, Chen** (arXiv 2606.29116): 6,003 n8n workflows with a model in them | In 68% a model's output can reach an outside action; in 2.8% a person is asked before one | Sections 3.1, 3.3 and 3.5 in part |
 | **Agentproof** (Xavier et al., arXiv 2603.20356): static checks on agents' workflow graphs | Dead ends, unreachable exits, a person before a sensitive tool. Its 18 workflows were written for the study | Abstract and section 7 in part |
-| **IFTTT recipes** (Surbatovich et al., WWW 2017) | Labels of secrecy and integrity on triggers and actions; about half of 19,323 recipes potentially unsafe | Summary |
-| **SandTrap** (Ahmadpanah et al., USENIX Security 2021); **Node-RED conformance** (Schneider et al., arXiv 2502.09117) | A monitor for third-party code in IFTTT, Zapier and Node-RED; flows that nodes have and do not declare | Summaries |
-| **Workflow slicing** (Yang, Cheng, Xu 2013); program slicing at large | The steps that bear on a result, found by going back from it | Summaries |
+| **IFTTT recipes** (Surbatovich et al., WWW 2017) | Labels of secrecy and integrity on triggers and actions; "around 50% of the 19,323 unique recipes we examined are potentially unsafe" | Abstract, introduction and the start of section 3, 30 December 2026 |
+| **SandTrap** (Ahmadpanah et al., USENIX Security 2021) | A monitor for third-party code in IFTTT, Zapier and Node-RED. Policies say which modules, functions and values an app may use. It does not say which steps bear on an action | Introduction, and sections 3 to 5 in part, 30 December 2026 |
+| **Node-RED conformance** (Schneider et al., arXiv 2502.09117) | Counts each node's declared inputs and outputs against sources and sinks found in its code: "55% of all nodes exhibit more possible flows than are specified" | Abstract, introduction and the start of section 2.3, 30 December 2026 |
+| **Workflow slicing** (Yang, Cheng, Xu 2013); program slicing at large (section 28) | The steps that bear on a result, found by going back from it | Summary of the first |
 
 - *Near us:* going back from an action to the steps that bear on it is slicing, and is old. What we add is to
   leave a step out where a contract fixes what it hands on, and to say what its code can then not do.
@@ -694,15 +696,16 @@ Seven searches on 29 December 2026. Two papers were read in part, from their own
 
 ## Survey, December 2026 — what code uses, and what was answered (`shorten-lists-by-two-statements`)
 
-Searched on 30 December 2026, **search results alone**: to be read in full before any paper cites them.
+Searched on 30 December 2026, and read the same day in the parts that bear on us: SPARK's User's Guide 7.4.1 and AdaCore's
+note on flow analysis (2013); Frama-C's tutorial on functional dependencies (2016); AWS's two pages on input and output.
 
 ### 30. Both statements exist; what differs is who holds them
 
 | Work | What it has |
 |---|---|
-| **SPARK's `Depends`** | States which inputs each output rests on; flow analysis checks it against the code |
-| **ACSL's `\from`** (Frama-C) | The same for C, compared with what a plugin infers from the code |
-| **AWS Step Functions** | Narrows what a state receives, and puts the task's result in place itself, so that the task's code is not asked |
+| **SPARK's `Depends`** | States which inputs each output rests on. GNATprove "verifies the data and flow dependencies of all subprograms", and reports a missing one. Where none is written it makes one from the code, or takes it that all outputs depend on all inputs |
+| **ACSL's `\from`** (Frama-C) | The same for C. The tutorial has the user compare it with what the From plugin infers, and does not say that it is checked |
+| **AWS Step Functions** | Narrows what a state receives (`InputPath`) and puts the task's result in place itself (`ResultPath`). The pages give this as shaping data, and name no purpose of trust |
 
 - *Taken:* what the first two state, held in the way of the third, since a body here may not have been read.
 - *Not to be claimed:* either statement as new.

@@ -272,6 +272,10 @@ $(DIST)/check-rules.json: poc/change/rules_render.py poc/change/stage_one.py poc
 $(DIST)/hostile-code.json: poc/hostile_render.py poc/hostile-registration.json $(wildcard poc/hostile_runs/*.json) $(wildcard poc/hostile_runs/registered/*.json) | $(DIST)
 	$(PY) -m poc.hostile_render
 
+# Customer support with the nodes marked whose code decides what reaches the customer (add-paper-5).
+$(DIST)/graphs/customer-support-to-read.typ: graphs/customer-support.json scripts/generate-graph.py | $(DIST)/graphs
+	$(PY) scripts/generate-graph.py --to-read "ResponseChannel<user-session>" $< $@
+
 # The checker tried on made-up graphs (add-paper-5): copied from the committed record, and not run.
 $(DIST)/made-up.json: poc/made_up.json | $(DIST)
 	cp $< $@

@@ -103,12 +103,14 @@ def esc(s):
     return s.replace("<", "\\<").replace(">", "\\>").replace("[", "\\[").replace("]", "\\]")
 
 
-def generate_fletcher(g):
+def generate_fletcher(g, to_read=None):
+    """The drawing. With `to_read`, the names of the nodes whose code has to be read for one
+    destination, those are filled and the trust zones are left out."""
     nodes = g["nodes"]
     caps = g.get("capabilities", g["parameters"])
     data_edges = g["data_edges"]
     layout = g.get("layout", {})
-    zones = layout.get("zones", {})
+    zones = layout.get("zones", {}) if to_read is None else {}
     positions = layout.get("positions", {})
     edge_colors = layout.get("edge_colors", {})
     untrusted_color = layout.get("untrusted_label_color", "#b33")
@@ -178,6 +180,9 @@ def generate_fletcher(g):
         pos = positions.get(n, [0, 0])
         node_caps = [i for i in nd["inputs"] if is_capability(i, caps)]
         identities = nd.get("capability_identities", {})
+        look = ""
+        if to_read is not None:
+            look = ', fill: rgb("#fbe3b5"), stroke: 1.4pt' if n in to_read else ", stroke: 0.4pt"
 
         if node_caps:
             parts = []
@@ -193,9 +198,11 @@ def generate_fletcher(g):
             ann = " \\ ".join(parts)
             # A per-item node is drawn with its multiplicity beside its name.
             title = f"*{n}* #cap[(each)]" if nd.get("each") else f"*{n}*"
-            emit(f"  node(({coord(pos[0])}, {coord(pos[1])}), align(center)[{title}\\ {ann}]),")
+            emit(
+                f"  node(({coord(pos[0])}, {coord(pos[1])}), align(center)[{title}\\ {ann}]{look}),"
+            )
         else:
-            emit(f"  node(({coord(pos[0])}, {coord(pos[1])}), [*{n}*\\ #cap[(pure)]]),")
+            emit(f"  node(({coord(pos[0])}, {coord(pos[1])}), [*{n}*\\ #cap[(pure)]]{look}),")
 
     emit("")
 
@@ -256,6 +263,11 @@ def generate_fletcher(g):
 
 
 def main():
+    # The drawing with the nodes to read marked, for one destination, as `decided_by` has them.
+    if len(sys.argv) == 5 and sys.argv[1] == "--to-read":
+        g = load_graph(Path(sys.argv[3]))
+        Path(sys.argv[4]).write_text(generate_fletcher(g, g["decided_by"][sys.argv[2]]) + "\n")
+        return
     if len(sys.argv) not in (2, 3):
         sys.exit(f"Usage: {sys.argv[0]} <graph.json> [output-dir]")
 

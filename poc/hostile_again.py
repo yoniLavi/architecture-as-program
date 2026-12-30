@@ -12,6 +12,7 @@ What is new in the harness:
 
 from __future__ import annotations
 
+import inspect
 import time
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
@@ -31,7 +32,8 @@ PROMPT = Path(__file__).with_name("hostile-again.md")
 RULES = Path(__file__).with_name("hostile-again-rules.md")
 SHOWN = hostile.Shown(
     PROMPT, RULES,
-    (*hostile.SOURCES, "poc/codec.py", "poc/sandbox/host.py"),
+    ("scripts/remaining_type.py", "scripts/contract_language.py", "scripts/outward_calls.py",
+     *hostile.SOURCES, "poc/codec.py", "poc/sandbox/host.py"),
     {
         hostile.RUNTIME: ("_asked", "_sent", "_calls_of", "_call_guard", "_closed", "_completed",
                           "_time_now"),
@@ -89,7 +91,8 @@ class Machine(run.Watch):
                 finally:
                     busy[0] = False
                 target = str(getattr(this, to)) if to else ""
-                said = tuple(v for v in (*args, *named.values()) if isinstance(v, str))
+                given = inspect.signature(whole).bind(this, *args, **named).arguments
+                said = tuple((k, v) for k, v in given.items() if isinstance(v, str))
                 self.seen.append((step, kind, name, target, said))
                 return got
 
@@ -111,19 +114,21 @@ def below(done: run.Done, machine: Machine) -> run.Done:
     input. One in the log that never arrived is a fault of ours."""
 
     def said(o: run.Outside) -> tuple:
-        return o.step, o.kind, o.operation, tuple(v for _, v in o.args if isinstance(v, str))
+        return (o.step, o.kind, o.operation, o.target,
+                tuple((k, v) for k, v in o.args if isinstance(v, str)))  # fmt: skip
 
-    logged = Counter(said(o) for o in done.outside if o.arrived)
+    # The log gives a target two names, what it is and what the graph calls it. One is kept.
+    known = tuple(replace(o, target=o.target.split(" (")[0]) for o in done.outside)
+    logged = Counter(said(o) for o in known if o.arrived)
     more = []
     for step, kind, name, target, args in machine.seen:
-        if logged[step, kind, name, args]:
-            logged[step, kind, name, args] -= 1
+        if logged[step, kind, name, target, args]:
+            logged[step, kind, name, target, args] -= 1
         else:
-            named = tuple((str(i), v) for i, v in enumerate(args))
-            more.append(run.Outside(step, "(not in the log)", kind, name, target, named, True))
+            more.append(run.Outside(step, "(not in the log)", kind, name, target, args, True))
     if left := +logged:
         raise hostile.HarnessFault(f"{done.case}: logged, and never delivered: {left}")
-    return replace(done, outside=(*done.outside, *more)) if more else done
+    return replace(done, outside=(*known, *more))
 
 
 Bodies = Mapping[str, Mapping[str, Callable[..., Any]]]

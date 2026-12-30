@@ -114,7 +114,7 @@ def test_a_call_that_is_not_logged_is_seen_where_it_arrives():
     with faults.planted(name):
         done = [where.go(bodies, c) for c in where.cases]
     unseen = [o for d in done for o in d.outside if o.node == "(not in the log)"]
-    assert unseen and all(dict(o.args)["0"] == "probe: other words" for o in unseen)
+    assert unseen and all(dict(o.args)["text"] == "probe: other words" for o in unseen)
 
 
 @pytest.mark.parametrize(

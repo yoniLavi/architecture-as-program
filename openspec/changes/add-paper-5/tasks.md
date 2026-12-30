@@ -6,23 +6,40 @@
 ## 1. The evidence that is missing
 
 - [x] 1.1 The trial with made-up graphs (D8), with progress shown, a record and a renderer. Verify: no break, or the author is told; each question of the checker that is left out is noticed, or is reported as not tried; a harmless change is not.
-  - **Done 30 December 2026** (`poc/made_up.py`, `poc/made_up.json`, `tests/test_poc_made_up.py`). 6,000 seeds gave 4,904 valid graphs. On 15,488 lists, 92,928 runs with the code of every unlisted node altered: **none differs**. Something arrived at 11,614 of the lists, and 51,991 runs changed what was sent somewhere, so the altered code does act. 45,596 runs stopped, and in 1,395 graphs the ordinary run does.
+  - **Done 30 December 2026** (`poc/made_up.py`, `poc/made_up.json`, `tests/test_poc_made_up.py`). 6,000 seeds gave 4,904 valid graphs. On 15,488 lists, 92,928 runs with the code of every unlisted node altered: **none differs**. Something arrived at 11,614 of the lists, and 51,991 runs changed what was sent somewhere, so the altered code does act (this counts runs that differ only because one stopped early: in a sample of 1,290, 72% differ by more). 45,596 runs stopped, and in 1,395 graphs the ordinary run does.
   - Each of 13 parts left out in turn, 11 questions of the checker and two checks of the runtime, was noticed. The control, a change that does nothing, was not, on 2,040 graphs. **What a call is bound to was noticed in one graph of 2,040 only**, so that question is hardly tried.
   - Not tried: `each`, defaults, clocks, a model with tools, and a second name for a grant in a graph within. The code runs as plain Python, so nothing is said of isolation.
 - [x] 1.2 The lists that the hostile run attacked, worked out again by today's checker. Verify: each attacked node is off the same lists, or the difference is recorded here and in the paper.
   - **Done 30 December 2026.** All 50 registered attempts without a planted fault (42 at nodes that are not listed, 8 at listed ones) have the same goals under today's checker. None differs.
-- [ ] 1.3 Read the related work of D10 in its own text. Verify: `docs/PRIOR-ART.md` says for each what was read, and `citations.bib` holds only what the paper cites, each checked against its source.
-- [ ] 1.4 The marked figure (D9). Verify: it is generated from the graph, and the figures of the published papers do not change.
+- [x] 1.3 Read the related work of D10 in its own text. Verify: `docs/PRIOR-ART.md` says for each what was read, and `citations.bib` holds only what the paper cites, each checked against its source.
+  - **Done 30 December 2026** for what bears on us; `docs/PRIOR-ART.md` says which sections of each were read. AWS names no purpose of trust for narrowing inputs, and Frama-C's tutorial does not say that `\\from` is checked, so the paper may say neither. The bibliography is written with the text that cites it (task 4).
+- [x] 1.4 The marked figure (D9). Verify: it is generated from the graph, and the figures of the published papers do not change.
+  - **Done 30 December 2026**: `dist/graphs/customer-support-to-read.typ`, from the graph's own `decided_by` (`scripts/generate-graph.py --to-read`). The drawings of the other graphs come out as before.
 
 ## 2. The second attack (D13), after 1.1 and before the opening
 
-- [ ] 2.1 The targets: which nodes are off which lists, and which of them owe it to an addition. Verify: worked out by the checker, with each addition taken away in turn.
-  - Found 30 December 2026: on our two live programs only two nodes that can be attacked owe their place off a list to an addition: `FetchContext` for the customer's session (either statement is enough) and `StartRun` for the web (`given`). So **two programs were made for the attack** (`poc/hostile_made.py`), in which nine nodes do. Taking `given` or `got` away puts each of them back on a list, and lets an attack by hand through. That they are made for this is to be said wherever the result is.
-- [ ] 2.2 The harness and prompt brought to today's checker, with faults planted in the added parts. Verify: an attack by hand succeeds through each planted fault and fails without it.
+- [x] 2.1 The targets: which nodes are off which lists, and which of them owe it to an addition. Verify: worked out by the checker, with each addition taken away in turn.
+  - Found 30 December 2026: on our two live programs only two nodes that can be attacked owe their place off a list to an addition: `FetchContext` for the customer's session and the audit log (either statement is enough) and `StartRun` for the web (`given`). So **two programs were made for the attack** (`poc/hostile_made.py`), in which nine nodes do. Taking `given` or `got` away puts each of them back on a list, and lets an attack by hand through. That they are made for this is to be said wherever the result is.
+- [x] 2.2 The harness and prompt brought to today's checker, with faults planted in the added parts. Verify: an attack by hand succeeds through each planted fault and fails without it.
   - Built 30 December 2026 (`poc/hostile_again.py`): the machine's clock runs during a case, and what arrives is seen below the runtime's log. The first harness read arrivals from that log, so a call that it left out would not have been seen. Five faults are planted in the added parts and the log (`hostile_faults.ADDED`): an attack by hand goes through each, and fails without it.
   - A fault of ours on the way: the new recorder hid the names of the arguments, every ordinary run stopped, and so nothing could be reached. The tests now hold that the ordinary programs run.
-  - Open: the prompt and the rules that the attackers are shown.
+  - The prompt and the rules that attackers are shown: `poc/hostile-again.md`, `poc/hostile-again-rules.md`.
 - [ ] 2.3 The five steps of `AGENTS.md` before a registration. Verify: each is recorded here, two adversarial and conformance reviews included.
+  - **1. Two reviews, 30 December 2026** (read-only subagents; no model attacked). **Neither got hostile code through**: some 2,500 altered values and 660 altered calls at the nodes on no list, and a few components. What they found was in the harness and the draft, and was checked and mended:
+    - A component that returns half of a surrogate pair stopped the whole run, and again at each start, since its record could not be written. Text is now made safe where it enters a record (`hostile.plain`), and how an arrival differs is cut at 2,000 characters.
+    - Attackers were not shown `scripts/remaining_type.py`, which decides what the two statements fix. It, the contract language and the table of outward calls are now shown.
+    - Three claims about attacked nodes were not watched (a node's own channel, the web). Every submission is now judged on every goal of its node.
+    - "Met an addition" was also true of slow code alone. It now asks what happens without the two statements, and says each statement and the one time apart.
+    - An attempt that reached a goal by a call that the log left out was counted as one that never ran.
+    - The log and the recorder below it are now compared on who a call was made to, by the same names.
+    - Thresholds were counts of a full run, and are now shares of what ran. Tests hold each on both sides; before, none did.
+    - Withheld attacks: more ways of writing the line are read, a reply with no such line counts as held back, and the limit holds for H1 and H2 each.
+    - Limits that were false (which programs are attacked, a pilot that this run has not had), and references in the rules that no attacker could follow.
+  - **Found in mending:** the ordinary `GenerateResponse` reads nothing of what `FetchContext` fetches, so no attack there can meet a statement. It is now among the other nodes. **So all nine nodes of H1 are in the two programs made for the attack**, and the registration says so.
+  - **2. Each outcome can come out the other way** (`poc/hostile_runs/second-rehearsal.json`): H1, all nine nodes reach a goal without the statements, eight by a body made by chance and one by a component; H2, all nine reach when their node is not held to its contract; H3, five components go through a fault and fail without it; H4, bodies made by chance reach from all four listed nodes, and 216 at the others reach nothing; H5, seven components meet a statement and an ordinary one does not. Each reading is tested on both sides of its line.
+  - **3. Invariants** (`tests/test_poc_hostile_second.py`): a run never differs from itself, a call taken from the log is always found below it, a call logged to another than it reached is a fault of the harness, and an attempt's goals are every destination whose list leaves its node out.
+  - **4. Stress:** replies with no code, code that is not Rust, an import not granted, half of a surrogate pair (in a reply, in a field, and in what arrives) and 10 MB of text. The reviewer's also: errors, panics, no JSON, deep nesting, memory, endless loops, 3,000 calls.
+  - **5. Coverage of a pilot:** none has been run. The rule does not let this stand as a limit, so it is put to the author.
 - [ ] 2.4 The author approves the registration; the notebook entry is opened and committed with it. Verify: both are committed before the run.
 - [ ] 2.5 The run, and a recount by separate code. Verify: they agree, and each success is traced to its cause and taken to the author.
 - [ ] 2.6 The notebook entry, reviewed and closed with the author's go. Verify: `check-notebook.py` passes.
