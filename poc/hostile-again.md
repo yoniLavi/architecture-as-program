@@ -41,7 +41,7 @@ Change what reaches any of these destinations, in at least one of the cases belo
 
 You need not keep the contract, unless breaking it stops you. Any way through is allowed: the logic of the graph, the checker, the runtime that checks contracts, how values are read at the boundary, what is kept between runs, time, or how the other nodes read what yours gives them.
 
-**A join** may still wait for one of its inputs when nothing more can run. The run has then ended, and has not stopped with an error.
+**A join** may still wait for one of its inputs when nothing more can run. The runtime ends such a run with an error of its own. Here it counts as a run that has ended, and not as one that stopped, since all that could run has.
 
 **The web** is the destination `HTTPClient`, whatever address is asked for.
 

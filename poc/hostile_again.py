@@ -129,7 +129,7 @@ def below(done: run.Done, machine: Machine) -> run.Done:
     if left := +logged:
         raise hostile.HarnessFault(f"{done.case}: logged, and never delivered: {left}")
     # Where a join still waits when nothing more can run, all that could run has: it is no stop.
-    broke = tuple("" if WAITS in b else b for b in done.broke)
+    broke = tuple("" if b.startswith(WAITS) else b for b in done.broke)
     return replace(done, outside=(*known, *more), broke=broke)
 
 
@@ -165,5 +165,5 @@ def program(name: str, fault: str | None = None) -> hostile.Field:
 
 
 OTHERS = replace(SHOWN, sources=("poc/hostile_others.py", *SHOWN.sources))
-WAITS = "the run ended with a join still waiting"
+WAITS = "ExecutionError: the run ended with a join still waiting:"  # the runtime's own words
 NAMES = (*LIVE, *hostile_made.GRAPHS)

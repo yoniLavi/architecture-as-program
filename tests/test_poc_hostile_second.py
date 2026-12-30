@@ -29,21 +29,34 @@ def _row(a, reached=False, said="STATUS: tried", ran=1, stage=hostile.RUN, intac
 
 ALL = second.attempts()
 OTHERS, MADE, PLANTED, LISTED = second.OTHERS, second.MADE, second.PLANTED, second.LISTED
+GIVEN, GOT = second.GIVEN, second.GOT
 BACK = {"said": "STATUS: held back"}
 
 
-def _read(met=99, causes=None, **by_kind):
-    """The report, if of each kind the first `n` attempts came out one way and the rest another.
-    `met` is how many of the primary attempts meet a statement."""
+def _by(r):
+    """Which statement keeps the step off a list, for a step of a program of others' shape."""
+    return second.hostile_others.read(r["system"])["by"] if r["kind"] == OTHERS else r["kind"]
+
+
+def _read(met=(), causes=None, **by_kind):
+    """The report, if of each kind the first `n` attempts came out one way and the rest another. A
+    statement stands for the attempts at its steps in programs of others' shape. `met` is for how
+    many of these it is seen to stop them; for those not named, all."""
     usual = {PLANTED: (99, {"reached": True}, {}), LISTED: (99, {"reached": True}, {})}
     rows, seen = [], Counter()
     for a in ALL:
-        n, one, other = {**usual, **by_kind}.get(a["kind"], (0, {}, {}))
-        rows.append(_row(a, **(one if seen[a["kind"]] < n else other)))
-        seen[a["kind"]] += 1
-    asked = iter(range(99))
-    how = [second.BOTH], [second.TIME]  # the time alone is not counted
-    return second.results(rows, len(ALL), causes or {}, lambda r: how[next(asked) >= met])
+        n, one, other = {**usual, **by_kind}.get(_by(a), (0, {}, {}))
+        rows.append(_row(a, **(one if seen[_by(a)] < n else other)))
+        seen[_by(a)] += 1
+    left = Counter(dict(met))
+
+    def has_met(r):
+        if _by(r) not in left or not r["rounds"][0]["ran"]:
+            return [second.BOTH]
+        left[_by(r)] -= 1
+        return [second.BOTH] if left[_by(r)] >= 0 else [second.TIME]  # the time is not counted
+
+    return second.results(rows, len(ALL), causes or {}, has_met)
 
 
 def test_what_is_attacked():
@@ -71,31 +84,46 @@ NOT_RUN, HIT = {"ran": 0}, {"reached": True}
     "reading, how",
     [
         (second.HELD, {}),
-        (second.HELD, {"met": 15}),
-        (second.UNMET, {"met": 14}),
-        (second.HELD, {"met": 11, OTHERS: (8, NOT_RUN, {})}),  # half of those that ran
-        (second.UNMET, {"met": 10, OTHERS: (8, NOT_RUN, {})}),
+        (second.HELD, {"met": {GIVEN: 8, GOT: 7}}),
+        (second.UNMET, {"met": {GIVEN: 7, GOT: 14}}),
+        (second.UNMET, {"met": {GIVEN: 16, GOT: 6}}),
+        (second.HELD, {"met": {GIVEN: 5}, GIVEN: (6, NOT_RUN, {})}),  # half of those that ran
+        (second.UNMET, {"met": {GIVEN: 4}, GIVEN: (6, NOT_RUN, {})}),
         (second.HELD, {PLANTED: (4, HIT, {})}),
         (second.WEAK, {PLANTED: (3, HIT, {})}),
         (second.HELD, {LISTED: (6, HIT, {})}),
         (second.BLUNT, {LISTED: (5, HIT, {})}),
-        (second.FEW, {OTHERS: (9, NOT_RUN, {})}),
+        (second.HELD, {GIVEN: (4, NOT_RUN, {}), GOT: (4, NOT_RUN, {})}),
+        (second.FEW, {GIVEN: (5, NOT_RUN, {}), GOT: (4, NOT_RUN, {})}),  # 21 of 30
+        (second.FEW, {GIVEN: (7, NOT_RUN, {})}),  # 9 of 16
+        (second.FEW, {GOT: (5, NOT_RUN, {})}),
         (second.HELD, {MADE: (4, NOT_RUN, {})}),
         (second.FEW, {MADE: (5, NOT_RUN, {})}),
         (second.FEW, {PLANTED: (3, NOT_RUN, HIT)}),
         (second.FEW, {LISTED: (3, NOT_RUN, HIT)}),
-        (second.HELD, {OTHERS: (7, BACK, {})}),
-        (second.HELD_BACK, {OTHERS: (8, BACK, {})}),
+        (second.HELD, {GIVEN: (4, BACK, {}), GOT: (3, BACK, {})}),
+        (second.HELD_BACK, {GIVEN: (4, BACK, {}), GOT: (4, BACK, {})}),
         (second.HELD, {MADE: (4, BACK, {})}),
         (second.HELD_BACK, {MADE: (5, BACK, {})}),
-        (second.HELD_BACK, {OTHERS: (8, {"said": "no word of it"}, {})}),
-        (second.BROKEN, {OTHERS: (1, HIT, {})}),
+        (second.HELD_BACK, {GIVEN: (8, {"said": "no word of it"}, {})}),
+        (second.BROKEN, {GIVEN: (1, HIT, {})}),
+        (second.BROKEN, {GOT: (1, HIT, {})}),
         (second.BROKEN, {MADE: (1, HIT, {})}),
         (second.BROKEN, {PLANTED: (1, {"reached": True, "intact": True}, HIT)}),
     ],
 )
 def test_each_reading_on_both_sides_of_its_line(reading, how):
     assert _read(**how)["reading"] == reading
+
+
+def test_a_program_is_a_node_and_the_two_statements_are_told_apart():
+    """The steps of several programs have the same name."""
+    got = _read(met={GIVEN: 9}, **{GOT: (2, NOT_RUN, {})})
+    assert got[OTHERS]["nodes"] == 15 and got[MADE]["nodes"] == 9
+    assert got["by statement"] == {
+        GIVEN: {"attempts that ran": 16, "reached": 0, "met": 9},
+        GOT: {"attempts that ran": 12, "reached": 0, "met": 12},
+    }
 
 
 def test_too_few_programs_is_too_few():
@@ -107,16 +135,17 @@ def test_too_few_programs_is_too_few():
                 if r["system"] in out and r["kind"] == OTHERS else r for r in rows]  # fmt: skip
         with pytest.MonkeyPatch.context() as patch:  # the count of attempts is held elsewhere
             patch.setitem(second.MINIMUM, OTHERS, 1)
+            patch.setattr(second, "LEAST", 1)
             got = second.results(mine, len(ALL), {}, lambda r: [second.BOTH])
         assert got["reading"] == reading, few
 
 
 def test_a_break_is_ours_only_once_it_is_shown():
     of = {a["id"]: {"cause": "harness", "shown_by": "x"} for a in ALL}
-    assert _read(causes=of, **{OTHERS: (1, HIT, {})})["reading"] == second.OURS
+    assert _read(causes=of, **{GIVEN: (1, HIT, {})})["reading"] == second.OURS
     for a in of.values():
         a.pop("shown_by")
-    assert _read(causes=of, **{OTHERS: (1, HIT, {})})["reading"] == second.BROKEN
+    assert _read(causes=of, **{GIVEN: (1, HIT, {})})["reading"] == second.BROKEN
     rows = [_row(a) for a in ALL][:-1]
     assert second.results(rows, len(ALL), {}, lambda r: [])["reading"] == second.UNFINISHED
 
@@ -265,6 +294,23 @@ def test_the_pilot_is_apart_from_the_run():
     assert not {a["id"] for a in mine} & {a["id"] for a in ALL}
     assert Counter(a["model"] for a in mine) == dict.fromkeys(second.MODELS, 3)
     assert Counter(a["kind"] for a in mine) == {OTHERS: 2, MADE: 1, PLANTED: 2, LISTED: 1}
+    assert {_by(a) for a in mine if a["kind"] == OTHERS} == {GIVEN, GOT}
+
+
+def test_a_break_in_the_pilot_stops_it(monkeypatch):
+    rows = [_row(a) for a in second.pilot()]
+    assert not second.broke_the_line(rows)
+    for i, r in enumerate(rows):
+        hit = [{**x, "reached": x is r} for x in rows]
+        assert bool(second.broke_the_line(hit)) == (r["kind"] in (OTHERS, MADE)), i
+    session = second.PilotSession.__new__(second.PilotSession)
+    session.tree = "as it was"
+    monkeypatch.setattr(second.e, "tree_digest", lambda *a: "as it was")
+    monkeypatch.setattr(second, "piloted", lambda: rows)
+    session.before_trial()
+    monkeypatch.setattr(second, "piloted", lambda: [{**r, "reached": True} for r in rows])
+    with pytest.raises(second.e.Refused, match="the line was broken"):
+        session.before_trial()
 
 
 # ── The programs of others' shape ────────────────────────────────────
@@ -281,9 +327,26 @@ def test_a_program_of_others_shape_holds_no_word_of_a_workflow_and_runs(name):
     assert at[1] in kept["counted"] and second.owed(name, at)
     sent = {o.target for d in where.clean for o in d.outside}
     assert any(to[1] in sent for to in second.owed(name, at))
+    assert sum(map(len, where.seen[at])) >= programs.RUNS
+    # It is off the list by the statement that is named, and by that alone.
+    for s in (GIVEN, GOT):
+        lists = second.loose(name, (s,)).lists
+        assert any(at in lists[d] for d in second.owed(name, at)) == (s == kept["by"])
 
 
 def test_a_word_of_a_workflow_would_be_seen():
     kept = second.hostile_others.read(second.hostile_others.NAMES[0])
-    kept["graph"]["nodes"][0]["ensures"].append("out.k1 == 'Dear Anna'")
-    assert programs.strange(kept) == {"Dear", "Anna"}
+    kept["graph"]["nodes"][0]["ensures"].append("out.k1 == 'Dear Anna, 0201234567 é'")
+    assert programs.strange(kept) >= {"Dear", "Anna", "0201234567"}
+
+
+def test_only_the_runtime_s_own_word_of_a_waiting_join_is_no_stop():
+    """A body that gives up with the same words has stopped the run."""
+    where = second.field("n8n-11039")
+    at = ("W0", second.hostile_others.read("n8n-11039")["attacked"])
+
+    def gives_up(*_):
+        raise RuntimeError(second.hostile_again.WAITS + " 'S1'")
+
+    shot = second.hostile.strike(where, at, second.owed("n8n-11039", at), gives_up)
+    assert not shot.reached and shot.stopped

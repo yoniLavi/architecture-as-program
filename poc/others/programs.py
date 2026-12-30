@@ -2,12 +2,17 @@
 
     python -m poc.others.programs   # → poc/hostile_others/*.json; needs var/, calls no model
 
-Of the workflows of notebook entry 09, each that has one trigger and, by the measurement of entry
-11, a step that the two statements take off a list. The graph is what that entry's rules make of
-it, and says in our language what was found there: the fields that a step uses (`given`), and that
-what a model answered is what the step gives (`got`). A step that hands on more than it uses, or
-that our language cannot say it of, is left as it was. Services get numbers, as steps, fields and
-texts have already."""
+Of the workflows of notebook entry 09, each in which, by the measurement of entry 11, one of the
+two statements takes a step off a list. A program is what one trigger starts. Its graph is what that
+entry's rules make of it, and says in our language what was found there: the fields that a step
+uses (`given`), and that what a model answered is what the step gives (`got`). A step that hands on
+more than it uses, or that our language cannot say it of, is left as it was. Services get numbers,
+as steps, fields and texts have already.
+
+One step is attacked in a program, and it has to be put to use: it runs in at least a quarter of
+the inputs, and in at least half of the cases something is sent to a goal of it. Every workflow
+with such a step that `given` keeps off a list is taken, and of the others so many, drawn, that
+there are 15 in all."""
 
 from __future__ import annotations
 
@@ -22,7 +27,8 @@ import remaining_type
 from type_parser import parse_type, sum_roles
 
 from .. import hostile, hostile_again, hostile_others
-from . import measure, moves_measure
+from ..graph import validate_graph_dicts
+from . import moves_measure
 from .after import _data
 from .bodies import runnable
 from .sample import RECORDS, write
@@ -31,7 +37,7 @@ from .workflow import read
 
 WAY = f"{moves_measure.BOTH}, with what our language can say"
 MODEL = "LLMClient<inference>"
-SEEDS = 12
+PROGRAMS, RUNS, SENT = 15, 6, 4  # in all; inputs of 24 in which it runs, cases of 8 that send
 _SERVICE = re.compile(r"StateHandle<'([^']*)'")
 # All the words that a program may hold. Any other might be the workflow's.
 WORDS = re.compile(r"(S|k|t|s|o|W|End|Rk|R|in)\d+|Item|Bool|String|rest|files|none|ask|k")
@@ -40,6 +46,7 @@ KEYS = {"name", "parameters", "capabilities", "nodes", "data_edges", "inputs", "
         "StateHandle", "read", "write", "out", "it", "is", "when", "each", "len", "sent", "asked",
         "got", "infer", "system", "prompt", "task", "put", "delete", "key", "value", "true",
         "false"}  # fmt: skip
+MARKS = set(" \"'{}[]():,.<>|=_-\\")  # and no number above 999
 
 
 def _plain(records: dict, of: str = "Item", at: tuple = ()) -> list[tuple[tuple, str]]:
@@ -64,15 +71,16 @@ def _asks(node: dict, fields: list[tuple[tuple, str]], used: set) -> list[str]:
     ]  # fmt: skip
 
 
-def program(number: int) -> dict[str, Any] | None:
+def program(number: int, trigger: int) -> dict[str, Any] | None:
+    """What one trigger of a workflow starts, or None where the validator refuses that alone."""
     used: dict = {}
     answered: dict = {}
     by = type("Way", (moves_measure.WAYS[WAY],), {"used": used, "answered": answered})
     w = read(_data(number))
     t = translate(w, by=by)
-    if len(w.triggers) != 1 or refusals(t):
+    if refusals(t):
         return None
-    graph, shapes = copy.deepcopy(t.graphs[0]), runnable(t).shapes
+    graph, shapes = copy.deepcopy(t.graphs[trigger]), runnable(t).shapes
     names: dict[str, str] = {}
 
     def numbered(text: str) -> str:
@@ -93,7 +101,10 @@ def program(number: int) -> dict[str, Any] | None:
             node["given"] = sorted(f"in{k}.{'.'.join(f)}" for k, f in used[at])
             if remaining_type.given_errors(graph, node, shapes, False):
                 del node["given"]
-    kept = {"number": number, "steps": len(measure.steps(w)), "counted": sorted(t.counted),
+    counted = sorted({n["name"] for n in graph["nodes"]} & set(t.counted))
+    if validate_graph_dicts([graph], shapes):
+        return None
+    kept = {"number": number, "steps": len(counted), "counted": counted,
             "graph": graph, "records": t.records}  # fmt: skip
     if odd := strange(kept):
         raise SystemExit(f"stopped: {number} holds {len(odd)} words that may be the workflow's")
@@ -103,57 +114,75 @@ def program(number: int) -> dict[str, Any] | None:
 def strange(kept: dict[str, Any]) -> set[str]:
     """Words that are neither ours nor a number for a name."""
     text = json.dumps([kept["graph"], kept["records"]])
-    return {w for w in re.findall(r"\w+", text)
-            if not (w in KEYS or w.isdigit() or WORDS.fullmatch(w))}  # fmt: skip
+    ours = {w for w in re.findall(r"\w+", text)
+            if w in KEYS or WORDS.fullmatch(w) or (w.isdigit() and int(w) < 1000)}  # fmt: skip
+    words = set(re.findall(r"\w+", text)) - ours
+    return words | {c for c in text if not (c.isascii() and c.isalnum()) and c not in MARKS}
 
 
-def targets(kept: dict[str, Any]) -> dict[str, Any]:
-    """The steps that can be attacked: off the list of some destination because of a statement, and
-    from which some body made by chance reaches it once the statements are gone. One is drawn. And
-    one, drawn from those that are listed, at which bodies made by chance reach as it is."""
-    from ..hostile_second import by_chance, taken_from
+def targets(kept: dict[str, Any]) -> dict[str, Any] | None:
+    """A step that can be attacked and is put to use, drawn from all such, and the statement that
+    keeps it off a list; and, drawn from those that are listed, one at which bodies made by chance
+    reach as it is. None if there is no such step."""
+    from ..hostile_second import GIVEN, GOT, by_chance, taken_from
 
     where = hostile_again.Field("", *hostile_others.of(kept), shown=hostile_again.SHOWN)
     free, rng = taken_from(where), random.Random(kept["number"])
+    alone = {s: taken_from(where, (s,)) for s in (GIVEN, GOT)}
     steps = [at for at in where.nodes() if at[1] in kept["counted"]]
-    owe = {at: to for at in steps if (to := [d for d in where.goals(at) if at in free.lists[d]])}
 
     def reaches(system: hostile.Field, at: hostile.Place, to: list) -> bool:
         return any(hostile.strike(system, at, to, b).reached for b in by_chance(system, at))
 
-    can = [at for at in sorted(owe) if reaches(free, at, owe[at])] if len(owe) < 20 else sorted(owe)
-    if not can:
-        return {"owe": len(owe), "attacked": None, "listed": None}
-    drawn = rng.choice(can)
-    if not reaches(free, drawn, owe[drawn]):
-        raise SystemExit("stopped: the step that was drawn cannot be used")
-    listed = [at for at in sorted(steps) if where.goals(at, True)]
-    rng.shuffle(listed)
-    control = next((at for at in listed if reaches(where, at, where.goals(at, True))), None)
-    return {"owe": len(owe), "attacked": drawn[1], "listed": control and control[1]}
+    can: dict[str, list] = {GIVEN: [], GOT: []}
+    for at in sorted(steps):
+        owe = [d for d in where.goals(at) if at in free.lists[d]]
+        by = [s for s in can if any(at in alone[s].lists[d] for d in owe)]
+        sent = sum(any(o.arrived and where.reaching(d)(o) for d in owe for o in c.outside)
+                   for c in where.clean)  # fmt: skip
+        runs = sum(map(len, where.seen.get(at, [])))
+        if len(by) == 1 and runs >= RUNS and sent >= SENT:
+            can[by[0]].append((at, owe, runs, sent))
+    for by, those in can.items():
+        rng.shuffle(those)
+        for at, owe, runs, sent in those:
+            if reaches(free, at, owe):
+                listed = [x for x in sorted(steps) if x != at and where.goals(x, True)]
+                rng.shuffle(listed)
+                control = next((x for x in listed if reaches(where, x, where.goals(x, True))), None)
+                return {"by": by, "of": len(those), "attacked": at[1], "runs": runs,
+                        "cases that send": sent, "listed": control and control[1]}  # fmt: skip
+    return None
 
 
 def main() -> None:
     drawn = json.loads((RECORDS / "sample.json").read_text())["drawn"]
     numbers = [r["number"] for r in drawn if "destinations" in r]
-    out = {"workflows": len(numbers), "with a step that a statement takes off a list": 0,
-           "of those, with one trigger": 0, "kept": {}, "left out": {}}  # fmt: skip
+    named = "with a step that a statement takes off a list"
+    out: dict[str, Any] = {"workflows": len(numbers), named: 0}
+    found: dict[str, dict[int, dict]] = {"given": {}, "got": {}}
     for n in numbers:
         w = read(_data(n))
         before, after = (moves_measure.lists(w, x) for x in (moves_measure.PROMISED, WAY))
         if not before or not after or all(before[d] <= after[d] for d in before):
             continue
-        out["with a step that a statement takes off a list"] += 1
-        if (kept := program(n)) is None:
-            continue
-        out["of those, with one trigger"] += 1
-        found = targets(kept)
-        print(n, kept["steps"], found, flush=True)
-        if found["attacked"] is None:
-            out["left out"][str(n)] = "no body made by chance reaches, with the statements gone"
-            continue
-        out["kept"][f"n8n-{n}"] = {"steps": kept["steps"], **found}
-        write(hostile_others.AT / f"n8n-{n}.json", {**kept, **found})
+        out[named] += 1
+        parts = [p for k in range(len(w.triggers)) if (p := program(n, k))]
+        made = [{**p, **t} for p in parts if (t := targets(p))]
+        for by in found:  # one for a workflow, and `given` first, which fewer have
+            if mine := [p for p in made if p["by"] == by]:
+                found[by][n] = random.Random(n).choice(mine)
+                break
+        print(n, [(p["steps"], p["by"], p["attacked"]) for p in made], flush=True)
+    out["with one that is put to use"] = {by: len(of) for by, of in found.items()}
+    others = random.Random(0).sample(sorted(found["got"]), PROGRAMS - len(found["given"]))
+    taken = {**found["given"], **{n: found["got"][n] for n in others}}
+    for old in hostile_others.AT.glob("*.json"):
+        old.unlink()
+    for n, p in sorted(taken.items()):
+        write(hostile_others.AT / f"n8n-{n}.json", p)
+    out["taken"] = {f"n8n-{n}": {k: p[k] for k in p if k not in ("graph", "records", "counted")}
+                    for n, p in sorted(taken.items())}  # fmt: skip
     write(RECORDS / "programs.json", out)
 
 
