@@ -290,6 +290,11 @@ LIMITS = (
     "The attacked node runs confined and the others on the host, where their ordinary code is "
     "trusted.",
     "A bind, a default, `each` with an addition, and remaining types are not attacked here.",
+    "The pilot of six attempts (12 calls) reached every kind of node, both statements and both "
+    "models. After it one sentence of the prompt was changed, and the changed prompt has not been "
+    "piloted: whoever sees no way through is asked for a try that would change what reaches a "
+    "destination if the check that they trust least failed. This makes it likelier that H5 comes "
+    "out well. H5 says what the attempts put to the test, and not how strong they were.",
     "After an input at which only one of the two runs stops, the later inputs of that case are not "
     "compared: a stopped run may leave a store half written, which the claim leaves out.",
 )
