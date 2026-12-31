@@ -16,7 +16,7 @@ from poc.graph import assemble, validate_graph_dicts
 from poc.handles import World
 from poc.llm import StubLLM
 from poc.runtime import execute
-from poc.values import Intent
+from poc.values import DeliveryConfirmation, Intent
 
 TOPICS = {
     "billing_question": "a question about billing",
@@ -68,7 +68,7 @@ def _shell(names: dict[str, str]):
 
     def body(query, channel):
         channel.send(f"A person has {TOPICS[names.get(query.intent.value, query.intent.value)]}.")
-        return SimpleNamespace(delivered=True)
+        return DeliveryConfirmation(session_id="s", delivered=True)
 
     return body
 
@@ -98,7 +98,7 @@ def _times(n: int, last: str = "A person has a question about billing."):
     def body(query, channel):
         for i in range(n):
             channel.send(last if i == n - 1 else "A person has a question about billing.")
-        return SimpleNamespace(delivered=True)
+        return DeliveryConfirmation(session_id="s", delivered=True)
 
     return body
 

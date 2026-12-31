@@ -160,12 +160,14 @@ def WithoutTheContract : Prop :=
     (∀ i, i ≠ 1 → code i = code' i) ∧ g.fixed 1 0 = none ∧ r 2 0 ≠ r' 2 0
 
 /-- Two nodes, of which node 1 uses what node 0 gives. If nobody asks about that, the claim is
-false: node 1's code is the same, and what it gives is not. So `inputs` cannot ask for less. -/
+false: the runs differ in the code of node 0 alone, and then in what node 1 gives, which no
+contract fixes. So `inputs` cannot ask for less. -/
 def WithoutWhatIsUsed : Prop :=
   ∃ (g : Graph) (code code' : Code) (r r' : Run),
     (∀ i, Step g (fun _ _ _ => 0) code (fun _ => false) r i) ∧
     (∀ i, Step g (fun _ _ _ => 0) code' (fun _ => false) r' i) ∧
-    code 1 = code' 1 ∧ g.used 1 (0, 0) = true ∧ r 1 0 ≠ r' 1 0
+    (∀ i, i ≠ 0 → code i = code' i) ∧ (0, 0) ∈ g.inputs 1 ∧ g.used 1 (0, 0) = true ∧
+    g.fixed 1 0 = none ∧ g.got 1 0 = false ∧ r 1 0 ≠ r' 1 0
 
 /-- The same graph, where node 1 says that it does not use it: then the rule lists node 1 alone,
 and node 0 is asked about nowhere. -/

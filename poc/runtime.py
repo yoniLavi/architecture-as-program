@@ -1050,6 +1050,8 @@ def execute(
         if speaks and (sent, asked) != (_sent(entry), _asked(entry)):
             # On the host tier an output may be an object that acts when it is read.
             raise ExecutionError(f"node {node_name!r} made a call after it had returned")
+        if node.held is not None and node_name not in result.subgraphs:
+            output = node.held(output)
 
         entry.output_trust = trust_label(output)
         if record_timing:

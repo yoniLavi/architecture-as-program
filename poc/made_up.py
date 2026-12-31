@@ -49,6 +49,7 @@ from . import (  # noqa: E402
 )
 from . import graph as graphs_  # noqa: E402
 from .bank import MemoryBank  # noqa: E402
+from .crossing import Records  # noqa: E402
 from .graph import assemble, reading, validate_graph_dicts  # noqa: E402
 from .handles import CapabilityError, World  # noqa: E402
 from .llm import LLMResponse  # noqa: E402
@@ -98,7 +99,8 @@ class Note(dict):
 
 def plain(note: Any) -> list:
     """What a node was given, in full."""
-    fields = [note[f] if isinstance(note, dict) else getattr(note, f) for f in FIELDS]
+    more = [f for f in note if f not in FIELDS] if isinstance(note, dict) else []
+    fields = [note[f] if isinstance(note, dict) else getattr(note, f) for f in (*FIELDS, *more)]
     return [list(v) if isinstance(v, tuple) else getattr(v, "value", v) for v in fields]
 
 
@@ -366,6 +368,8 @@ def code(graph: dict, node: dict, seed: int, breaks: bool) -> Callable[..., Any]
             else:
                 whole[f] = any_of(f)
             whole[f] = getattr(whole[f], "value", whole[f])
+        if strays("another field"):
+            whole["more"] = any_of("more")
         note = Note(whole)
         return Variant(form, note) if form else note
 
@@ -560,6 +564,7 @@ LEFT_OUT: dict[str, tuple[Any, str, Any]] = {
     "the runtime: to blank what a node is not given": (graphs_, "_given", _NOTHING["new"]),
     "the runtime: to compare a value with what was answered": (
         contracts, "holds", lambda line, sides: bool(line.answer) or _HOLDS(line, sides)),
+    "the runtime: to hold an output to its type": (Records, "held", lambda _, value, __: value),
 }  # fmt: skip
 
 

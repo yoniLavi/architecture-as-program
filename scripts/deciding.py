@@ -168,6 +168,13 @@ class _Asking:
     def left(self, at: Place) -> rt.Remaining:
         return rt.of(self.c.graphs[at[0]], self.c.node[at], self.c.shapes)
 
+    def loose(self, at: Place, role: str | None) -> list[Fields]:
+        """The fields of a type that no run can hold a value to. A line may equate such a field, and
+        5.0 is equal to 5, so that the code still decides which of the two goes on."""
+        t = parse_type(roles(self.c.node[at]["output"])[role])
+        fields = rt.leaves(t, self.c.shapes)
+        return [f for f, of in fields.items() if not rt.described(of, self.c.shapes)]
+
     def inner(self, at: Place) -> bool:
         return at[1] in self.c.graphs
 
@@ -322,10 +329,14 @@ class _Asking:
         for r in whole.left if role is None else [role]:
             if not any(_touch(f, path) for f in (*whole.left[r], *whole.fixed[r])):
                 self.decides(at, f"`{'.'.join(path)}`, which nothing speaks of")
+            for f in self.loose(at, r):
+                if _touch(f, path) and f not in whole.left[r]:
+                    self.decides(at, f"`{'.'.join(f)}`, whose type has no shape")
             for f in whole.left[r]:
                 if not _touch(f, path):
                     continue
-                if not (f in whole.got.get(r, {}) and self.answered(at, r, whole.got[r][f])):
+                held = f in whole.got.get(r, {}) and f not in self.loose(at, r)
+                if not (held and self.answered(at, r, whole.got[r][f])):
                     self.decides(at, "its output" if not f else f"`{'.'.join(f)}`")
             for f, source in whole.fixed[r].items():
                 if _touch(f, path):

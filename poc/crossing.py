@@ -189,6 +189,56 @@ class Records:
             raise BoundaryError(f"{_brief(j)} is no {t.name}")
         return j
 
+    def held(self, value: Any, t: Type) -> Any:
+        """What a node returned, held to its declared type: no field more or less, and each value
+        of its kind. A contract speaks of the fields that the type declares, and calls 5 and 5.0
+        equal, so without this code could hand on what no line speaks of. A mapping comes back
+        with its fields in the type's order. Of a record with no shape nothing is known, and it
+        is handed on as it is: the checker lists who returns one (`deciding._Asking.loose`)."""
+        if roles := sum_roles(t):
+            if not isinstance(value, Variant) or value.role not in roles:
+                raise BoundaryError(f"a value of {unparse(t)} has one of its roles")
+            inner = self.held(value.value, sum_variant_type(t, value.role))
+            return value if inner is value.value else Variant(value.role, inner)
+        if (inside := _inside(t, "Untrusted")) is not None:
+            if not isinstance(value, Untrusted):
+                return self.held(value, inside)
+            inner = self.held(value.value, inside)
+            return value if inner is value.value else Untrusted(inner)
+        if (inside := _inside(t, "List")) is not None:
+            if not isinstance(value, list | tuple):
+                raise BoundaryError(f"{value!r:.80} is no {unparse(t)}")
+            items = [self.held(v, inside) for v in value]
+            same = all(a is b for a, b in zip(items, value, strict=True))
+            return value if same else type(value)(items)
+        if not isinstance(t, TName):
+            raise BoundaryError(f"{unparse(t)} is no value that crosses")
+        if t.name in self.shapes.records:
+            shape = self.shapes.records[t.name]
+            if isinstance(value, Mapping):
+                has = list(value)
+            elif dataclasses.is_dataclass(value):
+                has = [f.name for f in dataclasses.fields(value) if f.compare]
+            else:
+                raise BoundaryError(f"{value!r:.80} is no {t.name}")
+            if set(has) != set(shape):
+                raise BoundaryError(f"a {t.name} has exactly {', '.join(shape)}, not {has}")
+            if not isinstance(value, Mapping):
+                kept = {f: getattr(value, f) for f in shape}
+                fields = {f: self.held(kept[f], parse_type(s)) for f, s in shape.items()}
+                same = all(fields[f] is kept[f] for f in shape)
+                return value if same else dataclasses.replace(value, **fields)
+            fields = {f: self.held(value[f], parse_type(s)) for f, s in shape.items()}
+            same = has == list(shape) and all(fields[f] is value[f] for f in shape)
+            return value if same else fields
+        if t.name in self.shapes.enums:
+            if getattr(value, "value", value) not in self.shapes.enums[t.name]:
+                raise BoundaryError(f"{value!r:.80} is no {t.name}")
+            return value
+        if t.name in PLAIN and type(value) is not PLAIN[t.name]:
+            raise BoundaryError(f"{value!r:.80} is no {t.name}")
+        return value
+
 
 def _brief(value: Any) -> str:
     text = json.dumps(value, ensure_ascii=False)

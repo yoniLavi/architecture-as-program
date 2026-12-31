@@ -98,6 +98,8 @@ class Node:
     # Makes, of the node's data inputs, what its code is given: a blank for each field that its
     # graph does not name in `given`. None where the graph says nothing, and it is given all.
     given: Callable[[tuple], tuple] | None = None
+    # Holds what the node returns to its declared output type. None for a node made by hand.
+    held: Callable[[object], object] | None = None
 
 
 @dataclass
@@ -407,6 +409,15 @@ def _given(graph: dict, node: dict) -> Callable[[tuple], tuple] | None:
     return lambda data: tuple(map(records.only, data, types, paths))
 
 
+def _held(node: dict) -> Callable[[object], object]:
+    """What a node returns, held to its declared type (`Records.held`)."""
+    from .crossing import Records
+
+    records = Records(copy[1] if (copy := _COPY.get()) is not None else load_shapes())
+    declared = parse_type(node["output"])
+    return lambda value: records.held(value, declared)
+
+
 def _plans(graph: dict) -> dict[str, Plan]:
     from .remaining import plan_of
 
@@ -515,6 +526,7 @@ def assemble(
             bind=dict(n.get("bind") or {}),
             budget=dict(n.get("budget") or {}),
             given=_given(graph, n),
+            held=_held(n),
         )
         for n in graph["nodes"]
     }

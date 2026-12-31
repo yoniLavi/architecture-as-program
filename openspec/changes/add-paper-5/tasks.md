@@ -85,7 +85,8 @@
 
 ## 4. The body
 
-- [ ] 4.1 Sections 2 to 10, to the budget of D5. Verify: the draft builds in all three formats; the word count is recorded.
+- [x] 4.1 Sections 2 to 10, to the budget of D5. Verify: the draft builds in all three formats; the word count is recorded.
+  Done 31 December 2026: PDF, Markdown and web page build. About 10,400 words as counted in the PDF, some 850 of them references, on 19 pages. D5 allowed about 8,500. The excess is mostly limits and errors that the reviews asked to have stated.
 - [x] 4.2 Hedge pins for the claim with its bounds, the attack, and the share. Verify: taking out a bound fails the build.
   Done 31 December 2026: nine pins, and a test that takes out each of four bounds and sees the guard object.
 - [x] 4.3 Every figure counted again from the records by separate code. Verify: recorded here.
@@ -121,6 +122,14 @@
     - *Negative zero*, the second pass: the first mend also made `true` differ from 1, which a fuzz test found. The rule is now of the zero alone, and the comparison of promises along edges has it too (`contract_language.minus_zero`), with -0.0 among the values of that test.
     - The runs by chance repeated on the final code (`poc/made_up.json`).
     - How the 83% is worked out; what Chong and van der Meyden call trusted; 6.2's conclusion, which was too wide; the years of eight references.
+  - **Round 5** (a cold reader from outside the field, and a last referee; both fresh). The cold reader found nothing that must change. The referee had one such finding, and we saw it happen:
+    - *An output was not held to its declared type by the runtime.* The boundary that the attacked programs use checks it (`Records.from_json`), but the library's own adapter (`poc/agentdojo/confined.py`) did not. So an isolated and unlisted step under `out.amount == in0.amount` and `out.to == in0.to` could add a field, or give 5.0 for 5, and a listed step sent it on. Now the runtime holds every leaf's output to its type (`Records.held`), whoever connects the step. The comparison of numbers is as it was, because tests and a proved payment step rest on 5 and 5.0 being one number.
+    - No reported figure moves: no attacked program and no measured list goes through that adapter. The runs by chance could not have found it, since their code returned declared fields only. Now code that strays may add one, the check is among the parts taken out, and the whole trial was run again.
+    - *`WithoutWhatIsUsed`* had the weakness just mended in its neighbour. It now asks that the code of node 0 alone differ, and the gate accepts it.
+    - Text: what a slow step can do to a page, fetched addresses as a destination, influence through the world outside in 6.4, the tools that compile the steps among what is trusted, a row in Table 5.
+  - **Round 6** (one fresh reviewer, on the repair and the text changed with it). It found two more ways, both seen to happen with an isolated component, where a type has no shape: a field beside `value` under `Untrusted<_>`, and a line with a literal (`out.rate == 1`), which 1.0 and `true` meet too. Our first mend had made only equations between paths exact. The special cases are gone, and one rule stands in their place: *the checker lists a step for a value that no declared type describes*, since no run can hold it to anything (`remaining_type.described`, `deciding._Asking.loose`). Compared with and without the rule: no list of our graphs changes, and none of the 118 workflows of others, as registered, without promises, and under every way of entries 10 and 11. A test now goes through the library's adapter with a real component.
+  - **Round 7** (one fresh reviewer, on that rule). Nothing must change: 26,160 altered outputs over 36 types, four forms of promise and five wirings changed nothing at a destination where the step was not listed, and did where it was. One clause of the rule had no test (an undescribed value that is held to an answer), and has one now.
+  - *The runs by chance on the final code:* 92,928 runs, none differs; each of the 14 parts taken out is noticed. More ordinary runs stop than before (1,547 of 4,904 graphs, and 1,395 before): a store without an entry answers null, and a step that hands it on as a text is now refused, as the typed boundary already did.
 - [ ] 5.2 The author's read. Verify: the author accepts the paper, in words recorded here.
 
 ## 6. Close

@@ -115,8 +115,8 @@ theorem without_what_is_used : WithoutWhatIsUsed := by
     | 0 => simp [hand, ran]
     | 1 => simp [hand, ran, given, g]
     | n + 2 => simp [hand, ran, given, g]
-  exact ⟨g, hand 0, hand 1, ran 0, ran 1, ok 0, ok 1, by funext a k; simp [hand], rfl,
-    by simp [ran]⟩
+  exact ⟨g, hand 0, hand 1, ran 0, ran 1, ok 0, ok 1,
+    by intro i h; funext a k; simp [hand, h], by simp [g], rfl, rfl, rfl, by simp [ran]⟩
 
 theorem aside_closed : AsideClosed where
   when := by intro i k _ c m; simp [aside] at m

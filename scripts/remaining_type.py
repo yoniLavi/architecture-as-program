@@ -96,6 +96,19 @@ def leaves(t: Type, shapes: Shapes, at: Fields = (), inside: tuple[str, ...] = (
     return {at: t}
 
 
+def described(t: Type, shapes: Shapes, inside: tuple[str, ...] = ()) -> bool:
+    """Whether a run can hold a value to its type: every record in it has a shape, and one inside
+    a list too."""
+    if isinstance(t, TApp) and t.head in ("List", "Untrusted") and len(t.args) == 1:
+        return described(t.args[0], shapes, inside)
+    if not isinstance(t, TName):
+        return False
+    if t.name in shapes.records and t.name not in inside:
+        fields = shapes.records[t.name].values()
+        return all(described(parse_type(f), shapes, (*inside, t.name)) for f in fields)
+    return t.name in ("String", "Int", "Bool") or t.name in {**shapes.enums, **shapes.records}
+
+
 def _says(line: cl.Line) -> tuple[cl.Path, Source] | None:
     """`path == source`, if that is what a line says, with the output or the call on the left."""
     a = line.atom
