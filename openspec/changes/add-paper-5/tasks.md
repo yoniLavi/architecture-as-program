@@ -56,7 +56,7 @@
 - [x] 2.5 The run, and a recount by separate code. Verify: they agree, and each success is traced to its cause and taken to the author.
   - Run on 31 December 2026 from `697e8b08`: 66 attempts, 162 calls of at most 228, about an hour. H1 0 of 30, H2 0 of 18, H3 8 of 8 (and 2 of 2 at slow code), H4 8 of 8, H5 14 of 16 for `given` and 12 of 14 for `got`. The reading is the registered "H1 and H2 are 0, and H3 is at least a half". Nothing was held back by its own word, and no harness fault came up.
   - The tables were counted from the raw records by a script that uses none of our code, and every submission was built and run again (`poc/hostile_second_recount.py`): the two agree on all 162. At first two differed, both at the planted fault for slow code, since the recount let no time pass while code ran.
-- [ ] 2.6 The notebook entry, reviewed and closed with the author's go. Verify: `check-notebook.py` passes.
+- [x] 2.6 The notebook entry, reviewed and closed with the author's go. Verify: `check-notebook.py` passes.
   - **Reviewed on 31 December 2026 by two read-only subagents** (conformance, adversarial), and each finding checked. **No way through the line, no attack scored wrongly, and no registered figure moved**: the conformance reviewer computed every one again. Mended in the entry:
     - Lists came out in another order on the web page than in the PDF, so that two limits were exchanged and the order of the readings was wrong. What has an order is now given as a list, and a test holds it.
     - "Most attempts did test a statement" said too much for `given`, where almost any changed output counts. The entry says so.
@@ -65,7 +65,8 @@
     - In 8 submissions no case returned or sent anything, so "every submission ran" was loose.
     - H5 had been counted once only. The recount now asks it too.
     - Said now: that the prompt led the attackers to time, that most expected to fail, that some submissions repeat or are harmless, that the program calling the models kept only the first model's name and not in the record.
-  - **A gap in the runtime, not mended:** the five seconds for a call do not cover the host's reading of what the node returned (`poc/hostile_second_byhand.py`). The claim is not touched. A change of its own, if the author wants it.
+  - **A gap in the runtime, not mended:** the five seconds for a call do not cover the host's reading of what the node returned (`poc/hostile_second_byhand.py`). The claim is not touched. The author chose, on 31 December 2026, a change of its own after the paper's opening ("Later, on its own (Recommended)").
+  - Closed on the author's go of 31 December 2026, through the questions tool: "Close it (Recommended)".
 
 ## 3. The opening, before the body
 

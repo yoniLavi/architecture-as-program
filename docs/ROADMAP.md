@@ -186,7 +186,7 @@ others' systems below. Two models then wrote code meant to break the claim from 
 listed: 0 of 42 attempts did, and all 20 controls got through (notebook entry 08,
 `notebook/08-hostile-code/`). Reviews narrowed the claim, and found a gap in the checker that no system here meets (a payment is read back under another name; mended): such code can also let a run go on
 where an error was meant to stop it, and it could move a later node's clock by being slow, which is
-mended and not attacked since. Open: whether people who read only the listed code find the faults in
+mended (and held when attacked, below). Open: whether people who read only the listed code find the faults in
 it. Customer support states its lists. Paper 5 is to be about the experiments that led here (the
 author, 28 December 2026).
 
@@ -221,6 +221,14 @@ In our own graphs three of eight lists lose one node. Both are held by the runti
 For Paper 5's plan: the lists of others stay long whatever we have tried, so the paper can say what a list
 guarantees and what it costs to shorten one, and not that little is left to read. The three sources that the
 statements resemble are to be read in full before the paper cites them (`docs/PRIOR-ART.md`).
+
+**31 December 2026: a second attack by models.** For Paper 5 (`openspec/changes/add-paper-5`,
+notebook entry 12, `notebook/12-second-attack/`) two models wrote hostile code for steps that the two
+new statements keep off a list. 0 of 30 attempts got through in 15 programs of the shape of others'
+workflows, and 0 of 18 in two made for it; all 18 controls did. It is a bound for two models of one
+family, most of whose attempts saw no way from the start. They also found that the time limit on a
+call does not cover the host's reading of its output, which gets a change of its own after the
+paper's opening (the author).
 
 **18 December 2026: the draft Paper 5 is folded into the weave's paper.** On the author's
 first read, *Bound to the Value* did not stand on its own: an abstract and introduction that

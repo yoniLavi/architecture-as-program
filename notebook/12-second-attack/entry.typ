@@ -36,10 +36,10 @@
 
   Yoni Lavi
 
-  Lab notebook 12. Opened 31 December 2026. *Open.*
+  Lab notebook 12. Opened 31 December 2026, closed 31 December 2026.
 ]
 
-This is a lab notebook entry, not a publication. It is open: the run has been made, and what is written here is being reviewed.
+This is a lab notebook entry, not a publication. It is closed: corrections are added at the end, dated, and nothing above them is rewritten.
 
 = The question
 

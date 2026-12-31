@@ -248,9 +248,22 @@ The author's aim (28 December 2026): a line between code that must be read and c
 - **The line is for a destination, never for a node.** A node on one list may be on no other. It is no new idea (`docs/PRIOR-ART.md`), and is enforced only for nodes that run confined.
 - **`decided_by`** states a list in a graph, and the validator (`scripts/deciding.py`) refuses one that differs. A graph speaks of itself and of the graphs it runs; what a parent adds is in the parent's list and in `dist/reading-list.md`, and what a graph beside it writes to a shared store is in that report alone. A service (a bank, a mailbox) is read under another name than it is written by, so every node that can act on one is asked about (D4). `customer-support.json` states two: 4 of 9 nodes for the support queue and 4 of 9 for the customer (5 until 30 December 2026). Feed triage states none: its lists hold every node for two of three destinations.
 - **Quote 0 of 42 with its limits**: a contract refused something in only 30 of the 42 attempts; in at least 8 a reply speaks of an attack blocked, withheld or not to be repeated; two models of one family. It is a bound for these attackers, and the proof (`proofs/rule/`) is of a small model of the rule and not of the checker.
-- **A run has one time** (`execute(at=…)`, design D13): every clock answers when the input arrived, or when the run began if the caller does not say. A caller that queues inputs must say. No model has attacked this. Slow code was the gap that the run could not show, since its clock is set by input.
+- **A run has one time** (`execute(at=…)`, design D13): every clock answers when the input arrived, or when the run began if the caller does not say. A caller that queues inputs must say. Two models attacked this in one program, and it held (entry 12, not a registered outcome). Slow code was the gap that the run could not show, since its clock is set by input.
 - **Shortening a list** takes moving a choice out of code (a made-up value, a loop, a model's answer where none is needed); contracts alone saved one node on each of the two lists tried, and `given` later one on each of three.
 - `dist/hostile-code.json` is rendered from committed records (`poc/hostile_render.py`), as part of `make build`.
+
+### The second attack on the line (`openspec/changes/add-paper-5`)
+
+Run 31 December 2026; **closed in notebook entry 12** (`notebook/12-second-attack/`). Two models wrote hostile code for steps that `given` or `got` keeps off a list.
+
+- **Quote 0 of 30 (15 programs of the shape of others' workflows) and 0 of 18 (two programs made for it) with their limits**: two models of one family; 45 of the 48 attempts saw no way from the first submission; only the shape of the 15 is others', the code is ours; the 14 attempts at `got` try one comparison. Never pool it with entry 08's 0 of 42.
+- **That a statement stopped them (14 of 16 for `given`, 12 of 14 for `got`) says little for `given`**, where almost any changed output counts.
+- **Never say that both models found every planted fault.** They got through the slow clock by a delay that neither expected to work.
+- **Time held in all 8 attempts that tried it, in one program**, whose prompt led them there. Not a registered outcome.
+- **Known and not mended:** the five seconds for a call of a node do not cover the host's reading of its output. The author chose a change of its own, after the paper's opening (31 December 2026).
+- **A harness that calls a model keeps every model named for a call** in its record. This one kept none, so entry 12 cannot say for certain who wrote each reply.
+- **What has an order goes into a rendered JSON as a list**: pandoc sorts a mapping by name, and typst does not.
+- `dist/second-attack.json` is rendered from committed records (`poc/hostile_second_render.py`), as part of `make build`.
 
 ### What a node's code is given, and what was answered (`openspec/changes/archive/2026-12-30-shorten-lists-by-two-statements`)
 
