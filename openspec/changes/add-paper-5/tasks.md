@@ -70,9 +70,16 @@
 
 ## 3. The opening, before the body
 
-- [ ] 3.1 The paper's directory, its draft target, and a test that pins the keys it reads. Verify: `make paper5-draft` builds; nothing is deployed.
-- [ ] 3.2 The abstract and introduction. Verify: at most 250 words in the abstract, with no code; every figure interpolated.
-- [ ] 3.3 Two cold readers, one with the abstract alone and one with both, neither with access to the repository. Verify: each can say the problem, what was done, what was found and the main limit; their lists of undefined terms are empty after mending.
+- [x] 3.1 The paper's directory, its draft target, and a test that pins the keys it reads. Verify: `make paper5-draft` builds; nothing is deployed.
+  Done 31 December 2026: `papers/05-reading/`, `make paper5-draft` into `dist/drafts/`, `tests/test_paper5_reads_what_is_pinned.py`.
+- [x] 3.2 The abstract and introduction. Verify: at most 250 words in the abstract, with no code; every figure interpolated.
+  Done 31 December 2026: 249 words. Words that stand for figures are held by `#assert`.
+- [x] 3.3 Two cold readers, one with the abstract alone and one with both, neither with access to the repository. Verify: each can say the problem, what was done, what was found and the main limit; their lists of undefined terms are empty after mending.
+  Done 31 December 2026, in three rounds of two readers, with mending after each. All six gave the problem, the method, the result and a main limit. In the last round neither named a term that stopped them. Their remaining points were mended after that, and no reader has seen those last edits. What the readers changed:
+  - *The two halves were not connected.* `poc/change/listed.py` now asks it of entry 05's kept records, without a model: all 35 mistakes that got past everything stand in steps listed for each destination that they changed, and so do all 197 that no contract stopped. Drawn at random it would be about 24 and 149. Worked out afterwards, no registered outcome. Of the 37 that a contract stops, 3 stand in a step that is not listed, as the claim allows.
+  - *The example* left out NotifyUser and HandleLLMError, and did not say that FetchContext has promised to pass the question on unchanged.
+  - *The claim's last clause.* "Up to and including the first input at which a run stops" hid that at this input what is sent may be cut short. The claim now says so, as `hostile.apart` has compared it all along.
+  - *The abstract* now gives the share for at least one destination beside that for one, says what the attackers tried, and that many saw no way or held back.
 - [ ] 3.4 The author reads the opening. Verify: their words are recorded here, and the body is not begun before.
 
 ## 4. The body
