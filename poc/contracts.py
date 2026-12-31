@@ -206,7 +206,8 @@ def _normal(v: object) -> object:
         return _normal(v.value)
     if isinstance(v, int | float | Decimal):
         try:
-            return ("num", Decimal(str(v)))
+            d = Decimal(str(v))
+            return ("num", d, cl.minus_zero(v))
         except ArithmeticError:  # pragma: no cover
             return ("num", str(v))
     if isinstance(v, dict):
@@ -297,7 +298,9 @@ def _atom(sides: Sides, a: cl.Atom, it: object = None) -> bool:
     if value is _MISSING or value is None:
         return False  # no bound holds of a value that is not there
     if isinstance(a, cl.Member):
-        return value in a.values
+        return any(value == x and cl.minus_zero(value) == cl.minus_zero(x) for x in a.values)
+    if a.op == "==" and cl.minus_zero(value) != cl.minus_zero(a.value):
+        return False
     try:
         return bool(_COMPARATORS[a.op](value, a.value))
     except TypeError:

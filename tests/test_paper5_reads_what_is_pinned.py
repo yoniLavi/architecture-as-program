@@ -12,10 +12,15 @@ import json
 import re
 from pathlib import Path
 
+from poc import example_lines
+
 REPO = Path(__file__).resolve().parent.parent
 PAPER = REPO / "papers" / "05-reading" / "proposal.typ"
 LISTED = "/poc/change/listed.json"
-ASSERTED = {"/graphs/customer-support.json", LISTED}
+MADE_UP = "/poc/made_up.json"
+LINES = "/poc/example_lines.json"
+SIZE = "/dist/reading-list.json"  # of what is trusted, which the paper gives as a round number
+ASSERTED = {"/graphs/customer-support.json", LISTED, MADE_UP, SIZE, LINES}
 
 
 def test_every_artifact_is_pinned_by_a_closed_entry():
@@ -47,3 +52,7 @@ def test_the_draft_is_not_deployed():
     built = re.search(r"^build:(.*)$", make, re.M)
     assert built and "paper5" not in built[1]
     assert "P5_DRAFT := $(DIST)/drafts/05-reading" in make
+
+
+def test_the_lines_of_the_example():
+    assert example_lines.count() == json.loads((REPO / LINES[1:]).read_text())

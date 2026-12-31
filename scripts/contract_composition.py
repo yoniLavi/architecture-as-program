@@ -152,7 +152,7 @@ _ORDER = ("<", "<=", ">", ">=")
 def compare(op: str, a: object, b: object) -> bool:
     try:
         if op == "==":
-            return a == b
+            return a == b and cl.minus_zero(a) == cl.minus_zero(b)
         if op == "!=":
             return a != b
         if op == "<":
@@ -171,7 +171,7 @@ def _on(q: Atom, v: object) -> bool:
     if q.kind == "len":
         return hasattr(v, "__len__") and compare(q.op, len(v), q.value)  # type: ignore[arg-type]
     if q.kind == "in":
-        return v in q.value  # type: ignore[operator]
+        return any(compare("==", v, x) for x in q.value)  # type: ignore[union-attr]
     return compare(q.op, v, q.value)
 
 
@@ -238,7 +238,8 @@ def implies(facts: Iterable[Atom], need: Atom) -> str:
         return IMPLIED
     pinned = _pinned(on)
     if pinned is None and (point := _numbers(on).point()) is not None:
-        pinned = [point]  # `x >= 2` and `x <= 2`
+        # `x >= 2` and `x <= 2`; between two zeros there is -0.0 too
+        pinned = [point] if point else [0, -0.0]
     if pinned is not None:
         sat = [_on(need, v) for v in pinned]
         return IMPLIED if all(sat) else OPEN if any(sat) else CONTRADICTED

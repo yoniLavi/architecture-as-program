@@ -85,15 +85,20 @@ theorem without_the_contract : WithoutTheContract := by
   let g : Graph := { inputs := fun | 2 => [(1, 0)] | _ => [], when := fun _ => [],
                      used := fun _ _ => true, fixed := fun _ _ => none, got := fun _ _ => false,
                      asks := fun _ => [], written := fun _ => [], default := fun _ => none }
-  refine ⟨g, fun _ _ _ => 0, fun i _ _ => if i = 0 then 0 else 1,
-    fun _ _ => some 0, fun i _ => some (if i = 0 then 0 else 1), ?_, ?_, rfl, rfl, ?_⟩
-  · intro i
-    exact ⟨fun h => absurd (fun c m => by simp [g] at m) h, fun _ _ _ => rfl,
-      fun _ _ _ _ f => by simp [g] at f, fun _ _ _ f => by simp [g] at f, fun _ h => by simp at h⟩
-  · intro i
-    exact ⟨fun h => absurd (fun c m => by simp [g] at m) h, fun _ _ _ => rfl,
-      fun _ _ _ _ f => by simp [g] at f, fun _ _ _ f => by simp [g] at f, fun _ h => by simp at h⟩
-  · simp
+  let hand : Nat → Code := fun v i a _ => if i = 1 then v else (a.headD none).getD 0
+  let ran : Nat → Run := fun v i _ => some (if i = 1 ∨ i = 2 then v else 0)
+  have ok : ∀ v i, Step g (fun _ _ _ => 0) (hand v) (fun _ => false) (ran v) i := by
+    intro v i
+    refine ⟨fun h => absurd (fun c m => by simp [g] at m) h, fun _ _ k => ?_,
+      fun _ _ _ _ f => by simp [g] at f, fun _ _ _ f => by simp [g] at f,
+      fun _ h => by simp at h⟩
+    match i with
+    | 0 => simp [hand, ran, given, g]
+    | 1 => simp [hand, ran]
+    | 2 => simp [hand, ran, given, g]
+    | n + 3 => simp [hand, ran, given, g]
+  exact ⟨g, hand 0, hand 1, ran 0, ran 1, ok 0, ok 1,
+    by intro i h; funext a k; simp [hand, h], rfl, by simp [ran]⟩
 
 theorem without_what_is_used : WithoutWhatIsUsed := by
   let g : Graph := { inputs := fun | 1 => [(0, 0)] | _ => [], when := fun _ => [],

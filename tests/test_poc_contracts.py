@@ -77,6 +77,8 @@ def test_a_bound_on_a_value(line, true):
         ({"a": True}, {"a": 1}, False),  # a boolean is no number
         ({"a": [{"b": 1}]}, {"a": [{"b": 1.0}]}, True),
         ({"a": [True]}, {"a": [1]}, False),  # compared all the way down
+        ({"a": -0.0}, {"a": 0.0}, False),  # equal as numbers, and sent on differently
+        ({"a": -0.0}, {"a": -0.0}, True),
         ({"a": None}, {"a": None}, True),
         ({"a": None}, {"a": ""}, False),
         ({}, {"a": None}, False),  # a path that does not resolve is no null
@@ -85,6 +87,14 @@ def test_a_bound_on_a_value(line, true):
 )
 def test_two_paths_hold_one_value(mine, theirs, equal):
     assert holds("out.a == in0.a", mine, [theirs]) is equal
+
+
+@pytest.mark.parametrize("line", ["out.n == 0", "out.n in [0]"])
+def test_a_promise_of_zero_leaves_no_choice_of_sign(line):
+    """Found by a review of Paper 5: with `-0.0` let through, the code chose what a later step
+    read back and sent on, though no list named it."""
+    assert holds(line, {"n": 0}) and holds(line, {"n": 0.0})
+    assert not holds(line, {"n": -0.0})
 
 
 def test_an_exhaustive_membership_holds_of_a_real_intent():

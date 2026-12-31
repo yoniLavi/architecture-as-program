@@ -180,10 +180,15 @@ def test_the_seeded_pins_cover_the_design_section_of_paper_2():
 
 
 def test_pins_live_only_in_living_papers():
-    """The frozen paper is guarded by the freeze, never by a pin; Papers 3 and 4 have
-    their own."""
+    """The frozen paper is guarded by the freeze, never by a pin; Papers 3, 4 and 5
+    have their own."""
     papers = {pin[0] for pin in check_hedges.PINS}
-    assert papers == {check_hedges.PAPER2, check_hedges.PAPER3, check_hedges.PAPER4}
+    assert papers == {
+        check_hedges.PAPER2,
+        check_hedges.PAPER3,
+        check_hedges.PAPER4,
+        check_hedges.PAPER5,
+    }
 
 
 def test_tier_restricted_properties_are_pinned_on_both_paragraphs(sources):
@@ -195,3 +200,19 @@ def test_tier_restricted_properties_are_pinned_on_both_paragraphs(sources):
     tier_pins = [p for p in check_hedges.PINS if "only as an object discipline" in p[3]]
     assert len(tier_pins) >= 2
     assert {p[2] for p in tier_pins} == {"privilege/tier-split", "supply-chain/tier-split"}
+
+
+@pytest.mark.parametrize(
+    "bound",
+    [
+        ", until the first input at which either run stops with an error",
+        " and with the same answers from outside",
+        "run isolated, and their code may be anything",
+        ", in which a step that runs out of time stops the program",
+    ],
+)
+def test_the_claim_of_paper_5_cannot_lose_a_bound(sources, bound):
+    text = sources[check_hedges.PAPER5]
+    assert bound in text
+    cut = {**sources, check_hedges.PAPER5: text.replace(bound, "")}
+    assert check_hedges.find_violations(cut, check_hedges.PINS)

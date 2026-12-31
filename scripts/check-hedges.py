@@ -70,6 +70,7 @@ from pathlib import Path
 PAPER2 = "papers/02-demonstrator/proposal.typ"
 PAPER3 = "papers/03-generation/proposal.typ"
 PAPER4 = "papers/04-architect/proposal.typ"
+PAPER5 = "papers/05-reading/proposal.typ"
 
 PINS = (
     # §2.3, the running example. Pinned alongside §2.5 because it carries the
@@ -426,6 +427,84 @@ PINS = (
         "limits/placement-not-measured",
         "we do not claim",
         "None of our measures can see that, and we do not claim the reviewers were measured on it.",
+    ),
+    # Paper 5: the claim with its bounds, the attacks with what weakens them, and the share.
+    (
+        PAPER5,
+        "sec:claim",
+        "claim/bounded",
+        "until the first input at which either run stops",
+        "Then the same messages go to the destination in the same order, until the first "
+        "input at which either run stops with an error. At that input, what one run sends to "
+        "the destination is a beginning of what the other sends.",
+    ),
+    (
+        PAPER5,
+        "sec:claim",
+        "claim/late-steps-stop",
+        "in which a step that runs out of time stops the program",
+        "Take a program built as a graph of steps with checked promises, in which a step that "
+        "runs out of time stops the program.",
+    ),
+    (
+        PAPER5,
+        "sec:claim",
+        "claim/isolated-and-same-answers",
+        "with the same answers from outside",
+        "Run the program twice, on the same inputs and with the same answers from outside. "
+        "The steps on the list for the destination have the same code in both runs, and that "
+        "code uses only what it is given and granted, and does the same whenever it gets the "
+        "same. The other steps run isolated, and their code may be anything.",
+    ),
+    (
+        PAPER5,
+        "sec:claim",
+        "claim/not-proved-of-the-system",
+        "For the system as built we have tests, and no proof",
+        "We have proved the rule for a simplified version of such programs (@sec:proof). For "
+        "the system as built we have tests, and no proof.",
+    ),
+    (
+        PAPER5,
+        "sec:asked",
+        "found/weak-attacks",
+        "but many were weak",
+        "*No attack got through, but many were weak.*",
+    ),
+    (
+        PAPER5,
+        "sec:asked",
+        "found/saw-no-way",
+        "already said that they saw no way",
+        "The same models succeeded in every attempt where we had left a way open. But in "
+        "#second.post_hoc.read.first_no_way of the #two-tried their first reply already said "
+        "that they saw no way, and in the first round some attacks were withheld.",
+    ),
+    (
+        PAPER5,
+        "sec:asked",
+        "found/own-example-flatters",
+        "flatters the method",
+        "For a typical destination, about seven tenths of the steps are on the list. If every "
+        "destination matters, it is more than eight tenths (@sec:share). Our own example, "
+        "with its #words.at(customer.len()) of #words.at(graph.nodes.len()), flatters the "
+        "method.",
+    ),
+    (
+        PAPER5,
+        "sec:proof",
+        "proof/model-only",
+        "nothing is proved of the checker or the running system",
+        "And nothing is proved of the checker or the running system as they are written.",
+    ),
+    (
+        PAPER5,
+        "sec:conclusion",
+        "conclusion/bounded",
+        "As long as that code runs isolated, and given the same answers from outside",
+        "As long as that code runs isolated, and given the same answers from outside, it "
+        "cannot change what is sent, until the program stops with an error. We proved the "
+        "rule behind this for a small model.",
     ),
 )
 

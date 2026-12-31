@@ -80,17 +80,47 @@
   - *The example* left out NotifyUser and HandleLLMError, and did not say that FetchContext has promised to pass the question on unchanged.
   - *The claim's last clause.* "Up to and including the first input at which a run stops" hid that at this input what is sent may be cut short. The claim now says so, as `hostile.apart` has compared it all along.
   - *The abstract* now gives the share for at least one destination beside that for one, says what the attackers tried, and that many saw no way or held back.
-- [ ] 3.4 The author reads the opening. Verify: their words are recorded here, and the body is not begun before.
+- [x] 3.4 The author reads the opening. Verify: their words are recorded here, and the body is not begun before.
+  *31 December 2026. The author lifted this gate before a read of the opening: "I'd actually prefer that you do an agentic iteration on it, and come to me when it's already and can't be really improved", and then, asked nothing but told that "it" had been taken as the opening, "No, iterate on the whole the thing". So the body is written and reviewed in rounds first, and the author reads the whole paper at 5.2. This approves no publication, no DOI and no archive.*
 
 ## 4. The body
 
 - [ ] 4.1 Sections 2 to 10, to the budget of D5. Verify: the draft builds in all three formats; the word count is recorded.
-- [ ] 4.2 Hedge pins for the claim with its bounds, the attack, and the share. Verify: taking out a bound fails the build.
-- [ ] 4.3 Every figure counted again from the records by separate code. Verify: recorded here.
+- [x] 4.2 Hedge pins for the claim with its bounds, the attack, and the share. Verify: taking out a bound fails the build.
+  Done 31 December 2026: nine pins, and a test that takes out each of four bounds and sees the guard object.
+- [x] 4.3 Every figure counted again from the records by separate code. Verify: recorded here.
+  Done 31 December 2026, by code that shares nothing with the renderers. All agree: 334 drawn, 200 eligible, 118 translated, 372 destinations; medians 0.692, 0.769 along the edges, 0.889 without contracts; refusals 65/10/5/2; 422 readings and the judges' tallies; alterations 228/137/102/62/36/24; 234 harmful, 35 past, mean 15.8%; attacks 62 (42 with 0, 8, 8, 4) with 148 calls, and 66 (30 with 0, 18 with 0, 8, 2, 8) with 162 calls; 45 of 48 saw no way at first. On the unseen cases it counted 207 harmful with each alteration counted. The 120 with each effect counted once was not counted again.
 
 ## 5. Review
 
 - [ ] 5.1 Two read-only reviews, one of conformance and one adversarial, and the cold readers again. Verify: each finding is recorded here with what was done.
+  - **Round 1** (31 December 2026; a referee, a fact check, an editor on the opening): folded in.
+  - **Round 2** (a cold reader, a referee, a fact check with 34 findings, an adversarial check of the claim against the code). What changed:
+    - *The claim's wording.* As drafted it was false for graphs that give a step a time limit and state a default: unlisted code can bring the default about by being slow, for itself or for a later step (the reviewer's `Pass → Ask → Send`, reproduced). Design D1 and D7 and the checker's own text said so already. The box now leaves such graphs out and says so beneath. No program in the paper is one. "Nothing else differs" at the stopping input became "a beginning of what the other sends", and isolation is now in the abstract, the box and the conclusion.
+    - *A fault in the runtime, mended:* `it.amount == 0` let `-0.0` through, which a later step read back from the bank and sent on as another text, though no list named the step that chose it (reproduced). `poc/contracts.py` now holds the two apart, in equations and memberships. Tested. It is in the paper's table of errors. Only `ScheduledPayments.update` could reach it, and no published figure used it.
+    - *What the proof assumes* is now said in 4.3: the same steps late in both runs, listed steps answered alike, no number or order of messages.
+    - *The runs by chance* now give how many could have shown anything (`poc/made_up.py` counts it), and what was not in them.
+    - *The attacks:* the hole in time could not have shown in round one; the controls were easy; what other destinations got; which parts were not planned.
+    - *Section 3:* why 36 were refused, what became of the four other requests, both ways of counting.
+    - *Section 6:* the design as what shortens a list was tried on copies of our own graphs only, and is said so.
+    - *Section 7* has the two errors that this round found.
+    - Reflex and Greiner added to the related work, with Treude. `docs/PRIOR-ART.md` says what was read of each.
+  - **Round 3** (an engineer reading cold, a referee, a fact check with 13 findings; all fresh). Each finding was checked against the records before it was used. What changed:
+    - *The claim's wording, three times more* (no change to what is built). "Answers from outside" had left out the answers that an unlisted step hands on under an exact answer; a destination is a name in a grant and not a person, so two names for one person need two lists; listed code has to do the same when it gets the same, and inputs come one after another.
+    - *The nearest work had been missed:* Chong and van der Meyden derive information flow from an architecture, for any code that complies with it. Read, and the contribution is now stated as what is left beside it. Also Zhao's slices of architectures and Dimoulas's complete monitors.
+    - *A bias that entry 09 states was not in the paper:* the automations that could not be rebuilt are larger, so that the share is probably too low.
+    - *The trial on our own graphs* was dated after the measurements and came before them, and part of what it saved came from promises.
+    - *After a stop* anything may be wrong, and 6.4 had said that the worst is silence.
+    - *The conclusion* said "none since its last repairs", though the attacks met earlier versions.
+    - *Units:* 95% of the hand-written steps are on some list, and 82% is by destination; 285 mistakes were judged and not 290; the controls; the attack told as an example, in its true order; what is in no notebook entry.
+    - Shortened: the related work, sections 2, 3 and 6.
+  - **Round 4** (a team lead reading cold, a referee set to break the claim, a fact check of all that had changed and of every reference; all fresh). None found a program that breaks the system as built. What changed:
+    - *A theorem that said less than its text:* `WithoutTheContract` asked only that node 0 have the same code in both runs, and its proof changed node 2's code. It now asks that the code of node 1 alone differ, and is proved so. The gate accepts it. `SameReaches` is as it was.
+    - *"Destination"* covered a language model that is asked, for which the checker keeps no list. It is now what a grant lets a step send or write to, and the paper says what is left out.
+    - *Assumptions that were not said:* steps run one at a time in an order that the graph fixes; stores are known by name, and nobody else writes to them.
+    - *Negative zero*, the second pass: the first mend also made `true` differ from 1, which a fuzz test found. The rule is now of the zero alone, and the comparison of promises along edges has it too (`contract_language.minus_zero`), with -0.0 among the values of that test.
+    - The runs by chance repeated on the final code (`poc/made_up.json`).
+    - How the 83% is worked out; what Chong and van der Meyden call trusted; 6.2's conclusion, which was too wide; the years of eight references.
 - [ ] 5.2 The author's read. Verify: the author accepts the paper, in words recorded here.
 
 ## 6. Close

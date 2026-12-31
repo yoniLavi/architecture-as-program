@@ -710,6 +710,35 @@ note on flow analysis (2013); Frama-C's tutorial on functional dependencies (201
 - *Taken:* what the first two state, held in the way of the third, since a body here may not have been read.
 - *Not to be claimed:* either statement as new.
 
+## Survey, December 2026 — for Paper 5's related work (`add-paper-5`, 4.1)
+
+Read on 30 and 31 December 2026, in the parts named. Four more searches on 31 December, for work
+that tells which parts of agent-written programs need no reading, with a guarantee, found none.
+
+### 31. The nearest claims are noninterference, from an architecture or of isolated components
+
+| Work | What it has | Read |
+|---|---|---|
+| **Chong and van der Meyden** (ACM TISSEC 18(2), 2015; read as arXiv 1409.0309) | **The nearest.** "Information flow security properties can be proved from abstract architectural descriptions, which describe only the causal structure of a system and local properties of trusted components". Filter functions on edges. "For any system that is compliant with the architecture, if the trusted components satisfy their local constraints then the system satisfies the global information-flow properties". The trusted components are given, and their constraints are to be verified by other means | Abstract, sections 1 and 7 |
+| **Zhao** (ICECCS 1998; read as arXiv cs/0105008) | Slices of an architecture and not of code, for understanding and reuse | Abstract, start of section 1 |
+| **Dimoulas et al.** (ESOP 2012) | *Complete monitoring*: a contract system has to check every value that crosses between components, and blame the right one | Abstract, section 1 |
+| **Reflex** (Ricketts et al., PLDI 2014) | Automatic proofs, of a kernel that passes messages between sandboxed components, that low components do not interfere with high ones: "for any two executions where the kernel receives the same inputs from high components … the kernel sends the same outputs". Interference "through channels that occur outside of the kernel" is excepted. The user gives the division | Sections 4.1 and 4.2 |
+| **Greiner** (dissertation, KIT, 2018) | Noninterference specified for each service of a component system, composed into guarantees for the whole; the code is verified against it with KeY | Abstract |
+| **Dimoulas et al.** (2014) | Declares which components may influence the use of a capability | Abstract, introduction |
+| **Askarov et al.** (ESORICS 2008) | What termination-insensitive noninterference lets through in programs with output | Abstract, section 1 |
+| **PIDGIN** (Johnson et al., PLDI 2015) | Queries on whole-program dependence graphs | Abstract, introduction |
+| **Astrauskas et al.** (OOPSLA 2020) | How Rust's `unsafe` is used, against the hope that it is rare and well hidden | Abstract |
+| **Treude** (arXiv 2612.01434, December 2026) | Argues for reviewing specifications and checks in place of each change, people reading what falls outside authorised classes | The parts before and on its limits |
+| **Heander et al.** (arXiv 2606.01969) | A design study: reviewing agents' changes by risk per file and line. No guarantee | Abstract. Not cited |
+
+- *Goguen and Meseguer (1982)* is cited for the term. *Bohannon et al.*, "Reactive noninterference"
+  (CCS 2009), is what Reflex builds on; its text could not be fetched, so it is not cited.
+- *Found by a referee and not by our searches:* the first three rows. Our searches had asked about
+  agents and review, and not about architectures.
+- *Not to be claimed:* that a guarantee for any code can be had from a design, or that isolated parts can
+  be shown not to interfere, as new. What is left to us is that promises checked at run time cut the
+  dependence, so that even a step that can write to the destination is excused; that the division is computed for each destination; and that the paper says nothing of the unlisted code but that it is isolated.
+
 ## Open verification debts
 
 - ~~**Wassette's permission mechanism**~~ — **resolved, confirmed and sharpened**

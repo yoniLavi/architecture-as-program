@@ -150,12 +150,14 @@ def asked : Nat → Nat → Prop := fun i k => (i = 0 ∧ k ≤ 1) ∨ (i = 1 �
 def SmallClosed : Prop := Closed small asked (· = 0)
 
 /-- With no contract to hold node 1, its code changes what node 2 sends: two runs, each made by
-its own code, that agree on node 0 and differ at node 2. So the claim rests on `held`. -/
+its own code, that differ in the code of node 1 alone and then at node 2. So the claim rests on
+`held`. (Until 31 December 2026 this asked only that node 0 have the same code in both, which two
+runs with another code at node 2 also meet: `add-paper-5`, 5.1.) -/
 def WithoutTheContract : Prop :=
   ∃ (g : Graph) (code code' : Code) (r r' : Run),
     (∀ i, Step g (fun _ _ _ => 0) code (fun _ => false) r i) ∧
     (∀ i, Step g (fun _ _ _ => 0) code' (fun _ => false) r' i) ∧
-    code 0 = code' 0 ∧ g.fixed 1 0 = none ∧ r 2 0 ≠ r' 2 0
+    (∀ i, i ≠ 1 → code i = code' i) ∧ g.fixed 1 0 = none ∧ r 2 0 ≠ r' 2 0
 
 /-- Two nodes, of which node 1 uses what node 0 gives. If nobody asks about that, the claim is
 false: node 1's code is the same, and what it gives is not. So `inputs` cannot ask for less. -/

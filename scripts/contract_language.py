@@ -33,8 +33,18 @@ with no solver.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
+from decimal import Decimal
+
+
+def minus_zero(v: object) -> bool:
+    """0 and -0.0 are equal as numbers and are sent on as different texts, so a line that says
+    one does not allow the other: the code would choose which (add-paper-5 5.1)."""
+    if isinstance(v, float | Decimal):
+        return v == 0 and math.copysign(1, v) < 0
+    return False
 
 
 class ContractError(ValueError):

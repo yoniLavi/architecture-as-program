@@ -485,13 +485,14 @@ def trial(seed: int, tally: Counter, first: bool = False) -> list[dict]:
 
     ordinary, found = run(graphs, bodies(set(), 0), inputs), []
     tally["graphs whose ordinary run stops"] += bool(ordinary[1])
-    for to in checker.destinations():
+    called = {to: {own for (_, own), whole in checker.same.items() if whole == to}
+              for to in checker.destinations()}  # fmt: skip
+    for to, names in called.items():
         asked = checker.ask(to)
         free = places - set(asked.nodes)
         if not free:
             tally["destinations for which every node is listed"] += 1
             continue
-        names = {own for (_, own), whole in checker.same.items() if whole == to}
         reached = any(s[0] in names for step in ordinary[0] for s in step)
         tally["lists tried"] += 1
         tally["lists tried at which something arrived"] += reached
@@ -501,6 +502,12 @@ def trial(seed: int, tally: Counter, first: bool = False) -> list[dict]:
             tally["runs"] += 1
             tally["runs that stopped"] += bool(other[1])
             tally["runs that changed what was sent somewhere"] += other[0] != ordinary[0]
+            # What says that something could have been found: the same comparison, elsewhere.
+            tally["runs that differ at another destination as the claim rules out here"] += any(
+                differ(ordinary, other, n) for d, n in called.items() if d != to)  # fmt: skip
+            went = not (ordinary[1] or other[1])
+            tally["runs in which neither stopped"] += went
+            tally["runs in which neither stopped and something arrived"] += went and reached
             if differ(ordinary, other, names):
                 tally["runs that differ"] += 1
                 found.append({"seed": seed, "other": k, "destination": list(to)})

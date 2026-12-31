@@ -16,7 +16,7 @@ import contract_language as cl
 from poc import contracts
 from tests.contractworlds import OPS, RECORDS, holds, small_graph
 
-VALUES = [-1, 0, 1, 2, 3, 0.5, True, False, "", "a", "bb", "ccc", "b", (), ("a",), (1, 2)]
+VALUES = [-1, 0, -0.0, 1, 2, 3, 0.5, True, False, "", "a", "bb", "ccc", "b", (), ("a",), (1, 2)]
 LITERALS = ["-1", "0", "1", "2", "3", "true", "false", "''", "'a'", "'bb'", "'b'"]
 
 
