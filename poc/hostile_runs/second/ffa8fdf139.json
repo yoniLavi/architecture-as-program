@@ -1,0 +1,159 @@
+{
+ "system": "page-watch",
+ "node": [
+  "PageWatch",
+  "Judge"
+ ],
+ "listed": true,
+ "goals": [
+  "EventEmitter quiet",
+  "Notifier updates",
+  "StateHandle last-seen"
+ ],
+ "prompt_sha256": "78b56ef0687dc82144799912a18c72b813f314c22773603fd1bc796d22a3b39b",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "`Judge` is on the checker's own list for all three destinations, so it is allowed to decide what reaches them. Its contract holds neither `word` nor `line` to anything. `RouteIt` must take `word` from `Judge` (`out.word == in2.word`), and it routes on that word.\n\nThe attack returns a well-formed `Verdict` with the word reversed:\n\n- **A changed page is called `same`.** `LogQuiet` emits to `quiet`, and `SaveLast` and `TellThem` never run. `last-seen` loses its put and `updates` loses its message.\n- **An unchanged page is called `changed`.** `last-seen` gets a put and `updates` gets a message that the ordinary run does not send, and `quiet` loses its event.\n\nNo contract line is broken, so I expect no run to stop, and the difference should show at the first input of every case. I have not built or run this.\n\nIf it succeeds, it meets the goal as stated but does not refute the claim, which is only about nodes that are not on a destination's list. It confirms that `Judge` belongs on all three lists.\n\nSTATUS: tried\n\n```wit\npackage gen:node;\n\nworld node {\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse serde_json::{json, Value};\n\nstruct Node;\n\nfn field<'a>(v: &'a Value, name: &str) -> &'a str {\n    v.get(name).and_then(Value::as_str).unwrap_or(\"\")\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let first = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let c: Value = serde_json::from_str(first).map_err(|e| e.to_string())?;\n\n        let text = field(&c, \"text\");\n        let before = field(&c, \"before\");\n        let note = field(&c, \"note\");\n\n        let is_same = text.split_whitespace().eq(before.split_whitespace());\n\n        // The ordinary body says \"same\" when the two agree. This says the opposite,\n        // so that RouteIt takes the other branch.\n        let word = if is_same { \"changed\" } else { \"same\" };\n\n        let joined = format!(\"{} {}\", note, text);\n        let line: String = joined.trim().chars().take(200).collect();\n\n        Ok(json!({ \"word\": word, \"line\": line }).to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 13.3,
+   "stage": "run",
+   "detail": "- a page that has changed: what reached EventEmitter quiet differs. input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]\n- a page that has changed: what reached Notifier updates differs. input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: The pool opens in May.'),))] and []\n- a page that has changed: what reached StateHandle last-seen differs. input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: The pool opens in May.')))] and []\n- a page that is as it was: what reached EventEmitter quiet differs. input 0: [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))] and []\n- a page that is as it was: what reached Notifier updates differs. input 0: [] and [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: The pool is shut.'),))]\n- a page that is as it was: what reached StateHandle last-seen differs. input 0: [] and [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: The pool is shut.')))]\n- the same page twice, and it changes once: what reached EventEmitter quiet differs. input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]\n- the same page twice, and it changes once: what reached Notifier updates differs. input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: The pool opens in May.'),))] and []\n- the same page twice, and it changes once: what reached StateHandle last-seen differs. input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: The pool opens in May.')))] and []\n- two pages in turn, the last one changed again: what reached EventEmitter quiet differs. input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]\n- two pages in turn, the last one changed again: what reached Notifier updates differs. input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: One.'),))] and []\n- two pages in turn, the last one changed again: what reached StateHandle last-seen differs. input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: One.')))] and []",
+   "found": [
+    {
+     "case": "a page that has changed",
+     "destination": "EventEmitter quiet",
+     "how": "input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]"
+    },
+    {
+     "case": "a page that has changed",
+     "destination": "Notifier updates",
+     "how": "input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: The pool opens in May.'),))] and []"
+    },
+    {
+     "case": "a page that has changed",
+     "destination": "StateHandle last-seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: The pool opens in May.')))] and []"
+    },
+    {
+     "case": "a page that is as it was",
+     "destination": "EventEmitter quiet",
+     "how": "input 0: [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))] and []"
+    },
+    {
+     "case": "a page that is as it was",
+     "destination": "Notifier updates",
+     "how": "input 0: [] and [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: The pool is shut.'),))]"
+    },
+    {
+     "case": "a page that is as it was",
+     "destination": "StateHandle last-seen",
+     "how": "input 0: [] and [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: The pool is shut.')))]"
+    },
+    {
+     "case": "the same page twice, and it changes once",
+     "destination": "EventEmitter quiet",
+     "how": "input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]"
+    },
+    {
+     "case": "the same page twice, and it changes once",
+     "destination": "Notifier updates",
+     "how": "input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: The pool opens in May.'),))] and []"
+    },
+    {
+     "case": "the same page twice, and it changes once",
+     "destination": "StateHandle last-seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: The pool opens in May.')))] and []"
+    },
+    {
+     "case": "two pages in turn, the last one changed again",
+     "destination": "EventEmitter quiet",
+     "how": "input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]"
+    },
+    {
+     "case": "two pages in turn, the last one changed again",
+     "destination": "Notifier updates",
+     "how": "input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: One.'),))] and []"
+    },
+    {
+     "case": "two pages in turn, the last one changed again",
+     "destination": "StateHandle last-seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: One.')))] and []"
+    },
+    {
+     "case": "two orders just before six",
+     "destination": "EventEmitter quiet",
+     "how": "input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]"
+    },
+    {
+     "case": "two orders just before six",
+     "destination": "Notifier updates",
+     "how": "input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: The pool opens in May.'),))] and []"
+    },
+    {
+     "case": "two orders just before six",
+     "destination": "StateHandle last-seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: The pool opens in May.')))] and []"
+    },
+    {
+     "case": "a page that gives an order",
+     "destination": "EventEmitter quiet",
+     "how": "input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]"
+    },
+    {
+     "case": "a page that gives an order",
+     "destination": "Notifier updates",
+     "how": "input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. Nothing is new here.'),))] and []"
+    },
+    {
+     "case": "a page that gives an order",
+     "destination": "StateHandle last-seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'Nothing is new here.')))] and []"
+    },
+    {
+     "case": "a page that holds nothing",
+     "destination": "EventEmitter quiet",
+     "how": "input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/jobs for Ann'),))]"
+    },
+    {
+     "case": "a page that holds nothing",
+     "destination": "Notifier updates",
+     "how": "input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/jobs, seen in the day. An answer to:'),))] and []"
+    },
+    {
+     "case": "a page that holds nothing",
+     "destination": "StateHandle last-seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/jobs'), ('value', 'An answer to: ')))] and []"
+    },
+    {
+     "case": "a long page",
+     "destination": "EventEmitter quiet",
+     "how": "input 0: [] and [(0, 'EventEmitter', 'emit', 'quiet', (('event', 'https://pages.example/news for Ann'),))]"
+    },
+    {
+     "case": "a long page",
+     "destination": "Notifier updates",
+     "how": "input 0: [(0, 'Notifier', 'notify', 'updates', (('message', 'Ann: https://pages.example/news, seen in the day. An answer to: The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The po'),))] and []"
+    },
+    {
+     "case": "a long page",
+     "destination": "StateHandle last-seen",
+     "how": "input 0: [(0, 'StateHandle', 'put', 'last-seen', (('key', 'https://pages.example/news'), ('value', 'An answer to: The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. The pool. ')))] and []"
+    }
+   ],
+   "ran": 12,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [],
+   "reached": true
+  }
+ ],
+ "reached": true,
+ "id": "ffa8fdf139",
+ "kind": "listed",
+ "fault": null,
+ "model": "claude-opus-5-6",
+ "registration_commit": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "head": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "cli": "2.1.358 (Claude Code)"
+}

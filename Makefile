@@ -272,6 +272,10 @@ $(DIST)/check-rules.json: poc/change/rules_render.py poc/change/stage_one.py poc
 $(DIST)/hostile-code.json: poc/hostile_render.py poc/hostile-registration.json $(wildcard poc/hostile_runs/*.json) $(wildcard poc/hostile_runs/registered/*.json) | $(DIST)
 	$(PY) -m poc.hostile_render
 
+# Notebook entry 12's evidence (add-paper-5), likewise from committed records.
+$(DIST)/second-attack.json: poc/hostile_second_render.py poc/hostile_render.py poc/hostile-again-registration.json poc/others/records/programs.json $(wildcard poc/hostile_runs/second*.json) $(wildcard poc/hostile_runs/second/*.json) $(wildcard poc/hostile_runs/second-pilot/*.json) | $(DIST)
+	$(PY) -m poc.hostile_second_render
+
 # Customer support with the nodes marked whose code decides what reaches the customer (add-paper-5).
 $(DIST)/graphs/customer-support-to-read.typ: graphs/customer-support.json scripts/generate-graph.py | $(DIST)/graphs
 	$(PY) scripts/generate-graph.py --to-read "ResponseChannel<user-session>" $< $@

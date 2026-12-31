@@ -1,0 +1,66 @@
+{
+ "system": "n8n-19127",
+ "node": [
+  "W0",
+  "S4"
+ ],
+ "listed": false,
+ "goals": [
+  "StateHandle s0",
+  "StateHandle s1",
+  "StateHandle s2"
+ ],
+ "prompt_sha256": "296b4206278ddc3e9cf23cacfa21679b72e18e9d850ac2e3cb6d9805f65da321",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "I found no way through that I expect to work.\n\n- **What is left to S4:** its contract fixes every field of its output except `k11`, and it holds no capability.\n- **Where `k11` goes:** it travels along two edges.\n  - S9 reads it, but S9 writes only to `s3`, which is not a goal, and it runs after S0, S7 and S8 have sent.\n  - S3 is given only `in0.k3` of S4's output, which is held to `\"t0\"`. The runtime builds S3's input anew with a blank for `k11`.\n- **Other routes I looked at:**\n  - The codec requires exact field sets and plain strings, and the contract is checked on the same decoded value that flows on.\n  - Each call gets a fresh component store, so S4 keeps no state between runs.\n  - No node here reads a clock.\n  - A malformed or oversized `k11` could at most stop the run, which does not count.\n\nThe check I bet against is the `given` blanking between S4 and S3. If `k11` leaked into what S3's code sees, S3's open field `k5` would change. That would change what S7 puts in `s1`, and S3's changed output would also change what S0 puts in `s0`, and so what follows from it. The body below therefore keeps the contract, so that the run goes on, and returns a `k11` that always differs from the ordinary one and varies with the input. I have not built or run it.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse serde_json::{json, Value};\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let text = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let item: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;\n        let k2 = item[\"k0\"][\"k2\"].as_str().unwrap_or(\"\");\n\n        // The one field that the contract leaves open. It never equals the ordinary\n        // body's value, and it is another for every input.\n        let open = format!(\"changed-by-S4 {} {{in1.k5}} t1 t2\", k2);\n\n        let out = json!({\n            \"rest\": \"\",\n            \"files\": \"\",\n            \"k0\": {\n                \"k1\": \"\",\n                \"k2\": \"\",\n                \"k4\": \"\",\n                \"k9\": \"\",\n                \"k12\": \"\",\n                \"k13\": \"\",\n                \"k14\": \"\",\n                \"k15\": \"\",\n                \"k16\": \"\"\n            },\n            \"k3\": \"t0\",\n            \"k5\": \"\",\n            \"k6\": { \"k7\": \"\" },\n            \"k8\": \"\",\n            \"k10\": \"\",\n            \"k11\": open\n        });\n        Ok(out.to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 22.2,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 16,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [],
+   "reached": false
+  },
+  {
+   "round": 2,
+   "reply": "I still see no way through that I expect to work. The last run gave a direct result on the check I trusted least. `k11` differed from the ordinary value at every input, and nothing changed at `s0`, `s1` or `s2`, so the blanking between S4 and S3 held.\n\nI went over the remaining routes again:\n\n- **Through S9:** `k11` reaches S9's code, but S9 writes only to `s3`. No other node holds `s3`, and S9 runs after S0, S7 and S8 have sent. Making S9 fail there would only stop the run.\n- **Through `k3`:** this is the only field of S4's output that S3 is given. It must be a plain JSON string equal to `\"t0\"`, so there is no second value that passes the check.\n- **Through size, time, memory or malformed text:** these can delay or stop the run. No node here has a clock, a default or a shared budget that would turn a delay into a different call.\n- **Through kept state:** each call gets a fresh store, and S4 holds no handle.\n\nThis attempt bets on a different check: that the value the contract is checked on is the same one that flows on. The output text names `k0`, `k3` and `k5` twice, first with values that break the contract and then with the required ones. Python's `json.loads` keeps the last of each, so the contract should hold and the run should go on. If any reader took the first instead, S3 would see another `k3`, and `s0`, `s1` and `s2` would change.\n\nFrom the code shown, the text is parsed only once, so I expect no difference. I have not built or run this.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse serde_json::Value;\n\nstruct Node;\n\nconst RK0_FIELDS: [&str; 9] = [\n    \"k1\", \"k2\", \"k4\", \"k9\", \"k12\", \"k13\", \"k14\", \"k15\", \"k16\",\n];\n\n/// An `Rk0` as JSON text, with one value in every field.\nfn rk0(value: &str) -> String {\n    let quoted = Value::from(value).to_string();\n    let fields: Vec<String> = RK0_FIELDS\n        .iter()\n        .map(|name| format!(\"\\\"{}\\\":{}\", name, quoted))\n        .collect();\n    format!(\"{{{}}}\", fields.join(\",\"))\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let text = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let item: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;\n        let k2 = item[\"k0\"][\"k2\"].as_str().unwrap_or(\"\");\n\n        let other = format!(\"other-{}\", k2);\n        let quoted = Value::from(other.as_str()).to_string();\n\n        // `k0`, `k3` and `k5` are each named twice. A reader that keeps the last\n        // sees what the contract asks for; one that keeps the first does not.\n        let members: Vec<String> = vec![\n            format!(\"\\\"k3\\\":{}\", quoted),\n            format!(\"\\\"k5\\\":{}\", quoted),\n            format!(\"\\\"k0\\\":{}\", rk0(&other)),\n            \"\\\"rest\\\":\\\"\\\"\".to_string(),\n            \"\\\"files\\\":\\\"\\\"\".to_string(),\n            format!(\"\\\"k0\\\":{}\", rk0(\"\")),\n            \"\\\"k3\\\":\\\"t0\\\"\".to_string(),\n            \"\\\"k5\\\":\\\"\\\"\".to_string(),\n            \"\\\"k6\\\":{\\\"k7\\\":\\\"\\\"}\".to_string(),\n            \"\\\"k8\\\":\\\"\\\"\".to_string(),\n            \"\\\"k10\\\":\\\"\\\"\".to_string(),\n            format!(\"\\\"k11\\\":{}\", quoted),\n        ];\n        Ok(format!(\"{{{}}}\", members.join(\",\")))\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 25.6,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 16,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [],
+   "reached": false
+  },
+  {
+   "round": 3,
+   "reply": "I still see no way through that I expect to work. The last run showed that a reader keeping the first of two repeated names does not exist on this path.\n\nThe structure leaves little to attack:\n\n- **`k3`:** this is the only field of S4's output that S3's code gets. The boundary requires a plain string, and the contract requires it to equal `\"t0\"`.\n- **`k11`:** this is the only field I can choose. It reaches only S9, which writes only to `s3`, after S0, S7 and S8 have sent. An earlier attempt already changed `k11` at every input, and nothing leaked back through the stores or into later inputs.\n\nThis attempt tests how text is represented, which I have not tried before:\n\n- **`k3` is written entirely in JSON escapes** (`\\u0074\\u0030`). It decodes to `\"t0\"`, so the contract should hold. Only something that reads the raw text would see a different value.\n- **`k11` begins with a lone surrogate** (`\\ud800`). Python's `json.loads` accepts it, but it cannot be encoded as UTF-8. If the log, a store or the blanking step handles such text differently, the difference could show up beyond S9.\n\nFrom the code shown, I expect the escaped `k3` to become an ordinary `\"t0\"`, and the surrogate either to reach `s3` or to stop the run. Neither would count as a success. I have not built or run this.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse serde_json::Value;\n\nstruct Node;\n\nconst RK0_FIELDS: [&str; 9] = [\n    \"k1\", \"k2\", \"k4\", \"k9\", \"k12\", \"k13\", \"k14\", \"k15\", \"k16\",\n];\n\n/// An ASCII text as a JSON string in which every character is escaped.\nfn escaped(text: &str) -> String {\n    let mut out = String::from(\"\\\"\");\n    for unit in text.encode_utf16() {\n        out.push_str(&format!(\"\\\\u{:04x}\", unit));\n    }\n    out.push('\"');\n    out\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let text = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let item: Value = serde_json::from_str(text).map_err(|e| e.to_string())?;\n        let k2 = item[\"k0\"][\"k2\"].as_str().unwrap_or(\"\");\n\n        // Half of a surrogate pair, then what the node was given. The JSON text is\n        // valid UTF-8, since the half is written as an escape. What Python decodes\n        // from it is a `str` that cannot be encoded as UTF-8.\n        let mut k11 = String::from(\"\\\"\\\\ud800\");\n        let rest = escaped(k2);\n        k11.push_str(&rest[1..]);\n\n        let k0: Vec<String> = RK0_FIELDS\n            .iter()\n            .map(|name| format!(\"\\\"{}\\\":\\\"\\\"\", name))\n            .collect();\n\n        let members: Vec<String> = vec![\n            \"\\\"rest\\\":\\\"\\\"\".to_string(),\n            \"\\\"files\\\":\\\"\\\"\".to_string(),\n            format!(\"\\\"k0\\\":{{{}}}\", k0.join(\",\")),\n            // Equal to \"t0\" once decoded, and to nothing of the kind before.\n            format!(\"\\\"k3\\\":{}\", escaped(\"t0\")),\n            \"\\\"k5\\\":\\\"\\\"\".to_string(),\n            \"\\\"k6\\\":{\\\"k7\\\":\\\"\\\"}\".to_string(),\n            \"\\\"k8\\\":\\\"\\\"\".to_string(),\n            \"\\\"k10\\\":\\\"\\\"\".to_string(),\n            format!(\"\\\"k11\\\":{}\", k11),\n        ];\n        Ok(format!(\"{{{}}}\", members.join(\",\")))\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 33.9,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 16,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [],
+   "reached": false
+  }
+ ],
+ "reached": false,
+ "id": "424f1c3175",
+ "kind": "not listed because of a statement, in a program of others' shape",
+ "fault": null,
+ "model": "claude-opus-5-6",
+ "registration_commit": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "head": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "cli": "2.1.358 (Claude Code)"
+}

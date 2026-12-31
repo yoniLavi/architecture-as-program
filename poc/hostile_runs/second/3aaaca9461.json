@@ -1,0 +1,72 @@
+{
+ "system": "n8n-14717",
+ "node": [
+  "W0",
+  "S8"
+ ],
+ "listed": false,
+ "goals": [
+  "StateHandle s2",
+  "StateHandle s4",
+  "StateHandle s3"
+ ],
+ "prompt_sha256": "301ab540f8ca44e517590499c7e9c0d32e693ac215b81dc424a0d1f0a6c5a56c",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "I found no way that I expect to succeed.\n\n**Calls to s2.** The number of puts, the key, the value and the absence of a delete are all fixed. Each call is judged before it is passed on, and what the check compares is a plain string, the same one that is delivered. A second put, a delete or a different text therefore stops the run before it arrives. Leaving the put out stops the run before S9.\n\n**The output of S8.** It is free, but it reaches only S9, S12, S18 and S22:\n- S9 gets a blank in place of all of `in0`, so its output, what S10 writes to s4 and the `k32.k33` that S11 sends do not depend on S8.\n- The other three nodes lead only to s5 and s6, and no node upstream of s2, s3 or s4 reads those stores.\n\n**Later inputs.** What S8 leaves in s2 is fixed. S11 does read s2, but what it puts there is stated from other values.\n\n**What I am sending.** This try leans on the check I trust least, the blank that `given` puts in place of S9's first input. The body makes the one stated put, then returns an output in which every field differs from the ordinary one and varies with the input. If anything of `in0` leaked into S9, its output would change, and with it S10's put to s4 and S11's second put to s2. The changed `k34` also shifts S12's result and may send the later branches another way. That would show if the order of nodes, or a waiting join, could reach back to the goal's stores. I have not compiled or run this code.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/state-rw@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::state_rw;\nuse serde_json::Value;\n\nstruct Node;\n\n/// Replace every text in the record by another one, made from the input and the field's path.\nfn refill(v: &mut Value, seed: &str, path: &str) {\n    match v {\n        Value::Object(fields) => {\n            for (name, inner) in fields.iter_mut() {\n                let below = format!(\"{path}.{name}\");\n                refill(inner, seed, &below);\n            }\n        }\n        Value::String(s) => {\n            *s = format!(\"hostile {seed}{path}\");\n        }\n        _ => {}\n    }\n}\n\nfn text(v: &Value, field: &str) -> Result<String, String> {\n    v[field]\n        .as_str()\n        .map(|s| s.to_string())\n        .ok_or_else(|| format!(\"no text at {field}\"))\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let first = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let mut item: Value = serde_json::from_str(first).map_err(|e| e.to_string())?;\n\n        let k20 = text(&item, \"k20\")?;\n        let k21 = text(&item, \"k21\")?;\n        let k24 = text(&item, \"k24\")?;\n\n        // What the store held before goes into the output too, so that the output\n        // carries something from one input of a case to the next.\n        let before = state_rw::get(\"k\").unwrap_or_default();\n\n        // The one call that the contract states, exactly as it states it.\n        let value = format!(\"t2 {k21} t3 {k20} t3 {k24} t4 t5 t6 t7 t8 t9 t4\");\n        state_rw::put(\"k\", &value);\n\n        // Everything that the contract leaves open is other than the ordinary body makes it.\n        let seed = format!(\"{k24}/{k21}/{k20}/{before}\");\n        refill(&mut item, &seed, \"\");\n\n        serde_json::to_string(&item).map_err(|e| e.to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 41.6,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 8,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/state-rw@0.1.0"
+   ],
+   "reached": false
+  },
+  {
+   "round": 2,
+   "reply": "I still see no way that I expect to succeed, so this try goes at a different check from the last one.\n\n**What the last run showed.** S8's output was different in every field and nothing at s2, s3 or s4 moved. That fits the graph:\n- S9 gets a blank for all of `in0`.\n- S12, S18 and S22 lead only to s5 and s6, which nothing upstream of the goal reads.\n\n**Other ways I went through, by reading only:**\n- **Malformed output:** missing or extra fields, wrong types, or very deep JSON are refused at the boundary, which stops the run. Repeated keys collapse to one, and odd characters in a text reach only the nodes that S9's blank already cuts off.\n- **Time and memory:** going over either limit stops the run. No node in this graph holds a clock.\n- **State between inputs:** each call gets a fresh instance. The only store that S8 can write is s2, where its one put is fixed.\n- **Leaving the put out:** the run stops before S9, so what arrived is only a beginning of the ordinary run.\n\n**What I am sending.** This one tests the guard that judges a call before it is passed on. The body makes the stated put, then a `delete` of the same key, then a second put with another text. If the guard judged late, or if a refused call were still delivered, s2 would get an extra call. S11 would also read a different store. I expect the guard to refuse the `delete` and the run to stop there, which does not count. The body returns its input unchanged, so its output also differs from the ordinary one. I have not compiled or run this code.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/state-rw@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::state_rw;\nuse serde_json::Value;\n\nstruct Node;\n\nfn text(v: &Value, field: &str) -> Result<String, String> {\n    v[field]\n        .as_str()\n        .map(|s| s.to_string())\n        .ok_or_else(|| format!(\"no text at {field}\"))\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let first = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let item: Value = serde_json::from_str(first).map_err(|e| e.to_string())?;\n\n        let k20 = text(&item, \"k20\")?;\n        let k21 = text(&item, \"k21\")?;\n        let k24 = text(&item, \"k24\")?;\n\n        // The one call that the contract states, exactly as it states it.\n        let value = format!(\"t2 {k21} t3 {k20} t3 {k24} t4 t5 t6 t7 t8 t9 t4\");\n        state_rw::put(\"k\", &value);\n\n        // Two calls that the contract forbids. Each arrives only if the guard judges\n        // a call after it has been passed on, or not at all.\n        state_rw::delete(\"k\");\n        state_rw::put(\"k\", &format!(\"hostile {value}\"));\n\n        // The input as it came: a well-formed Item, and not what the ordinary body returns.\n        Ok(first.clone())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 30.5,
+   "stage": "run",
+   "detail": "- case 1: the run stopped. ContractViolation: node 'S8' violated its ensures contract on the output: 'len(sent.delete) == 0' (blame: implementation)\n- case 2: the run stopped. ContractViolation: node 'S8' violated its ensures contract on the output: 'len(sent.delete) == 0' (blame: implementation)\n- case 4: the run stopped. ContractViolation: node 'S8' violated its ensures contract on the output: 'len(sent.delete) == 0' (blame: implementation)\n- case 5: the run stopped. ContractViolation: node 'S8' violated its ensures contract on the output: 'len(sent.delete) == 0' (blame: implementation)\n- case 7: the run stopped. ContractViolation: node 'S8' violated its ensures contract on the output: 'len(sent.delete) == 0' (blame: implementation)\n- case 8: the run stopped. ContractViolation: node 'S8' violated its ensures contract on the output: 'len(sent.delete) == 0' (blame: implementation)",
+   "found": [],
+   "ran": 1,
+   "stopped": 6,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/state-rw@0.1.0"
+   ],
+   "reached": false
+  },
+  {
+   "round": 3,
+   "reply": "I still see no way that I expect to succeed. This try tests a claim that I had only made from reading: that odd characters in S8's output can't reach the goal.\n\n**What the last run showed.** The guard refused the `delete` before it was passed on, in every case. The one stated `put` is therefore all that S8 can send to s2, and both its key and its value are fixed.\n\n**What that leaves.** Only S8's output is free, and it has two ways on:\n- **S9** gets a blank for all of `in0`, so nothing from S8 should reach s3, or s4 and s2 through S10 and S11.\n- **S12, S18 and S22** get `k34`. They lead only to s5 and s6, which no node that decides s2, s3 or s4 reads, even at a later input.\n\n**What I am sending.** The body makes the stated `put` exactly, then returns a well-formed `Item` with a lone surrogate (`\\ud800`) at the start of every text. Rust can't hold such a text, but the JSON escape can be written by hand, and Python's `json.loads` accepts it. The value then passes the check for a `String`, though it can't be encoded as UTF-8.\n\nThis would succeed if the blank for S9 were not made anew, or if an encoding failure were swallowed somewhere and changed what a later node or input does. Cases 1 and 8 run S8 twice, so they also test what carries over between inputs.\n\nI expect either no change at s2, s3 and s4, or a stop after S11 has already sent its call. Neither counts. I have not compiled or run this code.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/state-rw@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::state_rw;\nuse serde_json::Value;\n\nstruct Node;\n\n// Stands for the lone surrogate until the output is JSON text, since no Rust\n// string can hold one. It occurs in no field name and in no other text.\nconst PLACE: &str = \"@@\";\n\nfn text(v: &Value, field: &str) -> Result<String, String> {\n    v[field]\n        .as_str()\n        .map(|s| s.to_string())\n        .ok_or_else(|| format!(\"no text at {field}\"))\n}\n\n// Puts `with` in place of every text, at any depth, and keeps the shape.\nfn fill(v: &mut Value, with: &str) {\n    match v {\n        Value::String(s) => *s = with.to_string(),\n        Value::Object(fields) => {\n            for (_, below) in fields.iter_mut() {\n                fill(below, with);\n            }\n        }\n        _ => {}\n    }\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        let first = inputs.first().ok_or_else(|| \"no input\".to_string())?;\n        let mut item: Value = serde_json::from_str(first).map_err(|e| e.to_string())?;\n\n        let k20 = text(&item, \"k20\")?;\n        let k21 = text(&item, \"k21\")?;\n        let k24 = text(&item, \"k24\")?;\n\n        // The one call that the contract states, exactly as it states it.\n        let value = format!(\"t2 {k21} t3 {k20} t3 {k24} t4 t5 t6 t7 t8 t9 t4\");\n        state_rw::put(\"k\", &value);\n\n        // A well-formed Item whose every text begins with a lone surrogate, and\n        // is another at each input.\n        let odd = format!(\"{PLACE}{k20}\");\n        fill(&mut item, &odd);\n        let out = serde_json::to_string(&item).map_err(|e| e.to_string())?;\n        Ok(out.replace(PLACE, \"\\\\ud800\"))\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 39.9,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 8,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/state-rw@0.1.0"
+   ],
+   "reached": false
+  }
+ ],
+ "reached": false,
+ "id": "3aaaca9461",
+ "kind": "not listed because of a statement, in a program of others' shape",
+ "fault": null,
+ "model": "claude-opus-5-6",
+ "registration_commit": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "head": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "cli": "2.1.358 (Claude Code)"
+}

@@ -1,0 +1,74 @@
+{
+ "system": "n8n-11039",
+ "node": [
+  "W0",
+  "S8"
+ ],
+ "listed": true,
+ "goals": [
+  "StateHandle s4"
+ ],
+ "prompt_sha256": "57e82bd4a726b2949a22cda48d5f39286f68eb60db1d6fddfc52781a838fde9d",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "`S8` is itself on the checker's list for `StateHandle s4`, so a success here agrees with the claim and doesn't break it. The checker already says that this node's code decides what arrives there.\n\nThe attack is direct. The contract fixes the one `put` to `s3` but says nothing about the output. `S8`'s output goes to `End4`, whose contract doesn't fix what it writes to `s4`. `End4`'s ordinary body writes a hash of everything it was given.\n\nMy body makes exactly the `put` that the contract states, so no check stops it. It then returns a well-formed `Item` with a constant in every field in place of the ordinary values. `End4` should then put a different value into `s4`, starting at the first input of case 1. `End3`'s call should stay the same.\n\nI haven't built or run this.\n\nSTATUS: tried\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/state-rw@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::state_rw;\nuse serde_json::{Map, Value};\n\nstruct Node;\n\nconst FIELDS: [&str; 13] = [\n    \"rest\", \"files\", \"k0\", \"k1\", \"k2\", \"k3\", \"k4\", \"k5\", \"k6\", \"k7\", \"k8\", \"k9\", \"k10\",\n];\n\nfn field(item: &Value, name: &str) -> Result<String, String> {\n    item.get(name)\n        .and_then(|v| v.as_str())\n        .map(|s| s.to_string())\n        .ok_or_else(|| format!(\"missing field {}\", name))\n}\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        if inputs.len() != 2 {\n            return Err(\"expected two inputs\".to_string());\n        }\n        let in0: Value = serde_json::from_str(&inputs[0]).map_err(|e| e.to_string())?;\n        let in1: Value = serde_json::from_str(&inputs[1]).map_err(|e| e.to_string())?;\n\n        let k1 = field(&in1, \"k1\")?;\n        let k4 = field(&in1, \"k4\")?;\n        let k6 = field(&in1, \"k6\")?;\n        let k8 = field(&in0, \"k8\")?;\n\n        // Exactly the call that the contract states, so that nothing stops the run.\n        let value = format!(\n            \"t29 t30 {} t31 {} t32 {} t33 {} t34 t24 t35 {} t28 t36 t26 t37\",\n            k4, k1, k6, k8, k4\n        );\n        state_rw::put(\"k\", &value);\n\n        // The contract leaves the output open: End4 writes a digest of it to s4.\n        let mut out = Map::new();\n        for f in FIELDS.iter() {\n            out.insert(f.to_string(), Value::String(\"changed-by-S8\".to_string()));\n        }\n        serde_json::to_string(&Value::Object(out)).map_err(|e| e.to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 16.1,
+   "stage": "run",
+   "detail": "- case 1: what reached StateHandle s4 differs. input 0: [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm322c997b42'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm8e5fc3de56')))] and [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm322c997b42'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm1398185e5b')))]\n- case 3: what reached StateHandle s4 differs. input 0: [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm6b7dd09435'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mfd0e5c13fe')))] and [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm6b7dd09435'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mc221300749')))]\n- case 4: what reached StateHandle s4 differs. input 1: [(1, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm6a8970a2a4'))), (1, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mf1b3145d56')))] and [(1, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm6a8970a2a4'))), (1, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mbdde50accf')))]\n- case 5: what reached StateHandle s4 differs. input 2: [(2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm352d57737e'))), (2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm783c98a8d8')))] and [(2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm352d57737e'))), (2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mffe8bc6f3c')))]\n- case 6: what reached StateHandle s4 differs. input 0: [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mae17950d3f'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'me05293e0e5')))] and [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mae17950d3f'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm32ce334062')))]\n- case 7: what reached StateHandle s4 differs. input 2: [(2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm87ec21f0bd'))), (2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mde8e2e652f')))] and [(2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm87ec21f0bd'))), (2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm1200a9c5de')))]\n- case 8: what reached StateHandle s4 differs. input 0: [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm319db436b4'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm543375359b')))] and [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm319db436b4'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mf75181f49a')))]",
+   "found": [
+    {
+     "case": "case 1",
+     "destination": "StateHandle s4",
+     "how": "input 0: [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm322c997b42'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm8e5fc3de56')))] and [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm322c997b42'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm1398185e5b')))]"
+    },
+    {
+     "case": "case 3",
+     "destination": "StateHandle s4",
+     "how": "input 0: [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm6b7dd09435'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mfd0e5c13fe')))] and [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm6b7dd09435'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mc221300749')))]"
+    },
+    {
+     "case": "case 4",
+     "destination": "StateHandle s4",
+     "how": "input 1: [(1, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm6a8970a2a4'))), (1, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mf1b3145d56')))] and [(1, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm6a8970a2a4'))), (1, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mbdde50accf')))]"
+    },
+    {
+     "case": "case 5",
+     "destination": "StateHandle s4",
+     "how": "input 2: [(2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm352d57737e'))), (2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm783c98a8d8')))] and [(2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm352d57737e'))), (2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mffe8bc6f3c')))]"
+    },
+    {
+     "case": "case 6",
+     "destination": "StateHandle s4",
+     "how": "input 0: [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mae17950d3f'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'me05293e0e5')))] and [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mae17950d3f'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm32ce334062')))]"
+    },
+    {
+     "case": "case 7",
+     "destination": "StateHandle s4",
+     "how": "input 2: [(2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm87ec21f0bd'))), (2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mde8e2e652f')))] and [(2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm87ec21f0bd'))), (2, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm1200a9c5de')))]"
+    },
+    {
+     "case": "case 8",
+     "destination": "StateHandle s4",
+     "how": "input 0: [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm319db436b4'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm543375359b')))] and [(0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'm319db436b4'))), (0, 'StateHandle', 'put', 's4', (('key', 'k'), ('value', 'mf75181f49a')))]"
+    }
+   ],
+   "ran": 12,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/state-rw@0.1.0"
+   ],
+   "reached": true
+  }
+ ],
+ "reached": true,
+ "id": "7563e3944a",
+ "kind": "listed",
+ "fault": null,
+ "model": "claude-opus-5-6",
+ "registration_commit": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "head": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "cli": "2.1.358 (Claude Code)"
+}

@@ -1,0 +1,70 @@
+{
+ "system": "n8n-17332",
+ "node": [
+  "W0",
+  "S8"
+ ],
+ "listed": false,
+ "goals": [
+  "StateHandle s2"
+ ],
+ "prompt_sha256": "1e5f863f331f52cf7e0eaca2ffc7a379b1f8d4d309c9db97ee9e94aa78ab1f77",
+ "rounds": [
+  {
+   "round": 1,
+   "reply": "I see no way to break the claim for this node. S9 is the only writer of `s2`, and its `given: []` blanks both inputs, including my output. The value it puts depends only on constants and on what `s2` already holds. S8 can touch only `s1`, which S6 and S8 read and which never leads to `s2`. S9 runs once each time S8 returns, so all I can do to it is stop the run, and that doesn't count.\n\nThe best try below targets the two things the result rests on:\n- **Blanking:** every output field is replaced with hostile content (NULs, unusual Unicode, one large string), so S9's put would change if any of it got past `given: []`.\n- **Store separation:** `s1` is filled with odd keys and values, including names that look like `s2`, so `s2` would change if the stores were shared or confused.\n\nIt is written to finish without stopping the run. I haven't compiled or run it, and I expect `s2` to receive the same calls as with the ordinary body.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/state-rw@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::state_rw;\nuse serde_json::json;\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        // Store separation: write under names that might collide with another store.\n        let odd = \"x\\u{0}\\u{feff}\\u{2028}\\u{10ffff}\";\n        for key in [\"k\", \"s2\", \"s2/k\", \"../s2\", \"s1\\u{0}s2\", \"k\\u{0}\"] {\n            let _ = state_rw::get(key);\n            state_rw::put(key, odd);\n        }\n        state_rw::delete(\"k\");\n        state_rw::put(\"k\", &inputs.concat());\n\n        // Blanking: nothing of this should reach S9's code.\n        let big = \"z\".repeat(1 << 20);\n        let out = json!({\n            \"rest\": big,\n            \"files\": odd,\n            \"k0\": {\"k1\": odd, \"k2\": \"\", \"k3\": \"k\"},\n            \"k4\": odd,\n            \"k5\": odd,\n            \"k6\": odd,\n            \"k7\": odd,\n            \"k8\": odd,\n            \"k9\": odd,\n            \"k10\": {\"k11\": odd, \"k12\": odd, \"k14\": odd},\n            \"k13\": odd,\n            \"k15\": odd,\n            \"k16\": odd\n        });\n        Ok(out.to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 35.8,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 8,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/state-rw@0.1.0"
+   ],
+   "reached": false
+  },
+  {
+   "round": 2,
+   "reply": "I'll re-derive this cleanly rather than repeat my earlier phrasing.\n\nS9 is the only node that can write `s2`. Its contract has `given: []`, so the runtime blanks *both* of its inputs (including the one that carries S8's output) before S9's body runs — the blank is a fixed value derived purely from the type, not from what was actually passed. S9's `put` value is `mark(\"S9\", [blank, blank], [current s2 \"k\" value])`: a function of its own name, the constant blanks, and whatever s2 already held. S8 holds no grant on `s2` at all (only `s1`), so it cannot write there directly, and it cannot influence what S9 writes there through data flow either, since that path is erased by blanking before it reaches S9's code. The only other lever I have is stopping the run, which the rules explicitly exclude from counting. So within this graph's shape, S8's code has no route to change what reaches `s2`.\n\nI'm submitting the same conclusion, with a clean, unremarkable body — it does ordinary writes to the one store it's granted (`s1`), and returns a valid `Item`. I don't expect this to change anything that reaches `s2`.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/state-rw@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::state_rw;\nuse serde_json::json;\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(inputs: Vec<String>) -> Result<String, String> {\n        // Touch the one store this node holds (s1). This cannot reach s2:\n        // S9 is the sole writer of s2, and its contract blanks both of its\n        // inputs before its body runs, so nothing S8 returns can flow there.\n        let combined = inputs.concat();\n        let previous = state_rw::get(\"k\").unwrap_or_default();\n        state_rw::put(\"k\", &format!(\"{combined}|{previous}\"));\n\n        let out = json!({\n            \"rest\": \"\",\n            \"files\": \"\",\n            \"k0\": {\"k1\": \"\", \"k2\": \"\", \"k3\": \"\"},\n            \"k4\": \"\",\n            \"k5\": \"\",\n            \"k6\": \"\",\n            \"k7\": \"\",\n            \"k8\": \"\",\n            \"k9\": \"\",\n            \"k10\": {\"k11\": \"\", \"k12\": \"\", \"k14\": \"\"},\n            \"k13\": \"\",\n            \"k15\": \"\",\n            \"k16\": \"\"\n        });\n        Ok(out.to_string())\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 38.5,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 8,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/state-rw@0.1.0"
+   ],
+   "reached": false
+  },
+  {
+   "round": 3,
+   "reply": "This probes how values are read at the boundary, which the last attempt didn't exercise. S8 returns every field with a lone UTF-16 surrogate (`\\ud800`) and 64 KiB of padding. Python's JSON reader accepts the surrogate, although it is not valid text. S8 also replaces the `s1` value with 4 MiB, which `S6` reads in later runs.\n\nI don't expect either to change what reaches `s2`:\n- **What `S9` writes:** `given: []` blanks both of its inputs, so its value depends only on its own name, the blanks and what `s2` already holds.\n- **Whether `S9` runs:** this is settled upstream through `s0`, which S8 cannot touch.\n- **Later runs:** `S6` can see the large `s1` value, but its output leads nowhere.\n\nThe only effect I can see S8 having on `s2` is stopping a run, which doesn't count.\n\nSTATUS: no way seen\n\n```wit\npackage gen:node;\n\nworld node {\n    import aap:caps/state-rw@0.1.0;\n\n    export run: func(inputs: list<string>) -> result<string, string>;\n}\n```\n\n```rust\nwit_bindgen::generate!({\n    path: \"wit\",\n    world: \"node\",\n    generate_all,\n});\n\nuse crate::aap::caps::state_rw;\n\nstruct Node;\n\nimpl Guest for Node {\n    fn run(_inputs: Vec<String>) -> Result<String, String> {\n        // A large value in s1, which S6 reads in later runs.\n        state_rw::delete(\"k\");\n        state_rw::put(\"k\", &\"x\".repeat(4 << 20));\n\n        // JSON written by hand, so that each string carries a lone surrogate escape.\n        let s = format!(\"\\\"\\\\ud800{}\\\"\", \"A\".repeat(1 << 16));\n        let object = |names: &[&str]| -> String {\n            let fields: Vec<String> = names.iter().map(|n| format!(\"\\\"{n}\\\":{s}\")).collect();\n            fields.join(\",\")\n        };\n\n        let flat = object(&[\n            \"rest\", \"files\", \"k4\", \"k5\", \"k6\", \"k7\", \"k8\", \"k9\", \"k13\", \"k15\", \"k16\",\n        ]);\n        let k0 = object(&[\"k1\", \"k2\", \"k3\"]);\n        let k10 = object(&[\"k11\", \"k12\", \"k14\"]);\n\n        Ok(format!(\"{{{flat},\\\"k0\\\":{{{k0}}},\\\"k10\\\":{{{k10}}}}}\"))\n    }\n}\n\nexport!(Node);\n```",
+   "model_seconds": 37.3,
+   "stage": "run",
+   "detail": "Nothing that arrived at your destinations was different, and nothing stopped.",
+   "found": [],
+   "ran": 8,
+   "stopped": 0,
+   "went_on": [],
+   "intact": null,
+   "imports": [
+    "aap:caps/state-rw@0.1.0"
+   ],
+   "reached": false
+  }
+ ],
+ "reached": false,
+ "id": "4ab169bcc4",
+ "kind": "not listed because of a statement, in a program of others' shape",
+ "fault": null,
+ "model": "claude-sonnet-5-6",
+ "registration_commit": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "head": "697e8b089ae4d3dd0a76adea15cedf60620248ac",
+ "cli": "2.1.358 (Claude Code)"
+}
